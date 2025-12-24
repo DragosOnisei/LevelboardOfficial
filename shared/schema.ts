@@ -122,6 +122,18 @@ export const rewardRequests = pgTable("reward_requests", {
   resolvedAt: timestamp("resolved_at"),
 });
 
+// XP Rules
+export const xpRules = pgTable("xp_rules", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  description: text("description").notNull(),
+  xpAmount: integer("xp_amount").notNull(),
+  source: text("source").notNull(),
+  teamId: varchar("team_id"),
+  createdBy: varchar("created_by").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // Settings (per user role-specific settings)
 export const userSettings = pgTable("user_settings", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -150,6 +162,7 @@ export const insertTutorialCompletionSchema = createInsertSchema(tutorialComplet
 export const insertTeamSchema = createInsertSchema(teams).omit({ id: true, createdAt: true });
 export const insertDepartmentSchema = createInsertSchema(departments).omit({ id: true, createdAt: true });
 export const insertRewardRequestSchema = createInsertSchema(rewardRequests).omit({ id: true, createdAt: true, resolvedAt: true });
+export const insertXpRuleSchema = createInsertSchema(xpRules).omit({ id: true, createdAt: true });
 export const insertUserSettingsSchema = createInsertSchema(userSettings).omit({ id: true });
 
 // Types
@@ -168,6 +181,8 @@ export type TutorialCompletion = typeof tutorialCompletions.$inferSelect;
 export type Team = typeof teams.$inferSelect;
 export type Department = typeof departments.$inferSelect;
 export type RewardRequest = typeof rewardRequests.$inferSelect;
+export type XpRule = typeof xpRules.$inferSelect;
+export type InsertXpRule = z.infer<typeof insertXpRuleSchema>;
 export type UserSettings = typeof userSettings.$inferSelect;
 export type InsertUserSettings = z.infer<typeof insertUserSettingsSchema>;
 

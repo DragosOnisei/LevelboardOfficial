@@ -14,6 +14,9 @@ import EmployeeDashboard from "@/pages/employee-dashboard";
 import ManagerDashboard from "@/pages/manager-dashboard";
 import OwnerDashboard from "@/pages/owner-dashboard";
 import SettingsPage from "@/pages/settings";
+import TutorialsPage from "@/pages/tutorials";
+import XpRulesPage from "@/pages/xp-rules";
+import RewardsPage from "@/pages/rewards";
 import PlaceholderPage from "@/pages/placeholder-page";
 import type { UserRole } from "@shared/schema";
 
@@ -48,9 +51,7 @@ function Router() {
       <Route path="/skill-tree">
         <PlaceholderPage title="Skill Tree" description="Explore and unlock skill nodes in your specialization paths" />
       </Route>
-      <Route path="/tutorials">
-        <PlaceholderPage title="Tutorials" description="Learn new skills and earn XP through guided tutorials" />
-      </Route>
+      <Route path="/tutorials" component={TutorialsPage} />
       <Route path="/assessments">
         <PlaceholderPage title="Assessments" description="Complete self-assessments and view your progress" />
       </Route>
@@ -68,12 +69,8 @@ function Router() {
       <Route path="/leaderboard">
         <PlaceholderPage title="Leaderboard" description="View team rankings by XP, contributions, and quality" />
       </Route>
-      <Route path="/xp-rules">
-        <PlaceholderPage title="XP Rules" description="Configure XP awards for your team's activities" />
-      </Route>
-      <Route path="/rewards">
-        <PlaceholderPage title="Reward Approvals" description="Review and approve pending reward requests" />
-      </Route>
+      <Route path="/xp-rules" component={XpRulesPage} />
+      <Route path="/rewards" component={RewardsPage} />
       
       {/* Owner Routes */}
       <Route path="/departments">

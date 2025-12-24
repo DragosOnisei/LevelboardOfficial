@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertNotificationSchema, insertXpEventSchema, insertUserSettingsSchema } from "@shared/schema";
+import { insertNotificationSchema, insertXpEventSchema, insertUserSettingsSchema, insertTutorialSchema, insertXpRuleSchema } from "@shared/schema";
 import { z } from "zod";
 
 export async function registerRoutes(
@@ -176,6 +176,20 @@ export async function registerRoutes(
     res.json(tutorial);
   });
 
+  // Create tutorial
+  app.post("/api/tutorials", async (req, res) => {
+    try {
+      const data = insertTutorialSchema.parse(req.body);
+      const tutorial = await storage.createTutorial(data);
+      res.status(201).json(tutorial);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create tutorial" });
+    }
+  });
+
   // ============ TEAM & DEPARTMENT ROUTES ============
 
   // Get all teams
@@ -213,6 +227,62 @@ export async function registerRoutes(
       requests = await storage.getRewardRequests(status);
     }
     res.json(requests);
+  });
+
+  // Update reward request status (approve/deny)
+  app.patch("/api/reward-requests/:id", async (req, res) => {
+    const { status, approvedBy } = req.body;
+    if (!status || (status !== "approved" && status !== "denied")) {
+      return res.status(400).json({ error: "status must be 'approved' or 'denied'" });
+    }
+    if (!approvedBy) {
+      return res.status(400).json({ error: "approvedBy is required" });
+    }
+    const request = await storage.updateRewardRequest(req.params.id, { status, approvedBy });
+    if (!request) {
+      return res.status(404).json({ error: "Reward request not found" });
+    }
+    res.json(request);
+  });
+
+  // ============ XP RULES ROUTES ============
+
+  // Get all XP rules
+  app.get("/api/xp-rules", async (req, res) => {
+    const rules = await storage.getAllXpRules();
+    res.json(rules);
+  });
+
+  // Create XP rule
+  app.post("/api/xp-rules", async (req, res) => {
+    try {
+      const data = insertXpRuleSchema.parse(req.body);
+      const rule = await storage.createXpRule(data);
+      res.status(201).json(rule);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create XP rule" });
+    }
+  });
+
+  // Update XP rule
+  app.patch("/api/xp-rules/:id", async (req, res) => {
+    const rule = await storage.updateXpRule(req.params.id, req.body);
+    if (!rule) {
+      return res.status(404).json({ error: "XP rule not found" });
+    }
+    res.json(rule);
+  });
+
+  // Delete XP rule
+  app.delete("/api/xp-rules/:id", async (req, res) => {
+    const deleted = await storage.deleteXpRule(req.params.id);
+    if (!deleted) {
+      return res.status(404).json({ error: "XP rule not found" });
+    }
+    res.json({ success: true });
   });
 
   // ============ LEADERBOARD ROUTES ============

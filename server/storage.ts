@@ -9,6 +9,7 @@ import {
   type Team,
   type Department,
   type RewardRequest,
+  type XpRule, type InsertXpRule,
   type UserSettings, type InsertUserSettings,
   type UserRole,
   RANKS, RANK_XP_THRESHOLDS, type Rank
@@ -58,6 +59,14 @@ export interface IStorage {
   // Reward Requests
   getRewardRequests(status?: string): Promise<RewardRequest[]>;
   getTeamRewardRequests(teamId: string, status?: string): Promise<RewardRequest[]>;
+  updateRewardRequest(id: string, updates: Partial<RewardRequest>): Promise<RewardRequest | undefined>;
+
+  // XP Rules
+  getAllXpRules(): Promise<XpRule[]>;
+  getXpRule(id: string): Promise<XpRule | undefined>;
+  createXpRule(rule: InsertXpRule): Promise<XpRule>;
+  updateXpRule(id: string, updates: Partial<XpRule>): Promise<XpRule | undefined>;
+  deleteXpRule(id: string): Promise<boolean>;
 
   // User Settings
   getUserSettings(userId: string): Promise<UserSettings | undefined>;
@@ -78,6 +87,7 @@ export class MemStorage implements IStorage {
   private teams: Map<string, Team>;
   private departments: Map<string, Department>;
   private rewardRequests: Map<string, RewardRequest>;
+  private xpRules: Map<string, XpRule>;
   private userSettings: Map<string, UserSettings>;
 
   constructor() {
@@ -91,6 +101,7 @@ export class MemStorage implements IStorage {
     this.teams = new Map();
     this.departments = new Map();
     this.rewardRequests = new Map();
+    this.xpRules = new Map();
     this.userSettings = new Map();
 
     this.seedData();
@@ -132,7 +143,14 @@ export class MemStorage implements IStorage {
 
     seedBadges.forEach(badge => {
       const id = randomUUID();
-      this.badges.set(id, { ...badge, id });
+      this.badges.set(id, { 
+        id,
+        name: badge.name,
+        description: badge.description,
+        icon: badge.icon,
+        category: badge.category,
+        rarity: badge.rarity || "common",
+      });
     });
 
     // Seed users
@@ -248,10 +266,22 @@ export class MemStorage implements IStorage {
         : user.username === "james.founder" ? "own-1"
         : randomUUID();
       this.users.set(id, { 
-        ...user, 
-        id, 
+        id,
+        username: user.username,
+        password: user.password,
+        email: user.email,
+        displayName: user.displayName,
         avatar: null,
-        createdAt: new Date() 
+        role: user.role || "employee",
+        teamId: user.teamId || null,
+        departmentId: user.departmentId || null,
+        currentRank: user.currentRank || "Entry",
+        currentLevel: user.currentLevel || 1,
+        currentXp: user.currentXp || 0,
+        totalXpLifetime: user.totalXpLifetime || 0,
+        skillPoints: user.skillPoints || 0,
+        titleLabel: user.titleLabel || "Team Member",
+        createdAt: new Date(),
       });
     });
 
@@ -309,8 +339,13 @@ export class MemStorage implements IStorage {
     notifications.forEach(notif => {
       const id = randomUUID();
       this.notifications.set(id, {
-        ...notif,
         id,
+        userId: notif.userId,
+        type: notif.type,
+        title: notif.title,
+        message: notif.message,
+        data: notif.data ?? null,
+        read: notif.read ?? false,
         createdAt: new Date(Date.now() - Math.random() * 1000 * 60 * 60 * 24),
       });
     });
@@ -354,7 +389,19 @@ export class MemStorage implements IStorage {
 
     tutorials.forEach(tutorial => {
       const id = randomUUID();
-      this.tutorials.set(id, { ...tutorial, id, createdAt: new Date() });
+      this.tutorials.set(id, { 
+        id,
+        title: tutorial.title,
+        description: tutorial.description,
+        youtubeUrl: tutorial.youtubeUrl || null,
+        xpReward: tutorial.xpReward || 50,
+        skillPointsReward: tutorial.skillPointsReward ?? null,
+        requiredRank: tutorial.requiredRank || null,
+        requiredLevel: tutorial.requiredLevel ?? null,
+        skillTreeId: tutorial.skillTreeId || null,
+        createdBy: tutorial.createdBy,
+        createdAt: new Date(),
+      });
     });
 
     // Seed XP events
@@ -404,6 +451,59 @@ export class MemStorage implements IStorage {
     rewardRequests.forEach(req => {
       this.rewardRequests.set(req.id, req);
     });
+
+    // Seed XP rules
+    const defaultXpRules: InsertXpRule[] = [
+      {
+        name: "Tutorial Completion",
+        description: "XP awarded for completing a tutorial",
+        xpAmount: 50,
+        source: "tutorial",
+        createdBy: "own-1",
+      },
+      {
+        name: "Assessment Pass",
+        description: "XP awarded for passing an assessment",
+        xpAmount: 100,
+        source: "assessment",
+        createdBy: "own-1",
+      },
+      {
+        name: "Project Contribution",
+        description: "XP awarded for contributing to a project",
+        xpAmount: 75,
+        source: "contribution",
+        createdBy: "own-1",
+      },
+      {
+        name: "Peer Recognition",
+        description: "XP awarded when recognized by a peer",
+        xpAmount: 25,
+        source: "house_points",
+        createdBy: "own-1",
+      },
+      {
+        name: "Notion Task Complete",
+        description: "XP awarded for completing a Notion task",
+        xpAmount: 30,
+        source: "notion",
+        createdBy: "own-1",
+      },
+    ];
+
+    defaultXpRules.forEach(rule => {
+      const id = randomUUID();
+      this.xpRules.set(id, { 
+        id,
+        name: rule.name,
+        description: rule.description,
+        xpAmount: rule.xpAmount,
+        source: rule.source,
+        teamId: rule.teamId || null,
+        createdBy: rule.createdBy,
+        createdAt: new Date(),
+      });
+    });
   }
 
   // Users
@@ -432,10 +532,22 @@ export class MemStorage implements IStorage {
   async createUser(insertUser: InsertUser): Promise<User> {
     const id = randomUUID();
     const user: User = { 
-      ...insertUser, 
       id,
+      username: insertUser.username,
+      password: insertUser.password,
+      email: insertUser.email,
+      displayName: insertUser.displayName,
       avatar: null,
-      createdAt: new Date() 
+      role: insertUser.role || "employee",
+      teamId: insertUser.teamId || null,
+      departmentId: insertUser.departmentId || null,
+      currentRank: insertUser.currentRank || "Entry",
+      currentLevel: insertUser.currentLevel || 1,
+      currentXp: insertUser.currentXp || 0,
+      totalXpLifetime: insertUser.totalXpLifetime || 0,
+      skillPoints: insertUser.skillPoints || 0,
+      titleLabel: insertUser.titleLabel || "Team Member",
+      createdAt: new Date(),
     };
     this.users.set(id, user);
     return user;
@@ -458,7 +570,16 @@ export class MemStorage implements IStorage {
 
   async createNotification(notification: InsertNotification): Promise<Notification> {
     const id = randomUUID();
-    const notif: Notification = { ...notification, id, createdAt: new Date() };
+    const notif: Notification = { 
+      id,
+      userId: notification.userId,
+      type: notification.type,
+      title: notification.title,
+      message: notification.message,
+      data: notification.data ?? null,
+      read: notification.read ?? false,
+      createdAt: new Date(),
+    };
     this.notifications.set(id, notif);
     return notif;
   }
@@ -472,11 +593,11 @@ export class MemStorage implements IStorage {
   }
 
   async markAllNotificationsRead(userId: string): Promise<void> {
-    for (const [id, notif] of this.notifications.entries()) {
+    Array.from(this.notifications.entries()).forEach(([id, notif]) => {
       if (notif.userId === userId && !notif.read) {
         this.notifications.set(id, { ...notif, read: true });
       }
-    }
+    });
   }
 
   async deleteNotification(id: string): Promise<boolean> {
@@ -494,7 +615,14 @@ export class MemStorage implements IStorage {
 
   async createBadge(badge: InsertBadge): Promise<Badge> {
     const id = randomUUID();
-    const newBadge: Badge = { ...badge, id };
+    const newBadge: Badge = { 
+      id,
+      name: badge.name,
+      description: badge.description,
+      icon: badge.icon,
+      category: badge.category,
+      rarity: badge.rarity || "common",
+    };
     this.badges.set(id, newBadge);
     return newBadge;
   }
@@ -552,7 +680,19 @@ export class MemStorage implements IStorage {
 
   async createTutorial(tutorial: InsertTutorial): Promise<Tutorial> {
     const id = randomUUID();
-    const newTutorial: Tutorial = { ...tutorial, id, createdAt: new Date() };
+    const newTutorial: Tutorial = { 
+      id,
+      title: tutorial.title,
+      description: tutorial.description,
+      youtubeUrl: tutorial.youtubeUrl || null,
+      xpReward: tutorial.xpReward || 50,
+      skillPointsReward: tutorial.skillPointsReward ?? null,
+      requiredRank: tutorial.requiredRank || null,
+      requiredLevel: tutorial.requiredLevel ?? null,
+      skillTreeId: tutorial.skillTreeId || null,
+      createdBy: tutorial.createdBy,
+      createdAt: new Date(),
+    };
     this.tutorials.set(id, newTutorial);
     return newTutorial;
   }
@@ -591,6 +731,54 @@ export class MemStorage implements IStorage {
       requests = requests.filter(r => r.status === status);
     }
     return requests;
+  }
+
+  async updateRewardRequest(id: string, updates: Partial<RewardRequest>): Promise<RewardRequest | undefined> {
+    const request = this.rewardRequests.get(id);
+    if (!request) return undefined;
+    const updated = { ...request, ...updates };
+    if (updates.status === "approved" || updates.status === "denied") {
+      updated.resolvedAt = new Date();
+    }
+    this.rewardRequests.set(id, updated);
+    return updated;
+  }
+
+  // XP Rules
+  async getAllXpRules(): Promise<XpRule[]> {
+    return Array.from(this.xpRules.values());
+  }
+
+  async getXpRule(id: string): Promise<XpRule | undefined> {
+    return this.xpRules.get(id);
+  }
+
+  async createXpRule(rule: InsertXpRule): Promise<XpRule> {
+    const id = randomUUID();
+    const newRule: XpRule = { 
+      id,
+      name: rule.name,
+      description: rule.description,
+      xpAmount: rule.xpAmount,
+      source: rule.source,
+      teamId: rule.teamId || null,
+      createdBy: rule.createdBy,
+      createdAt: new Date(),
+    };
+    this.xpRules.set(id, newRule);
+    return newRule;
+  }
+
+  async updateXpRule(id: string, updates: Partial<XpRule>): Promise<XpRule | undefined> {
+    const rule = this.xpRules.get(id);
+    if (!rule) return undefined;
+    const updated = { ...rule, ...updates };
+    this.xpRules.set(id, updated);
+    return updated;
+  }
+
+  async deleteXpRule(id: string): Promise<boolean> {
+    return this.xpRules.delete(id);
   }
 
   // User Settings
