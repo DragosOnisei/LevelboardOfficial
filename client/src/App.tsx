@@ -24,6 +24,10 @@ import IntegrationsPage from "@/pages/integrations";
 import BrandingPage from "@/pages/branding";
 import AuditLogsPage from "@/pages/audit-logs";
 import UserManagementPage from "@/pages/user-management";
+import TeamAnalyticsPage from "@/pages/team-analytics";
+import LeaderboardPage from "@/pages/leaderboard";
+import AssessmentsPage from "@/pages/assessments";
+import TeamMembersPage from "@/pages/team-members";
 import PlaceholderPage from "@/pages/placeholder-page";
 import type { UserRole } from "@shared/schema";
 
@@ -59,23 +63,15 @@ function Router() {
         <PlaceholderPage title="Skill Tree" description="Explore and unlock skill nodes in your specialization paths" />
       </Route>
       <Route path="/tutorials" component={TutorialsPage} />
-      <Route path="/assessments">
-        <PlaceholderPage title="Assessments" description="Complete self-assessments and view your progress" />
-      </Route>
-      <Route path="/team">
-        <PlaceholderPage title="Team Directory" description="View your team members and their badges" />
-      </Route>
+      <Route path="/assessments" component={AssessmentsPage} />
+      <Route path="/team" component={TeamMembersPage} />
       <Route path="/profile">
         <PlaceholderPage title="My Profile" description="View and edit your profile information" />
       </Route>
       
       {/* Manager Routes */}
-      <Route path="/team-analytics">
-        <PlaceholderPage title="Team Analytics" description="Deep dive into your team's performance metrics" />
-      </Route>
-      <Route path="/leaderboard">
-        <PlaceholderPage title="Leaderboard" description="View team rankings by XP, contributions, and quality" />
-      </Route>
+      <Route path="/team-analytics" component={TeamAnalyticsPage} />
+      <Route path="/leaderboard" component={LeaderboardPage} />
       <Route path="/xp-rules" component={XpRulesPage} />
       <Route path="/rewards" component={RewardsPage} />
       
