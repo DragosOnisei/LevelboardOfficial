@@ -224,7 +224,7 @@ export default function DepartmentsPage() {
                       <Badge variant="secondary">{deptTeams.length} teams</Badge>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-                          <Button variant="ghost" size="icon" className="h-8 w-8">
+                          <Button variant="ghost" size="icon" className="h-8 w-8" data-testid={`button-dept-menu-${dept.id}`}>
                             <MoreVertical className="h-4 w-4" />
                           </Button>
                         </DropdownMenuTrigger>
@@ -272,7 +272,7 @@ export default function DepartmentsPage() {
                                   </p>
                                 </div>
                               </div>
-                              <Button variant="ghost" size="sm" className="gap-1">
+                              <Button variant="ghost" size="sm" className="gap-1" data-testid={`button-view-team-${team.id}`}>
                                 View <ChevronRight className="h-4 w-4" />
                               </Button>
                             </div>
@@ -289,6 +289,7 @@ export default function DepartmentsPage() {
                             setSelectedDeptId(dept.id);
                             setIsAddTeamOpen(true);
                           }}
+                          data-testid={`button-add-first-team-${dept.id}`}
                         >
                           Add the first team
                         </Button>
@@ -309,7 +310,7 @@ export default function DepartmentsPage() {
           <p className="text-muted-foreground mb-4">
             Create your first department to start organizing your teams.
           </p>
-          <Button onClick={() => setIsAddDeptOpen(true)}>
+          <Button onClick={() => setIsAddDeptOpen(true)} data-testid="button-add-first-department">
             <Plus className="h-4 w-4 mr-2" />
             Add Department
           </Button>
