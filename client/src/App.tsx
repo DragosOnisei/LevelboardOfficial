@@ -28,6 +28,8 @@ import TeamAnalyticsPage from "@/pages/team-analytics";
 import LeaderboardPage from "@/pages/leaderboard";
 import AssessmentsPage from "@/pages/assessments";
 import TeamMembersPage from "@/pages/team-members";
+import SkillTreePage from "@/pages/skill-tree";
+import ProfilePage from "@/pages/profile";
 import PlaceholderPage from "@/pages/placeholder-page";
 import type { UserRole } from "@shared/schema";
 
@@ -59,15 +61,11 @@ function Router() {
       <Route path="/settings" component={SettingsPage} />
       
       {/* Employee Routes */}
-      <Route path="/skill-tree">
-        <PlaceholderPage title="Skill Tree" description="Explore and unlock skill nodes in your specialization paths" />
-      </Route>
+      <Route path="/skill-tree" component={SkillTreePage} />
       <Route path="/tutorials" component={TutorialsPage} />
       <Route path="/assessments" component={AssessmentsPage} />
       <Route path="/team" component={TeamMembersPage} />
-      <Route path="/profile">
-        <PlaceholderPage title="My Profile" description="View and edit your profile information" />
-      </Route>
+      <Route path="/profile" component={ProfilePage} />
       
       {/* Manager Routes */}
       <Route path="/team-analytics" component={TeamAnalyticsPage} />

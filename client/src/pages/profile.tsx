@@ -1,0 +1,285 @@
+import { useState } from "react";
+import { motion } from "framer-motion";
+import { 
+  User, Mail, Calendar, Award, TrendingUp, Edit2,
+  Camera, Save, Trophy, Zap, Star, Clock, Target
+} from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Progress } from "@/components/ui/progress";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Separator } from "@/components/ui/separator";
+import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/lib/auth-context";
+import { RankBadge } from "@/components/game/rank-badge";
+import type { Rank } from "@shared/schema";
+
+interface Achievement {
+  id: string;
+  name: string;
+  description: string;
+  earnedAt: Date;
+  xpReward: number;
+  icon: string;
+}
+
+const achievements: Achievement[] = [
+  { id: "1", name: "First Steps", description: "Complete your first tutorial", earnedAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 30), xpReward: 50, icon: "star" },
+  { id: "2", name: "Quick Learner", description: "Complete 5 tutorials in one week", earnedAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 20), xpReward: 100, icon: "zap" },
+  { id: "3", name: "Team Player", description: "Help a colleague complete a task", earnedAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 15), xpReward: 75, icon: "users" },
+  { id: "4", name: "Streak Master", description: "Maintain a 7-day learning streak", earnedAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 5), xpReward: 150, icon: "flame" },
+];
+
+const recentActivity = [
+  { id: "1", action: "Completed tutorial", target: "Color Grading Basics", xp: 50, time: "2 hours ago" },
+  { id: "2", action: "Earned badge", target: "Streak Master", xp: 150, time: "1 day ago" },
+  { id: "3", action: "Passed assessment", target: "Video Editing Fundamentals", xp: 200, time: "3 days ago" },
+  { id: "4", action: "Completed tutorial", target: "Audio Mixing 101", xp: 75, time: "5 days ago" },
+];
+
+export default function ProfilePage() {
+  const { toast } = useToast();
+  const { user } = useAuth();
+  const [isEditing, setIsEditing] = useState(false);
+  const [editedName, setEditedName] = useState(user?.displayName || "");
+  const [editedBio, setEditedBio] = useState("Video editor passionate about storytelling through visuals.");
+
+  const initials = user?.displayName
+    ?.split(" ")
+    .map(n => n[0])
+    .join("")
+    .toUpperCase()
+    .slice(0, 2) || "U";
+
+  const xpForNextLevel = 500;
+  const xpProgress = ((user?.currentXp || 0) % xpForNextLevel) / xpForNextLevel * 100;
+  const xpToNext = xpForNextLevel - ((user?.currentXp || 0) % xpForNextLevel);
+
+  const handleSave = () => {
+    setIsEditing(false);
+    toast({
+      title: "Profile Updated",
+      description: "Your changes have been saved successfully.",
+    });
+  };
+
+  const stats = [
+    { label: "Total XP", value: (user?.totalXpLifetime || 0).toLocaleString(), icon: Zap, color: "text-amber-500" },
+    { label: "Current Level", value: user?.currentLevel || 1, icon: TrendingUp, color: "text-blue-500" },
+    { label: "Badges Earned", value: achievements.length, icon: Award, color: "text-purple-500" },
+    { label: "Day Streak", value: "12", icon: Trophy, color: "text-green-500" },
+  ];
+
+  return (
+    <div className="p-6 space-y-6 max-w-4xl mx-auto">
+      <motion.div
+        initial={{ opacity: 0, y: -10 }}
+        animate={{ opacity: 1, y: 0 }}
+      >
+        <Card>
+          <CardContent className="p-6">
+            <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6">
+              <div className="relative">
+                <Avatar className="h-24 w-24">
+                  <AvatarFallback className="bg-primary/10 text-primary text-2xl">
+                    {initials}
+                  </AvatarFallback>
+                </Avatar>
+                <Button
+                  size="icon"
+                  variant="secondary"
+                  className="absolute -bottom-2 -right-2 h-8 w-8 rounded-full"
+                  data-testid="button-change-avatar"
+                >
+                  <Camera className="h-4 w-4" />
+                </Button>
+              </div>
+              
+              <div className="flex-1 text-center sm:text-left">
+                {isEditing ? (
+                  <div className="space-y-4">
+                    <div>
+                      <Label htmlFor="name">Display Name</Label>
+                      <Input
+                        id="name"
+                        value={editedName}
+                        onChange={(e) => setEditedName(e.target.value)}
+                        data-testid="input-display-name"
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="bio">Bio</Label>
+                      <Textarea
+                        id="bio"
+                        value={editedBio}
+                        onChange={(e) => setEditedBio(e.target.value)}
+                        className="resize-none"
+                        rows={2}
+                        data-testid="input-bio"
+                      />
+                    </div>
+                    <div className="flex gap-2">
+                      <Button onClick={handleSave} data-testid="button-save-profile">
+                        <Save className="h-4 w-4 mr-2" />
+                        Save Changes
+                      </Button>
+                      <Button variant="outline" onClick={() => setIsEditing(false)} data-testid="button-cancel-edit">
+                        Cancel
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex items-center gap-3 justify-center sm:justify-start">
+                      <h1 className="text-2xl font-bold">{user?.displayName || "User"}</h1>
+                      <RankBadge 
+                        rank={(user?.currentRank || "Entry") as Rank} 
+                        level={user?.currentLevel || 1}
+                        size="sm"
+                      />
+                    </div>
+                    <p className="text-muted-foreground mt-1">{user?.email}</p>
+                    <p className="text-sm mt-2">{editedBio}</p>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="mt-3"
+                      onClick={() => setIsEditing(true)}
+                      data-testid="button-edit-profile"
+                    >
+                      <Edit2 className="h-4 w-4 mr-2" />
+                      Edit Profile
+                    </Button>
+                  </>
+                )}
+              </div>
+
+              <div className="text-center p-4 rounded-lg bg-muted/30">
+                <div className="text-3xl font-bold text-primary">{user?.currentXp || 0}</div>
+                <div className="text-sm text-muted-foreground">Current XP</div>
+                <div className="mt-2 w-32">
+                  <Progress value={xpProgress} className="h-2" />
+                  <p className="text-xs text-muted-foreground mt-1">{xpToNext} XP to next level</p>
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </motion.div>
+
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        {stats.map((stat, index) => (
+          <motion.div
+            key={stat.label}
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: index * 0.1 }}
+          >
+            <Card data-testid={`stat-${stat.label.toLowerCase().replace(" ", "-")}`}>
+              <CardContent className="pt-6 text-center">
+                <stat.icon className={`h-6 w-6 mx-auto mb-2 ${stat.color}`} />
+                <p className="text-2xl font-bold">{stat.value}</p>
+                <p className="text-sm text-muted-foreground">{stat.label}</p>
+              </CardContent>
+            </Card>
+          </motion.div>
+        ))}
+      </div>
+
+      <Tabs defaultValue="achievements" className="space-y-6">
+        <TabsList>
+          <TabsTrigger value="achievements" data-testid="tab-achievements">
+            Achievements ({achievements.length})
+          </TabsTrigger>
+          <TabsTrigger value="activity" data-testid="tab-activity">
+            Recent Activity
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="achievements" className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {achievements.map((achievement, index) => (
+              <motion.div
+                key={achievement.id}
+                initial={{ opacity: 0, x: -20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: index * 0.1 }}
+              >
+                <Card data-testid={`achievement-${achievement.id}`}>
+                  <CardContent className="p-4">
+                    <div className="flex items-start gap-4">
+                      <div className="p-3 rounded-lg bg-primary/10">
+                        <Award className="h-6 w-6 text-primary" />
+                      </div>
+                      <div className="flex-1">
+                        <div className="flex items-center justify-between">
+                          <h3 className="font-semibold">{achievement.name}</h3>
+                          <Badge variant="secondary" className="gap-1">
+                            <Zap className="h-3 w-3" />
+                            +{achievement.xpReward}
+                          </Badge>
+                        </div>
+                        <p className="text-sm text-muted-foreground mt-1">
+                          {achievement.description}
+                        </p>
+                        <p className="text-xs text-muted-foreground mt-2 flex items-center gap-1">
+                          <Calendar className="h-3 w-3" />
+                          Earned {achievement.earnedAt.toLocaleDateString()}
+                        </p>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              </motion.div>
+            ))}
+          </div>
+        </TabsContent>
+
+        <TabsContent value="activity" className="space-y-4">
+          <Card>
+            <CardContent className="p-0">
+              {recentActivity.map((activity, index) => (
+                <motion.div
+                  key={activity.id}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ delay: index * 0.05 }}
+                >
+                  <div 
+                    className="flex items-center justify-between p-4"
+                    data-testid={`activity-${activity.id}`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 rounded-lg bg-muted">
+                        <Star className="h-4 w-4 text-primary" />
+                      </div>
+                      <div>
+                        <p className="font-medium">{activity.action}</p>
+                        <p className="text-sm text-muted-foreground">{activity.target}</p>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <Badge variant="secondary" className="gap-1">
+                        +{activity.xp} XP
+                      </Badge>
+                      <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1 justify-end">
+                        <Clock className="h-3 w-3" />
+                        {activity.time}
+                      </p>
+                    </div>
+                  </div>
+                  {index < recentActivity.length - 1 && <Separator />}
+                </motion.div>
+              ))}
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
