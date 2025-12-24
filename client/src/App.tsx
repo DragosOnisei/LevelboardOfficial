@@ -17,6 +17,13 @@ import SettingsPage from "@/pages/settings";
 import TutorialsPage from "@/pages/tutorials";
 import XpRulesPage from "@/pages/xp-rules";
 import RewardsPage from "@/pages/rewards";
+import DepartmentsPage from "@/pages/departments";
+import AnalyticsPage from "@/pages/analytics";
+import CareerTemplatesPage from "@/pages/career-templates";
+import IntegrationsPage from "@/pages/integrations";
+import BrandingPage from "@/pages/branding";
+import AuditLogsPage from "@/pages/audit-logs";
+import UserManagementPage from "@/pages/user-management";
 import PlaceholderPage from "@/pages/placeholder-page";
 import type { UserRole } from "@shared/schema";
 
@@ -73,27 +80,13 @@ function Router() {
       <Route path="/rewards" component={RewardsPage} />
       
       {/* Owner Routes */}
-      <Route path="/departments">
-        <PlaceholderPage title="Departments & Teams" description="Manage your organization structure" />
-      </Route>
-      <Route path="/analytics">
-        <PlaceholderPage title="Organization Analytics" description="View analytics across all departments and teams" />
-      </Route>
-      <Route path="/templates">
-        <PlaceholderPage title="Career Templates" description="Configure career paths and progression rules" />
-      </Route>
-      <Route path="/integrations">
-        <PlaceholderPage title="Integrations" description="Connect external services like Notion" />
-      </Route>
-      <Route path="/branding">
-        <PlaceholderPage title="Branding" description="Configure your organization's white-label settings" />
-      </Route>
-      <Route path="/audit-logs">
-        <PlaceholderPage title="Audit Logs" description="View all system activity and changes" />
-      </Route>
-      <Route path="/users">
-        <PlaceholderPage title="User Management" description="Manage users and their permissions" />
-      </Route>
+      <Route path="/departments" component={DepartmentsPage} />
+      <Route path="/analytics" component={AnalyticsPage} />
+      <Route path="/templates" component={CareerTemplatesPage} />
+      <Route path="/integrations" component={IntegrationsPage} />
+      <Route path="/branding" component={BrandingPage} />
+      <Route path="/audit-logs" component={AuditLogsPage} />
+      <Route path="/users" component={UserManagementPage} />
       
       {/* Fallback to 404 */}
       <Route component={NotFound} />
