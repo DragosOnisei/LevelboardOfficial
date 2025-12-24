@@ -1,22 +1,412 @@
-import { type User, type InsertUser } from "@shared/schema";
+import { 
+  type User, type InsertUser,
+  type Notification, type InsertNotification,
+  type Badge, type InsertBadge,
+  type UserBadge,
+  type XpEvent, type InsertXpEvent,
+  type Tutorial, type InsertTutorial,
+  type TutorialCompletion,
+  type Team,
+  type Department,
+  type RewardRequest,
+  type UserSettings, type InsertUserSettings,
+  type UserRole,
+  RANKS, RANK_XP_THRESHOLDS, type Rank
+} from "@shared/schema";
 import { randomUUID } from "crypto";
 
-// modify the interface with any CRUD methods
-// you might need
-
 export interface IStorage {
+  // Users
   getUser(id: string): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
+  getUsersByRole(role: UserRole): Promise<User[]>;
+  getUsersByTeam(teamId: string): Promise<User[]>;
+  getAllUsers(): Promise<User[]>;
   createUser(user: InsertUser): Promise<User>;
+  updateUser(id: string, updates: Partial<User>): Promise<User | undefined>;
+
+  // Notifications
+  getNotifications(userId: string): Promise<Notification[]>;
+  createNotification(notification: InsertNotification): Promise<Notification>;
+  markNotificationRead(id: string): Promise<Notification | undefined>;
+  markAllNotificationsRead(userId: string): Promise<void>;
+  deleteNotification(id: string): Promise<boolean>;
+
+  // Badges
+  getAllBadges(): Promise<Badge[]>;
+  getBadge(id: string): Promise<Badge | undefined>;
+  createBadge(badge: InsertBadge): Promise<Badge>;
+  getUserBadges(userId: string): Promise<(UserBadge & { badge: Badge })[]>;
+  awardBadge(userId: string, badgeId: string): Promise<UserBadge>;
+
+  // XP Events
+  getXpEvents(userId: string, limit?: number): Promise<XpEvent[]>;
+  createXpEvent(event: InsertXpEvent): Promise<XpEvent>;
+  getTeamXpStats(teamId: string): Promise<{ totalXp: number; avgXp: number }>;
+
+  // Tutorials
+  getAllTutorials(): Promise<Tutorial[]>;
+  getTutorial(id: string): Promise<Tutorial | undefined>;
+  createTutorial(tutorial: InsertTutorial): Promise<Tutorial>;
+
+  // Teams & Departments
+  getAllTeams(): Promise<Team[]>;
+  getTeam(id: string): Promise<Team | undefined>;
+  getAllDepartments(): Promise<Department[]>;
+  getDepartment(id: string): Promise<Department | undefined>;
+
+  // Reward Requests
+  getRewardRequests(status?: string): Promise<RewardRequest[]>;
+  getTeamRewardRequests(teamId: string, status?: string): Promise<RewardRequest[]>;
+
+  // User Settings
+  getUserSettings(userId: string): Promise<UserSettings | undefined>;
+  updateUserSettings(userId: string, settings: Partial<InsertUserSettings>): Promise<UserSettings>;
+
+  // Leaderboard
+  getLeaderboard(teamId?: string, limit?: number): Promise<User[]>;
 }
 
 export class MemStorage implements IStorage {
   private users: Map<string, User>;
+  private notifications: Map<string, Notification>;
+  private badges: Map<string, Badge>;
+  private userBadges: Map<string, UserBadge>;
+  private xpEvents: Map<string, XpEvent>;
+  private tutorials: Map<string, Tutorial>;
+  private tutorialCompletions: Map<string, TutorialCompletion>;
+  private teams: Map<string, Team>;
+  private departments: Map<string, Department>;
+  private rewardRequests: Map<string, RewardRequest>;
+  private userSettings: Map<string, UserSettings>;
 
   constructor() {
     this.users = new Map();
+    this.notifications = new Map();
+    this.badges = new Map();
+    this.userBadges = new Map();
+    this.xpEvents = new Map();
+    this.tutorials = new Map();
+    this.tutorialCompletions = new Map();
+    this.teams = new Map();
+    this.departments = new Map();
+    this.rewardRequests = new Map();
+    this.userSettings = new Map();
+
+    this.seedData();
   }
 
+  private seedData() {
+    // Seed departments
+    const dept1: Department = {
+      id: "dept-1",
+      name: "Post-Production",
+      tenantId: "tenant-1",
+      createdAt: new Date(),
+    };
+    this.departments.set(dept1.id, dept1);
+
+    // Seed teams
+    const team1: Team = {
+      id: "team-1",
+      name: "Video Editors",
+      departmentId: "dept-1",
+      managerId: "mgr-1",
+      createdAt: new Date(),
+    };
+    this.teams.set(team1.id, team1);
+
+    // Seed badges
+    const seedBadges: InsertBadge[] = [
+      { name: "Quick Learner", description: "Completed 5 tutorials in one week", icon: "zap", category: "achievement", rarity: "rare" },
+      { name: "Speed Demon", description: "Delivered 10 projects ahead of deadline", icon: "clock", category: "achievement", rarity: "epic" },
+      { name: "First Steps", description: "Completed your first tutorial", icon: "book", category: "achievement", rarity: "common" },
+      { name: "Color Master", description: "Unlocked all nodes in the Colorist skill tree", icon: "sparkles", category: "specialization", rarity: "legendary" },
+      { name: "Team Player", description: "Helped 5 colleagues with their projects", icon: "heart", category: "achievement", rarity: "rare" },
+      { name: "Perfectionist", description: "Achieved 100% on 3 quiz attempts", icon: "target", category: "achievement", rarity: "epic" },
+      { name: "Early Bird", description: "Completed 5 projects before noon", icon: "star", category: "achievement", rarity: "common" },
+      { name: "Motion Specialist", description: "Completed all Motion Graphics tutorials", icon: "flame", category: "specialization", rarity: "rare" },
+      { name: "Sound Wizard", description: "Mastered the Sound skill tree", icon: "award", category: "specialization", rarity: "epic" },
+      { name: "Workflow Pro", description: "Optimized team workflow 10 times", icon: "trophy", category: "achievement", rarity: "legendary" },
+    ];
+
+    seedBadges.forEach(badge => {
+      const id = randomUUID();
+      this.badges.set(id, { ...badge, id });
+    });
+
+    // Seed users
+    const users: InsertUser[] = [
+      {
+        username: "alex.chen",
+        password: "hashed",
+        email: "alex@company.com",
+        displayName: "Alex Chen",
+        role: "employee",
+        teamId: "team-1",
+        departmentId: "dept-1",
+        currentRank: "Junior",
+        currentLevel: 3,
+        currentXp: 1850,
+        totalXpLifetime: 4350,
+        skillPoints: 12,
+        titleLabel: "Video Editor",
+      },
+      {
+        username: "jordan.lee",
+        password: "hashed",
+        email: "jordan@company.com",
+        displayName: "Jordan Lee",
+        role: "employee",
+        teamId: "team-1",
+        departmentId: "dept-1",
+        currentRank: "Junior",
+        currentLevel: 2,
+        currentXp: 1620,
+        totalXpLifetime: 3200,
+        skillPoints: 8,
+        titleLabel: "Video Editor",
+      },
+      {
+        username: "sam.taylor",
+        password: "hashed",
+        email: "sam@company.com",
+        displayName: "Sam Taylor",
+        role: "employee",
+        teamId: "team-1",
+        departmentId: "dept-1",
+        currentRank: "Junior",
+        currentLevel: 2,
+        currentXp: 1480,
+        totalXpLifetime: 2900,
+        skillPoints: 6,
+        titleLabel: "Video Editor",
+      },
+      {
+        username: "morgan.kim",
+        password: "hashed",
+        email: "morgan@company.com",
+        displayName: "Morgan Kim",
+        role: "employee",
+        teamId: "team-1",
+        departmentId: "dept-1",
+        currentRank: "Junior",
+        currentLevel: 1,
+        currentXp: 1250,
+        totalXpLifetime: 1250,
+        skillPoints: 4,
+        titleLabel: "Video Editor",
+      },
+      {
+        username: "casey.brown",
+        password: "hashed",
+        email: "casey@company.com",
+        displayName: "Casey Brown",
+        role: "employee",
+        teamId: "team-1",
+        departmentId: "dept-1",
+        currentRank: "Entry",
+        currentLevel: 5,
+        currentXp: 980,
+        totalXpLifetime: 980,
+        skillPoints: 2,
+        titleLabel: "Video Editor",
+      },
+      {
+        username: "sarah.wilson",
+        password: "hashed",
+        email: "sarah@company.com",
+        displayName: "Sarah Wilson",
+        role: "manager",
+        teamId: "team-1",
+        departmentId: "dept-1",
+        currentRank: "Senior",
+        currentLevel: 4,
+        currentXp: 14500,
+        totalXpLifetime: 45000,
+        skillPoints: 85,
+        titleLabel: "Team Lead",
+      },
+      {
+        username: "james.founder",
+        password: "hashed",
+        email: "james@company.com",
+        displayName: "James Founder",
+        role: "owner",
+        currentRank: "Supervisor",
+        currentLevel: 5,
+        currentXp: 95000,
+        totalXpLifetime: 250000,
+        skillPoints: 250,
+        titleLabel: "CEO",
+      },
+    ];
+
+    users.forEach(user => {
+      const id = user.username === "alex.chen" ? "emp-1" 
+        : user.username === "sarah.wilson" ? "mgr-1"
+        : user.username === "james.founder" ? "own-1"
+        : randomUUID();
+      this.users.set(id, { 
+        ...user, 
+        id, 
+        avatar: null,
+        createdAt: new Date() 
+      });
+    });
+
+    // Award some badges to users
+    const badgeIds = Array.from(this.badges.keys());
+    if (badgeIds.length >= 5) {
+      // Alex gets 5 badges
+      [badgeIds[0], badgeIds[1], badgeIds[2], badgeIds[3], badgeIds[4]].forEach(badgeId => {
+        const ubId = randomUUID();
+        this.userBadges.set(ubId, {
+          id: ubId,
+          userId: "emp-1",
+          badgeId,
+          earnedAt: new Date(),
+        });
+      });
+    }
+
+    // Seed notifications
+    const notifications: InsertNotification[] = [
+      {
+        userId: "emp-1",
+        type: "xp_gain",
+        title: "XP Earned!",
+        message: "You earned 50 XP for completing the Color Grading Basics tutorial.",
+        data: { amount: 50 },
+        read: false,
+      },
+      {
+        userId: "emp-1",
+        type: "level_up",
+        title: "Level Up!",
+        message: "Congratulations! You've reached Level 3 in Junior rank!",
+        data: { newLevel: 3, rank: "Junior" },
+        read: false,
+      },
+      {
+        userId: "emp-1",
+        type: "badge_unlock",
+        title: "New Badge Unlocked!",
+        message: "You've earned the 'Quick Learner' badge for completing 5 tutorials.",
+        data: { badgeName: "Quick Learner", badgeIcon: "zap" },
+        read: true,
+      },
+      {
+        userId: "mgr-1",
+        type: "approval_request",
+        title: "Reward Approval Needed",
+        message: "Alex Chen has requested a level-up reward.",
+        data: { requestId: "req-1" },
+        read: false,
+      },
+    ];
+
+    notifications.forEach(notif => {
+      const id = randomUUID();
+      this.notifications.set(id, {
+        ...notif,
+        id,
+        createdAt: new Date(Date.now() - Math.random() * 1000 * 60 * 60 * 24),
+      });
+    });
+
+    // Seed tutorials
+    const tutorials: InsertTutorial[] = [
+      {
+        title: "Color Grading Fundamentals",
+        description: "Learn the basics of color grading in DaVinci Resolve",
+        youtubeUrl: "https://youtube.com/watch?v=example1",
+        xpReward: 50,
+        skillPointsReward: 2,
+        requiredRank: "Entry",
+        requiredLevel: 1,
+        skillTreeId: "colorist",
+        createdBy: "mgr-1",
+      },
+      {
+        title: "Advanced Motion Graphics",
+        description: "Create stunning motion graphics in After Effects",
+        youtubeUrl: "https://youtube.com/watch?v=example2",
+        xpReward: 75,
+        skillPointsReward: 3,
+        requiredRank: "Junior",
+        requiredLevel: 2,
+        skillTreeId: "motion",
+        createdBy: "mgr-1",
+      },
+      {
+        title: "Sound Design Basics",
+        description: "Master the fundamentals of audio editing",
+        youtubeUrl: "https://youtube.com/watch?v=example3",
+        xpReward: 50,
+        skillPointsReward: 2,
+        requiredRank: "Entry",
+        requiredLevel: 3,
+        skillTreeId: "sound",
+        createdBy: "mgr-1",
+      },
+    ];
+
+    tutorials.forEach(tutorial => {
+      const id = randomUUID();
+      this.tutorials.set(id, { ...tutorial, id, createdAt: new Date() });
+    });
+
+    // Seed XP events
+    const xpEvents: InsertXpEvent[] = [
+      { userId: "emp-1", amount: 75, source: "notion", reason: "Completed Q4 Marketing Video" },
+      { userId: "emp-1", amount: 50, source: "tutorial", reason: "Color Grading Fundamentals" },
+      { userId: "emp-1", amount: 25, source: "badge_unlock", reason: "Earned Speed Demon badge" },
+      { userId: "emp-1", amount: 20, source: "house_points", reason: "Appreciation from Sarah Wilson" },
+    ];
+
+    xpEvents.forEach(event => {
+      const id = randomUUID();
+      this.xpEvents.set(id, {
+        ...event,
+        id,
+        metadata: null,
+        createdAt: new Date(Date.now() - Math.random() * 1000 * 60 * 60 * 48),
+      });
+    });
+
+    // Seed reward requests
+    const rewardRequests: RewardRequest[] = [
+      {
+        id: "req-1",
+        userId: "emp-1",
+        type: "level_up",
+        status: "pending",
+        requestedBy: "emp-1",
+        approvedBy: null,
+        rewardDetails: { level: 3, reward: "$50 Amazon Gift Card" },
+        createdAt: new Date(),
+        resolvedAt: null,
+      },
+      {
+        id: "req-2",
+        userId: "jordan.lee",
+        type: "contribution",
+        status: "pending",
+        requestedBy: "jordan.lee",
+        approvedBy: null,
+        rewardDetails: { xp: 100, description: "Extra project contribution" },
+        createdAt: new Date(),
+        resolvedAt: null,
+      },
+    ];
+
+    rewardRequests.forEach(req => {
+      this.rewardRequests.set(req.id, req);
+    });
+  }
+
+  // Users
   async getUser(id: string): Promise<User | undefined> {
     return this.users.get(id);
   }
@@ -27,11 +417,215 @@ export class MemStorage implements IStorage {
     );
   }
 
+  async getUsersByRole(role: UserRole): Promise<User[]> {
+    return Array.from(this.users.values()).filter(u => u.role === role);
+  }
+
+  async getUsersByTeam(teamId: string): Promise<User[]> {
+    return Array.from(this.users.values()).filter(u => u.teamId === teamId);
+  }
+
+  async getAllUsers(): Promise<User[]> {
+    return Array.from(this.users.values());
+  }
+
   async createUser(insertUser: InsertUser): Promise<User> {
     const id = randomUUID();
-    const user: User = { ...insertUser, id };
+    const user: User = { 
+      ...insertUser, 
+      id,
+      avatar: null,
+      createdAt: new Date() 
+    };
     this.users.set(id, user);
     return user;
+  }
+
+  async updateUser(id: string, updates: Partial<User>): Promise<User | undefined> {
+    const user = this.users.get(id);
+    if (!user) return undefined;
+    const updated = { ...user, ...updates };
+    this.users.set(id, updated);
+    return updated;
+  }
+
+  // Notifications
+  async getNotifications(userId: string): Promise<Notification[]> {
+    return Array.from(this.notifications.values())
+      .filter(n => n.userId === userId)
+      .sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
+  }
+
+  async createNotification(notification: InsertNotification): Promise<Notification> {
+    const id = randomUUID();
+    const notif: Notification = { ...notification, id, createdAt: new Date() };
+    this.notifications.set(id, notif);
+    return notif;
+  }
+
+  async markNotificationRead(id: string): Promise<Notification | undefined> {
+    const notif = this.notifications.get(id);
+    if (!notif) return undefined;
+    const updated = { ...notif, read: true };
+    this.notifications.set(id, updated);
+    return updated;
+  }
+
+  async markAllNotificationsRead(userId: string): Promise<void> {
+    for (const [id, notif] of this.notifications.entries()) {
+      if (notif.userId === userId && !notif.read) {
+        this.notifications.set(id, { ...notif, read: true });
+      }
+    }
+  }
+
+  async deleteNotification(id: string): Promise<boolean> {
+    return this.notifications.delete(id);
+  }
+
+  // Badges
+  async getAllBadges(): Promise<Badge[]> {
+    return Array.from(this.badges.values());
+  }
+
+  async getBadge(id: string): Promise<Badge | undefined> {
+    return this.badges.get(id);
+  }
+
+  async createBadge(badge: InsertBadge): Promise<Badge> {
+    const id = randomUUID();
+    const newBadge: Badge = { ...badge, id };
+    this.badges.set(id, newBadge);
+    return newBadge;
+  }
+
+  async getUserBadges(userId: string): Promise<(UserBadge & { badge: Badge })[]> {
+    const userBadges = Array.from(this.userBadges.values()).filter(ub => ub.userId === userId);
+    return userBadges.map(ub => ({
+      ...ub,
+      badge: this.badges.get(ub.badgeId)!,
+    })).filter(ub => ub.badge);
+  }
+
+  async awardBadge(userId: string, badgeId: string): Promise<UserBadge> {
+    const id = randomUUID();
+    const userBadge: UserBadge = {
+      id,
+      userId,
+      badgeId,
+      earnedAt: new Date(),
+    };
+    this.userBadges.set(id, userBadge);
+    return userBadge;
+  }
+
+  // XP Events
+  async getXpEvents(userId: string, limit = 50): Promise<XpEvent[]> {
+    return Array.from(this.xpEvents.values())
+      .filter(e => e.userId === userId)
+      .sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0))
+      .slice(0, limit);
+  }
+
+  async createXpEvent(event: InsertXpEvent): Promise<XpEvent> {
+    const id = randomUUID();
+    const xpEvent: XpEvent = { ...event, id, metadata: null, createdAt: new Date() };
+    this.xpEvents.set(id, xpEvent);
+    return xpEvent;
+  }
+
+  async getTeamXpStats(teamId: string): Promise<{ totalXp: number; avgXp: number }> {
+    const teamUsers = await this.getUsersByTeam(teamId);
+    const totalXp = teamUsers.reduce((sum, u) => sum + (u.currentXp || 0), 0);
+    const avgXp = teamUsers.length > 0 ? Math.round(totalXp / teamUsers.length) : 0;
+    return { totalXp, avgXp };
+  }
+
+  // Tutorials
+  async getAllTutorials(): Promise<Tutorial[]> {
+    return Array.from(this.tutorials.values());
+  }
+
+  async getTutorial(id: string): Promise<Tutorial | undefined> {
+    return this.tutorials.get(id);
+  }
+
+  async createTutorial(tutorial: InsertTutorial): Promise<Tutorial> {
+    const id = randomUUID();
+    const newTutorial: Tutorial = { ...tutorial, id, createdAt: new Date() };
+    this.tutorials.set(id, newTutorial);
+    return newTutorial;
+  }
+
+  // Teams & Departments
+  async getAllTeams(): Promise<Team[]> {
+    return Array.from(this.teams.values());
+  }
+
+  async getTeam(id: string): Promise<Team | undefined> {
+    return this.teams.get(id);
+  }
+
+  async getAllDepartments(): Promise<Department[]> {
+    return Array.from(this.departments.values());
+  }
+
+  async getDepartment(id: string): Promise<Department | undefined> {
+    return this.departments.get(id);
+  }
+
+  // Reward Requests
+  async getRewardRequests(status?: string): Promise<RewardRequest[]> {
+    let requests = Array.from(this.rewardRequests.values());
+    if (status) {
+      requests = requests.filter(r => r.status === status);
+    }
+    return requests.sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
+  }
+
+  async getTeamRewardRequests(teamId: string, status?: string): Promise<RewardRequest[]> {
+    const teamUsers = await this.getUsersByTeam(teamId);
+    const userIds = teamUsers.map(u => u.id);
+    let requests = Array.from(this.rewardRequests.values()).filter(r => userIds.includes(r.userId));
+    if (status) {
+      requests = requests.filter(r => r.status === status);
+    }
+    return requests;
+  }
+
+  // User Settings
+  async getUserSettings(userId: string): Promise<UserSettings | undefined> {
+    return this.userSettings.get(userId);
+  }
+
+  async updateUserSettings(userId: string, settings: Partial<InsertUserSettings>): Promise<UserSettings> {
+    const existing = this.userSettings.get(userId);
+    const updated: UserSettings = {
+      id: existing?.id || randomUUID(),
+      userId,
+      theme: settings.theme || existing?.theme || "light",
+      emailNotifications: settings.emailNotifications ?? existing?.emailNotifications ?? true,
+      pushNotifications: settings.pushNotifications ?? existing?.pushNotifications ?? true,
+      showXpInLeaderboard: settings.showXpInLeaderboard ?? existing?.showXpInLeaderboard ?? true,
+      dailyGoalXp: settings.dailyGoalXp ?? existing?.dailyGoalXp ?? 100,
+      teamNotifications: settings.teamNotifications ?? existing?.teamNotifications ?? true,
+      approvalNotifications: settings.approvalNotifications ?? existing?.approvalNotifications ?? true,
+      auditLogNotifications: settings.auditLogNotifications ?? existing?.auditLogNotifications ?? true,
+      integrationAlerts: settings.integrationAlerts ?? existing?.integrationAlerts ?? true,
+    };
+    this.userSettings.set(userId, updated);
+    return updated;
+  }
+
+  // Leaderboard
+  async getLeaderboard(teamId?: string, limit = 10): Promise<User[]> {
+    let users = Array.from(this.users.values()).filter(u => u.role === "employee");
+    if (teamId) {
+      users = users.filter(u => u.teamId === teamId);
+    }
+    return users
+      .sort((a, b) => (b.currentXp || 0) - (a.currentXp || 0))
+      .slice(0, limit);
   }
 }
 

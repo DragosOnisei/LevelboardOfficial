@@ -1,0 +1,448 @@
+import { motion } from "framer-motion";
+import { 
+  Building2, Users, TrendingUp, Activity, ChevronRight,
+  Shield, Link2, FileText, CheckCircle, AlertTriangle,
+  BarChart3, PieChart, Settings
+} from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
+import { Skeleton } from "@/components/ui/skeleton";
+import { StatCard } from "@/components/game/stat-card";
+import { useAuth } from "@/lib/auth-context";
+import { useQuery } from "@tanstack/react-query";
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  PieChart as RechartsPie,
+  Pie,
+  Cell,
+} from "recharts";
+import type { Department, Team } from "@shared/schema";
+
+interface OwnerDashboardStats {
+  user: any;
+  totalDepartments: number;
+  totalTeams: number;
+  totalEmployees: number;
+  totalXpGenerated: number;
+  systemHealth: string;
+}
+
+// Demo rank distribution (would come from analytics endpoint)
+const rankDistribution = [
+  { name: "Entry", value: 8, color: "#94a3b8" },
+  { name: "Junior", value: 12, color: "#22c55e" },
+  { name: "Mid", value: 8, color: "#3b82f6" },
+  { name: "Senior", value: 4, color: "#a855f7" },
+  { name: "Lead", value: 2, color: "#f59e0b" },
+];
+
+// Demo audit log entries
+const auditLogEntries = [
+  { id: "1", action: "User Promoted", user: "Alex Chen", details: "Junior L3 to Junior L4", timestamp: new Date(Date.now() - 1000 * 60 * 30) },
+  { id: "2", action: "Reward Approved", user: "Sarah Wilson", details: "Gift card reward for Jordan Lee", timestamp: new Date(Date.now() - 1000 * 60 * 120) },
+  { id: "3", action: "Integration Sync", user: "System", details: "Notion sync completed - 24 events", timestamp: new Date(Date.now() - 1000 * 60 * 180) },
+  { id: "4", action: "New Manager Added", user: "James Founder", details: "Created manager account for Mike Ross", timestamp: new Date(Date.now() - 1000 * 60 * 60 * 5) },
+];
+
+// Demo integration status
+const integrations = [
+  { name: "Notion", status: "connected", lastSync: "5 min ago", events: 156 },
+  { name: "Google SSO", status: "connected", lastSync: "Active", events: null },
+  { name: "Slack", status: "disconnected", lastSync: null, events: null },
+];
+
+function formatTimeAgo(date: Date): string {
+  const now = new Date();
+  const diff = now.getTime() - date.getTime();
+  const minutes = Math.floor(diff / (1000 * 60));
+  const hours = Math.floor(diff / (1000 * 60 * 60));
+
+  if (minutes < 60) return `${minutes}m ago`;
+  return `${hours}h ago`;
+}
+
+export default function OwnerDashboard() {
+  const { user } = useAuth();
+
+  const { data: stats, isLoading } = useQuery<OwnerDashboardStats>({
+    queryKey: [`/api/dashboard/stats?role=owner`],
+    enabled: !!user,
+  });
+
+  const { data: departments = [] } = useQuery<Department[]>({
+    queryKey: ["/api/departments"],
+    enabled: !!user,
+  });
+
+  const { data: teams = [] } = useQuery<Team[]>({
+    queryKey: ["/api/teams"],
+    enabled: !!user,
+  });
+
+  if (!user) return null;
+
+  if (isLoading) {
+    return (
+      <div className="p-6 space-y-6 max-w-7xl mx-auto">
+        <div className="flex justify-between">
+          <Skeleton className="h-10 w-64" />
+          <div className="flex gap-3">
+            <Skeleton className="h-10 w-32" />
+            <Skeleton className="h-10 w-32" />
+          </div>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {[...Array(4)].map((_, i) => (
+            <Skeleton key={i} className="h-32 rounded-lg" />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  // Calculate XP by team for chart
+  const xpByTeamData = teams.map(t => ({
+    team: t.name,
+    xp: Math.floor(Math.random() * 20000) + 10000, // Demo data
+  }));
+
+  return (
+    <div className="p-6 space-y-6 max-w-7xl mx-auto">
+      {/* Header */}
+      <motion.div
+        initial={{ opacity: 0, y: -10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+      >
+        <div>
+          <h1 className="text-2xl font-bold">Organization Overview</h1>
+          <p className="text-muted-foreground">Enterprise command center for your entire organization</p>
+        </div>
+        <div className="flex items-center gap-3">
+          <Button variant="outline" className="gap-2">
+            <FileText className="h-4 w-4" />
+            Export Report
+          </Button>
+          <Button className="gap-2" data-testid="button-add-manager">
+            <Users className="h-4 w-4" />
+            Add Manager
+          </Button>
+        </div>
+      </motion.div>
+
+      {/* Tenant Stats Banner */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.1 }}
+        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+      >
+        <StatCard
+          title="Departments"
+          value={stats?.totalDepartments || departments.length}
+          subtitle="Across organization"
+          icon={Building2}
+          color="primary"
+        />
+        <StatCard
+          title="Total Teams"
+          value={stats?.totalTeams || teams.length}
+          subtitle={`${departments.length} departments`}
+          icon={Users}
+          color="info"
+        />
+        <StatCard
+          title="Total Employees"
+          value={stats?.totalEmployees || 0}
+          subtitle="Active users"
+          icon={Users}
+          color="success"
+        />
+        <StatCard
+          title="Total XP Generated"
+          value={stats?.totalXpGenerated?.toLocaleString() || "0"}
+          subtitle="This month"
+          icon={TrendingUp}
+          trend={{ value: 24, positive: true }}
+          color="warning"
+        />
+      </motion.div>
+
+      {/* 3-Column Layout */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Department/Team Tree */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.2 }}
+        >
+          <Card className="h-full">
+            <CardHeader className="flex flex-row items-center justify-between gap-4">
+              <CardTitle className="flex items-center gap-2">
+                <Building2 className="h-5 w-5 text-primary" />
+                Departments
+              </CardTitle>
+              <Button variant="ghost" size="sm" className="gap-1">
+                Manage <ChevronRight className="h-4 w-4" />
+              </Button>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {departments.length > 0 ? departments.map((dept) => {
+                const deptTeams = teams.filter(t => t.departmentId === dept.id);
+                return (
+                  <div
+                    key={dept.id}
+                    className="p-4 rounded-lg border space-y-3"
+                    data-testid={`department-${dept.name.toLowerCase().replace(/\s+/g, '-')}`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <h4 className="font-medium">{dept.name}</h4>
+                      <Badge variant="secondary">{deptTeams.length} teams</Badge>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 text-sm">
+                      <div>
+                        <span className="text-muted-foreground">Teams</span>
+                        <p className="font-medium">{deptTeams.length}</p>
+                      </div>
+                      <div>
+                        <span className="text-muted-foreground">Status</span>
+                        <p className="font-medium text-green-600">Active</p>
+                      </div>
+                    </div>
+                  </div>
+                );
+              }) : (
+                <p className="text-sm text-muted-foreground text-center py-4">
+                  No departments configured
+                </p>
+              )}
+            </CardContent>
+          </Card>
+        </motion.div>
+
+        {/* System Activity Feed */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.3 }}
+        >
+          <Card className="h-full">
+            <CardHeader className="flex flex-row items-center justify-between gap-4">
+              <CardTitle className="flex items-center gap-2">
+                <Activity className="h-5 w-5 text-green-500" />
+                System Activity
+              </CardTitle>
+              <Button variant="ghost" size="sm" className="gap-1">
+                Audit Logs <ChevronRight className="h-4 w-4" />
+              </Button>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {auditLogEntries.map((entry) => (
+                <div
+                  key={entry.id}
+                  className="flex items-start gap-3 p-3 rounded-lg bg-muted/30"
+                >
+                  <div className="p-1.5 rounded-full bg-primary/10">
+                    <Activity className="h-3 w-3 text-primary" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-sm font-medium">{entry.action}</p>
+                      <span className="text-xs text-muted-foreground">
+                        {formatTimeAgo(entry.timestamp)}
+                      </span>
+                    </div>
+                    <p className="text-sm text-muted-foreground truncate">{entry.details}</p>
+                    <p className="text-xs text-muted-foreground/70">by {entry.user}</p>
+                  </div>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        </motion.div>
+
+        {/* Quick Actions + Integrations */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.4 }}
+          className="space-y-6"
+        >
+          {/* Quick Actions */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Settings className="h-5 w-5 text-muted-foreground" />
+                Quick Actions
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="grid grid-cols-2 gap-2">
+              <Button variant="outline" className="h-auto py-3 flex-col gap-1" data-testid="button-create-manager">
+                <Users className="h-4 w-4" />
+                <span className="text-xs">Create Manager</span>
+              </Button>
+              <Button variant="outline" className="h-auto py-3 flex-col gap-1" data-testid="button-configure-templates">
+                <Shield className="h-4 w-4" />
+                <span className="text-xs">Templates</span>
+              </Button>
+              <Button variant="outline" className="h-auto py-3 flex-col gap-1" data-testid="button-view-analytics">
+                <BarChart3 className="h-4 w-4" />
+                <span className="text-xs">Analytics</span>
+              </Button>
+              <Button variant="outline" className="h-auto py-3 flex-col gap-1" data-testid="button-integrations">
+                <Link2 className="h-4 w-4" />
+                <span className="text-xs">Integrations</span>
+              </Button>
+            </CardContent>
+          </Card>
+
+          {/* Integrations Status */}
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between gap-4">
+              <CardTitle className="flex items-center gap-2">
+                <Link2 className="h-5 w-5 text-blue-500" />
+                Integrations
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {integrations.map((integration) => (
+                <div
+                  key={integration.name}
+                  className="flex items-center justify-between p-3 rounded-lg border"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className={`h-2 w-2 rounded-full ${
+                      integration.status === "connected" ? "bg-green-500" : "bg-slate-400"
+                    }`} />
+                    <span className="text-sm font-medium">{integration.name}</span>
+                  </div>
+                  {integration.status === "connected" ? (
+                    <Badge variant="secondary" className="text-xs">
+                      <CheckCircle className="h-3 w-3 mr-1" />
+                      {integration.lastSync}
+                    </Badge>
+                  ) : (
+                    <Badge variant="outline" className="text-xs">
+                      <AlertTriangle className="h-3 w-3 mr-1" />
+                      Setup
+                    </Badge>
+                  )}
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        </motion.div>
+      </div>
+
+      {/* Bottom Charts Row */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* XP Distribution by Team */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.5 }}
+        >
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <BarChart3 className="h-5 w-5 text-primary" />
+                XP Distribution by Team
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="h-[250px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={xpByTeamData.length > 0 ? xpByTeamData : [{ team: "No teams", xp: 0 }]} layout="vertical">
+                    <CartesianGrid strokeDasharray="3 3" className="stroke-muted" horizontal={false} />
+                    <XAxis type="number" className="text-xs fill-muted-foreground" />
+                    <YAxis 
+                      type="category" 
+                      dataKey="team" 
+                      className="text-xs fill-muted-foreground"
+                      width={100}
+                      tick={{ fontSize: 11 }}
+                    />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: "hsl(var(--card))",
+                        border: "1px solid hsl(var(--border))",
+                        borderRadius: "8px"
+                      }}
+                    />
+                    <Bar dataKey="xp" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </CardContent>
+          </Card>
+        </motion.div>
+
+        {/* Rank Progression Funnel */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.6 }}
+        >
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <PieChart className="h-5 w-5 text-purple-500" />
+                Rank Distribution
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="h-[250px] flex items-center">
+                <ResponsiveContainer width="50%" height="100%">
+                  <RechartsPie>
+                    <Pie
+                      data={rankDistribution}
+                      dataKey="value"
+                      nameKey="name"
+                      cx="50%"
+                      cy="50%"
+                      outerRadius={80}
+                      innerRadius={50}
+                    >
+                      {rankDistribution.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: "hsl(var(--card))",
+                        border: "1px solid hsl(var(--border))",
+                        borderRadius: "8px"
+                      }}
+                    />
+                  </RechartsPie>
+                </ResponsiveContainer>
+                <div className="flex-1 space-y-2">
+                  {rankDistribution.map((rank) => (
+                    <div key={rank.name} className="flex items-center justify-between text-sm">
+                      <div className="flex items-center gap-2">
+                        <div
+                          className="h-3 w-3 rounded-full"
+                          style={{ backgroundColor: rank.color }}
+                        />
+                        <span>{rank.name}</span>
+                      </div>
+                      <span className="font-medium">{rank.value} users</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </motion.div>
+      </div>
+    </div>
+  );
+}

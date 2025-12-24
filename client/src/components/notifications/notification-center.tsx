@@ -1,0 +1,244 @@
+import { useState } from "react";
+import { Bell, Check, Gift, Star, TrendingUp, AlertCircle, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { motion, AnimatePresence } from "framer-motion";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { queryClient, apiRequest } from "@/lib/queryClient";
+import { useAuth } from "@/lib/auth-context";
+import type { Notification } from "@shared/schema";
+
+function getNotificationIcon(type: string) {
+  switch (type) {
+    case "level_up":
+      return <TrendingUp className="h-4 w-4 text-green-500" />;
+    case "rank_up":
+      return <Star className="h-4 w-4 text-yellow-500" />;
+    case "badge_unlock":
+      return <Gift className="h-4 w-4 text-purple-500" />;
+    case "xp_gain":
+      return <TrendingUp className="h-4 w-4 text-blue-500" />;
+    case "approval_request":
+      return <AlertCircle className="h-4 w-4 text-orange-500" />;
+    default:
+      return <Bell className="h-4 w-4 text-muted-foreground" />;
+  }
+}
+
+function formatTimeAgo(date: Date | string | null): string {
+  if (!date) return "Just now";
+  const now = new Date();
+  const dateObj = typeof date === "string" ? new Date(date) : date;
+  const diff = now.getTime() - dateObj.getTime();
+  const minutes = Math.floor(diff / (1000 * 60));
+  const hours = Math.floor(diff / (1000 * 60 * 60));
+  const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+
+  if (minutes < 1) return "Just now";
+  if (minutes < 60) return `${minutes}m ago`;
+  if (hours < 24) return `${hours}h ago`;
+  return `${days}d ago`;
+}
+
+interface NotificationItemProps {
+  notification: Notification;
+  onMarkRead: (id: string) => void;
+  onDismiss: (id: string) => void;
+}
+
+function NotificationItem({ notification, onMarkRead, onDismiss }: NotificationItemProps) {
+  return (
+    <motion.div
+      layout
+      initial={{ opacity: 0, x: 20 }}
+      animate={{ opacity: 1, x: 0 }}
+      exit={{ opacity: 0, x: -20 }}
+      transition={{ duration: 0.2, ease: "easeOut" }}
+      className={`group relative flex gap-3 p-4 rounded-lg transition-colors ${
+        notification.read 
+          ? "bg-transparent" 
+          : "bg-accent/50"
+      }`}
+    >
+      <div className="flex-shrink-0 mt-0.5">
+        {getNotificationIcon(notification.type)}
+      </div>
+      <div className="flex-1 min-w-0">
+        <div className="flex items-start justify-between gap-2">
+          <p className="text-sm font-medium">{notification.title}</p>
+          <span className="text-xs text-muted-foreground whitespace-nowrap">
+            {formatTimeAgo(notification.createdAt)}
+          </span>
+        </div>
+        <p className="text-sm text-muted-foreground mt-0.5 line-clamp-2">
+          {notification.message}
+        </p>
+      </div>
+      <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+        {!notification.read && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-6 w-6"
+            onClick={() => onMarkRead(notification.id)}
+            data-testid={`button-mark-read-${notification.id}`}
+          >
+            <Check className="h-3 w-3" />
+          </Button>
+        )}
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-6 w-6"
+          onClick={() => onDismiss(notification.id)}
+          data-testid={`button-dismiss-${notification.id}`}
+        >
+          <X className="h-3 w-3" />
+        </Button>
+      </div>
+    </motion.div>
+  );
+}
+
+export function NotificationCenter() {
+  const { user } = useAuth();
+  const [isOpen, setIsOpen] = useState(false);
+
+  const { data: notifications = [], isLoading } = useQuery<Notification[]>({
+    queryKey: [`/api/notifications?userId=${user?.id}`],
+    enabled: !!user,
+  });
+
+  const markReadMutation = useMutation({
+    mutationFn: async (id: string) => {
+      await apiRequest("PATCH", `/api/notifications/${id}/read`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
+    },
+  });
+
+  const markAllReadMutation = useMutation({
+    mutationFn: async () => {
+      await apiRequest("POST", "/api/notifications/mark-all-read", { userId: user?.id });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
+    },
+  });
+
+  const dismissMutation = useMutation({
+    mutationFn: async (id: string) => {
+      await apiRequest("DELETE", `/api/notifications/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
+    },
+  });
+
+  const unreadCount = notifications.filter(n => !n.read).length;
+
+  const markAsRead = (id: string) => {
+    markReadMutation.mutate(id);
+  };
+
+  const markAllAsRead = () => {
+    markAllReadMutation.mutate();
+  };
+
+  const dismissNotification = (id: string) => {
+    dismissMutation.mutate(id);
+  };
+
+  return (
+    <Sheet open={isOpen} onOpenChange={setIsOpen}>
+      <SheetTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="relative"
+          data-testid="button-notification-center"
+        >
+          <Bell className="h-5 w-5" />
+          <AnimatePresence>
+            {unreadCount > 0 && (
+              <motion.div
+                initial={{ scale: 0 }}
+                animate={{ scale: 1 }}
+                exit={{ scale: 0 }}
+                transition={{ type: "spring", stiffness: 500, damping: 30 }}
+              >
+                <Badge
+                  variant="destructive"
+                  className="absolute -top-1 -right-1 h-5 w-5 p-0 flex items-center justify-center text-xs"
+                >
+                  {unreadCount}
+                </Badge>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </Button>
+      </SheetTrigger>
+      <SheetContent className="w-full sm:max-w-md p-0">
+        <SheetHeader className="p-6 pb-4 border-b">
+          <div className="flex items-center justify-between">
+            <SheetTitle className="text-lg font-semibold">Notifications</SheetTitle>
+            {unreadCount > 0 && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={markAllAsRead}
+                disabled={markAllReadMutation.isPending}
+                data-testid="button-mark-all-read"
+              >
+                Mark all as read
+              </Button>
+            )}
+          </div>
+        </SheetHeader>
+        <ScrollArea className="h-[calc(100vh-100px)]">
+          <div className="p-4 space-y-1">
+            {isLoading ? (
+              <div className="flex flex-col items-center justify-center py-12">
+                <div className="h-8 w-8 animate-spin rounded-full border-4 border-muted border-t-primary" />
+              </div>
+            ) : (
+              <AnimatePresence mode="popLayout">
+                {notifications.length === 0 ? (
+                  <motion.div
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    className="flex flex-col items-center justify-center py-12 text-center"
+                  >
+                    <Bell className="h-12 w-12 text-muted-foreground/50 mb-4" />
+                    <p className="text-muted-foreground">No notifications yet</p>
+                    <p className="text-sm text-muted-foreground/70">
+                      We'll notify you when something happens
+                    </p>
+                  </motion.div>
+                ) : (
+                  notifications.map(notification => (
+                    <NotificationItem
+                      key={notification.id}
+                      notification={notification}
+                      onMarkRead={markAsRead}
+                      onDismiss={dismissNotification}
+                    />
+                  ))
+                )}
+              </AnimatePresence>
+            )}
+          </div>
+        </ScrollArea>
+      </SheetContent>
+    </Sheet>
+  );
+}

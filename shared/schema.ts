@@ -1,18 +1,185 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, boolean, timestamp, jsonb } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
+// Role types
+export type UserRole = "employee" | "manager" | "owner";
+
+// User table
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   username: text("username").notNull().unique(),
   password: text("password").notNull(),
+  email: text("email").notNull(),
+  displayName: text("display_name").notNull(),
+  avatar: text("avatar"),
+  role: text("role").notNull().default("employee"),
+  teamId: varchar("team_id"),
+  departmentId: varchar("department_id"),
+  currentRank: text("current_rank").notNull().default("Entry"),
+  currentLevel: integer("current_level").notNull().default(1),
+  currentXp: integer("current_xp").notNull().default(0),
+  totalXpLifetime: integer("total_xp_lifetime").notNull().default(0),
+  skillPoints: integer("skill_points").notNull().default(0),
+  titleLabel: text("title_label").default("Video Editor"),
+  createdAt: timestamp("created_at").defaultNow(),
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
+// Notifications table
+export const notifications = pgTable("notifications", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  type: text("type").notNull(), // level_up, rank_up, badge_unlock, xp_gain, approval_request, system
+  title: text("title").notNull(),
+  message: text("message").notNull(),
+  data: jsonb("data"), // Additional data like XP amount, badge info, etc.
+  read: boolean("read").notNull().default(false),
+  createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Badges table
+export const badges = pgTable("badges", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  description: text("description").notNull(),
+  icon: text("icon").notNull(),
+  category: text("category").notNull(), // achievement, specialization, award
+  rarity: text("rarity").notNull().default("common"), // common, rare, epic, legendary
+});
+
+// User badges junction
+export const userBadges = pgTable("user_badges", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  badgeId: varchar("badge_id").notNull(),
+  earnedAt: timestamp("earned_at").defaultNow(),
+});
+
+// XP Events (immutable log)
+export const xpEvents = pgTable("xp_events", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  amount: integer("amount").notNull(),
+  source: text("source").notNull(), // notion, tutorial, assessment, house_points, contribution
+  reason: text("reason").notNull(),
+  metadata: jsonb("metadata"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Tutorials
+export const tutorials = pgTable("tutorials", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  youtubeUrl: text("youtube_url"),
+  xpReward: integer("xp_reward").notNull().default(50),
+  skillPointsReward: integer("skill_points_reward").default(0),
+  requiredRank: text("required_rank"),
+  requiredLevel: integer("required_level"),
+  skillTreeId: varchar("skill_tree_id"),
+  createdBy: varchar("created_by").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Tutorial completions
+export const tutorialCompletions = pgTable("tutorial_completions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  tutorialId: varchar("tutorial_id").notNull(),
+  quizScore: integer("quiz_score"),
+  passed: boolean("passed").notNull().default(false),
+  completedAt: timestamp("completed_at").defaultNow(),
+});
+
+// Teams
+export const teams = pgTable("teams", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  departmentId: varchar("department_id").notNull(),
+  managerId: varchar("manager_id"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Departments
+export const departments = pgTable("departments", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  tenantId: varchar("tenant_id").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Reward requests
+export const rewardRequests = pgTable("reward_requests", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  type: text("type").notNull(), // level_up, rank_up, badge_unlock
+  status: text("status").notNull().default("pending"), // pending, approved, denied
+  requestedBy: varchar("requested_by"),
+  approvedBy: varchar("approved_by"),
+  rewardDetails: jsonb("reward_details"),
+  createdAt: timestamp("created_at").defaultNow(),
+  resolvedAt: timestamp("resolved_at"),
+});
+
+// Settings (per user role-specific settings)
+export const userSettings = pgTable("user_settings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().unique(),
+  theme: text("theme").notNull().default("light"),
+  emailNotifications: boolean("email_notifications").notNull().default(true),
+  pushNotifications: boolean("push_notifications").notNull().default(true),
+  showXpInLeaderboard: boolean("show_xp_in_leaderboard").notNull().default(true),
+  dailyGoalXp: integer("daily_goal_xp").default(100),
+  // Manager-specific
+  teamNotifications: boolean("team_notifications").default(true),
+  approvalNotifications: boolean("approval_notifications").default(true),
+  // Owner-specific
+  auditLogNotifications: boolean("audit_log_notifications").default(true),
+  integrationAlerts: boolean("integration_alerts").default(true),
+});
+
+// Insert schemas
+export const insertUserSchema = createInsertSchema(users).omit({ id: true, createdAt: true });
+export const insertNotificationSchema = createInsertSchema(notifications).omit({ id: true, createdAt: true });
+export const insertBadgeSchema = createInsertSchema(badges).omit({ id: true });
+export const insertUserBadgeSchema = createInsertSchema(userBadges).omit({ id: true, earnedAt: true });
+export const insertXpEventSchema = createInsertSchema(xpEvents).omit({ id: true, createdAt: true });
+export const insertTutorialSchema = createInsertSchema(tutorials).omit({ id: true, createdAt: true });
+export const insertTutorialCompletionSchema = createInsertSchema(tutorialCompletions).omit({ id: true, completedAt: true });
+export const insertTeamSchema = createInsertSchema(teams).omit({ id: true, createdAt: true });
+export const insertDepartmentSchema = createInsertSchema(departments).omit({ id: true, createdAt: true });
+export const insertRewardRequestSchema = createInsertSchema(rewardRequests).omit({ id: true, createdAt: true, resolvedAt: true });
+export const insertUserSettingsSchema = createInsertSchema(userSettings).omit({ id: true });
+
+// Types
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
+export type InsertNotification = z.infer<typeof insertNotificationSchema>;
+export type Notification = typeof notifications.$inferSelect;
+export type Badge = typeof badges.$inferSelect;
+export type InsertBadge = z.infer<typeof insertBadgeSchema>;
+export type UserBadge = typeof userBadges.$inferSelect;
+export type XpEvent = typeof xpEvents.$inferSelect;
+export type InsertXpEvent = z.infer<typeof insertXpEventSchema>;
+export type Tutorial = typeof tutorials.$inferSelect;
+export type InsertTutorial = z.infer<typeof insertTutorialSchema>;
+export type TutorialCompletion = typeof tutorialCompletions.$inferSelect;
+export type Team = typeof teams.$inferSelect;
+export type Department = typeof departments.$inferSelect;
+export type RewardRequest = typeof rewardRequests.$inferSelect;
+export type UserSettings = typeof userSettings.$inferSelect;
+export type InsertUserSettings = z.infer<typeof insertUserSettingsSchema>;
+
+// Rank configuration
+export const RANKS = ["Entry", "Junior", "Mid", "Senior", "Lead", "Supervisor"] as const;
+export type Rank = typeof RANKS[number];
+
+export const RANK_XP_THRESHOLDS: Record<Rank, number[]> = {
+  Entry: [0, 50, 150, 400, 800, 1500],
+  Junior: [0, 500, 1200, 2500, 4500, 7500],
+  Mid: [0, 1000, 2500, 5000, 9000, 15000],
+  Senior: [0, 2000, 5000, 10000, 18000, 30000],
+  Lead: [0, 4000, 10000, 20000, 36000, 60000],
+  Supervisor: [0, 8000, 20000, 40000, 72000, 120000],
+};

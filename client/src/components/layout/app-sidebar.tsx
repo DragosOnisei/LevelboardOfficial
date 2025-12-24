@@ -1,0 +1,143 @@
+import { useLocation, Link } from "wouter";
+import { 
+  LayoutDashboard, Users, Trophy, Settings, BookOpen, 
+  Target, User, Award, BarChart3, Gift, ClipboardCheck,
+  Building2, Link2, FileText, Shield, Bell, Palette
+} from "lucide-react";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarHeader,
+  SidebarFooter,
+} from "@/components/ui/sidebar";
+import { useAuth } from "@/lib/auth-context";
+import { RankBadge } from "@/components/game/rank-badge";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import type { UserRole, Rank } from "@shared/schema";
+
+interface NavItem {
+  title: string;
+  url: string;
+  icon: typeof LayoutDashboard;
+}
+
+const employeeNavItems: NavItem[] = [
+  { title: "Dashboard", url: "/", icon: LayoutDashboard },
+  { title: "Skill Tree", url: "/skill-tree", icon: Target },
+  { title: "Tutorials", url: "/tutorials", icon: BookOpen },
+  { title: "Assessments", url: "/assessments", icon: ClipboardCheck },
+  { title: "Team", url: "/team", icon: Users },
+  { title: "Profile", url: "/profile", icon: User },
+  { title: "Settings", url: "/settings", icon: Settings },
+];
+
+const managerNavItems: NavItem[] = [
+  { title: "Dashboard", url: "/", icon: LayoutDashboard },
+  { title: "Team Analytics", url: "/team-analytics", icon: BarChart3 },
+  { title: "Leaderboard", url: "/leaderboard", icon: Trophy },
+  { title: "XP Rules", url: "/xp-rules", icon: Target },
+  { title: "Tutorials", url: "/tutorials", icon: BookOpen },
+  { title: "Reward Approvals", url: "/rewards", icon: Gift },
+  { title: "Assessments", url: "/assessments", icon: ClipboardCheck },
+  { title: "Team Members", url: "/team", icon: Users },
+  { title: "Settings", url: "/settings", icon: Settings },
+];
+
+const ownerNavItems: NavItem[] = [
+  { title: "Dashboard", url: "/", icon: LayoutDashboard },
+  { title: "Departments & Teams", url: "/departments", icon: Building2 },
+  { title: "All Analytics", url: "/analytics", icon: BarChart3 },
+  { title: "Career Templates", url: "/templates", icon: Award },
+  { title: "Integrations", url: "/integrations", icon: Link2 },
+  { title: "Branding", url: "/branding", icon: Palette },
+  { title: "Global Rewards", url: "/rewards", icon: Gift },
+  { title: "Audit Logs", url: "/audit-logs", icon: FileText },
+  { title: "User Management", url: "/users", icon: Shield },
+  { title: "Settings", url: "/settings", icon: Settings },
+];
+
+const navItemsByRole: Record<UserRole, NavItem[]> = {
+  employee: employeeNavItems,
+  manager: managerNavItems,
+  owner: ownerNavItems,
+};
+
+export function AppSidebar() {
+  const [location] = useLocation();
+  const { user } = useAuth();
+
+  if (!user) return null;
+
+  const navItems = navItemsByRole[user.role as UserRole] || employeeNavItems;
+  const initials = user.displayName
+    .split(" ")
+    .map(n => n[0])
+    .join("")
+    .toUpperCase()
+    .slice(0, 2);
+
+  return (
+    <Sidebar>
+      <SidebarHeader className="p-4 border-b border-sidebar-border">
+        <div className="flex items-center gap-3">
+          <div className="flex items-center justify-center h-9 w-9 rounded-lg bg-primary text-primary-foreground font-bold text-lg">
+            L
+          </div>
+          <div className="flex flex-col">
+            <span className="font-semibold text-sm">Levelboard</span>
+            <span className="text-xs text-muted-foreground capitalize">{user.role} Portal</span>
+          </div>
+        </div>
+      </SidebarHeader>
+
+      <SidebarContent>
+        <SidebarGroup>
+          <SidebarGroupLabel>Navigation</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {navItems.map((item) => (
+                <SidebarMenuItem key={item.title}>
+                  <SidebarMenuButton
+                    asChild
+                    isActive={location === item.url}
+                    data-testid={`nav-${item.title.toLowerCase().replace(/\s+/g, '-')}`}
+                  >
+                    <Link href={item.url}>
+                      <item.icon className="h-4 w-4" />
+                      <span>{item.title}</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+      </SidebarContent>
+
+      <SidebarFooter className="p-4 border-t border-sidebar-border">
+        <div className="flex items-center gap-3">
+          <Avatar className="h-9 w-9">
+            <AvatarFallback className="bg-primary/10 text-primary text-sm font-medium">
+              {initials}
+            </AvatarFallback>
+          </Avatar>
+          <div className="flex flex-col flex-1 min-w-0">
+            <span className="text-sm font-medium truncate">{user.displayName}</span>
+            <RankBadge 
+              rank={user.currentRank as Rank} 
+              level={user.currentLevel} 
+              size="sm" 
+              animated={false}
+            />
+          </div>
+        </div>
+      </SidebarFooter>
+    </Sidebar>
+  );
+}
