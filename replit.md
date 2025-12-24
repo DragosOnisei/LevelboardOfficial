@@ -1,72 +1,93 @@
-# Levelboard
+# Levelboard - Gamified Employee Progression Tracking
 
 ## Overview
+Levelboard is a gamified employee progression tracking application with three distinct role-based dashboards (Employee, Manager, Owner), each with unique layouts, features, and settings. The system includes XP/badge tracking, skill trees, notifications with smooth animations, and team analytics.
 
-Levelboard is a multi-tenant SaaS web application that gamifies employee performance and career progression. The platform transforms workplace advancement into an engaging game-like experience with ranks, levels, XP, skill points, badges, quests, and tutorials. It supports three distinct user roles (Employee, Manager, Owner) with role-specific dashboards and capabilities. The system is designed for white-label deployment with customizable branding per tenant.
+## Tech Stack
+- **Frontend**: React + TypeScript, Tailwind CSS, Shadcn/UI, Framer Motion for animations, Recharts for data visualization
+- **Backend**: Express.js with TypeScript
+- **Data**: In-memory storage (MemStorage) with seeded demo data
+- **State Management**: TanStack Query for server state
+
+## Project Structure
+```
+client/src/
+├── components/
+│   ├── game/             # XP bar, badges, stat cards, activity timeline
+│   ├── layout/           # App sidebar, header with role switcher
+│   ├── notifications/    # Notification center and toast system
+│   └── ui/               # Shadcn UI components
+├── pages/
+│   ├── employee-dashboard.tsx   # Game-focused dashboard with XP, badges, quests
+│   ├── manager-dashboard.tsx    # Team analytics, leaderboard, approvals
+│   ├── owner-dashboard.tsx      # Enterprise command center, departments
+│   └── settings.tsx             # Role-specific settings
+├── lib/
+│   ├── auth-context.tsx         # Auth context with role switching
+│   └── theme-provider.tsx       # Dark/light theme support
+server/
+├── routes.ts            # API endpoints
+├── storage.ts           # In-memory storage with seeded data
+shared/
+└── schema.ts            # Data models and types
+```
+
+## Key Features
+
+### Role-Based Dashboards
+1. **Employee Dashboard** - Game-focused with XP progress bar, level display, badges, quests, recent activity
+2. **Manager Dashboard** - Team analytics with leaderboard, XP activity charts, pending approvals
+3. **Owner Dashboard** - Enterprise command center with department overview, audit logs, integrations
+
+### Notification System
+- Animated notification center using Framer Motion
+- Toast notifications with confetti effects for celebrations
+- Mark as read, mark all as read, dismiss functionality
+
+### Settings
+- Role-specific settings tabs
+- Theme toggle (dark/light mode)
+- Persisted to backend via API
+
+## API Endpoints
+
+### Users
+- `GET /api/users/me?role={role}` - Get current user by role
+- `GET /api/users/:id` - Get user by ID
+- `GET /api/users` - Get all users
+
+### Notifications
+- `GET /api/notifications?userId={userId}` - Get user notifications
+- `POST /api/notifications` - Create notification
+- `PATCH /api/notifications/:id/read` - Mark as read
+- `POST /api/notifications/mark-all-read` - Mark all as read
+- `DELETE /api/notifications/:id` - Delete notification
+
+### Dashboard
+- `GET /api/dashboard/stats?role={role}` - Get role-specific dashboard data
+- `GET /api/leaderboard?teamId={teamId}` - Get leaderboard
+
+### Badges & XP
+- `GET /api/badges` - Get all badges
+- `GET /api/users/:userId/badges` - Get user badges
+- `GET /api/xp-events?userId={userId}` - Get XP events
+
+### Settings
+- `GET /api/users/:userId/settings` - Get user settings
+- `PATCH /api/users/:userId/settings` - Update user settings
+
+## Demo Mode
+The application includes a role switcher in the sidebar that allows easy switching between Employee, Manager, and Owner views for demonstration purposes. Each role shows a completely different dashboard experience.
+
+## Recent Changes
+- December 2024: Initial implementation with three role-based dashboards
+- Connected all dashboards to backend APIs with real data fetching
+- Implemented notification system with smooth animations
+- Added role-specific settings with backend persistence
+- Dark/light theme support
 
 ## User Preferences
-
-Preferred communication style: Simple, everyday language.
-
-## System Architecture
-
-### Frontend Architecture
-- **Framework**: React 18 with TypeScript
-- **Routing**: Wouter (lightweight React router)
-- **State Management**: TanStack React Query for server state caching and synchronization
-- **Styling**: Tailwind CSS with CSS variables for theming (light/dark mode support)
-- **UI Components**: shadcn/ui component library (Radix UI primitives + Tailwind)
-- **Animations**: Framer Motion for micro-interactions and celebrations
-- **Charts**: Recharts for analytics visualizations
-- **Build Tool**: Vite with React plugin
-
-### Backend Architecture
-- **Runtime**: Node.js with Express
-- **Language**: TypeScript (ESM modules)
-- **API Style**: RESTful JSON API under `/api/*` prefix
-- **Session Management**: Express sessions with connect-pg-simple for PostgreSQL storage
-- **Development**: tsx for TypeScript execution, Vite dev server with HMR
-
-### Data Storage
-- **Database**: PostgreSQL (configured via DATABASE_URL environment variable)
-- **ORM**: Drizzle ORM with drizzle-zod for schema validation
-- **Schema Location**: `shared/schema.ts` (shared between client and server)
-- **Migrations**: Drizzle Kit with `db:push` command
-
-### Authentication & Authorization
-- **Role-Based Access Control**: Three roles (employee, manager, owner) with distinct permissions
-- **Demo Mode**: Client-side role switching for development/demo purposes
-- **Session-Based Auth**: Express sessions with PostgreSQL session store
-
-### Key Design Patterns
-- **Monorepo Structure**: Client (`client/`), server (`server/`), and shared code (`shared/`)
-- **Path Aliases**: `@/` for client source, `@shared/` for shared modules
-- **Role-Specific Dashboards**: Each role has dedicated dashboard and navigation
-- **Gamification Model**: Rank → Level (1-5) → XP progression system with skill points and badges
-
-### Game Mechanics
-- **Ranks**: Entry → Junior → Mid → Senior → Lead → Supervisor (configurable)
-- **Levels**: 5 levels per rank with XP thresholds
-- **XP Sources**: Configurable per team (tutorials, assessments, contributions, etc.)
-- **Skill Points**: Separate from XP, earned and spent in specialization skill trees
-
-## External Dependencies
-
-### Database
-- **PostgreSQL**: Primary data store (required, provision via Replit Database or external)
-- **Drizzle ORM**: Schema definition and query building
-
-### UI/UX Libraries
-- **Radix UI**: Accessible component primitives (dialogs, dropdowns, tooltips, etc.)
-- **Framer Motion**: Animation library for gamification effects
-- **Recharts**: Data visualization for analytics dashboards
-- **canvas-confetti**: Celebration effects for level-ups and achievements
-
-### Development Tools
-- **Vite**: Frontend build tool with HMR
-- **esbuild**: Server bundling for production
-- **Drizzle Kit**: Database migrations
-
-### Planned Integrations (from design docs)
-- **Notion API**: Workflow integration for XP tracking from project events
-- **External authentication providers**: May be added for production deployment
+- Design follows guidelines in design_guidelines.md
+- Inter font for modern typography
+- Smooth animations using Framer Motion
+- Responsive layout with mobile support
