@@ -1,0 +1,357 @@
+You are a senior product engineer + UI/UX designer. Build a production-grade SaaS web app called "Levelboard" that gamifies employee performance and career progression. The product must feel like a modern clean game UI, extremely intuitive (child-level simple), and must remain modern for 10+ years.
+
+GOAL
+- Employees see their progress as a game: Rank + Level + XP + Skill Points + Badges + Quests + Tutorials.
+- Managers (team admins) manage their own team only: configure XP rules, approve rewards, create tutorials+quizzes, give "House Points", view analytics + leaderboard.
+- Owner (Super Admin) sees everything across tenant, can create managers, configure department/team structure, career templates, rewards system, white-label branding, and enterprise settings.
+- Multi-tenant SaaS from day 1: each company = Tenant. Each tenant is fully isolated (data + permissions).
+- White-label from day 1: each tenant can set logo, primary color, accent color, and optional custom domain-ready architecture.
+
+INITIAL SCOPE (MVP)
+- Only the "Post-Production" department and the "Video Editor" career path templates are built-in as seed data.
+- The system must be designed to scale to any department/industry later via template builder.
+
+CORE GAME MODEL
+- The employee progression is: Rank -> Level (1..5) -> XP within current Rank
+- XP resets to 0 when Rank changes (Promotion).
+- Skill Points are separate from XP and are earned and spent in Specialization Skill Trees:
+  e.g. Colorist, Motion, Sound, Finishing, Technical/Workflow.
+- Employees can select:
+  - Primary Path (e.g., Video Editor ladder path)
+  - Optional Specialization Tracks (skill trees)
+- The UI must show Rank + Level as the primary "game UI", and job title is only a label.
+
+RANKS AND LEVELS (EXAMPLE SYSTEM)
+- Rank: Entry -> Junior -> Mid -> Senior -> Lead -> Supervisor/Head (configurable)
+- Each rank has 5 levels.
+- Each rank defines XP thresholds per level.
+- Example (seed):
+  - Entry: L1 0-50 XP, L2 50-150 XP, L3 150-400 XP, L4 400-800 XP, L5 800-1500 XP
+  - Junior: L1 0-500 XP ... etc (Owner/Manager editable)
+- When reaching L5 and promotion criteria met, employee can be promoted to next Rank (Manager/Owner approval required).
+- Rewards can be configured for:
+  - Level-up (e.g., "voice line" fun reward, badge)
+  - Rank-up (bigger reward)
+- Rewards require approval:
+  - Manager approves up to X value; Owner approves above X (configurable per tenant).
+
+XP SOURCES (CONFIGURABLE)
+Support dynamic XP rules per team:
+- Notion project events (automatic)
+- Tutorial completion + quiz pass (automatic)
+- Self-assessment (twice per year; automatic scoring + review)
+- Manager/Team "House Points" (manual by manager, daily cap)
+- Contributions (manual + evidence required)
+- Punctuality / deadlines (from Notion)
+- Quality control score (from Notion: number of re-edits, time in review, etc.)
+- The manager can add more XP sources later via the manager panel.
+
+NOTION INTEGRATION (CRITICAL)
+The company uses Notion for the post-production workflow board.
+Build integration so the app can calculate XP automatically from Notion project data.
+
+NOTION INTEGRATION MUST BE STRICTLY READ-ONLY
+- The application must ONLY read from Notion and MUST NEVER modify, update, delete, archive, or write anything to Notion.
+- Implement Notion OAuth using READ-ONLY scopes only. Do not request any write scopes.
+- Build a NotionReadOnlyClient wrapper that only exposes safe read operations:
+  - queryDatabase
+  - retrievePage
+  - retrieveDatabase
+  - listUsers
+  No write operations may exist in this wrapper.
+- Add a hard blocklist in code for all Notion write endpoints (pages.update, databases.update, blocks.update, blocks.children.append, archive, etc.). If any write endpoint is attempted, throw an error and create an AuditLog entry.
+- All Notion API calls must be logged as "READ" in NotionEventLog/AuditLog for transparency.
+
+Notion Connection Requirements
+- Support connecting Notion via OAuth for each Tenant (Owner config).
+- Owner selects the Notion database ID for the "Post-Production board".
+- The Notion database contains:
+  - Title
+  - Status (Queue, Editing, Check, In Review, D-Check, Re-Edit, Approved, Published)
+  - Editor (Person or text)
+  - Platform/Type (Meta, YouTube, TikTok, Training, etc.)
+  - Deadline
+  - Re-edit count (or inferred via status transitions)
+  - Published date
+  - Link to deliverables
+- Implement two methods:
+  1) Polling job (default MVP): every 2 minutes, fetch pages updated since last sync and compute "events" based on diffs.
+  2) Optional webhook endpoint for Make/Zapier: POST /api/notion/webhook to send updates (future-ready).
+- Rules (configurable per team):
+  - When a project moves to "Approved" or "Published" => award XP to assigned editor.
+  - If Re-Edit count > 3 => penalty XP or reduced XP (configurable).
+  - If Review time exceeds threshold => reduced XP (configurable).
+  - On-time delivery => bonus XP, late => penalty (configurable).
+- All Notion-derived XP must create an immutable XPEvent record with:
+  - source="NOTION"
+  - Notion pageId
+  - eventType (STATUS_CHANGE, APPROVED, PUBLISHED, RE_EDIT_PENALTY, DEADLINE_BONUS, etc.)
+  - timestamp
+  - the Notion page link
+- Implement "Notion Sync" UI for Owner and show:
+  - status of last sync
+  - number of events processed
+  - read-only mode badge (must say: "READ-ONLY MODE: Levelboard never writes to Notion")
+- Store lastSyncTime per tenant.
+
+ASSESSMENTS (TWICE PER YEAR)
+Build a Self-Assessment feature:
+- Owner/Manager creates an assessment template per role with questions.
+- Employee rates each question 1-5.
+- Manager rates the same employee 1-5.
+- Show "Gap Score" per question and overall:
+  - Perfect alignment = same score
+  - Misalignment = absolute difference
+- Visualize on a radar chart + gap heatmap.
+- This is private to employee + manager + owner.
+
+TUTORIALS + QUIZZES
+- Manager can create tutorial entries:
+  - Title, description, YouTube link, required Rank/Level, XP reward, optional Skill Points reward, assigned skill tree.
+- After watching, employee clicks "Start Quiz".
+- Quiz is created by manager:
+  - multiple choice questions
+  - pass threshold (e.g., 80%)
+- On pass: award XP + skill points + badge if configured.
+- Track attempts and prevent farming (cooldown and max XP per tutorial).
+
+BADGES
+- Badges are collectible and visible on employee profiles.
+- Employees can browse their team board and see only badges of others (not XP).
+- Badges can represent specializations, achievements, awards, etc.
+- Badge unlock triggers a fun micro-animation.
+
+SKILL TREES (SPECIALIZATIONS)
+- Separate from XP, specializations use Skill Points.
+- Each skill tree has nodes with prerequisites and unlock requirements (rank/level gates).
+- Unlocked nodes can grant:
+  - badges
+  - unlock new tutorials
+  - unlock new rewards
+- UI must feel like a game skill tree.
+
+LEADERBOARD
+- ONLY managers can see leaderboard:
+  - by XP gained in last 30 days
+  - by contributions
+  - by quality score
+- Employees see only team directory + badges.
+
+PERMISSIONS (RBAC)
+Roles:
+- OWNER: full access to tenant, all departments, all teams, billing placeholder, white-label, integrations, global templates, reward thresholds, can create managers.
+- MANAGER: access only to assigned team(s), create tutorials/quizzes, configure XP rules for their team, approve rewards up to threshold, give house points, view leaderboard.
+- EMPLOYEE: view own dashboard + progress, complete tutorials/quizzes, submit assessments, see team directory with badges.
+Enforce strict tenant isolation and row-level access control (RLS-like) at API layer.
+
+ENTERPRISE FEATURES (MVP-Lite but architecture ready)
+- Audit logs for all XP changes, promotions, reward approvals, and integration events.
+- Export CSV for HR (per team, per role, per assessment).
+- Basic analytics dashboards.
+- Tenant isolation, scalable architecture.
+- Feature flags per tenant (future).
+- Security: rate limiting, input validation, secure auth.
+- Optional “Impersonate user” tool for Owner (audit logged).
+
+AUTHENTICATION (SSO + enterprise-ready)
+- Implement SSO for Google and Microsoft:
+  - Use Auth.js (NextAuth) with OAuth providers
+  - Also support magic link email login fallback.
+- Invitation system:
+  - Owner invites manager/employee by email
+  - Employees can only join via invite OR approved domain rule per tenant.
+- Each user belongs to exactly one tenant in MVP; architecture should allow multi-tenant user later.
+
+TECH STACK (USE THIS EXACTLY)
+- Next.js 14+ (App Router) + TypeScript
+- TailwindCSS + shadcn/ui components
+- Prisma ORM + PostgreSQL
+- Redis for background jobs/queues (prefer Redis + BullMQ)
+- Charts: Recharts
+- Animations: Framer Motion + confetti (canvas-confetti)
+- Icons: lucide-react
+- Hosting-ready for Vercel + managed Postgres + managed Redis
+
+UI/UX REQUIREMENTS
+- Modern, clean, minimal, premium.
+- Game-like but not childish.
+- Dark mode + Light mode.
+- Smooth micro-animations:
+  - XP bar increase animation
+  - Confetti fireworks on Level-up
+  - Badge unlock animation
+  - Rank-up animation (bigger celebration)
+- Primary Navigation:
+  Employee:
+    - Dashboard
+    - Skill Tree
+    - Tutorials
+    - Assessments
+    - Team
+    - Profile
+  Manager:
+    - Dashboard
+    - Team Analytics
+    - Leaderboard
+    - XP Rules
+    - Tutorials/Quizzes
+    - Rewards Approvals
+    - Assessments
+  Owner:
+    - All manager items plus:
+    - Tenant Settings (white-label)
+    - Departments/Teams
+    - Roles & Career Templates
+    - Integrations (Notion)
+    - Global Rewards
+    - Audit Logs
+
+DATA MODELS (PRISMA)
+Create a robust schema including:
+- Tenant
+- TenantBranding (logoUrl, colors, name)
+- Department
+- Team
+- User (with role, tenantId, teamId, profile fields)
+- CareerTemplate (Role)
+- RankTemplate (rankName, ordering)
+- LevelTemplate (levelNumber, xpMin, xpMax)
+- SkillTree (specialization)
+- SkillNode (tree nodes with prerequisites)
+- EmployeeProgress (currentRank, currentLevel, currentXp, totalXpLifetime, titleLabel)
+- EmployeeSkillProgress (skillPoints, unlockedNodes)
+- Badge
+- EmployeeBadge
+- Tutorial
+- Quiz
+- QuizQuestion
+- TutorialAttempt
+- Reward
+- RewardRule (levelUp, rankUp, badgeUnlock, skillNodeUnlock etc.)
+- RewardRequest (pending/approved/denied)
+- XPEvent (immutable log: source, amount, reason, references)
+- HousePointsEvent
+- ContributionEvent (evidence URL, notes, approval)
+- AssessmentTemplate
+- AssessmentQuestion
+- AssessmentSubmission (employee)
+- AssessmentManagerReview
+- NotionIntegration (access token, databaseId, lastSyncTime, readOnly=true)
+- NotionEventLog (pageId, eventType, processedAt, rawPayload, readOnly=true)
+- AuditLog (who did what)
+
+MVP SEED DATA
+Create seed data for Video Editors:
+- Career Template: "Video Editor"
+- Ranks: Entry, Junior, Mid, Senior, Lead, Supervisor/Head
+- Each rank has 5 levels and xp ranges
+- Create skill trees:
+  - Colorist (DaVinci)
+  - Motion (After Effects)
+  - Sound
+  - Finishing/Online
+  - Technical/Workflow
+- Create 10 sample badges.
+- Create 5 tutorials with quizzes as examples.
+
+GAMIFICATION ENGINE
+Implement:
+- XP calculation service
+- Level-up detection
+- Rank-up eligibility rules:
+  - must be Level 5
+  - must complete required quests/tutorials
+  - must have manager approval
+- Rewards:
+  - triggered on level/rank changes
+  - create RewardRequest to approve
+  - once approved => mark as granted + notification
+
+NOTIFICATIONS
+- In-app notifications center
+- Email notifications optional (invite, approval, level-up, assessment reminders)
+
+BACKGROUND JOBS
+- Poll Notion every 2 minutes per tenant (configurable)
+- Process tutorial cooldowns
+- Assessment reminders (twice per year)
+- Daily summary for managers (optional)
+
+API & SECURITY
+- Use server actions or API routes with zod validation
+- Add rate limiting
+- Make sure no data leaks across tenants
+- Use secure cookies/session
+- Provide an owner-only "Impersonate user" tool (audit logged)
+- Ensure Notion integration cannot write under any circumstances.
+
+PAGES TO BUILD (MVP)
+Employee:
+- /app/dashboard
+- /app/skill-tree
+- /app/tutorials
+- /app/assessments
+- /app/team
+- /app/profile
+Manager:
+- /app/manager/dashboard
+- /app/manager/team
+- /app/manager/leaderboard
+- /app/manager/xp-rules
+- /app/manager/tutorials
+- /app/manager/rewards
+- /app/manager/assessments
+Owner:
+- /app/owner/tenant-settings
+- /app/owner/departments-teams
+- /app/owner/templates
+- /app/owner/integrations/notion
+- /app/owner/audit-logs
+
+DESIGN SYSTEM
+- Use shadcn/ui: Card, Button, Tabs, Table, Badge, Progress, Dialog, Dropdown, Toast.
+- Use consistent spacing, 2xl rounded corners, subtle shadows.
+- Keep the UI extremely clean: focus on "Next step" CTA for employees.
+
+DELIVERABLES
+- Provide full working app with:
+  - Auth + SSO
+  - Tenant onboarding wizard for Owner
+  - Create team + invite users
+  - Employee dashboard with XP bar, rank/level, badges, next steps
+  - Tutorials + quiz awarding XP
+  - Skill tree awarding skill points
+  - Assessment + gap score visualization
+  - Rewards approval flow
+  - Notion integration polling + XP awarding + logs (READ-ONLY)
+  - Full RBAC enforcement
+  - White-label per tenant (branding UI)
+  - Audit logs and export
+- Include clear README and ENV setup.
+
+IMPLEMENTATION PLAN
+1) Scaffold Next.js + Tailwind + shadcn/ui
+2) Setup Prisma + Postgres
+3) Setup Auth (Google, Microsoft, Magic Link)
+4) Implement multi-tenancy + onboarding wizard
+5) Build RBAC and middleware
+6) Build data models + seed script
+7) Build core XP engine + logs + UI
+8) Tutorials + Quizzes
+9) Skill tree + skill points
+10) Assessments + gap score charts
+11) Rewards approval system
+12) Notion Integration polling job + event processor + XP awarding + logs (READ-ONLY)
+13) Manager dashboards + leaderboard
+14) Owner settings + white-label
+15) Animations + polish
+
+IMPORTANT
+- Code must be clean, modular, production-ready.
+- Provide type-safe services, repositories, and UI components.
+- The UI must be modern, clean, and extremely intuitive.
+- The app must be built so it can scale to all industries, with templates and configuration.
+- Ensure no duplicate or conflicting business logic.
+- Provide test data and sample accounts.
+
+Now start building.
