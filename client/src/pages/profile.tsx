@@ -279,51 +279,16 @@ export default function ProfilePage() {
               </div>
               
               <div className="flex-1 text-center sm:text-left">
-                {isEditing ? (
-                  <div className="space-y-4">
-                    <div>
-                      <Label htmlFor="name">Display Name</Label>
-                      <Input
-                        id="name"
-                        value={editedName}
-                        onChange={(e) => setEditedName(e.target.value)}
-                        data-testid="input-display-name"
-                      />
-                    </div>
-                    <div className="flex gap-2">
-                      <Button onClick={handleSave} data-testid="button-save-profile">
-                        <Save className="h-4 w-4 mr-2" />
-                        Save Changes
-                      </Button>
-                      <Button variant="outline" onClick={() => setIsEditing(false)} data-testid="button-cancel-edit">
-                        Cancel
-                      </Button>
-                    </div>
-                  </div>
-                ) : (
-                  <>
-                    <div className="flex items-center gap-3 justify-center sm:justify-start">
-                      <h1 className="text-2xl font-bold">{user?.displayName || "User"}</h1>
-                      <RankBadge 
-                        rank={(user?.currentRank || "Entry") as Rank} 
-                        level={user?.currentLevel || 1}
-                        size="sm"
-                      />
-                    </div>
-                    <p className="text-muted-foreground mt-1">{user?.email}</p>
-                    <p className="text-sm mt-2">{user?.bio || ""}</p>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="mt-3"
-                      onClick={() => setIsEditing(true)}
-                      data-testid="button-edit-profile"
-                    >
-                      <Edit2 className="h-4 w-4 mr-2" />
-                      Edit Profile
-                    </Button>
-                  </>
-                )}
+                <div className="flex items-center gap-3 justify-center sm:justify-start">
+                  <h1 className="text-2xl font-bold">{user?.displayName || "User"}</h1>
+                  <RankBadge 
+                    rank={(user?.currentRank || "Entry") as Rank} 
+                    level={user?.currentLevel || 1}
+                    size="sm"
+                  />
+                </div>
+                <p className="text-muted-foreground mt-1">{user?.email}</p>
+                <p className="text-sm mt-2">{user?.bio || ""}</p>
               </div>
 
               <div className="text-center p-4 rounded-lg bg-muted/30">
