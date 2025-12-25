@@ -462,11 +462,18 @@ export default function TeamMembersPage() {
               onClick={handleSubmitPoints}
               disabled={awardPointsMutation.isPending || !pointReason.trim()}
               variant={isDeducting ? "destructive" : "default"}
+              className={!isDeducting && (pointAmount > 100 || (dailyLimit && pointAmount > dailyLimit.remainingLimit)) 
+                ? "bg-amber-500 hover:bg-amber-600 text-white border-amber-600" 
+                : ""}
               data-testid="button-submit-points"
             >
               {awardPointsMutation.isPending 
                 ? "Processing..." 
-                : (isDeducting ? `Deduct ${pointAmount} Points` : `Award ${pointAmount} Points`)
+                : (isDeducting 
+                    ? `Deduct ${pointAmount} Points` 
+                    : (pointAmount > 100 || (dailyLimit && pointAmount > dailyLimit.remainingLimit)
+                        ? `Request ${pointAmount} Points`
+                        : `Award ${pointAmount} Points`))
               }
             </Button>
           </DialogFooter>
