@@ -437,7 +437,7 @@ export default function TeamMembersPage() {
                   Amounts over 100 require owner approval
                 </div>
               )}
-              {dailyLimit && pointAmount > dailyLimit.remainingLimit && pointAmount <= 100 && (
+              {!isDeducting && dailyLimit && pointAmount > dailyLimit.remainingLimit && pointAmount <= 100 && (
                 <div className="flex items-center gap-2 text-xs text-amber-600 dark:text-amber-400">
                   <AlertCircle className="h-3 w-3" />
                   Exceeds daily limit - requires owner approval
