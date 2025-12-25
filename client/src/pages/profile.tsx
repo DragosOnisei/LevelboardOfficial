@@ -290,17 +290,6 @@ export default function ProfilePage() {
                         data-testid="input-display-name"
                       />
                     </div>
-                    <div>
-                      <Label htmlFor="bio">Bio</Label>
-                      <Textarea
-                        id="bio"
-                        value={editedBio}
-                        onChange={(e) => setEditedBio(e.target.value)}
-                        className="resize-none"
-                        rows={2}
-                        data-testid="input-bio"
-                      />
-                    </div>
                     <div className="flex gap-2">
                       <Button onClick={handleSave} data-testid="button-save-profile">
                         <Save className="h-4 w-4 mr-2" />
