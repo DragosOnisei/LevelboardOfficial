@@ -704,6 +704,19 @@ export async function registerRoutes(
     try {
       const { userId, assignedBy } = assignHouseSchema.parse(req.body);
       const member = await storage.assignUserToHouse(req.params.id, userId, assignedBy);
+      
+      // Create notification for the assigned user
+      const house = await storage.getHouse(req.params.id);
+      if (house) {
+        await storage.createNotification({
+          userId,
+          type: "house_assigned",
+          title: "House Assignment",
+          message: `You have been assigned to ${house.name}!`,
+          data: { houseId: house.id, houseName: house.name },
+        });
+      }
+      
       res.status(201).json(member);
     } catch (error: any) {
       if (error instanceof z.ZodError) {

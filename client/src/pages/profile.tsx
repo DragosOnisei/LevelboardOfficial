@@ -157,7 +157,7 @@ export default function ProfilePage() {
   
   const assignHouseMutation = useMutation({
     mutationFn: async ({ userId, houseId }: { userId: string; houseId: string }) => {
-      const res = await apiRequest("POST", `/api/houses/${houseId}/members`, { userId });
+      const res = await apiRequest("POST", `/api/houses/${houseId}/assign`, { userId, assignedBy: currentUser?.id });
       return res.json();
     },
     onSuccess: () => {
