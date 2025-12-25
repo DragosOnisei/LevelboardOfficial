@@ -58,12 +58,19 @@ export default function EmployeeDashboard() {
     rarity: b.rarity as "common" | "rare" | "epic" | "legendary",
   })) || [];
 
+  const formatSource = (source: string) => {
+    return source
+      .split("_")
+      .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+      .join(" ");
+  };
+
   const activities = stats?.recentActivity?.map((e, i) => ({
     id: e.id || String(i),
     type: e.source === "tutorial" ? "tutorial_complete" as const : 
           e.source === "badge_unlock" ? "badge_unlock" as const : "xp_gain" as const,
     title: e.reason,
-    description: `Via ${e.source}`,
+    description: `Via ${formatSource(e.source)}`,
     xpAmount: e.amount,
     timestamp: new Date(e.createdAt || Date.now()),
   })) || [];
