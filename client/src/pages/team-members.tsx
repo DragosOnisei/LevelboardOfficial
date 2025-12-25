@@ -417,8 +417,8 @@ export default function TeamMembersPage() {
                         </div>
                         <Button 
                           size="sm" 
-                          variant="ghost"
-                          className="w-full gap-1"
+                          variant="secondary"
+                          className="w-full gap-1 bg-cyan-600 hover:bg-cyan-700 text-white dark:bg-cyan-700 dark:hover:bg-cyan-600"
                           onClick={() => {
                             setMemberForHouse(member);
                             setAssignHouseDialogOpen(true);
