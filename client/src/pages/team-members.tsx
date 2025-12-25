@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { 
-  Users, Search, UserPlus, Filter, Calendar
+  Users, Search, UserPlus, Filter, Calendar, Plus, Minus, Star, AlertCircle
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Progress } from "@/components/ui/progress";
@@ -16,8 +18,18 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useQuery } from "@tanstack/react-query";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useAuth } from "@/lib/auth-context";
+import { useToast } from "@/hooks/use-toast";
 import { RankBadge } from "@/components/game/rank-badge";
 import { BadgeDisplay } from "@/components/game/badge-display";
 import type { User, Rank, Badge as BadgeType, UserBadge } from "@shared/schema";
@@ -45,13 +57,96 @@ function MemberBadges({ userId }: { userId: string }) {
 
 export default function TeamMembersPage() {
   const { user } = useAuth();
+  const { toast } = useToast();
   const [searchQuery, setSearchQuery] = useState("");
   const [rankFilter, setRankFilter] = useState("all");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+  const [pointsDialogOpen, setPointsDialogOpen] = useState(false);
+  const [selectedMember, setSelectedMember] = useState<User | null>(null);
+  const [pointAmount, setPointAmount] = useState(10);
+  const [pointReason, setPointReason] = useState("");
+  const [isDeducting, setIsDeducting] = useState(false);
 
   const { data: users = [], isLoading } = useQuery<User[]>({
     queryKey: ["/api/users"],
   });
+
+  const { data: dailyLimit } = useQuery<{ dailyGiven: number; dailyLimit: number; remainingLimit: number }>({
+    queryKey: ["/api/managers", user?.id, "daily-points"],
+    enabled: !!user?.id && (user?.role === "manager" || user?.role === "owner"),
+  });
+
+  const awardPointsMutation = useMutation({
+    mutationFn: async ({ userId, amount, reason }: { userId: string; amount: number; reason: string }) => {
+      const res = await apiRequest("POST", `/api/users/${userId}/award-points`, {
+        amount: isDeducting ? -Math.abs(amount) : Math.abs(amount),
+        reason,
+        managerId: user?.id,
+      });
+      return res.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/managers", user?.id, "daily-points"] });
+      setPointsDialogOpen(false);
+      setPointAmount(10);
+      setPointReason("");
+      
+      if (data.requiresApproval) {
+        toast({
+          title: "Approval Required",
+          description: data.message,
+        });
+      } else {
+        toast({
+          title: isDeducting ? "Points Deducted" : "Points Awarded",
+          description: `Successfully ${isDeducting ? 'deducted' : 'awarded'} ${pointAmount} points to ${selectedMember?.displayName}`,
+        });
+      }
+    },
+    onError: (error: any) => {
+      let errorMessage = "Failed to process points. Please try again.";
+      try {
+        if (error?.message) {
+          const parsed = JSON.parse(error.message);
+          errorMessage = parsed.error || errorMessage;
+        }
+      } catch {
+        if (typeof error?.message === 'string') {
+          errorMessage = error.message;
+        }
+      }
+      toast({
+        title: "Error",
+        description: errorMessage,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleOpenPointsDialog = (member: User, deduct: boolean) => {
+    setSelectedMember(member);
+    setIsDeducting(deduct);
+    setPointAmount(10);
+    setPointReason("");
+    setPointsDialogOpen(true);
+  };
+
+  const handleSubmitPoints = () => {
+    if (!selectedMember || !pointReason.trim()) {
+      toast({
+        title: "Missing reason",
+        description: "Please provide a reason for the point adjustment.",
+        variant: "destructive",
+      });
+      return;
+    }
+    awardPointsMutation.mutate({
+      userId: selectedMember.id,
+      amount: pointAmount,
+      reason: pointReason,
+    });
+  };
 
   const teamMembers = users.filter(u => 
     (u.teamId === user?.teamId || user?.role === "owner") && 
@@ -78,9 +173,9 @@ export default function TeamMembersPage() {
     );
   }
 
-  const getXpProgress = (member: User) => {
-    const xpForNextLevel = 500;
-    return ((member.currentXp || 0) % xpForNextLevel) / xpForNextLevel * 100;
+  const getPointsProgress = (member: User) => {
+    const pointsForNextLevel = 500;
+    return ((member.currentPoints || 0) % pointsForNextLevel) / pointsForNextLevel * 100;
   };
 
   const getTenure = (startDate: Date | string | null | undefined) => {
@@ -189,17 +284,17 @@ export default function TeamMembersPage() {
                         size="sm"
                       />
                       <div className="text-right">
-                        <p className="text-lg font-bold">{(member.currentXp || 0).toLocaleString()}</p>
-                        <p className="text-xs text-muted-foreground">Current XP</p>
+                        <p className="text-lg font-bold">{(member.currentPoints || 0).toLocaleString()}</p>
+                        <p className="text-xs text-muted-foreground">Current Points</p>
                       </div>
                     </div>
 
                     <div className="space-y-1">
                       <div className="flex justify-between text-xs text-muted-foreground">
                         <span>Level Progress</span>
-                        <span>{Math.round(getXpProgress(member))}%</span>
+                        <span>{Math.round(getPointsProgress(member))}%</span>
                       </div>
-                      <Progress value={getXpProgress(member)} className="h-2" />
+                      <Progress value={getPointsProgress(member)} className="h-2" />
                     </div>
 
                     <div className="flex items-center gap-1 text-sm text-muted-foreground mb-3">
@@ -208,6 +303,31 @@ export default function TeamMembersPage() {
                     </div>
 
                     <MemberBadges userId={member.id} />
+
+                    {(user?.role === "manager" || user?.role === "owner") && (
+                      <div className="flex gap-2 pt-2 border-t">
+                        <Button 
+                          size="sm" 
+                          variant="outline"
+                          className="flex-1 gap-1"
+                          onClick={() => handleOpenPointsDialog(member, false)}
+                          data-testid={`button-award-points-${member.id}`}
+                        >
+                          <Plus className="h-3 w-3" />
+                          Award
+                        </Button>
+                        <Button 
+                          size="sm" 
+                          variant="outline"
+                          className="flex-1 gap-1"
+                          onClick={() => handleOpenPointsDialog(member, true)}
+                          data-testid={`button-deduct-points-${member.id}`}
+                        >
+                          <Minus className="h-3 w-3" />
+                          Deduct
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 </CardContent>
               </Card>
@@ -247,15 +367,15 @@ export default function TeamMembersPage() {
                 </div>
                 <div className="text-center p-4 rounded-lg bg-muted/30">
                   <p className="text-2xl font-bold text-primary">
-                    {filteredMembers.reduce((sum, m) => sum + (m.currentXp || 0), 0).toLocaleString()}
+                    {filteredMembers.reduce((sum, m) => sum + (m.currentPoints || 0), 0).toLocaleString()}
                   </p>
-                  <p className="text-sm text-muted-foreground">Total XP</p>
+                  <p className="text-sm text-muted-foreground">Total Points</p>
                 </div>
                 <div className="text-center p-4 rounded-lg bg-muted/30">
                   <p className="text-2xl font-bold text-primary">
-                    {Math.round(filteredMembers.reduce((sum, m) => sum + (m.currentXp || 0), 0) / filteredMembers.length).toLocaleString()}
+                    {Math.round(filteredMembers.reduce((sum, m) => sum + (m.currentPoints || 0), 0) / filteredMembers.length).toLocaleString()}
                   </p>
-                  <p className="text-sm text-muted-foreground">Avg XP</p>
+                  <p className="text-sm text-muted-foreground">Avg Points</p>
                 </div>
                 <div className="text-center p-4 rounded-lg bg-muted/30">
                   <p className="text-2xl font-bold text-primary">{uniqueRanks.length}</p>
@@ -266,6 +386,89 @@ export default function TeamMembersPage() {
           </Card>
         </motion.div>
       )}
+
+      <Dialog open={pointsDialogOpen} onOpenChange={setPointsDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              {isDeducting ? (
+                <Minus className="h-5 w-5 text-destructive" />
+              ) : (
+                <Plus className="h-5 w-5 text-primary" />
+              )}
+              {isDeducting ? "Deduct Points" : "Award Points"}
+            </DialogTitle>
+            <DialogDescription>
+              {isDeducting 
+                ? `Deduct points from ${selectedMember?.displayName}`
+                : `Award points to ${selectedMember?.displayName}`
+              }
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-4">
+            {dailyLimit && (
+              <div className="flex items-center gap-2 p-3 rounded-lg bg-muted/50">
+                <Star className="h-4 w-4 text-amber-500" />
+                <div className="text-sm">
+                  <span className="font-medium">{dailyLimit.remainingLimit}</span>
+                  <span className="text-muted-foreground"> of {dailyLimit.dailyLimit} points remaining today</span>
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <Label htmlFor="amount">Points Amount</Label>
+              <Input
+                id="amount"
+                type="number"
+                min={1}
+                max={500}
+                value={pointAmount}
+                onChange={(e) => setPointAmount(Math.max(1, parseInt(e.target.value) || 0))}
+                data-testid="input-points-amount"
+              />
+              {pointAmount > 100 && (
+                <div className="flex items-center gap-2 text-xs text-amber-600 dark:text-amber-400">
+                  <AlertCircle className="h-3 w-3" />
+                  Amounts over 100 require owner approval
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="reason">Reason</Label>
+              <Textarea
+                id="reason"
+                placeholder={isDeducting 
+                  ? "Why are points being deducted?"
+                  : "Why is this employee being awarded points?"
+                }
+                value={pointReason}
+                onChange={(e) => setPointReason(e.target.value)}
+                data-testid="input-points-reason"
+              />
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPointsDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button 
+              onClick={handleSubmitPoints}
+              disabled={awardPointsMutation.isPending || !pointReason.trim()}
+              variant={isDeducting ? "destructive" : "default"}
+              data-testid="button-submit-points"
+            >
+              {awardPointsMutation.isPending 
+                ? "Processing..." 
+                : (isDeducting ? `Deduct ${pointAmount} Points` : `Award ${pointAmount} Points`)
+              }
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
