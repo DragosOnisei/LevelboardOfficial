@@ -91,12 +91,12 @@ const achievements: Achievement[] = [
   { id: "1", name: "First Steps", description: "Complete your first tutorial", earnedAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 30), xpReward: 50, icon: "star" },
   { id: "2", name: "Quick Learner", description: "Complete 5 tutorials in one week", earnedAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 20), xpReward: 100, icon: "zap" },
   { id: "3", name: "Team Player", description: "Help a colleague complete a task", earnedAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 15), xpReward: 75, icon: "users" },
-  { id: "4", name: "Streak Master", description: "Maintain a 7-day learning streak", earnedAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 5), xpReward: 150, icon: "flame" },
+  { id: "4", name: "Consistent Learner", description: "Completed tutorials for 7 consecutive days", earnedAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 5), xpReward: 150, icon: "flame" },
 ];
 
 const recentActivity = [
   { id: "1", action: "Completed tutorial", target: "Color Grading Basics", xp: 50, time: "2 hours ago" },
-  { id: "2", action: "Earned badge", target: "Streak Master", xp: 150, time: "1 day ago" },
+  { id: "2", action: "Earned badge", target: "Consistent Learner", xp: 150, time: "1 day ago" },
   { id: "3", action: "Passed assessment", target: "Video Editing Fundamentals", xp: 200, time: "3 days ago" },
   { id: "4", action: "Completed tutorial", target: "Audio Mixing 101", xp: 75, time: "5 days ago" },
 ];

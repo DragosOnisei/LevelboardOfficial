@@ -2,7 +2,7 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import { 
   Trophy, Medal, TrendingUp, ArrowUp, ArrowDown, Minus,
-  Filter, Zap, Award, Star
+  Filter, Award, Star
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -30,7 +30,6 @@ interface LeaderboardEntry {
   xpThisMonth: number;
   change: number;
   badges: number;
-  streak: number;
 }
 
 const generateLeaderboard = (users: User[]): LeaderboardEntry[] => {
@@ -45,7 +44,6 @@ const generateLeaderboard = (users: User[]): LeaderboardEntry[] => {
       xpThisMonth: Math.floor(Math.random() * 1000) + 200,
       change: Math.floor(Math.random() * 21) - 10,
       badges: Math.floor(Math.random() * 5),
-      streak: Math.floor(Math.random() * 14),
     }))
     .sort((a, b) => b.xp - a.xp);
 };
@@ -124,7 +122,6 @@ export default function LeaderboardPage() {
             <SelectContent>
               <SelectItem value="xp">Total XP</SelectItem>
               <SelectItem value="badges">Badges</SelectItem>
-              <SelectItem value="streak">Streak</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -209,12 +206,6 @@ export default function LeaderboardPage() {
                         </div>
                       </div>
                       <div className="flex items-center gap-6">
-                        {entry.streak > 0 && (
-                          <div className="flex items-center gap-1 text-sm">
-                            <Zap className="h-4 w-4 text-amber-500" />
-                            <span>{entry.streak}d streak</span>
-                          </div>
-                        )}
                         {entry.badges > 0 && (
                           <div className="flex items-center gap-1 text-sm">
                             <Award className="h-4 w-4 text-purple-500" />
@@ -284,10 +275,6 @@ export default function LeaderboardPage() {
                         <Badge variant="secondary" className="gap-1">
                           <Award className="h-3 w-3" />
                           {entry.badges} badges
-                        </Badge>
-                        <Badge variant="secondary" className="gap-1">
-                          <Zap className="h-3 w-3" />
-                          {entry.streak}d streak
                         </Badge>
                       </div>
                     </CardContent>
