@@ -17,6 +17,7 @@ import { StatCard } from "@/components/game/stat-card";
 import { ActivityTimeline } from "@/components/game/activity-timeline";
 import { BadgeDisplay } from "@/components/game/badge-display";
 import type { Rank, Badge as BadgeType, XpEvent } from "@shared/schema";
+import { RANK_POINT_THRESHOLDS } from "@shared/schema";
 
 interface DashboardStats {
   user: any;
@@ -111,31 +112,44 @@ export default function EmployeeDashboard() {
                 </div>
               </div>
 
-              {/* XP Progress */}
+              {/* Points Progress (for leveling) */}
               <div className="flex-1 space-y-4">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-lg font-semibold">Experience Progress</h3>
-                  <Badge variant="secondary" className="gap-1">
-                    <Sparkles className="h-3 w-3" />
-                    {user.totalXpLifetime?.toLocaleString()} Total XP
-                  </Badge>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-lg font-semibold">Level Progress</h3>
+                  <div className="flex flex-wrap gap-2">
+                    <Badge variant="secondary" className="gap-1">
+                      <Zap className="h-3 w-3" />
+                      {user.lifetimePoints?.toLocaleString() || 0} Lifetime Points
+                    </Badge>
+                    <Badge variant="outline" className="gap-1">
+                      <Sparkles className="h-3 w-3" />
+                      {user.totalXpLifetime?.toLocaleString() || 0} XP
+                    </Badge>
+                  </div>
                 </div>
-                <XpProgressBar
-                  currentXp={user.currentXp}
-                  currentLevel={user.currentLevel}
-                  rank={user.currentRank as Rank}
-                  size="lg"
-                />
-                <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                  <span className="flex items-center gap-1">
-                    <TrendingUp className="h-4 w-4 text-green-500" />
-                    +245 XP this week
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <Clock className="h-4 w-4" />
-                    3 days to next level
-                  </span>
-                </div>
+                {/* Points Progress Bar */}
+                {(() => {
+                  const rank = user.currentRank as Rank;
+                  const level = user.currentLevel || 1;
+                  const currentPoints = user.currentPoints || 0;
+                  const thresholds = RANK_POINT_THRESHOLDS[rank] || RANK_POINT_THRESHOLDS.Entry;
+                  const pointsNeeded = thresholds[level - 1] || 1000;
+                  const progress = Math.min((currentPoints / pointsNeeded) * 100, 100);
+                  const remaining = Math.max(pointsNeeded - currentPoints, 0);
+                  
+                  return (
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between text-sm">
+                        <span className="text-muted-foreground">Points to next level</span>
+                        <span className="font-medium">{currentPoints.toLocaleString()} / {pointsNeeded.toLocaleString()}</span>
+                      </div>
+                      <Progress value={progress} className="h-3" />
+                      <p className="text-sm text-muted-foreground">
+                        {remaining.toLocaleString()} more points needed from manager
+                      </p>
+                    </div>
+                  );
+                })()}
               </div>
             </div>
           </CardContent>
@@ -150,9 +164,9 @@ export default function EmployeeDashboard() {
         className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
       >
         <StatCard
-          title="Skill Points"
-          value={user.skillPoints || 0}
-          subtitle="Available to spend"
+          title="Lifetime Points"
+          value={user.lifetimePoints || 0}
+          subtitle="From manager awards"
           icon={Zap}
           color="primary"
         />
