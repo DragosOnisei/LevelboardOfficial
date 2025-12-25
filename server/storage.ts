@@ -4,7 +4,9 @@ import {
   type Badge, type InsertBadge,
   type UserBadge,
   type XpEvent, type InsertXpEvent,
+  type PointEvent, type InsertPointEvent,
   type Tutorial, type InsertTutorial,
+  type TutorialRequirement, type InsertTutorialRequirement,
   type TutorialCompletion,
   type Team,
   type Department,
@@ -12,7 +14,7 @@ import {
   type XpRule, type InsertXpRule,
   type UserSettings, type InsertUserSettings,
   type UserRole,
-  RANKS, RANK_XP_THRESHOLDS, type Rank,
+  RANKS, RANK_XP_THRESHOLDS, RANK_POINT_THRESHOLDS, type Rank,
   users
 } from "@shared/schema";
 import { randomUUID } from "crypto";
@@ -48,10 +50,21 @@ export interface IStorage {
   createXpEvent(event: InsertXpEvent): Promise<XpEvent>;
   getTeamXpStats(teamId: string): Promise<{ totalXp: number; avgXp: number }>;
 
+  // Point Events
+  getPointEvents(userId: string, limit?: number): Promise<PointEvent[]>;
+  createPointEvent(event: InsertPointEvent): Promise<PointEvent>;
+  awardPoints(userId: string, managerId: string, amount: number, reason: string): Promise<{ user: User; event: PointEvent; leveledUp: boolean }>;
+
   // Tutorials
   getAllTutorials(): Promise<Tutorial[]>;
   getTutorial(id: string): Promise<Tutorial | undefined>;
   createTutorial(tutorial: InsertTutorial): Promise<Tutorial>;
+
+  // Tutorial Requirements
+  getTutorialRequirements(teamId?: string): Promise<TutorialRequirement[]>;
+  createTutorialRequirement(req: InsertTutorialRequirement): Promise<TutorialRequirement>;
+  updateTutorialRequirement(id: string, updates: Partial<TutorialRequirement>): Promise<TutorialRequirement | undefined>;
+  deleteTutorialRequirement(id: string): Promise<boolean>;
 
   // Teams & Departments
   getAllTeams(): Promise<Team[]>;
@@ -85,7 +98,9 @@ export class MemStorage implements IStorage {
   private badges: Map<string, Badge>;
   private userBadges: Map<string, UserBadge>;
   private xpEvents: Map<string, XpEvent>;
+  private pointEvents: Map<string, PointEvent>;
   private tutorials: Map<string, Tutorial>;
+  private tutorialRequirements: Map<string, TutorialRequirement>;
   private tutorialCompletions: Map<string, TutorialCompletion>;
   private teams: Map<string, Team>;
   private departments: Map<string, Department>;
@@ -99,7 +114,9 @@ export class MemStorage implements IStorage {
     this.badges = new Map();
     this.userBadges = new Map();
     this.xpEvents = new Map();
+    this.pointEvents = new Map();
     this.tutorials = new Map();
+    this.tutorialRequirements = new Map();
     this.tutorialCompletions = new Map();
     this.teams = new Map();
     this.departments = new Map();
@@ -165,7 +182,10 @@ export class MemStorage implements IStorage {
       });
     });
 
-    // Seed users
+    // Seed users with new Points system
+    // currentPoints: progress toward next level (resets on level up)
+    // lifetimePoints: cumulative points awarded by managers
+    // totalXpLifetime: cumulative XP from tutorials/skills
     const seedUsersList: InsertUser[] = [
       {
         username: "alex.chen",
@@ -177,9 +197,9 @@ export class MemStorage implements IStorage {
         departmentId: "dept-1",
         currentRank: "Junior",
         currentLevel: 3,
-        currentXp: 1850,
+        currentPoints: 650,
         totalXpLifetime: 4350,
-        skillPoints: 12,
+        lifetimePoints: 3850,
         titleLabel: "Video Editor",
       },
       {
@@ -192,9 +212,9 @@ export class MemStorage implements IStorage {
         departmentId: "dept-1",
         currentRank: "Junior",
         currentLevel: 2,
-        currentXp: 1620,
+        currentPoints: 420,
         totalXpLifetime: 3200,
-        skillPoints: 8,
+        lifetimePoints: 2800,
         titleLabel: "Video Editor",
       },
       {
@@ -207,9 +227,9 @@ export class MemStorage implements IStorage {
         departmentId: "dept-1",
         currentRank: "Junior",
         currentLevel: 2,
-        currentXp: 1480,
+        currentPoints: 280,
         totalXpLifetime: 2900,
-        skillPoints: 6,
+        lifetimePoints: 2400,
         titleLabel: "Video Editor",
       },
       {
@@ -222,9 +242,9 @@ export class MemStorage implements IStorage {
         departmentId: "dept-1",
         currentRank: "Junior",
         currentLevel: 1,
-        currentXp: 1250,
+        currentPoints: 450,
         totalXpLifetime: 1250,
-        skillPoints: 4,
+        lifetimePoints: 1250,
         titleLabel: "Video Editor",
       },
       {
@@ -237,9 +257,9 @@ export class MemStorage implements IStorage {
         departmentId: "dept-1",
         currentRank: "Entry",
         currentLevel: 5,
-        currentXp: 980,
+        currentPoints: 780,
         totalXpLifetime: 980,
-        skillPoints: 2,
+        lifetimePoints: 3500,
         titleLabel: "Video Editor",
       },
       {
@@ -252,9 +272,9 @@ export class MemStorage implements IStorage {
         departmentId: "dept-1",
         currentRank: "Senior",
         currentLevel: 4,
-        currentXp: 14500,
+        currentPoints: 1200,
         totalXpLifetime: 45000,
-        skillPoints: 85,
+        lifetimePoints: 28000,
         titleLabel: "Team Lead",
       },
       {
@@ -265,9 +285,9 @@ export class MemStorage implements IStorage {
         role: "owner",
         currentRank: "Supervisor",
         currentLevel: 5,
-        currentXp: 95000,
+        currentPoints: 2800,
         totalXpLifetime: 250000,
-        skillPoints: 250,
+        lifetimePoints: 95000,
         titleLabel: "CEO",
       },
       // Motion Graphics team members
@@ -281,9 +301,9 @@ export class MemStorage implements IStorage {
         departmentId: "dept-1",
         currentRank: "Senior",
         currentLevel: 2,
-        currentXp: 2450,
+        currentPoints: 950,
         totalXpLifetime: 8200,
-        skillPoints: 22,
+        lifetimePoints: 12500,
         titleLabel: "Motion Designer",
       },
       {
@@ -296,9 +316,9 @@ export class MemStorage implements IStorage {
         departmentId: "dept-1",
         currentRank: "Junior",
         currentLevel: 4,
-        currentXp: 1920,
+        currentPoints: 820,
         totalXpLifetime: 5100,
-        skillPoints: 15,
+        lifetimePoints: 5600,
         titleLabel: "Motion Designer",
       },
       {
@@ -311,9 +331,9 @@ export class MemStorage implements IStorage {
         departmentId: "dept-1",
         currentRank: "Junior",
         currentLevel: 3,
-        currentXp: 1680,
+        currentPoints: 580,
         totalXpLifetime: 4200,
-        skillPoints: 11,
+        lifetimePoints: 4100,
         titleLabel: "Motion Designer",
       },
       {
@@ -326,9 +346,9 @@ export class MemStorage implements IStorage {
         departmentId: "dept-1",
         currentRank: "Entry",
         currentLevel: 5,
-        currentXp: 890,
+        currentPoints: 690,
         totalXpLifetime: 890,
-        skillPoints: 3,
+        lifetimePoints: 3200,
         titleLabel: "Motion Designer",
       },
     ];
@@ -351,9 +371,9 @@ export class MemStorage implements IStorage {
         departmentId: user.departmentId || null,
         currentRank: user.currentRank || "Entry",
         currentLevel: user.currentLevel || 1,
-        currentXp: user.currentXp || 0,
+        currentPoints: user.currentPoints || 0,
         totalXpLifetime: user.totalXpLifetime || 0,
-        skillPoints: user.skillPoints || 0,
+        lifetimePoints: user.lifetimePoints || 0,
         titleLabel: user.titleLabel || "Team Member",
         createdAt: new Date(),
       });
@@ -368,7 +388,7 @@ export class MemStorage implements IStorage {
     if (!db) return;
     
     try {
-      for (const [id, user] of this.usersMap) {
+      for (const [id, user] of Array.from(this.usersMap.entries())) {
         const existing = await db.select({ id: users.id }).from(users).where(eq(users.id, id));
         if (existing.length === 0) {
           await db.insert(users).values({
@@ -383,9 +403,9 @@ export class MemStorage implements IStorage {
             departmentId: user.departmentId,
             currentRank: user.currentRank,
             currentLevel: user.currentLevel,
-            currentXp: user.currentXp,
+            currentPoints: user.currentPoints,
             totalXpLifetime: user.totalXpLifetime,
-            skillPoints: user.skillPoints,
+            lifetimePoints: user.lifetimePoints,
             titleLabel: user.titleLabel,
           });
         }
@@ -460,16 +480,14 @@ export class MemStorage implements IStorage {
       });
     });
 
-    // Seed tutorials
+    // Seed tutorials (updated for new schema without requirement fields)
     const tutorials: InsertTutorial[] = [
       {
         title: "Color Grading Fundamentals",
         description: "Learn the basics of color grading in DaVinci Resolve",
         youtubeUrl: "https://youtube.com/watch?v=example1",
         xpReward: 50,
-        skillPointsReward: 2,
-        requiredRank: "Entry",
-        requiredLevel: 1,
+        category: "colorist",
         skillTreeId: "colorist",
         createdBy: "mgr-1",
       },
@@ -478,9 +496,7 @@ export class MemStorage implements IStorage {
         description: "Create stunning motion graphics in After Effects",
         youtubeUrl: "https://youtube.com/watch?v=example2",
         xpReward: 75,
-        skillPointsReward: 3,
-        requiredRank: "Junior",
-        requiredLevel: 2,
+        category: "motion",
         skillTreeId: "motion",
         createdBy: "mgr-1",
       },
@@ -489,42 +505,83 @@ export class MemStorage implements IStorage {
         description: "Master the fundamentals of audio editing",
         youtubeUrl: "https://youtube.com/watch?v=example3",
         xpReward: 50,
-        skillPointsReward: 2,
-        requiredRank: "Entry",
-        requiredLevel: 3,
+        category: "sound",
         skillTreeId: "sound",
         createdBy: "mgr-1",
       },
     ];
 
+    const tutorialIds: string[] = [];
     tutorials.forEach(tutorial => {
       const id = randomUUID();
+      tutorialIds.push(id);
       this.tutorials.set(id, { 
         id,
         title: tutorial.title,
         description: tutorial.description,
         youtubeUrl: tutorial.youtubeUrl || null,
         xpReward: tutorial.xpReward || 50,
-        skillPointsReward: tutorial.skillPointsReward ?? null,
-        requiredRank: tutorial.requiredRank || null,
-        requiredLevel: tutorial.requiredLevel ?? null,
+        category: tutorial.category || "general",
         skillTreeId: tutorial.skillTreeId || null,
         createdBy: tutorial.createdBy,
         createdAt: new Date(),
       });
     });
 
+    // Seed tutorial requirements
+    if (tutorialIds.length >= 2) {
+      const req1Id = randomUUID();
+      this.tutorialRequirements.set(req1Id, {
+        id: req1Id,
+        tutorialId: tutorialIds[0],
+        teamId: "team-1",
+        isMandatory: true,
+        requiredRank: "Entry",
+        requiredLevel: 1,
+        assignedBy: "mgr-1",
+        createdAt: new Date(),
+      });
+
+      const req2Id = randomUUID();
+      this.tutorialRequirements.set(req2Id, {
+        id: req2Id,
+        tutorialId: tutorialIds[1],
+        teamId: "team-2",
+        isMandatory: false,
+        requiredRank: "Junior",
+        requiredLevel: 2,
+        assignedBy: "mgr-1",
+        createdAt: new Date(),
+      });
+    }
+
     // Seed XP events
     const xpEvents: InsertXpEvent[] = [
-      { userId: "emp-1", amount: 75, source: "notion", reason: "Completed Q4 Marketing Video" },
+      { userId: "emp-1", amount: 75, source: "tutorial", reason: "Completed Q4 Marketing Video tutorial" },
       { userId: "emp-1", amount: 50, source: "tutorial", reason: "Color Grading Fundamentals" },
-      { userId: "emp-1", amount: 25, source: "badge_unlock", reason: "Earned Speed Demon badge" },
-      { userId: "emp-1", amount: 20, source: "house_points", reason: "Appreciation from Sarah Wilson" },
+      { userId: "emp-1", amount: 25, source: "assessment", reason: "Passed Color Theory assessment" },
     ];
 
     xpEvents.forEach(event => {
       const id = randomUUID();
       this.xpEvents.set(id, {
+        ...event,
+        id,
+        metadata: null,
+        createdAt: new Date(Date.now() - Math.random() * 1000 * 60 * 60 * 48),
+      });
+    });
+
+    // Seed Point events (manager-awarded points)
+    const pointEventsList: InsertPointEvent[] = [
+      { userId: "emp-1", managerId: "mgr-1", amount: 100, reason: "Excellent work on client project" },
+      { userId: "emp-1", managerId: "mgr-1", amount: 50, reason: "Helped team meet deadline" },
+      { userId: "emp-1", managerId: "mgr-1", amount: 25, reason: "Great collaboration with motion team" },
+    ];
+
+    pointEventsList.forEach(event => {
+      const id = randomUUID();
+      this.pointEvents.set(id, {
         ...event,
         id,
         metadata: null,
@@ -552,7 +609,7 @@ export class MemStorage implements IStorage {
         status: "pending",
         requestedBy: "jordan.lee",
         approvedBy: null,
-        rewardDetails: { xp: 100, description: "Extra project contribution" },
+        rewardDetails: { points: 100, description: "Extra project contribution" },
         createdAt: new Date(),
         resolvedAt: null,
       },
@@ -579,24 +636,10 @@ export class MemStorage implements IStorage {
         createdBy: "own-1",
       },
       {
-        name: "Project Contribution",
-        description: "XP awarded for contributing to a project",
+        name: "Skill Completion",
+        description: "XP awarded for completing a skill tree node",
         xpAmount: 75,
-        source: "contribution",
-        createdBy: "own-1",
-      },
-      {
-        name: "Peer Recognition",
-        description: "XP awarded when recognized by a peer",
-        xpAmount: 25,
-        source: "house_points",
-        createdBy: "own-1",
-      },
-      {
-        name: "Notion Task Complete",
-        description: "XP awarded for completing a Notion task",
-        xpAmount: 30,
-        source: "notion",
+        source: "skill_completion",
         createdBy: "own-1",
       },
     ];
@@ -668,9 +711,9 @@ export class MemStorage implements IStorage {
       departmentId: insertUser.departmentId || null,
       currentRank: insertUser.currentRank || "Entry",
       currentLevel: insertUser.currentLevel || 1,
-      currentXp: insertUser.currentXp || 0,
+      currentPoints: insertUser.currentPoints || 0,
       totalXpLifetime: insertUser.totalXpLifetime || 0,
-      skillPoints: insertUser.skillPoints || 0,
+      lifetimePoints: insertUser.lifetimePoints || 0,
       titleLabel: insertUser.titleLabel || "Team Member",
       createdAt: new Date(),
     };
@@ -805,9 +848,84 @@ export class MemStorage implements IStorage {
 
   async getTeamXpStats(teamId: string): Promise<{ totalXp: number; avgXp: number }> {
     const teamUsers = await this.getUsersByTeam(teamId);
-    const totalXp = teamUsers.reduce((sum, u) => sum + (u.currentXp || 0), 0);
+    const totalXp = teamUsers.reduce((sum, u) => sum + (u.totalXpLifetime || 0), 0);
     const avgXp = teamUsers.length > 0 ? Math.round(totalXp / teamUsers.length) : 0;
     return { totalXp, avgXp };
+  }
+
+  // Point Events
+  async getPointEvents(userId: string, limit = 50): Promise<PointEvent[]> {
+    return Array.from(this.pointEvents.values())
+      .filter(e => e.userId === userId)
+      .sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0))
+      .slice(0, limit);
+  }
+
+  async createPointEvent(event: InsertPointEvent): Promise<PointEvent> {
+    const id = randomUUID();
+    const pointEvent: PointEvent = { ...event, id, metadata: null, createdAt: new Date() };
+    this.pointEvents.set(id, pointEvent);
+    return pointEvent;
+  }
+
+  async awardPoints(userId: string, managerId: string, amount: number, reason: string): Promise<{ user: User; event: PointEvent; leveledUp: boolean }> {
+    const user = this.usersMap.get(userId);
+    if (!user) {
+      throw new Error(`User ${userId} not found`);
+    }
+
+    // Create the point event
+    const event = await this.createPointEvent({
+      userId,
+      managerId,
+      amount,
+      reason,
+    });
+
+    // Update user's points
+    let currentPoints = (user.currentPoints || 0) + amount;
+    let lifetimePoints = (user.lifetimePoints || 0) + amount;
+    let currentLevel = user.currentLevel || 1;
+    let currentRank = user.currentRank as Rank || "Entry";
+    let leveledUp = false;
+
+    // Check if threshold is reached
+    const rankIndex = RANKS.indexOf(currentRank);
+    const thresholds = RANK_POINT_THRESHOLDS[currentRank];
+    
+    // Level is 1-indexed, array is 0-indexed, so level 1 uses threshold at index 0
+    const levelThreshold = thresholds[currentLevel - 1];
+
+    if (currentPoints >= levelThreshold) {
+      leveledUp = true;
+      currentPoints = currentPoints - levelThreshold; // Carry over excess points
+
+      if (currentLevel < 5) {
+        // Level up within the same rank
+        currentLevel += 1;
+      } else {
+        // Level 5 completed - rank up if possible
+        if (rankIndex < RANKS.length - 1) {
+          currentRank = RANKS[rankIndex + 1];
+          currentLevel = 1;
+        }
+        // If already at max rank (Supervisor), stay at level 5
+      }
+    }
+
+    // Update user
+    const updatedUser = await this.updateUser(userId, {
+      currentPoints,
+      lifetimePoints,
+      currentLevel,
+      currentRank,
+    });
+
+    return {
+      user: updatedUser!,
+      event,
+      leveledUp,
+    };
   }
 
   // Tutorials
@@ -827,15 +945,50 @@ export class MemStorage implements IStorage {
       description: tutorial.description,
       youtubeUrl: tutorial.youtubeUrl || null,
       xpReward: tutorial.xpReward || 50,
-      skillPointsReward: tutorial.skillPointsReward ?? null,
-      requiredRank: tutorial.requiredRank || null,
-      requiredLevel: tutorial.requiredLevel ?? null,
+      category: tutorial.category || "general",
       skillTreeId: tutorial.skillTreeId || null,
       createdBy: tutorial.createdBy,
       createdAt: new Date(),
     };
     this.tutorials.set(id, newTutorial);
     return newTutorial;
+  }
+
+  // Tutorial Requirements
+  async getTutorialRequirements(teamId?: string): Promise<TutorialRequirement[]> {
+    let requirements = Array.from(this.tutorialRequirements.values());
+    if (teamId) {
+      requirements = requirements.filter(r => r.teamId === teamId || r.teamId === null);
+    }
+    return requirements;
+  }
+
+  async createTutorialRequirement(req: InsertTutorialRequirement): Promise<TutorialRequirement> {
+    const id = randomUUID();
+    const requirement: TutorialRequirement = {
+      id,
+      tutorialId: req.tutorialId,
+      teamId: req.teamId || null,
+      isMandatory: req.isMandatory || false,
+      requiredRank: req.requiredRank || null,
+      requiredLevel: req.requiredLevel ?? null,
+      assignedBy: req.assignedBy,
+      createdAt: new Date(),
+    };
+    this.tutorialRequirements.set(id, requirement);
+    return requirement;
+  }
+
+  async updateTutorialRequirement(id: string, updates: Partial<TutorialRequirement>): Promise<TutorialRequirement | undefined> {
+    const requirement = this.tutorialRequirements.get(id);
+    if (!requirement) return undefined;
+    const updated = { ...requirement, ...updates };
+    this.tutorialRequirements.set(id, updated);
+    return updated;
+  }
+
+  async deleteTutorialRequirement(id: string): Promise<boolean> {
+    return this.tutorialRequirements.delete(id);
   }
 
   // Teams & Departments
@@ -953,7 +1106,7 @@ export class MemStorage implements IStorage {
       users = users.filter(u => u.teamId === teamId);
     }
     return users
-      .sort((a, b) => (b.currentXp || 0) - (a.currentXp || 0))
+      .sort((a, b) => (b.lifetimePoints || 0) - (a.lifetimePoints || 0))
       .slice(0, limit);
   }
 }
