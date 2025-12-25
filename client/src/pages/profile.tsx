@@ -252,7 +252,7 @@ export default function ProfilePage() {
         <Card>
           <CardContent className="p-6">
             <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6">
-              <div className="relative">
+              <div className="flex flex-col items-center gap-2">
                 <Avatar className="h-24 w-24">
                   {avatarUrl && <AvatarImage src={avatarUrl} alt="Profile" />}
                   <AvatarFallback className="bg-primary/10 text-primary text-2xl">
@@ -270,7 +270,7 @@ export default function ProfilePage() {
                 <Button
                   size="icon"
                   variant="secondary"
-                  className="absolute -bottom-2 -right-2 h-8 w-8 rounded-full"
+                  className="h-8 w-8 rounded-full"
                   onClick={() => fileInputRef.current?.click()}
                   data-testid="button-change-avatar"
                 >
