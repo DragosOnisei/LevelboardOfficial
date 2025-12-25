@@ -78,10 +78,8 @@ function BadgeIcon({ badge, size }: { badge: BadgeItem; size: "sm" | "md" | "lg"
   const colors = rarityColors[badge.rarity] || rarityColors.common;
 
   return (
-    <motion.div
+    <div
       className={`relative flex items-center justify-center rounded-lg border-2 ${sizeClasses[size]} ${colors.bg} ${colors.border} ${colors.glow}`}
-      whileHover={{ scale: 1.1, rotate: 5 }}
-      transition={{ type: "spring", stiffness: 400, damping: 17 }}
     >
       <Icon className={`${iconSizes[size]} ${
         badge.rarity === "legendary" 
@@ -92,20 +90,7 @@ function BadgeIcon({ badge, size }: { badge: BadgeItem; size: "sm" | "md" | "lg"
           ? "text-blue-600 dark:text-blue-400"
           : "text-slate-600 dark:text-slate-400"
       }`} />
-      {badge.rarity === "legendary" && (
-        <motion.div
-          className="absolute inset-0 rounded-lg bg-gradient-to-r from-yellow-400/20 to-amber-400/20"
-          animate={{
-            opacity: [0.5, 1, 0.5],
-          }}
-          transition={{
-            duration: 2,
-            repeat: Infinity,
-            ease: "easeInOut",
-          }}
-        />
-      )}
-    </motion.div>
+      </div>
   );
 }
 
