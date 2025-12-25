@@ -342,6 +342,7 @@ export async function registerRoutes(
   // Get dashboard stats for current user role
   app.get("/api/dashboard/stats", async (req, res) => {
     const role = req.query.role as string || "employee";
+    const teamIdParam = req.query.teamId as string | undefined;
     const userId = role === "owner" ? "own-1" : role === "manager" ? "mgr-1" : "emp-1";
     
     const user = await storage.getUser(userId);
@@ -362,10 +363,11 @@ export async function registerRoutes(
         tutorialsAvailable: tutorials.length,
       });
     } else if (role === "manager") {
-      const teamMembers = await storage.getUsersByTeam(user.teamId || "team-1");
-      const teamXpStats = await storage.getTeamXpStats(user.teamId || "team-1");
-      const pendingApprovals = await storage.getTeamRewardRequests(user.teamId || "team-1", "pending");
-      const leaderboard = await storage.getLeaderboard(user.teamId || "team-1", 5);
+      const effectiveTeamId = teamIdParam || user.teamId || "team-1";
+      const teamMembers = await storage.getUsersByTeam(effectiveTeamId);
+      const teamXpStats = await storage.getTeamXpStats(effectiveTeamId);
+      const pendingApprovals = await storage.getTeamRewardRequests(effectiveTeamId, "pending");
+      const leaderboard = await storage.getLeaderboard(effectiveTeamId, 5);
       
       res.json({
         user,

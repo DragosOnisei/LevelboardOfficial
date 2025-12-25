@@ -130,6 +130,15 @@ export class MemStorage implements IStorage {
     };
     this.teams.set(team1.id, team1);
 
+    const team2: Team = {
+      id: "team-2",
+      name: "Motion Graphics",
+      departmentId: "dept-1",
+      managerId: "mgr-1",
+      createdAt: new Date(),
+    };
+    this.teams.set(team2.id, team2);
+
     // Seed badges
     const seedBadges: InsertBadge[] = [
       { name: "Quick Learner", description: "Completed 5 tutorials in one week", icon: "zap", category: "achievement", rarity: "rare" },
@@ -261,6 +270,67 @@ export class MemStorage implements IStorage {
         skillPoints: 250,
         titleLabel: "CEO",
       },
+      // Motion Graphics team members
+      {
+        username: "emma.davis",
+        password: "hashed",
+        email: "emma@company.com",
+        displayName: "Emma Davis",
+        role: "employee",
+        teamId: "team-2",
+        departmentId: "dept-1",
+        currentRank: "Senior",
+        currentLevel: 2,
+        currentXp: 2450,
+        totalXpLifetime: 8200,
+        skillPoints: 22,
+        titleLabel: "Motion Designer",
+      },
+      {
+        username: "liam.martinez",
+        password: "hashed",
+        email: "liam@company.com",
+        displayName: "Liam Martinez",
+        role: "employee",
+        teamId: "team-2",
+        departmentId: "dept-1",
+        currentRank: "Junior",
+        currentLevel: 4,
+        currentXp: 1920,
+        totalXpLifetime: 5100,
+        skillPoints: 15,
+        titleLabel: "Motion Designer",
+      },
+      {
+        username: "olivia.garcia",
+        password: "hashed",
+        email: "olivia@company.com",
+        displayName: "Olivia Garcia",
+        role: "employee",
+        teamId: "team-2",
+        departmentId: "dept-1",
+        currentRank: "Junior",
+        currentLevel: 3,
+        currentXp: 1680,
+        totalXpLifetime: 4200,
+        skillPoints: 11,
+        titleLabel: "Motion Designer",
+      },
+      {
+        username: "noah.johnson",
+        password: "hashed",
+        email: "noah@company.com",
+        displayName: "Noah Johnson",
+        role: "employee",
+        teamId: "team-2",
+        departmentId: "dept-1",
+        currentRank: "Entry",
+        currentLevel: 5,
+        currentXp: 890,
+        totalXpLifetime: 890,
+        skillPoints: 3,
+        titleLabel: "Motion Designer",
+      },
     ];
 
     seedUsersList.forEach(user => {
@@ -274,6 +344,7 @@ export class MemStorage implements IStorage {
         password: user.password,
         email: user.email,
         displayName: user.displayName,
+        bio: null,
         avatar: null,
         role: user.role || "employee",
         teamId: user.teamId || null,
@@ -590,6 +661,7 @@ export class MemStorage implements IStorage {
       password: insertUser.password,
       email: insertUser.email,
       displayName: insertUser.displayName,
+      bio: null,
       avatar: null,
       role: insertUser.role || "employee",
       teamId: insertUser.teamId || null,

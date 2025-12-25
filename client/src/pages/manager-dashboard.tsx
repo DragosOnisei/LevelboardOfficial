@@ -83,9 +83,15 @@ interface ManagerDashboardStats {
 export default function ManagerDashboard() {
   const { user } = useAuth();
   const [timeRange, setTimeRange] = useState("7days");
+  const [selectedTeam, setSelectedTeam] = useState("team-1");
 
   const { data: stats, isLoading } = useQuery<ManagerDashboardStats>({
-    queryKey: [`/api/dashboard/stats?role=manager`],
+    queryKey: ['/api/dashboard/stats', 'manager', selectedTeam],
+    queryFn: async () => {
+      const response = await fetch(`/api/dashboard/stats?role=manager&teamId=${selectedTeam}`);
+      if (!response.ok) throw new Error('Failed to fetch stats');
+      return response.json();
+    },
     enabled: !!user,
   });
 
@@ -145,13 +151,13 @@ export default function ManagerDashboard() {
               <SelectItem value="90days">Last 90 days</SelectItem>
             </SelectContent>
           </Select>
-          <Select defaultValue="team1">
+          <Select value={selectedTeam} onValueChange={setSelectedTeam}>
             <SelectTrigger className="w-40" data-testid="select-team">
               <SelectValue placeholder="Select team" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="team1">Video Editors</SelectItem>
-              <SelectItem value="team2">Motion Graphics</SelectItem>
+              <SelectItem value="team-1">Video Editors</SelectItem>
+              <SelectItem value="team-2">Motion Graphics</SelectItem>
             </SelectContent>
           </Select>
         </div>
