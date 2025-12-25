@@ -110,9 +110,9 @@ export function BadgeDisplay({ badges, size = "md", showTooltips = true, maxDisp
           {showTooltips ? (
             <Tooltip>
               <TooltipTrigger asChild>
-                <div>
+                <button type="button" className="cursor-pointer">
                   <BadgeIcon badge={badge} size={size} />
-                </div>
+                </button>
               </TooltipTrigger>
               <TooltipContent side="top" className="max-w-xs">
                 <div className="space-y-1">
