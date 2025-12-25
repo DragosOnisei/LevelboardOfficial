@@ -156,6 +156,19 @@ export const xpRules = pgTable("xp_rules", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Point Approvals (for amounts > 100 that need owner approval)
+export const pointApprovals = pgTable("point_approvals", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  managerId: varchar("manager_id").notNull(),
+  amount: integer("amount").notNull(),
+  reason: text("reason").notNull(),
+  status: text("status").notNull().default("pending"), // pending, approved, denied
+  approvedBy: varchar("approved_by"),
+  createdAt: timestamp("created_at").defaultNow(),
+  resolvedAt: timestamp("resolved_at"),
+});
+
 // Settings (per user role-specific settings)
 export const userSettings = pgTable("user_settings", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -188,6 +201,7 @@ export const insertDepartmentSchema = createInsertSchema(departments).omit({ id:
 export const insertRewardRequestSchema = createInsertSchema(rewardRequests).omit({ id: true, createdAt: true, resolvedAt: true });
 export const insertXpRuleSchema = createInsertSchema(xpRules).omit({ id: true, createdAt: true });
 export const insertUserSettingsSchema = createInsertSchema(userSettings).omit({ id: true });
+export const insertPointApprovalSchema = createInsertSchema(pointApprovals).omit({ id: true, createdAt: true, resolvedAt: true });
 
 // Types
 export type InsertUser = z.infer<typeof insertUserSchema>;
@@ -213,6 +227,8 @@ export type XpRule = typeof xpRules.$inferSelect;
 export type InsertXpRule = z.infer<typeof insertXpRuleSchema>;
 export type UserSettings = typeof userSettings.$inferSelect;
 export type InsertUserSettings = z.infer<typeof insertUserSettingsSchema>;
+export type PointApproval = typeof pointApprovals.$inferSelect;
+export type InsertPointApproval = z.infer<typeof insertPointApprovalSchema>;
 
 // Employee Rank configuration
 export const RANKS = ["Entry", "Junior", "Mid", "Senior", "Lead", "Supervisor"] as const;
