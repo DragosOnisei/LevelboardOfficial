@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useLocation } from "wouter";
 import { motion } from "framer-motion";
 import { 
   Workflow, Lock, CheckCircle, Star, Zap,
@@ -108,6 +109,7 @@ const getNodeIcon = (status: SkillNode["status"]) => {
 export default function SkillTreePage() {
   const { toast } = useToast();
   const { user } = useAuth();
+  const [, setLocation] = useLocation();
   const [selectedPath, setSelectedPath] = useState(skillPaths[0].id);
   const [selectedNode, setSelectedNode] = useState<SkillNode | null>(null);
 
@@ -121,6 +123,7 @@ export default function SkillTreePage() {
       title: "Skill Unlocked!",
       description: `You've started learning "${node.name}". Complete the tutorial to earn ${node.xpReward} XP!`,
     });
+    setLocation("/tutorials");
   };
 
   const groupedNodes = currentPath.nodes.reduce((acc, node) => {
