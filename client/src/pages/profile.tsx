@@ -3,7 +3,7 @@ import { motion } from "framer-motion";
 import { useParams } from "wouter";
 import { 
   User, Mail, Calendar, Award, TrendingUp, Edit2,
-  Camera, Save, Trophy, Zap, Star, Clock, Target, ZoomIn, ZoomOut
+  Camera, Save, Trophy, Zap, Star, Clock, Target, ZoomIn, ZoomOut, Home
 } from "lucide-react";
 import Cropper from "react-easy-crop";
 import type { Area, Point } from "react-easy-crop";
@@ -30,8 +30,16 @@ import { useAuth } from "@/lib/auth-context";
 import { RankBadge } from "@/components/game/rank-badge";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import type { Rank, User as UserType } from "@shared/schema";
+import type { Rank, User as UserType, House } from "@shared/schema";
 import { RANK_POINT_THRESHOLDS } from "@shared/schema";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { HouseBadge } from "@/components/game/house-badge";
 
 async function getCroppedImg(imageSrc: string, pixelCrop: Area): Promise<string> {
   const image = new Image();
@@ -122,6 +130,53 @@ export default function ProfilePage() {
 
   // Use the appropriate user data based on whether viewing own or other profile
   const user = isViewingOther ? otherUser : currentUser;
+  
+  // Fetch houses for assigning (only for managers viewing employees)
+  const { data: houses = [] } = useQuery<House[]>({
+    queryKey: ["/api/houses", { roleScope: "employee" }],
+    queryFn: async () => {
+      const response = await fetch("/api/houses?roleScope=employee");
+      if (!response.ok) throw new Error("Failed to fetch houses");
+      return response.json();
+    },
+    enabled: currentUser?.role === "manager" && !!isViewingOther,
+  });
+  
+  // Fetch the user's current house assignment
+  const { data: userHouses = [] } = useQuery<House[]>({
+    queryKey: ["/api/users", viewingUserId, "houses"],
+    queryFn: async () => {
+      const response = await fetch(`/api/users/${viewingUserId}/houses?roleScope=employee`);
+      if (!response.ok) throw new Error("Failed to fetch user houses");
+      return response.json();
+    },
+    enabled: !!viewingUserId,
+  });
+  
+  const currentHouse = userHouses[0];
+  
+  const assignHouseMutation = useMutation({
+    mutationFn: async ({ userId, houseId }: { userId: string; houseId: string }) => {
+      const res = await apiRequest("POST", `/api/houses/${houseId}/members`, { userId });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/users", viewingUserId, "houses"] });
+      setAssignHouseDialogOpen(false);
+      setSelectedHouseId("");
+      toast({
+        title: "House Assigned",
+        description: "Employee has been assigned to the house.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to assign house. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
 
   const [isEditing, setIsEditing] = useState(false);
   const [editedName, setEditedName] = useState(currentUser?.displayName || "");
@@ -135,6 +190,9 @@ export default function ProfilePage() {
   const [crop, setCrop] = useState<Point>({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
   const [croppedAreaPixels, setCroppedAreaPixels] = useState<Area | null>(null);
+  
+  const [assignHouseDialogOpen, setAssignHouseDialogOpen] = useState(false);
+  const [selectedHouseId, setSelectedHouseId] = useState<string>("");
 
   const onCropComplete = useCallback((_: Area, croppedAreaPixels: Area) => {
     setCroppedAreaPixels(croppedAreaPixels);
@@ -314,6 +372,25 @@ export default function ProfilePage() {
                   />
                 </div>
                 <p className="text-muted-foreground mt-1">{user?.email}</p>
+                
+                {currentUser?.role === "manager" && isViewingOther && (
+                  <div className="mt-2 flex items-center gap-2 justify-center sm:justify-start flex-wrap">
+                    {currentHouse ? (
+                      <HouseBadge house={currentHouse} size="sm" />
+                    ) : null}
+                    <Button 
+                      size="sm" 
+                      variant="secondary"
+                      className="gap-1 bg-cyan-600 hover:bg-cyan-700 text-white dark:bg-cyan-700 dark:hover:bg-cyan-600"
+                      onClick={() => setAssignHouseDialogOpen(true)}
+                      data-testid="button-assign-house"
+                    >
+                      <Home className="h-3 w-3" />
+                      {currentHouse ? "Change House" : "Assign to a House"}
+                    </Button>
+                  </div>
+                )}
+                
                 <p className="text-sm mt-2">{user?.bio || ""}</p>
               </div>
 
@@ -438,6 +515,57 @@ export default function ProfilePage() {
           </Card>
         </TabsContent>
       </Tabs>
+
+      <Dialog open={assignHouseDialogOpen} onOpenChange={setAssignHouseDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Assign to House</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <p className="text-sm text-muted-foreground">
+              Select a house for {user?.displayName}
+            </p>
+            <Select value={selectedHouseId} onValueChange={setSelectedHouseId}>
+              <SelectTrigger data-testid="select-house">
+                <SelectValue placeholder="Select a house" />
+              </SelectTrigger>
+              <SelectContent>
+                {houses.map((house) => (
+                  <SelectItem key={house.id} value={house.id}>
+                    <div className="flex items-center gap-2">
+                      <div 
+                        className="w-3 h-3 rounded-full"
+                        style={{ backgroundColor: house.color }}
+                      />
+                      {house.name}
+                    </div>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <DialogFooter>
+            <Button 
+              variant="outline" 
+              onClick={() => setAssignHouseDialogOpen(false)}
+              data-testid="button-cancel-house"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={() => {
+                if (selectedHouseId && viewingUserId) {
+                  assignHouseMutation.mutate({ userId: viewingUserId, houseId: selectedHouseId });
+                }
+              }}
+              disabled={!selectedHouseId || assignHouseMutation.isPending}
+              data-testid="button-confirm-house"
+            >
+              {assignHouseMutation.isPending ? "Assigning..." : "Assign"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={cropDialogOpen} onOpenChange={(open) => !open && handleCropCancel()}>
         <DialogContent className="sm:max-w-md">
