@@ -20,9 +20,9 @@ export const users = pgTable("users", {
   departmentId: varchar("department_id"),
   currentRank: text("current_rank").notNull().default("Entry"),
   currentLevel: integer("current_level").notNull().default(1),
-  currentXp: integer("current_xp").notNull().default(0),
+  currentPoints: integer("current_points").notNull().default(0),
   totalXpLifetime: integer("total_xp_lifetime").notNull().default(0),
-  skillPoints: integer("skill_points").notNull().default(0),
+  lifetimePoints: integer("lifetime_points").notNull().default(0),
   titleLabel: text("title_label").default("Video Editor"),
   createdAt: timestamp("created_at").defaultNow(),
 });
@@ -57,12 +57,23 @@ export const userBadges = pgTable("user_badges", {
   earnedAt: timestamp("earned_at").defaultNow(),
 });
 
-// XP Events (immutable log)
+// XP Events (immutable log) - for skill/tutorial XP
 export const xpEvents = pgTable("xp_events", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").notNull(),
   amount: integer("amount").notNull(),
-  source: text("source").notNull(), // notion, tutorial, assessment, house_points, contribution
+  source: text("source").notNull(), // tutorial, assessment, skill_completion
+  reason: text("reason").notNull(),
+  metadata: jsonb("metadata"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Point Events (immutable log) - for manager-awarded points
+export const pointEvents = pgTable("point_events", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  managerId: varchar("manager_id").notNull(),
+  amount: integer("amount").notNull(),
   reason: text("reason").notNull(),
   metadata: jsonb("metadata"),
   createdAt: timestamp("created_at").defaultNow(),
@@ -75,11 +86,21 @@ export const tutorials = pgTable("tutorials", {
   description: text("description").notNull(),
   youtubeUrl: text("youtube_url"),
   xpReward: integer("xp_reward").notNull().default(50),
-  skillPointsReward: integer("skill_points_reward").default(0),
-  requiredRank: text("required_rank"),
-  requiredLevel: integer("required_level"),
+  category: text("category").default("general"),
   skillTreeId: varchar("skill_tree_id"),
   createdBy: varchar("created_by").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Tutorial Requirements (managed by managers)
+export const tutorialRequirements = pgTable("tutorial_requirements", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tutorialId: varchar("tutorial_id").notNull(),
+  teamId: varchar("team_id"),
+  isMandatory: boolean("is_mandatory").notNull().default(false),
+  requiredRank: text("required_rank"),
+  requiredLevel: integer("required_level"),
+  assignedBy: varchar("assigned_by").notNull(),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -158,7 +179,9 @@ export const insertNotificationSchema = createInsertSchema(notifications).omit({
 export const insertBadgeSchema = createInsertSchema(badges).omit({ id: true });
 export const insertUserBadgeSchema = createInsertSchema(userBadges).omit({ id: true, earnedAt: true });
 export const insertXpEventSchema = createInsertSchema(xpEvents).omit({ id: true, createdAt: true });
+export const insertPointEventSchema = createInsertSchema(pointEvents).omit({ id: true, createdAt: true });
 export const insertTutorialSchema = createInsertSchema(tutorials).omit({ id: true, createdAt: true });
+export const insertTutorialRequirementSchema = createInsertSchema(tutorialRequirements).omit({ id: true, createdAt: true });
 export const insertTutorialCompletionSchema = createInsertSchema(tutorialCompletions).omit({ id: true, completedAt: true });
 export const insertTeamSchema = createInsertSchema(teams).omit({ id: true, createdAt: true });
 export const insertDepartmentSchema = createInsertSchema(departments).omit({ id: true, createdAt: true });
@@ -176,8 +199,12 @@ export type InsertBadge = z.infer<typeof insertBadgeSchema>;
 export type UserBadge = typeof userBadges.$inferSelect;
 export type XpEvent = typeof xpEvents.$inferSelect;
 export type InsertXpEvent = z.infer<typeof insertXpEventSchema>;
+export type PointEvent = typeof pointEvents.$inferSelect;
+export type InsertPointEvent = z.infer<typeof insertPointEventSchema>;
 export type Tutorial = typeof tutorials.$inferSelect;
 export type InsertTutorial = z.infer<typeof insertTutorialSchema>;
+export type TutorialRequirement = typeof tutorialRequirements.$inferSelect;
+export type InsertTutorialRequirement = z.infer<typeof insertTutorialRequirementSchema>;
 export type TutorialCompletion = typeof tutorialCompletions.$inferSelect;
 export type Team = typeof teams.$inferSelect;
 export type Department = typeof departments.$inferSelect;
@@ -191,6 +218,7 @@ export type InsertUserSettings = z.infer<typeof insertUserSettingsSchema>;
 export const RANKS = ["Entry", "Junior", "Mid", "Senior", "Lead", "Supervisor"] as const;
 export type Rank = typeof RANKS[number];
 
+// XP Thresholds - cumulative XP from tutorials/skills (for lifetime progression tracking)
 export const RANK_XP_THRESHOLDS: Record<Rank, number[]> = {
   Entry: [0, 50, 150, 400, 800, 1500],
   Junior: [0, 500, 1200, 2500, 4500, 7500],
@@ -198,4 +226,15 @@ export const RANK_XP_THRESHOLDS: Record<Rank, number[]> = {
   Senior: [0, 2000, 5000, 10000, 18000, 30000],
   Lead: [0, 4000, 10000, 20000, 36000, 60000],
   Supervisor: [0, 8000, 20000, 40000, 72000, 120000],
+};
+
+// Point Thresholds - points needed to level up (resets to 0 at each level)
+// Array index = current level (1-5), value = points needed to reach next level
+export const RANK_POINT_THRESHOLDS: Record<Rank, number[]> = {
+  Entry: [500, 600, 700, 800, 1000],
+  Junior: [800, 1000, 1200, 1400, 1600],
+  Mid: [1200, 1400, 1600, 1800, 2000],
+  Senior: [1600, 1800, 2000, 2200, 2500],
+  Lead: [2000, 2200, 2500, 2800, 3000],
+  Supervisor: [2500, 2800, 3000, 3500, 4000],
 };
