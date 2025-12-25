@@ -2,7 +2,7 @@ import { useLocation, Link } from "wouter";
 import { 
   LayoutDashboard, Users, Trophy, Settings, BookOpen, 
   Target, User, Award, BarChart3, Gift, ClipboardCheck,
-  Building2, Link2, FileText, Shield, Bell, Palette
+  Building2, Link2, FileText, Shield, Bell, Palette, TrendingUp
 } from "lucide-react";
 import {
   Sidebar,
@@ -29,6 +29,7 @@ interface NavItem {
 
 const employeeNavItems: NavItem[] = [
   { title: "Dashboard", url: "/", icon: LayoutDashboard },
+  { title: "Career Overview", url: "/career", icon: TrendingUp },
   { title: "Skill Tree", url: "/skill-tree", icon: Target },
   { title: "Tutorials", url: "/tutorials", icon: BookOpen },
   { title: "Assessments", url: "/assessments", icon: ClipboardCheck },

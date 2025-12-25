@@ -30,6 +30,7 @@ import AssessmentsPage from "@/pages/assessments";
 import TeamMembersPage from "@/pages/team-members";
 import SkillTreePage from "@/pages/skill-tree";
 import ProfilePage from "@/pages/profile";
+import CareerOverviewPage from "@/pages/career-overview";
 import PlaceholderPage from "@/pages/placeholder-page";
 import type { UserRole } from "@shared/schema";
 
@@ -61,6 +62,7 @@ function Router() {
       <Route path="/settings" component={SettingsPage} />
       
       {/* Employee Routes */}
+      <Route path="/career" component={CareerOverviewPage} />
       <Route path="/skill-tree" component={SkillTreePage} />
       <Route path="/tutorials" component={TutorialsPage} />
       <Route path="/assessments" component={AssessmentsPage} />

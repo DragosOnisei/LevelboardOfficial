@@ -1,0 +1,231 @@
+import { motion } from "framer-motion";
+import { Check, Lock, ChevronRight, Star, TrendingUp, Target } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
+import { useAuth } from "@/lib/auth-context";
+import { RANKS, RANK_XP_THRESHOLDS, type Rank } from "@shared/schema";
+
+const RANK_DESCRIPTIONS: Record<Rank, string> = {
+  Entry: "Starting your journey. Learn the fundamentals and build your foundation.",
+  Junior: "Growing your skills. Take on more responsibilities and expand your expertise.",
+  Mid: "Established professional. Lead smaller projects and mentor newcomers.",
+  Senior: "Expert level. Drive major initiatives and shape team direction.",
+  Lead: "Team leadership. Guide teams and influence organizational decisions.",
+  Supervisor: "Executive level. Strategic oversight and company-wide impact.",
+};
+
+const RANK_COLORS: Record<Rank, { bg: string; border: string; text: string }> = {
+  Entry: { bg: "bg-slate-500/10", border: "border-slate-500/30", text: "text-slate-500" },
+  Junior: { bg: "bg-green-500/10", border: "border-green-500/30", text: "text-green-500" },
+  Mid: { bg: "bg-blue-500/10", border: "border-blue-500/30", text: "text-blue-500" },
+  Senior: { bg: "bg-purple-500/10", border: "border-purple-500/30", text: "text-purple-500" },
+  Lead: { bg: "bg-amber-500/10", border: "border-amber-500/30", text: "text-amber-500" },
+  Supervisor: { bg: "bg-red-500/10", border: "border-red-500/30", text: "text-red-500" },
+};
+
+export default function CareerOverviewPage() {
+  const { user } = useAuth();
+
+  if (!user) return null;
+
+  const currentRank = user.currentRank as Rank;
+  const currentLevel = user.currentLevel;
+  const currentRankIndex = RANKS.indexOf(currentRank);
+  const totalXp = user.totalXpLifetime || 0;
+
+  const getCurrentLevelXp = () => {
+    const thresholds = RANK_XP_THRESHOLDS[currentRank];
+    const currentThreshold = thresholds[currentLevel - 1] || 0;
+    const nextThreshold = thresholds[currentLevel] || thresholds[thresholds.length - 1];
+    const xpInRank = totalXp - thresholds[0];
+    const progress = ((xpInRank - currentThreshold) / (nextThreshold - currentThreshold)) * 100;
+    return {
+      current: xpInRank - currentThreshold,
+      needed: nextThreshold - currentThreshold,
+      progress: Math.min(100, Math.max(0, progress)),
+    };
+  };
+
+  const levelProgress = getCurrentLevelXp();
+  const isMaxLevel = currentLevel >= 5;
+  const isMaxRank = currentRankIndex >= RANKS.length - 1;
+  const nextRank = !isMaxRank ? RANKS[currentRankIndex + 1] : null;
+
+  return (
+    <div className="p-6 space-y-8 max-w-4xl mx-auto">
+      <div>
+        <h1 className="text-2xl font-bold flex items-center gap-2" data-testid="text-career-title">
+          <TrendingUp className="h-6 w-6 text-primary" />
+          Career Overview
+        </h1>
+        <p className="text-muted-foreground mt-1">
+          Your journey from {RANKS[0]} to {RANKS[RANKS.length - 1]}
+        </p>
+      </div>
+
+      <Card data-testid="card-current-position">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-lg flex items-center gap-2">
+            <Star className="h-5 w-5 text-amber-500" />
+            Your Current Position
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex items-center gap-4">
+            <div className={`h-16 w-16 rounded-lg flex items-center justify-center ${RANK_COLORS[currentRank].bg} ${RANK_COLORS[currentRank].border} border`}>
+              <span className={`text-2xl font-bold ${RANK_COLORS[currentRank].text}`}>
+                {currentRank[0]}
+              </span>
+            </div>
+            <div className="flex-1">
+              <div className="flex items-center gap-2">
+                <span className="text-xl font-semibold">{currentRank}</span>
+                <Badge variant="secondary" data-testid="badge-current-level">Level {currentLevel}</Badge>
+              </div>
+              <p className="text-sm text-muted-foreground mt-1">
+                {RANK_DESCRIPTIONS[currentRank]}
+              </p>
+            </div>
+          </div>
+
+          {!isMaxLevel && (
+            <div className="space-y-2">
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Progress to Level {currentLevel + 1}</span>
+                <span className="font-medium">{levelProgress.current.toLocaleString()} / {levelProgress.needed.toLocaleString()} XP</span>
+              </div>
+              <Progress value={levelProgress.progress} className="h-2" data-testid="progress-level" />
+            </div>
+          )}
+
+          {isMaxLevel && !isMaxRank && (
+            <div className="p-3 bg-primary/10 rounded-lg border border-primary/20">
+              <p className="text-sm font-medium text-primary">
+                You've reached the maximum level in {currentRank}. Keep earning XP to advance to {nextRank}!
+              </p>
+            </div>
+          )}
+
+          {isMaxLevel && isMaxRank && (
+            <div className="p-3 bg-amber-500/10 rounded-lg border border-amber-500/20">
+              <p className="text-sm font-medium text-amber-600 dark:text-amber-400">
+                Congratulations! You've reached the highest rank in the career path.
+              </p>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {nextRank && (
+        <Card data-testid="card-next-step">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-lg flex items-center gap-2">
+              <Target className="h-5 w-5 text-primary" />
+              Next Step
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-center gap-4">
+              <div className={`h-14 w-14 rounded-lg flex items-center justify-center ${RANK_COLORS[nextRank].bg} ${RANK_COLORS[nextRank].border} border`}>
+                <span className={`text-xl font-bold ${RANK_COLORS[nextRank].text}`}>
+                  {nextRank[0]}
+                </span>
+              </div>
+              <div className="flex-1">
+                <div className="flex items-center gap-2">
+                  <span className="text-lg font-semibold">{nextRank}</span>
+                  <Badge variant="outline">Upcoming</Badge>
+                </div>
+                <p className="text-sm text-muted-foreground mt-1">
+                  {RANK_DESCRIPTIONS[nextRank]}
+                </p>
+              </div>
+              <ChevronRight className="h-5 w-5 text-muted-foreground" />
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      <div>
+        <h2 className="text-lg font-semibold mb-4">Career Path</h2>
+        <div className="relative">
+          <div className="absolute left-7 top-8 bottom-8 w-0.5 bg-border" />
+          
+          <div className="space-y-4">
+            {RANKS.map((rank, index) => {
+              const isCompleted = index < currentRankIndex;
+              const isCurrent = index === currentRankIndex;
+              const isLocked = index > currentRankIndex;
+              const colors = RANK_COLORS[rank];
+
+              return (
+                <motion.div
+                  key={rank}
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: index * 0.1 }}
+                  data-testid={`career-step-${rank.toLowerCase()}`}
+                >
+                  <Card className={`relative ${isCurrent ? `${colors.border} border-2` : ""} ${isLocked ? "opacity-60" : ""}`}>
+                    <CardContent className="p-4">
+                      <div className="flex items-center gap-4">
+                        <div className={`relative z-10 h-14 w-14 rounded-lg flex items-center justify-center border ${
+                          isCompleted 
+                            ? "bg-green-500/20 border-green-500/30" 
+                            : isCurrent 
+                              ? `${colors.bg} ${colors.border}` 
+                              : "bg-muted border-border"
+                        }`}>
+                          {isCompleted ? (
+                            <Check className="h-6 w-6 text-green-500" />
+                          ) : isLocked ? (
+                            <Lock className="h-5 w-5 text-muted-foreground" />
+                          ) : (
+                            <span className={`text-xl font-bold ${colors.text}`}>
+                              {rank[0]}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className={`font-semibold ${isLocked ? "text-muted-foreground" : ""}`}>
+                              {rank}
+                            </span>
+                            {isCompleted && (
+                              <Badge variant="secondary" className="bg-green-500/10 text-green-600 dark:text-green-400 border-green-500/20">
+                                Completed
+                              </Badge>
+                            )}
+                            {isCurrent && (
+                              <Badge className="bg-primary/10 text-primary border-primary/20">
+                                Current
+                              </Badge>
+                            )}
+                            {isLocked && (
+                              <Badge variant="outline" className="text-muted-foreground">
+                                Locked
+                              </Badge>
+                            )}
+                          </div>
+                          <p className={`text-sm mt-1 ${isLocked ? "text-muted-foreground/60" : "text-muted-foreground"}`}>
+                            {RANK_DESCRIPTIONS[rank]}
+                          </p>
+                          <div className="flex items-center gap-4 mt-2 text-xs text-muted-foreground">
+                            <span>5 Levels</span>
+                            <span>XP Range: {RANK_XP_THRESHOLDS[rank][0].toLocaleString()} - {RANK_XP_THRESHOLDS[rank][5].toLocaleString()}</span>
+                          </div>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </motion.div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
