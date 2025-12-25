@@ -13,6 +13,7 @@ export const users = pgTable("users", {
   password: text("password").notNull(),
   email: text("email").notNull(),
   displayName: text("display_name").notNull(),
+  bio: text("bio"),
   avatar: text("avatar"),
   role: text("role").notNull().default("employee"),
   teamId: varchar("team_id"),

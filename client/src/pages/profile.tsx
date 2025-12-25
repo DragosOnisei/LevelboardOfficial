@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import { motion } from "framer-motion";
 import { 
   User, Mail, Calendar, Award, TrendingUp, Edit2,
@@ -105,7 +105,7 @@ export default function ProfilePage() {
   const { user, updateUser, refreshUser } = useAuth();
   const [isEditing, setIsEditing] = useState(false);
   const [editedName, setEditedName] = useState(user?.displayName || "");
-  const [editedBio, setEditedBio] = useState("Video editor passionate about storytelling through visuals.");
+  const [editedBio, setEditedBio] = useState(user?.bio || "");
   const [avatarUrl, setAvatarUrl] = useState<string | null>(user?.avatar || null);
   const [isSavingAvatar, setIsSavingAvatar] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -119,6 +119,13 @@ export default function ProfilePage() {
   const onCropComplete = useCallback((_: Area, croppedAreaPixels: Area) => {
     setCroppedAreaPixels(croppedAreaPixels);
   }, []);
+
+  // Sync edited values when user data changes
+  useEffect(() => {
+    setEditedName(user?.displayName || "");
+    setEditedBio(user?.bio || "");
+    setAvatarUrl(user?.avatar || null);
+  }, [user?.displayName, user?.bio, user?.avatar]);
 
   const handleAvatarChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -315,7 +322,7 @@ export default function ProfilePage() {
                       />
                     </div>
                     <p className="text-muted-foreground mt-1">{user?.email}</p>
-                    <p className="text-sm mt-2">{editedBio}</p>
+                    <p className="text-sm mt-2">{user?.bio || ""}</p>
                     <Button
                       variant="outline"
                       size="sm"
