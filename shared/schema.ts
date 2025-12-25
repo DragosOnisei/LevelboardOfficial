@@ -214,9 +214,13 @@ export type InsertXpRule = z.infer<typeof insertXpRuleSchema>;
 export type UserSettings = typeof userSettings.$inferSelect;
 export type InsertUserSettings = z.infer<typeof insertUserSettingsSchema>;
 
-// Rank configuration
+// Employee Rank configuration
 export const RANKS = ["Entry", "Junior", "Mid", "Senior", "Lead", "Supervisor"] as const;
 export type Rank = typeof RANKS[number];
+
+// Manager Rank configuration (industry-standard management track)
+export const MANAGER_RANKS = ["Team Lead", "Manager", "Senior Manager", "Director", "Senior Director", "VP"] as const;
+export type ManagerRank = typeof MANAGER_RANKS[number];
 
 // XP Thresholds - cumulative XP from tutorials/skills (for lifetime progression tracking)
 export const RANK_XP_THRESHOLDS: Record<Rank, number[]> = {
@@ -228,6 +232,16 @@ export const RANK_XP_THRESHOLDS: Record<Rank, number[]> = {
   Supervisor: [0, 8000, 20000, 40000, 72000, 120000],
 };
 
+// Manager XP Thresholds
+export const MANAGER_RANK_XP_THRESHOLDS: Record<ManagerRank, number[]> = {
+  "Team Lead": [0, 1000, 2500, 5000, 9000, 15000],
+  "Manager": [0, 2000, 5000, 10000, 18000, 30000],
+  "Senior Manager": [0, 4000, 10000, 20000, 36000, 60000],
+  "Director": [0, 8000, 20000, 40000, 72000, 120000],
+  "Senior Director": [0, 15000, 35000, 70000, 130000, 200000],
+  "VP": [0, 25000, 60000, 120000, 220000, 350000],
+};
+
 // Point Thresholds - points needed to level up (resets to 0 at each level)
 // Array index = current level (1-5), value = points needed to reach next level
 export const RANK_POINT_THRESHOLDS: Record<Rank, number[]> = {
@@ -237,4 +251,14 @@ export const RANK_POINT_THRESHOLDS: Record<Rank, number[]> = {
   Senior: [1600, 1800, 2000, 2200, 2500],
   Lead: [2000, 2200, 2500, 2800, 3000],
   Supervisor: [2500, 2800, 3000, 3500, 4000],
+};
+
+// Manager Point Thresholds
+export const MANAGER_RANK_POINT_THRESHOLDS: Record<ManagerRank, number[]> = {
+  "Team Lead": [1000, 1200, 1400, 1600, 2000],
+  "Manager": [1500, 1800, 2100, 2400, 3000],
+  "Senior Manager": [2000, 2400, 2800, 3200, 4000],
+  "Director": [2500, 3000, 3500, 4000, 5000],
+  "Senior Director": [3000, 3600, 4200, 4800, 6000],
+  "VP": [4000, 4800, 5600, 6400, 8000],
 };
