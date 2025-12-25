@@ -65,6 +65,25 @@ interface Achievement {
   icon: string;
 }
 
+function getTenure(startDate: Date | string | null | undefined): string {
+  if (!startDate) return "New member";
+  const start = new Date(startDate);
+  const now = new Date();
+  const months = (now.getFullYear() - start.getFullYear()) * 12 + (now.getMonth() - start.getMonth());
+  const years = Math.floor(months / 12);
+  const remainingMonths = months % 12;
+  
+  if (years === 0) {
+    return remainingMonths <= 1 ? "1 month" : `${remainingMonths} months`;
+  }
+  if (remainingMonths === 0) {
+    return years === 1 ? "1 year" : `${years} years`;
+  }
+  const yearText = years === 1 ? "1 year" : `${years} years`;
+  const monthText = remainingMonths === 1 ? "1 month" : `${remainingMonths} months`;
+  return `${yearText} and ${monthText}`;
+}
+
 const achievements: Achievement[] = [
   { id: "1", name: "First Steps", description: "Complete your first tutorial", earnedAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 30), xpReward: 50, icon: "star" },
   { id: "2", name: "Quick Learner", description: "Complete 5 tutorials in one week", earnedAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 20), xpReward: 100, icon: "zap" },
@@ -190,7 +209,7 @@ export default function ProfilePage() {
     { label: "Total XP", value: (user?.totalXpLifetime || 0).toLocaleString(), icon: Zap, color: "text-amber-500" },
     { label: "Current Level", value: user?.currentLevel || 1, icon: TrendingUp, color: "text-blue-500" },
     { label: "Badges Earned", value: achievements.length, icon: Award, color: "text-purple-500" },
-    { label: "Day Streak", value: "12", icon: Trophy, color: "text-green-500" },
+    { label: "Tenure", value: getTenure(user?.createdAt), icon: Calendar, color: "text-green-500" },
   ];
 
   return (
