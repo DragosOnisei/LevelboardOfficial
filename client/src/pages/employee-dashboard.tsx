@@ -101,13 +101,13 @@ export default function EmployeeDashboard() {
                   </div>
                 </motion.div>
                 <div className="space-y-2">
+                  <p className="text-sm text-muted-foreground">{user.titleLabel}</p>
+                  <p className="text-2xl font-semibold">{user.displayName}</p>
                   <RankBadge 
                     rank={user.currentRank as Rank} 
                     level={user.currentLevel} 
                     size="lg" 
                   />
-                  <p className="text-sm text-muted-foreground">{user.titleLabel}</p>
-                  <p className="text-2xl font-semibold">{user.displayName}</p>
                 </div>
               </div>
 
