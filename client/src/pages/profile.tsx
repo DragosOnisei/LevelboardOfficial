@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { motion } from "framer-motion";
 import { 
   User, Mail, Calendar, Award, TrendingUp, Edit2,
@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Separator } from "@/components/ui/separator";
@@ -48,6 +48,28 @@ export default function ProfilePage() {
   const [isEditing, setIsEditing] = useState(false);
   const [editedName, setEditedName] = useState(user?.displayName || "");
   const [editedBio, setEditedBio] = useState("Video editor passionate about storytelling through visuals.");
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleAvatarChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      if (!file.type.startsWith("image/")) {
+        toast({
+          title: "Invalid file type",
+          description: "Please select an image file.",
+          variant: "destructive",
+        });
+        return;
+      }
+      const url = URL.createObjectURL(file);
+      setAvatarUrl(url);
+      toast({
+        title: "Avatar Updated",
+        description: "Your profile picture has been changed.",
+      });
+    }
+  };
 
   const initials = user?.displayName
     ?.split(" ")
@@ -86,14 +108,24 @@ export default function ProfilePage() {
             <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6">
               <div className="relative">
                 <Avatar className="h-24 w-24">
+                  {avatarUrl && <AvatarImage src={avatarUrl} alt="Profile" />}
                   <AvatarFallback className="bg-primary/10 text-primary text-2xl">
                     {initials}
                   </AvatarFallback>
                 </Avatar>
+                <input
+                  type="file"
+                  ref={fileInputRef}
+                  onChange={handleAvatarChange}
+                  accept="image/*"
+                  className="hidden"
+                  data-testid="input-avatar-upload"
+                />
                 <Button
                   size="icon"
                   variant="secondary"
                   className="absolute -bottom-2 -right-2 h-8 w-8 rounded-full"
+                  onClick={() => fileInputRef.current?.click()}
                   data-testid="button-change-avatar"
                 >
                   <Camera className="h-4 w-4" />
