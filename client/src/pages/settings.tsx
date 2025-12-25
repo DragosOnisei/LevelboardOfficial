@@ -136,35 +136,6 @@ function EmployeeSettings({ settings, onUpdate }: { settings: UserSettings | nul
           </div>
         </CardContent>
       </Card>
-
-      {/* Goals */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Target className="h-5 w-5" />
-            Daily Goals
-          </CardTitle>
-          <CardDescription>
-            Set your personal XP targets
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex items-center gap-4">
-            <Label htmlFor="daily-goal" className="min-w-32">Daily XP Goal</Label>
-            <Select value={dailyGoal} onValueChange={handleDailyGoalChange}>
-              <SelectTrigger className="w-40" data-testid="select-daily-goal">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="50">50 XP</SelectItem>
-                <SelectItem value="100">100 XP</SelectItem>
-                <SelectItem value="150">150 XP</SelectItem>
-                <SelectItem value="200">200 XP</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </CardContent>
-      </Card>
     </div>
   );
 }
