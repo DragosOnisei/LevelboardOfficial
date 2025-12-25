@@ -13,6 +13,7 @@ import {
   type RewardRequest,
   type XpRule, type InsertXpRule,
   type UserSettings, type InsertUserSettings,
+  type PointApproval, type InsertPointApproval,
   type UserRole,
   RANKS, RANK_XP_THRESHOLDS, RANK_POINT_THRESHOLDS, type Rank,
   users
@@ -88,6 +89,12 @@ export interface IStorage {
   getUserSettings(userId: string): Promise<UserSettings | undefined>;
   updateUserSettings(userId: string, settings: Partial<InsertUserSettings>): Promise<UserSettings>;
 
+  // Point Approvals
+  getPointApprovals(status?: string): Promise<PointApproval[]>;
+  createPointApproval(approval: InsertPointApproval): Promise<PointApproval>;
+  updatePointApproval(id: string, updates: Partial<PointApproval>): Promise<PointApproval | undefined>;
+  getManagerDailyPointsGiven(managerId: string, date: Date): Promise<number>;
+
   // Leaderboard
   getLeaderboard(teamId?: string, limit?: number): Promise<User[]>;
 }
@@ -107,6 +114,7 @@ export class MemStorage implements IStorage {
   private rewardRequests: Map<string, RewardRequest>;
   private xpRules: Map<string, XpRule>;
   private userSettings: Map<string, UserSettings>;
+  private pointApprovals: Map<string, PointApproval>;
 
   constructor() {
     this.usersMap = new Map();
@@ -123,6 +131,7 @@ export class MemStorage implements IStorage {
     this.rewardRequests = new Map();
     this.xpRules = new Map();
     this.userSettings = new Map();
+    this.pointApprovals = new Map();
 
     this.seedData();
   }
@@ -1100,6 +1109,54 @@ export class MemStorage implements IStorage {
   }
 
   // Leaderboard
+  async getPointApprovals(status?: string): Promise<PointApproval[]> {
+    let approvals = Array.from(this.pointApprovals.values());
+    if (status) {
+      approvals = approvals.filter(a => a.status === status);
+    }
+    return approvals.sort((a, b) => 
+      (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0)
+    );
+  }
+
+  async createPointApproval(approval: InsertPointApproval): Promise<PointApproval> {
+    const id = randomUUID();
+    const pointApproval: PointApproval = {
+      ...approval,
+      id,
+      status: approval.status || "pending",
+      approvedBy: null,
+      createdAt: new Date(),
+      resolvedAt: null,
+    };
+    this.pointApprovals.set(id, pointApproval);
+    return pointApproval;
+  }
+
+  async updatePointApproval(id: string, updates: Partial<PointApproval>): Promise<PointApproval | undefined> {
+    const approval = this.pointApprovals.get(id);
+    if (!approval) return undefined;
+    const updated = { ...approval, ...updates };
+    this.pointApprovals.set(id, updated);
+    return updated;
+  }
+
+  async getManagerDailyPointsGiven(managerId: string, date: Date): Promise<number> {
+    const startOfDay = new Date(date);
+    startOfDay.setHours(0, 0, 0, 0);
+    const endOfDay = new Date(date);
+    endOfDay.setHours(23, 59, 59, 999);
+
+    const todayEvents = Array.from(this.pointEvents.values()).filter(e => {
+      if (e.managerId !== managerId) return false;
+      const eventDate = e.createdAt ? new Date(e.createdAt) : null;
+      if (!eventDate) return false;
+      return eventDate >= startOfDay && eventDate <= endOfDay;
+    });
+
+    return todayEvents.reduce((sum, e) => sum + Math.abs(e.amount), 0);
+  }
+
   async getLeaderboard(teamId?: string, limit = 10): Promise<User[]> {
     let users = Array.from(this.usersMap.values()).filter(u => u.role === "employee");
     if (teamId) {

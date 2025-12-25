@@ -188,13 +188,13 @@ export async function registerRoutes(
     res.json(events);
   });
 
-  // Award points to a user (manager action)
+  // Award or deduct points (manager action) with daily limit of 100
   app.post("/api/users/:userId/award-points", async (req, res) => {
     try {
       const { amount, reason, managerId } = req.body;
       
-      if (!amount || typeof amount !== "number" || amount <= 0) {
-        return res.status(400).json({ error: "amount must be a positive number" });
+      if (!amount || typeof amount !== "number" || amount === 0) {
+        return res.status(400).json({ error: "amount must be a non-zero number" });
       }
       if (!reason || typeof reason !== "string") {
         return res.status(400).json({ error: "reason is required" });
@@ -203,16 +203,66 @@ export async function registerRoutes(
         return res.status(400).json({ error: "managerId is required" });
       }
 
+      const DAILY_LIMIT = 100;
+      const absAmount = Math.abs(amount);
+
+      // Check daily limit
+      const dailyGiven = await storage.getManagerDailyPointsGiven(managerId, new Date());
+      const remainingLimit = DAILY_LIMIT - dailyGiven;
+
+      if (absAmount > DAILY_LIMIT) {
+        // Amount exceeds daily limit - needs owner approval
+        const approval = await storage.createPointApproval({
+          userId: req.params.userId,
+          managerId,
+          amount,
+          reason,
+          status: "pending",
+        });
+
+        // Notify owners about pending approval
+        const allUsers = await storage.getAllUsers();
+        const owners = allUsers.filter(u => u.role === "owner");
+        for (const owner of owners) {
+          await storage.createNotification({
+            userId: owner.id,
+            type: "approval_request",
+            title: "Point Adjustment Approval Required",
+            message: `Manager requested ${amount > 0 ? '+' : ''}${amount} points for an employee. Reason: ${reason}`,
+            data: { approvalId: approval.id, amount, reason },
+            read: false,
+          });
+        }
+
+        return res.status(202).json({ 
+          requiresApproval: true, 
+          approval,
+          message: `Amount exceeds daily limit of ${DAILY_LIMIT}. Sent for owner approval.`
+        });
+      }
+
+      if (absAmount > remainingLimit) {
+        return res.status(400).json({ 
+          error: `Exceeds remaining daily limit. You can only award/deduct ${remainingLimit} more points today.`,
+          dailyGiven,
+          remainingLimit,
+          dailyLimit: DAILY_LIMIT
+        });
+      }
+
       const result = await storage.awardPoints(req.params.userId, managerId, amount, reason);
       
       // Create notification for the user
+      const isDeduction = amount < 0;
       await storage.createNotification({
         userId: req.params.userId,
-        type: result.leveledUp ? "level_up" : "xp_gain",
-        title: result.leveledUp ? "Level Up!" : "Points Earned!",
+        type: result.leveledUp ? "level_up" : (isDeduction ? "system" : "xp_gain"),
+        title: result.leveledUp ? "Level Up!" : (isDeduction ? "Points Deducted" : "Points Earned!"),
         message: result.leveledUp 
           ? `Congratulations! You've reached Level ${result.user.currentLevel} in ${result.user.currentRank} rank!`
-          : `You earned ${amount} points: ${reason}`,
+          : (isDeduction 
+            ? `${Math.abs(amount)} points were deducted: ${reason}`
+            : `You earned ${amount} points: ${reason}`),
         data: { 
           amount, 
           leveledUp: result.leveledUp,
@@ -227,6 +277,91 @@ export async function registerRoutes(
       console.error("Award points error:", error);
       res.status(500).json({ error: "Failed to award points" });
     }
+  });
+
+  // Get point approvals (for owners)
+  app.get("/api/point-approvals", async (req, res) => {
+    const status = req.query.status as string | undefined;
+    const approvals = await storage.getPointApprovals(status);
+    res.json(approvals);
+  });
+
+  // Approve or deny point approval (owner action)
+  app.patch("/api/point-approvals/:id", async (req, res) => {
+    try {
+      const { status, approvedBy } = req.body;
+      
+      if (!status || !["approved", "denied"].includes(status)) {
+        return res.status(400).json({ error: "status must be 'approved' or 'denied'" });
+      }
+      if (!approvedBy) {
+        return res.status(400).json({ error: "approvedBy is required" });
+      }
+
+      const approval = await storage.updatePointApproval(req.params.id, {
+        status,
+        approvedBy,
+        resolvedAt: new Date(),
+      });
+
+      if (!approval) {
+        return res.status(404).json({ error: "Approval request not found" });
+      }
+
+      if (status === "approved") {
+        // Actually apply the points
+        const result = await storage.awardPoints(approval.userId, approval.managerId, approval.amount, approval.reason);
+        
+        // Notify the user
+        const isDeduction = approval.amount < 0;
+        await storage.createNotification({
+          userId: approval.userId,
+          type: result.leveledUp ? "level_up" : (isDeduction ? "system" : "xp_gain"),
+          title: result.leveledUp ? "Level Up!" : (isDeduction ? "Points Deducted" : "Points Earned!"),
+          message: isDeduction 
+            ? `${Math.abs(approval.amount)} points were deducted: ${approval.reason}`
+            : `You earned ${approval.amount} points: ${approval.reason}`,
+          data: { amount: approval.amount },
+          read: false,
+        });
+
+        // Notify the manager that it was approved
+        await storage.createNotification({
+          userId: approval.managerId,
+          type: "system",
+          title: "Point Request Approved",
+          message: `Your request to ${approval.amount > 0 ? 'award' : 'deduct'} ${Math.abs(approval.amount)} points was approved.`,
+          data: { approvalId: approval.id },
+          read: false,
+        });
+      } else {
+        // Notify the manager that it was denied
+        await storage.createNotification({
+          userId: approval.managerId,
+          type: "system",
+          title: "Point Request Denied",
+          message: `Your request to ${approval.amount > 0 ? 'award' : 'deduct'} ${Math.abs(approval.amount)} points was denied.`,
+          data: { approvalId: approval.id },
+          read: false,
+        });
+      }
+
+      res.json(approval);
+    } catch (error) {
+      console.error("Update point approval error:", error);
+      res.status(500).json({ error: "Failed to update approval" });
+    }
+  });
+
+  // Get manager's daily point usage
+  app.get("/api/managers/:managerId/daily-points", async (req, res) => {
+    const dailyGiven = await storage.getManagerDailyPointsGiven(req.params.managerId, new Date());
+    const DAILY_LIMIT = 100;
+    res.json({
+      dailyGiven,
+      dailyLimit: DAILY_LIMIT,
+      remainingLimit: Math.max(0, DAILY_LIMIT - dailyGiven)
+    });
   });
 
   // ============ TUTORIAL ROUTES ============
