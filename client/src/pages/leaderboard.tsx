@@ -181,10 +181,11 @@ export default function LeaderboardPage() {
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ delay: index * 0.05 }}
               >
-                <Card 
-                  className={`${getPositionBg(position)} ${isCurrentUser ? "ring-2 ring-primary" : ""}`}
-                  data-testid={`leaderboard-row-${entry.id}`}
-                >
+                <Link href={`/profile/${entry.id}`} data-testid={`link-profile-${entry.id}`}>
+                  <Card 
+                    className={`${getPositionBg(position)} ${isCurrentUser ? "ring-2 ring-primary" : ""} cursor-pointer hover-elevate`}
+                    data-testid={`leaderboard-row-${entry.id}`}
+                  >
                   <CardContent className="py-4">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-4">
@@ -202,13 +203,7 @@ export default function LeaderboardPage() {
                         </Avatar>
                         <div>
                           <div className="flex items-center gap-2">
-                            <Link 
-                              href={`/profile/${entry.id}`}
-                              className="font-medium hover:text-primary hover:underline cursor-pointer"
-                              data-testid={`link-profile-${entry.id}`}
-                            >
-                              {entry.name}
-                            </Link>
+                            <p className="font-medium">{entry.name}</p>
                             {isCurrentUser && (
                               <Badge variant="outline" className="text-xs">You</Badge>
                             )}
@@ -242,6 +237,7 @@ export default function LeaderboardPage() {
                     </div>
                   </CardContent>
                 </Card>
+                </Link>
               </motion.div>
             );
           })}
