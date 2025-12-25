@@ -1,11 +1,10 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { 
-  Users, Search, Award, UserPlus, Filter, Calendar
+  Users, Search, UserPlus, Filter, Calendar
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -20,7 +19,29 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth-context";
 import { RankBadge } from "@/components/game/rank-badge";
-import type { User, Rank } from "@shared/schema";
+import { BadgeDisplay } from "@/components/game/badge-display";
+import type { User, Rank, Badge as BadgeType, UserBadge } from "@shared/schema";
+
+function MemberBadges({ userId }: { userId: string }) {
+  const { data: userBadges = [] } = useQuery<(UserBadge & { badge: BadgeType })[]>({
+    queryKey: ["/api/users", userId, "badges"],
+  });
+
+  const badges = userBadges.map(ub => ({
+    id: ub.badge.id,
+    name: ub.badge.name,
+    description: ub.badge.description,
+    icon: ub.badge.icon,
+    rarity: ub.badge.rarity as "common" | "rare" | "epic" | "legendary",
+    earnedAt: ub.earnedAt ? new Date(ub.earnedAt) : undefined,
+  }));
+
+  if (badges.length === 0) {
+    return <span className="text-xs text-muted-foreground">No badges yet</span>;
+  }
+
+  return <BadgeDisplay badges={badges} size="sm" maxDisplay={4} />;
+}
 
 export default function TeamMembersPage() {
   const { user } = useAuth();
@@ -181,16 +202,12 @@ export default function TeamMembersPage() {
                       <Progress value={getXpProgress(member)} className="h-2" />
                     </div>
 
-                    <div className="flex items-center justify-between text-sm">
-                      <div className="flex items-center gap-1 text-muted-foreground">
-                        <Calendar className="h-4 w-4" />
-                        <span>{getTenure(member.createdAt)}</span>
-                      </div>
-                      <Badge variant="secondary" className="gap-1">
-                        <Award className="h-3 w-3" />
-                        {Math.floor(Math.random() * 5) + 1} badges
-                      </Badge>
+                    <div className="flex items-center gap-1 text-sm text-muted-foreground mb-3">
+                      <Calendar className="h-4 w-4" />
+                      <span>{getTenure(member.createdAt)}</span>
                     </div>
+
+                    <MemberBadges userId={member.id} />
                   </div>
                 </CardContent>
               </Card>
