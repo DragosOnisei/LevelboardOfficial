@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
+import { Link } from "wouter";
 import { 
   Trophy, Medal, TrendingUp, ArrowUp, ArrowDown, Minus,
   Filter, Award, Star
@@ -201,7 +202,13 @@ export default function LeaderboardPage() {
                         </Avatar>
                         <div>
                           <div className="flex items-center gap-2">
-                            <p className="font-medium">{entry.name}</p>
+                            <Link 
+                              href={`/profile/${entry.id}`}
+                              className="font-medium hover:text-primary hover:underline cursor-pointer"
+                              data-testid={`link-profile-${entry.id}`}
+                            >
+                              {entry.name}
+                            </Link>
                             {isCurrentUser && (
                               <Badge variant="outline" className="text-xs">You</Badge>
                             )}
