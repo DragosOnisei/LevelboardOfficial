@@ -27,6 +27,8 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/lib/auth-context";
 import { RankBadge } from "@/components/game/rank-badge";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useMutation } from "@tanstack/react-query";
 import type { Rank } from "@shared/schema";
 
 async function getCroppedImg(imageSrc: string, pixelCrop: Area): Promise<string> {
@@ -197,11 +199,32 @@ export default function ProfilePage() {
   const xpProgress = ((user?.currentXp || 0) % xpForNextLevel) / xpForNextLevel * 100;
   const xpToNext = xpForNextLevel - ((user?.currentXp || 0) % xpForNextLevel);
 
+  const updateProfileMutation = useMutation({
+    mutationFn: async (data: { displayName: string; bio: string }) => {
+      const res = await apiRequest("PATCH", `/api/users/${user?.id}`, data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/users/me"] });
+      setIsEditing(false);
+      toast({
+        title: "Profile Updated",
+        description: "Your changes have been saved successfully.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to save profile. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleSave = () => {
-    setIsEditing(false);
-    toast({
-      title: "Profile Updated",
-      description: "Your changes have been saved successfully.",
+    updateProfileMutation.mutate({
+      displayName: editedName,
+      bio: editedBio,
     });
   };
 
