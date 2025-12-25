@@ -2,7 +2,7 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
   BookOpen, Plus, Play, Clock, Star, ChevronRight,
-  ExternalLink, CheckCircle, X, Youtube
+  ExternalLink, CheckCircle, X, Youtube, AlertCircle
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
 import {
   Dialog,
   DialogContent,
@@ -126,6 +127,7 @@ export default function TutorialsPage() {
     skillPointsReward: 2,
     requiredRank: "Entry" as Rank,
     requiredLevel: 1,
+    isMandatory: false,
   });
 
   const { data: tutorials = [], isLoading } = useQuery<Tutorial[]>({
@@ -152,6 +154,7 @@ export default function TutorialsPage() {
         skillPointsReward: 2,
         requiredRank: "Entry",
         requiredLevel: 1,
+        isMandatory: false,
       });
       toast({
         title: "Tutorial created",
@@ -314,6 +317,25 @@ export default function TutorialsPage() {
                       data-testid="input-tutorial-level"
                     />
                   </div>
+                </div>
+                <div className="flex items-center justify-between p-3 rounded-lg border">
+                  <div className="space-y-0.5">
+                    <Label htmlFor="mandatory" className="flex items-center gap-2">
+                      <AlertCircle className="h-4 w-4 text-amber-500" />
+                      Mandatory Tutorial
+                    </Label>
+                    <p className="text-xs text-muted-foreground">
+                      {newTutorial.isMandatory 
+                        ? "Employees must complete this tutorial" 
+                        : "This tutorial is optional for employees"}
+                    </p>
+                  </div>
+                  <Switch
+                    id="mandatory"
+                    checked={newTutorial.isMandatory}
+                    onCheckedChange={(checked) => setNewTutorial({ ...newTutorial, isMandatory: checked })}
+                    data-testid="switch-tutorial-mandatory"
+                  />
                 </div>
               </div>
               <DialogFooter>
