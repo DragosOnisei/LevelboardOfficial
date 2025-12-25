@@ -260,7 +260,7 @@ export async function registerRoutes(
       // Create notification for the user
       const notificationData = {
         userId: req.params.userId,
-        type: result.leveledUp ? "level_up" : (isDeduction ? "system" : "xp_gain"),
+        type: result.leveledUp ? "level_up" : (isDeduction ? "points_deducted" : "points_earned"),
         title: result.leveledUp ? "Level Up!" : (isDeduction ? "Points Deducted" : "Points Earned!"),
         message: result.leveledUp 
           ? `Congratulations! You've reached Level ${result.user.currentLevel} in ${result.user.currentRank} rank!`

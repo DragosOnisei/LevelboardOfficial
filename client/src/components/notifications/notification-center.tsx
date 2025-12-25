@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Bell, Check, Gift, Star, TrendingUp, AlertCircle, X } from "lucide-react";
+import { Bell, Check, Gift, Star, TrendingUp, TrendingDown, AlertCircle, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -25,7 +25,10 @@ function getNotificationIcon(type: string) {
     case "badge_unlock":
       return <Gift className="h-4 w-4 text-purple-500" />;
     case "xp_gain":
+    case "points_earned":
       return <TrendingUp className="h-4 w-4 text-blue-500" />;
+    case "points_deducted":
+      return <TrendingDown className="h-4 w-4 text-red-500" />;
     case "approval_request":
       return <AlertCircle className="h-4 w-4 text-orange-500" />;
     default:
