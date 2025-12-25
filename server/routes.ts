@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertNotificationSchema, insertXpEventSchema, insertUserSettingsSchema, insertTutorialSchema, insertXpRuleSchema } from "@shared/schema";
+import { insertNotificationSchema, insertXpEventSchema, insertUserSettingsSchema, insertTutorialSchema, insertXpRuleSchema, insertPointEventSchema, insertTutorialRequirementSchema } from "@shared/schema";
 import { z } from "zod";
 
 export async function registerRoutes(
@@ -149,17 +149,16 @@ export async function registerRoutes(
     res.json(events);
   });
 
-  // Create XP event
+  // Create XP event (for tutorial/skill completions - adds to totalXpLifetime)
   app.post("/api/xp-events", async (req, res) => {
     try {
       const data = insertXpEventSchema.parse(req.body);
       const event = await storage.createXpEvent(data);
       
-      // Update user XP
+      // Update user's lifetime XP (XP from tutorials/skills accumulates forever)
       const user = await storage.getUser(data.userId);
       if (user) {
         await storage.updateUser(data.userId, {
-          currentXp: (user.currentXp || 0) + data.amount,
           totalXpLifetime: (user.totalXpLifetime || 0) + data.amount,
         });
       }
@@ -177,6 +176,57 @@ export async function registerRoutes(
   app.get("/api/teams/:teamId/xp-stats", async (req, res) => {
     const stats = await storage.getTeamXpStats(req.params.teamId);
     res.json(stats);
+  });
+
+  // ============ POINT EVENT ROUTES ============
+
+  // Get point events for user (manager-awarded points history)
+  app.get("/api/point-events", async (req, res) => {
+    const userId = req.query.userId as string || "emp-1";
+    const limit = parseInt(req.query.limit as string) || 50;
+    const events = await storage.getPointEvents(userId, limit);
+    res.json(events);
+  });
+
+  // Award points to a user (manager action)
+  app.post("/api/users/:userId/award-points", async (req, res) => {
+    try {
+      const { amount, reason, managerId } = req.body;
+      
+      if (!amount || typeof amount !== "number" || amount <= 0) {
+        return res.status(400).json({ error: "amount must be a positive number" });
+      }
+      if (!reason || typeof reason !== "string") {
+        return res.status(400).json({ error: "reason is required" });
+      }
+      if (!managerId) {
+        return res.status(400).json({ error: "managerId is required" });
+      }
+
+      const result = await storage.awardPoints(req.params.userId, managerId, amount, reason);
+      
+      // Create notification for the user
+      await storage.createNotification({
+        userId: req.params.userId,
+        type: result.leveledUp ? "level_up" : "xp_gain",
+        title: result.leveledUp ? "Level Up!" : "Points Earned!",
+        message: result.leveledUp 
+          ? `Congratulations! You've reached Level ${result.user.currentLevel} in ${result.user.currentRank} rank!`
+          : `You earned ${amount} points: ${reason}`,
+        data: { 
+          amount, 
+          leveledUp: result.leveledUp,
+          newLevel: result.user.currentLevel,
+          rank: result.user.currentRank 
+        },
+        read: false,
+      });
+
+      res.status(201).json(result);
+    } catch (error) {
+      console.error("Award points error:", error);
+      res.status(500).json({ error: "Failed to award points" });
+    }
   });
 
   // ============ TUTORIAL ROUTES ============
@@ -208,6 +258,47 @@ export async function registerRoutes(
       }
       res.status(500).json({ error: "Failed to create tutorial" });
     }
+  });
+
+  // ============ TUTORIAL REQUIREMENTS ROUTES ============
+
+  // Get tutorial requirements (for manager to see mandatory/optional settings)
+  app.get("/api/tutorial-requirements", async (req, res) => {
+    const teamId = req.query.teamId as string | undefined;
+    const requirements = await storage.getTutorialRequirements(teamId);
+    res.json(requirements);
+  });
+
+  // Create/update tutorial requirement (manager sets mandatory/optional)
+  app.post("/api/tutorial-requirements", async (req, res) => {
+    try {
+      const data = insertTutorialRequirementSchema.parse(req.body);
+      const requirement = await storage.createTutorialRequirement(data);
+      res.status(201).json(requirement);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create tutorial requirement" });
+    }
+  });
+
+  // Update tutorial requirement
+  app.patch("/api/tutorial-requirements/:id", async (req, res) => {
+    const requirement = await storage.updateTutorialRequirement(req.params.id, req.body);
+    if (!requirement) {
+      return res.status(404).json({ error: "Tutorial requirement not found" });
+    }
+    res.json(requirement);
+  });
+
+  // Delete tutorial requirement
+  app.delete("/api/tutorial-requirements/:id", async (req, res) => {
+    const deleted = await storage.deleteTutorialRequirement(req.params.id);
+    if (!deleted) {
+      return res.status(404).json({ error: "Tutorial requirement not found" });
+    }
+    res.json({ success: true });
   });
 
   // ============ TEAM & DEPARTMENT ROUTES ============
@@ -372,7 +463,7 @@ export async function registerRoutes(
       res.json({
         user,
         teamMembers: teamMembers.length,
-        activeMembers: teamMembers.filter(m => m.currentXp && m.currentXp > 0).length,
+        activeMembers: teamMembers.filter(m => m.lifetimePoints && m.lifetimePoints > 0).length,
         teamXpThisMonth: teamXpStats.totalXp,
         pendingApprovals: pendingApprovals.length,
         leaderboard,
