@@ -40,6 +40,7 @@ const employeeNavItems: NavItem[] = [
 
 const managerNavItems: NavItem[] = [
   { title: "Dashboard", url: "/", icon: LayoutDashboard },
+  { title: "My Career", url: "/career", icon: TrendingUp },
   { title: "Team Analytics", url: "/team-analytics", icon: BarChart3 },
   { title: "Leaderboard", url: "/leaderboard", icon: Trophy },
   { title: "XP Rules", url: "/xp-rules", icon: Target },
@@ -47,6 +48,7 @@ const managerNavItems: NavItem[] = [
   { title: "Reward Approvals", url: "/rewards", icon: Gift },
   { title: "Assessments", url: "/assessments", icon: ClipboardCheck },
   { title: "Team Members", url: "/team", icon: Users },
+  { title: "Profile", url: "/profile", icon: User },
   { title: "Settings", url: "/settings", icon: Settings },
 ];
 
