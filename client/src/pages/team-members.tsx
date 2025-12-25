@@ -392,30 +392,33 @@ export default function TeamMembersPage() {
                     <MemberBadges userId={member.id} />
 
                     {(user?.role === "manager" || user?.role === "owner") && (
-                      <div className="flex gap-2 pt-2 border-t">
-                        <Button 
-                          size="sm" 
-                          variant="outline"
-                          className="flex-1 gap-1"
-                          onClick={() => handleOpenPointsDialog(member, false)}
-                          data-testid={`button-award-points-${member.id}`}
-                        >
-                          <Plus className="h-3 w-3" />
-                          Award
-                        </Button>
-                        <Button 
-                          size="sm" 
-                          variant="outline"
-                          className="flex-1 gap-1"
-                          onClick={() => handleOpenPointsDialog(member, true)}
-                          data-testid={`button-deduct-points-${member.id}`}
-                        >
-                          <Minus className="h-3 w-3" />
-                          Deduct
-                        </Button>
+                      <div className="space-y-2 pt-2 border-t">
+                        <div className="flex gap-2">
+                          <Button 
+                            size="sm" 
+                            variant="outline"
+                            className="flex-1 gap-1"
+                            onClick={() => handleOpenPointsDialog(member, false)}
+                            data-testid={`button-award-points-${member.id}`}
+                          >
+                            <Plus className="h-3 w-3" />
+                            Award
+                          </Button>
+                          <Button 
+                            size="sm" 
+                            variant="outline"
+                            className="flex-1 gap-1"
+                            onClick={() => handleOpenPointsDialog(member, true)}
+                            data-testid={`button-deduct-points-${member.id}`}
+                          >
+                            <Minus className="h-3 w-3" />
+                            Deduct
+                          </Button>
+                        </div>
                         <Button 
                           size="sm" 
                           variant="ghost"
+                          className="w-full gap-1"
                           onClick={() => {
                             setMemberForHouse(member);
                             setAssignHouseDialogOpen(true);
@@ -423,6 +426,7 @@ export default function TeamMembersPage() {
                           data-testid={`button-assign-house-${member.id}`}
                         >
                           <Home className="h-3 w-3" />
+                          Assign to a House
                         </Button>
                       </div>
                     )}
