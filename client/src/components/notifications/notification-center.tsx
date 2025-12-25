@@ -175,13 +175,9 @@ export function NotificationCenter() {
                 animate={{ scale: 1 }}
                 exit={{ scale: 0 }}
                 transition={{ type: "spring", stiffness: 500, damping: 30 }}
+                className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 flex items-center justify-center rounded-full bg-red-600 text-white text-[11px] font-medium leading-none"
               >
-                <Badge
-                  variant="destructive"
-                  className="absolute -top-1 -right-1 h-5 w-5 p-0 flex items-center justify-center text-xs"
-                >
-                  {unreadCount}
-                </Badge>
+                {unreadCount > 99 ? "99+" : unreadCount}
               </motion.div>
             )}
           </AnimatePresence>
