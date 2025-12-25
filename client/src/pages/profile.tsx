@@ -31,6 +31,7 @@ import { RankBadge } from "@/components/game/rank-badge";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import type { Rank, User as UserType } from "@shared/schema";
+import { RANK_POINT_THRESHOLDS } from "@shared/schema";
 
 async function getCroppedImg(imageSrc: string, pixelCrop: Area): Promise<string> {
   const image = new Image();
@@ -223,9 +224,13 @@ export default function ProfilePage() {
     .toUpperCase()
     .slice(0, 2) || "U";
 
-  const xpForNextLevel = 500;
-  const xpProgress = ((user?.currentXp || 0) % xpForNextLevel) / xpForNextLevel * 100;
-  const xpToNext = xpForNextLevel - ((user?.currentXp || 0) % xpForNextLevel);
+  const rank = (user?.currentRank || "Entry") as Rank;
+  const level = user?.currentLevel || 1;
+  const currentPoints = user?.currentPoints || 0;
+  const thresholds = RANK_POINT_THRESHOLDS[rank] || RANK_POINT_THRESHOLDS.Entry;
+  const pointsForNextLevel = thresholds[level - 1] || 500;
+  const pointsProgress = Math.min((currentPoints / pointsForNextLevel) * 100, 100);
+  const pointsToNext = Math.max(pointsForNextLevel - currentPoints, 0);
 
   const updateProfileMutation = useMutation({
     mutationFn: async (data: { displayName: string; bio: string }) => {
@@ -313,11 +318,11 @@ export default function ProfilePage() {
               </div>
 
               <div className="text-center p-4 rounded-lg bg-muted/30">
-                <div className="text-3xl font-bold text-primary">{user?.currentXp || 0}</div>
-                <div className="text-sm text-muted-foreground">Current XP</div>
+                <div className="text-3xl font-bold text-primary">{currentPoints}</div>
+                <div className="text-sm text-muted-foreground">Current Points</div>
                 <div className="mt-2 w-32">
-                  <Progress value={xpProgress} className="h-2" />
-                  <p className="text-xs text-muted-foreground mt-1">{xpToNext} XP to next level</p>
+                  <Progress value={pointsProgress} className="h-2" />
+                  <p className="text-xs text-muted-foreground mt-1">{pointsToNext} points to next level</p>
                 </div>
               </div>
             </div>
