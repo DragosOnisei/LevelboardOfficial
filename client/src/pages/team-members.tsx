@@ -40,7 +40,7 @@ function MemberBadges({ userId }: { userId: string }) {
     return <span className="text-xs text-muted-foreground">No badges yet</span>;
   }
 
-  return <BadgeDisplay badges={badges} size="sm" maxDisplay={4} />;
+  return <BadgeDisplay badges={badges} size="sm" />;
 }
 
 export default function TeamMembersPage() {
