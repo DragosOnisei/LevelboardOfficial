@@ -102,7 +102,7 @@ const recentActivity = [
 
 export default function ProfilePage() {
   const { toast } = useToast();
-  const { user, updateUser } = useAuth();
+  const { user, updateUser, refreshUser } = useAuth();
   const [isEditing, setIsEditing] = useState(false);
   const [editedName, setEditedName] = useState(user?.displayName || "");
   const [editedBio, setEditedBio] = useState("Video editor passionate about storytelling through visuals.");
@@ -204,8 +204,9 @@ export default function ProfilePage() {
       const res = await apiRequest("PATCH", `/api/users/${user?.id}`, data);
       return res.json();
     },
-    onSuccess: () => {
+    onSuccess: async () => {
       queryClient.invalidateQueries({ queryKey: ["/api/users/me"] });
+      await refreshUser();
       setIsEditing(false);
       toast({
         title: "Profile Updated",
