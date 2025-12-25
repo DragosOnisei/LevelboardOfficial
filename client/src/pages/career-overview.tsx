@@ -1,10 +1,10 @@
 import { motion } from "framer-motion";
-import { Check, Lock, ChevronRight, Star, TrendingUp, Target } from "lucide-react";
+import { Check, Lock, ChevronRight, Star, TrendingUp, Target, Award, Sparkles } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { useAuth } from "@/lib/auth-context";
-import { RANKS, RANK_XP_THRESHOLDS, type Rank } from "@shared/schema";
+import { RANKS, RANK_POINT_THRESHOLDS, type Rank } from "@shared/schema";
 
 const RANK_DESCRIPTIONS: Record<Rank, string> = {
   Entry: "Starting your journey. Learn the fundamentals and build your foundation.",
@@ -32,26 +32,23 @@ export default function CareerOverviewPage() {
   const currentRank = user.currentRank as Rank;
   const currentLevel = user.currentLevel;
   const currentRankIndex = RANKS.indexOf(currentRank);
-  const totalXp = user.totalXpLifetime || 0;
+  const currentPoints = user.currentPoints || 0;
+  const lifetimePoints = user.lifetimePoints || 0;
+  const totalXpLifetime = user.totalXpLifetime || 0;
 
-  const getCurrentLevelXp = () => {
-    const thresholds = RANK_XP_THRESHOLDS[currentRank];
-    const levelStartXp = thresholds[currentLevel - 1] || 0;
-    const levelEndXp = thresholds[currentLevel] || thresholds[thresholds.length - 1];
-    const xpNeededForLevel = levelEndXp - levelStartXp;
-    
-    // Calculate realistic progress within current level (demo: 40-85% through the level)
-    const progressPercent = 40 + ((totalXp % 100) / 100) * 45;
-    const currentXpInLevel = Math.floor((progressPercent / 100) * xpNeededForLevel);
+  const getCurrentLevelProgress = () => {
+    const thresholds = RANK_POINT_THRESHOLDS[currentRank];
+    const pointsNeeded = thresholds[currentLevel - 1] || thresholds[0];
+    const progressPercent = Math.min((currentPoints / pointsNeeded) * 100, 100);
     
     return {
-      current: currentXpInLevel,
-      needed: xpNeededForLevel,
+      current: currentPoints,
+      needed: pointsNeeded,
       progress: progressPercent,
     };
   };
 
-  const levelProgress = getCurrentLevelXp();
+  const levelProgress = getCurrentLevelProgress();
   const isMaxLevel = currentLevel >= 5;
   const isMaxRank = currentRankIndex >= RANKS.length - 1;
   const nextRank = !isMaxRank ? RANKS[currentRankIndex + 1] : null;
@@ -97,16 +94,43 @@ export default function CareerOverviewPage() {
             <div className="space-y-2">
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Progress to Level {currentLevel + 1}</span>
-                <span className="font-medium">{levelProgress.current.toLocaleString()} / {levelProgress.needed.toLocaleString()} XP</span>
+                <span className="font-medium">{levelProgress.current.toLocaleString()} / {levelProgress.needed.toLocaleString()} Points</span>
               </div>
               <Progress value={levelProgress.progress} className="h-2" data-testid="progress-level" />
             </div>
           )}
 
+          <div className="grid grid-cols-3 gap-4 pt-2">
+            <div className="text-center p-3 rounded-lg bg-muted/50">
+              <div className="flex items-center justify-center gap-1 text-muted-foreground mb-1">
+                <TrendingUp className="h-3.5 w-3.5" />
+                <span className="text-xs">Current Points</span>
+              </div>
+              <p className="text-lg font-semibold" data-testid="text-current-points">{currentPoints.toLocaleString()}</p>
+              <p className="text-xs text-muted-foreground">Toward next level</p>
+            </div>
+            <div className="text-center p-3 rounded-lg bg-muted/50">
+              <div className="flex items-center justify-center gap-1 text-muted-foreground mb-1">
+                <Award className="h-3.5 w-3.5" />
+                <span className="text-xs">Lifetime Points</span>
+              </div>
+              <p className="text-lg font-semibold" data-testid="text-lifetime-points">{lifetimePoints.toLocaleString()}</p>
+              <p className="text-xs text-muted-foreground">From managers</p>
+            </div>
+            <div className="text-center p-3 rounded-lg bg-muted/50">
+              <div className="flex items-center justify-center gap-1 text-muted-foreground mb-1">
+                <Sparkles className="h-3.5 w-3.5" />
+                <span className="text-xs">Lifetime XP</span>
+              </div>
+              <p className="text-lg font-semibold" data-testid="text-lifetime-xp">{totalXpLifetime.toLocaleString()}</p>
+              <p className="text-xs text-muted-foreground">From tutorials/skills</p>
+            </div>
+          </div>
+
           {isMaxLevel && !isMaxRank && (
             <div className="p-3 bg-primary/10 rounded-lg border border-primary/20">
               <p className="text-sm font-medium text-primary">
-                You've reached the maximum level in {currentRank}. Keep earning XP to advance to {nextRank}!
+                You've reached the maximum level in {currentRank}. Keep earning Points to advance to {nextRank}!
               </p>
             </div>
           )}
@@ -162,7 +186,7 @@ export default function CareerOverviewPage() {
               const isCurrent = index === currentRankIndex;
               const isLocked = index > currentRankIndex;
               const colors = RANK_COLORS[rank];
-              const thresholds = RANK_XP_THRESHOLDS[rank];
+              const thresholds = RANK_POINT_THRESHOLDS[rank];
 
               return (
                 <motion.div
@@ -220,7 +244,7 @@ export default function CareerOverviewPage() {
                           {!isCurrent && (
                             <div className="flex items-center gap-4 mt-2 text-xs text-muted-foreground">
                               <span>5 Levels</span>
-                              <span>XP Range: {thresholds[0].toLocaleString()} - {thresholds[5].toLocaleString()}</span>
+                              <span>Points per level: {thresholds[0].toLocaleString()} - {thresholds[4].toLocaleString()}</span>
                             </div>
                           )}
                         </div>
@@ -232,8 +256,7 @@ export default function CareerOverviewPage() {
                             const levelCompleted = level < currentLevel;
                             const levelCurrent = level === currentLevel;
                             const levelLocked = level > currentLevel;
-                            const levelStartXp = thresholds[level - 1];
-                            const levelEndXp = thresholds[level];
+                            const pointsNeeded = thresholds[level - 1];
 
                             return (
                               <div 
@@ -266,7 +289,7 @@ export default function CareerOverviewPage() {
                                     )}
                                   </div>
                                   <span className="text-xs text-muted-foreground">
-                                    {levelStartXp.toLocaleString()} - {levelEndXp.toLocaleString()} XP
+                                    {pointsNeeded.toLocaleString()} Points to level up
                                   </span>
                                 </div>
                               </div>
