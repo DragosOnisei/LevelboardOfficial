@@ -108,9 +108,9 @@ export function BadgeDisplay({ badges, size = "md", showTooltips = true, maxDisp
           transition={{ delay: index * 0.05, type: "spring", stiffness: 500, damping: 25 }}
         >
           {showTooltips ? (
-            <Tooltip>
+            <Tooltip delayDuration={0}>
               <TooltipTrigger asChild>
-                <button type="button" className="cursor-pointer">
+                <button type="button" className="cursor-pointer block">
                   <BadgeIcon badge={badge} size={size} />
                 </button>
               </TooltipTrigger>
