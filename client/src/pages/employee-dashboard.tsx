@@ -248,19 +248,16 @@ export default function EmployeeDashboard() {
           transition={{ duration: 0.4, delay: 0.3 }}
         >
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between gap-4">
+            <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Award className="h-5 w-5 text-amber-500" />
                 My Badges
               </CardTitle>
-              <Button variant="ghost" size="sm" className="gap-1" onClick={() => setLocation("/profile")} data-testid="button-view-all-badges">
-                All <ChevronRight className="h-4 w-4" />
-              </Button>
             </CardHeader>
             <CardContent>
               {displayBadges.length > 0 ? (
                 <>
-                  <BadgeDisplay badges={displayBadges} size="lg" maxDisplay={6} />
+                  <BadgeDisplay badges={displayBadges} size="lg" />
                   <p className="text-sm text-muted-foreground mt-4 text-center">
                     {displayBadges.length} badges earned
                   </p>
