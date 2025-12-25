@@ -79,7 +79,7 @@ function BadgeIcon({ badge, size }: { badge: BadgeItem; size: "sm" | "md" | "lg"
 
   return (
     <div
-      className={`relative flex items-center justify-center rounded-lg border-2 ${sizeClasses[size]} ${colors.bg} ${colors.border} ${colors.glow}`}
+      className={`relative flex items-center justify-center rounded-lg border-2 transition-transform duration-150 hover:scale-105 ${sizeClasses[size]} ${colors.bg} ${colors.border} ${colors.glow}`}
     >
       <Icon className={`${iconSizes[size]} ${
         badge.rarity === "legendary" 
