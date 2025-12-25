@@ -421,11 +421,14 @@ export default function TeamMembersPage() {
               <Label htmlFor="amount">Points Amount</Label>
               <Input
                 id="amount"
-                type="number"
-                min={1}
-                max={500}
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
                 value={pointAmount}
-                onChange={(e) => setPointAmount(Math.max(1, parseInt(e.target.value) || 0))}
+                onChange={(e) => {
+                  const val = e.target.value.replace(/[^0-9]/g, '');
+                  setPointAmount(Math.max(1, parseInt(val) || 1));
+                }}
                 data-testid="input-points-amount"
               />
               {pointAmount > 100 && (
