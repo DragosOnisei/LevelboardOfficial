@@ -1,4 +1,5 @@
 import { motion } from "framer-motion";
+import { useLocation } from "wouter";
 import { 
   Sparkles, BookOpen, Award, Target, ChevronRight, 
   TrendingUp, Zap, Clock 
@@ -27,6 +28,7 @@ interface DashboardStats {
 
 export default function EmployeeDashboard() {
   const { user } = useAuth();
+  const [, setLocation] = useLocation();
 
   const { data: stats, isLoading } = useQuery<DashboardStats>({
     queryKey: [`/api/dashboard/stats?role=employee`],
@@ -185,7 +187,7 @@ export default function EmployeeDashboard() {
                 <Target className="h-5 w-5 text-primary" />
                 Active Quest
               </CardTitle>
-              <Button variant="ghost" size="sm" className="gap-1">
+              <Button variant="ghost" size="sm" className="gap-1" onClick={() => setLocation("/skill-tree")} data-testid="button-view-all-quests">
                 View All <ChevronRight className="h-4 w-4" />
               </Button>
             </CardHeader>
@@ -223,7 +225,7 @@ export default function EmployeeDashboard() {
                     Complete Advanced Tutorial
                   </Badge>
                 </div>
-                <Button className="w-full mt-4" data-testid="button-continue-quest">
+                <Button className="w-full mt-4" onClick={() => setLocation("/skill-tree")} data-testid="button-continue-quest">
                   Continue Quest
                   <ChevronRight className="h-4 w-4 ml-2" />
                 </Button>
@@ -244,7 +246,7 @@ export default function EmployeeDashboard() {
                 <Award className="h-5 w-5 text-amber-500" />
                 My Badges
               </CardTitle>
-              <Button variant="ghost" size="sm" className="gap-1">
+              <Button variant="ghost" size="sm" className="gap-1" onClick={() => setLocation("/profile")} data-testid="button-view-all-badges">
                 All <ChevronRight className="h-4 w-4" />
               </Button>
             </CardHeader>
