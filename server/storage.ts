@@ -93,7 +93,7 @@ export interface IStorage {
   getPointApprovals(status?: string): Promise<PointApproval[]>;
   createPointApproval(approval: InsertPointApproval): Promise<PointApproval>;
   updatePointApproval(id: string, updates: Partial<PointApproval>): Promise<PointApproval | undefined>;
-  getManagerDailyPointsGiven(managerId: string, date: Date): Promise<number>;
+  getManagerDailyPointsGiven(managerId: string, date: Date, type?: 'award' | 'deduct'): Promise<number>;
 
   // Leaderboard
   getLeaderboard(teamId?: string, limit?: number): Promise<User[]>;
@@ -1141,7 +1141,7 @@ export class MemStorage implements IStorage {
     return updated;
   }
 
-  async getManagerDailyPointsGiven(managerId: string, date: Date): Promise<number> {
+  async getManagerDailyPointsGiven(managerId: string, date: Date, type?: 'award' | 'deduct'): Promise<number> {
     const startOfDay = new Date(date);
     startOfDay.setHours(0, 0, 0, 0);
     const endOfDay = new Date(date);
@@ -1151,7 +1151,10 @@ export class MemStorage implements IStorage {
       if (e.managerId !== managerId) return false;
       const eventDate = e.createdAt ? new Date(e.createdAt) : null;
       if (!eventDate) return false;
-      return eventDate >= startOfDay && eventDate <= endOfDay;
+      if (eventDate < startOfDay || eventDate > endOfDay) return false;
+      if (type === 'award') return e.amount > 0;
+      if (type === 'deduct') return e.amount < 0;
+      return true;
     });
 
     return todayEvents.reduce((sum, e) => sum + Math.abs(e.amount), 0);

@@ -205,9 +205,14 @@ export async function registerRoutes(
 
       const DAILY_LIMIT = 100;
       const absAmount = Math.abs(amount);
+      const isDeduction = amount < 0;
 
-      // Check daily limit
-      const dailyGiven = await storage.getManagerDailyPointsGiven(managerId, new Date());
+      // Check daily limit - separate limits for awards and deductions
+      const dailyGiven = await storage.getManagerDailyPointsGiven(
+        managerId, 
+        new Date(), 
+        isDeduction ? 'deduct' : 'award'
+      );
       const remainingLimit = DAILY_LIMIT - dailyGiven;
 
       if (absAmount > DAILY_LIMIT) {
@@ -253,7 +258,6 @@ export async function registerRoutes(
       const result = await storage.awardPoints(req.params.userId, managerId, amount, reason);
       
       // Create notification for the user
-      const isDeduction = amount < 0;
       await storage.createNotification({
         userId: req.params.userId,
         type: result.leveledUp ? "level_up" : (isDeduction ? "system" : "xp_gain"),
@@ -355,7 +359,8 @@ export async function registerRoutes(
 
   // Get manager's daily point usage
   app.get("/api/managers/:managerId/daily-points", async (req, res) => {
-    const dailyGiven = await storage.getManagerDailyPointsGiven(req.params.managerId, new Date());
+    const type = req.query.type as 'award' | 'deduct' | undefined;
+    const dailyGiven = await storage.getManagerDailyPointsGiven(req.params.managerId, new Date(), type);
     const DAILY_LIMIT = 100;
     res.json({
       dailyGiven,

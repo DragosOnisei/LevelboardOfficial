@@ -71,8 +71,12 @@ export default function TeamMembersPage() {
     queryKey: ["/api/users"],
   });
 
-  const { data: dailyLimit } = useQuery<{ dailyGiven: number; dailyLimit: number; remainingLimit: number }>({
-    queryKey: ["/api/managers", user?.id, "daily-points"],
+  const { data: dailyLimit, refetch: refetchDailyLimit } = useQuery<{ dailyGiven: number; dailyLimit: number; remainingLimit: number }>({
+    queryKey: ["/api/managers", user?.id, "daily-points", isDeducting ? "deduct" : "award"],
+    queryFn: async () => {
+      const res = await fetch(`/api/managers/${user?.id}/daily-points?type=${isDeducting ? "deduct" : "award"}`);
+      return res.json();
+    },
     enabled: !!user?.id && (user?.role === "manager" || user?.role === "owner"),
   });
 
@@ -87,7 +91,8 @@ export default function TeamMembersPage() {
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["/api/users"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/managers", user?.id, "daily-points"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/managers", user?.id, "daily-points", "award"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/managers", user?.id, "daily-points", "deduct"] });
       setPointsDialogOpen(false);
       setPointAmount(10);
       setPointReason("");
