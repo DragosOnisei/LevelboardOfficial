@@ -12,9 +12,12 @@ import {
   type XpRule, type InsertXpRule,
   type UserSettings, type InsertUserSettings,
   type UserRole,
-  RANKS, RANK_XP_THRESHOLDS, type Rank
+  RANKS, RANK_XP_THRESHOLDS, type Rank,
+  users
 } from "@shared/schema";
 import { randomUUID } from "crypto";
+import { db } from "./db";
+import { eq } from "drizzle-orm";
 
 export interface IStorage {
   // Users
@@ -77,7 +80,7 @@ export interface IStorage {
 }
 
 export class MemStorage implements IStorage {
-  private users: Map<string, User>;
+  private usersMap: Map<string, User>;
   private notifications: Map<string, Notification>;
   private badges: Map<string, Badge>;
   private userBadges: Map<string, UserBadge>;
@@ -91,7 +94,7 @@ export class MemStorage implements IStorage {
   private userSettings: Map<string, UserSettings>;
 
   constructor() {
-    this.users = new Map();
+    this.usersMap = new Map();
     this.notifications = new Map();
     this.badges = new Map();
     this.userBadges = new Map();
@@ -154,7 +157,7 @@ export class MemStorage implements IStorage {
     });
 
     // Seed users
-    const users: InsertUser[] = [
+    const seedUsersList: InsertUser[] = [
       {
         username: "alex.chen",
         password: "hashed",
@@ -260,12 +263,12 @@ export class MemStorage implements IStorage {
       },
     ];
 
-    users.forEach(user => {
+    seedUsersList.forEach(user => {
       const id = user.username === "alex.chen" ? "emp-1" 
         : user.username === "sarah.wilson" ? "mgr-1"
         : user.username === "james.founder" ? "own-1"
         : randomUUID();
-      this.users.set(id, { 
+      this.usersMap.set(id, { 
         id,
         username: user.username,
         password: user.password,
@@ -284,7 +287,43 @@ export class MemStorage implements IStorage {
         createdAt: new Date(),
       });
     });
+    
+    this.seedUsersToDatabase();
+    
+    this.seedRemainingData();
+  }
 
+  private async seedUsersToDatabase() {
+    if (!db) return;
+    
+    try {
+      for (const [id, user] of this.usersMap) {
+        const existing = await db.select({ id: users.id }).from(users).where(eq(users.id, id));
+        if (existing.length === 0) {
+          await db.insert(users).values({
+            id: user.id,
+            username: user.username,
+            password: user.password,
+            email: user.email,
+            displayName: user.displayName,
+            avatar: user.avatar,
+            role: user.role,
+            teamId: user.teamId,
+            departmentId: user.departmentId,
+            currentRank: user.currentRank,
+            currentLevel: user.currentLevel,
+            currentXp: user.currentXp,
+            totalXpLifetime: user.totalXpLifetime,
+            skillPoints: user.skillPoints,
+            titleLabel: user.titleLabel,
+          });
+        }
+      }
+    } catch (e) {
+    }
+  }
+
+  private seedRemainingData() {
     // Award some badges to users
     const badgeIds = Array.from(this.badges.keys());
     if (badgeIds.length >= 5) {
@@ -508,25 +547,39 @@ export class MemStorage implements IStorage {
 
   // Users
   async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
+    const memUser = this.usersMap.get(id);
+    if (!memUser) return undefined;
+    
+    if (db) {
+      try {
+        const dbUsers = await db.select({ avatar: users.avatar }).from(users).where(eq(users.id, id));
+        if (dbUsers.length > 0 && dbUsers[0].avatar) {
+          memUser.avatar = dbUsers[0].avatar;
+          this.usersMap.set(id, memUser);
+        }
+      } catch {
+      }
+    }
+    
+    return memUser;
   }
 
   async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
+    return Array.from(this.usersMap.values()).find(
       (user) => user.username === username,
     );
   }
 
   async getUsersByRole(role: UserRole): Promise<User[]> {
-    return Array.from(this.users.values()).filter(u => u.role === role);
+    return Array.from(this.usersMap.values()).filter(u => u.role === role);
   }
 
   async getUsersByTeam(teamId: string): Promise<User[]> {
-    return Array.from(this.users.values()).filter(u => u.teamId === teamId);
+    return Array.from(this.usersMap.values()).filter(u => u.teamId === teamId);
   }
 
   async getAllUsers(): Promise<User[]> {
-    return Array.from(this.users.values());
+    return Array.from(this.usersMap.values());
   }
 
   async createUser(insertUser: InsertUser): Promise<User> {
@@ -549,15 +602,31 @@ export class MemStorage implements IStorage {
       titleLabel: insertUser.titleLabel || "Team Member",
       createdAt: new Date(),
     };
-    this.users.set(id, user);
+    this.usersMap.set(id, user);
     return user;
   }
 
   async updateUser(id: string, updates: Partial<User>): Promise<User | undefined> {
-    const user = this.users.get(id);
+    const user = this.usersMap.get(id);
     if (!user) return undefined;
     const updated = { ...user, ...updates };
-    this.users.set(id, updated);
+    this.usersMap.set(id, updated);
+    
+    if (db && (updates.avatar !== undefined || updates.displayName !== undefined)) {
+      const dbUpdates: { avatar?: string | null; displayName?: string } = {};
+      if (updates.avatar !== undefined) dbUpdates.avatar = updates.avatar;
+      if (updates.displayName !== undefined) dbUpdates.displayName = updates.displayName;
+      
+      try {
+        await db.update(users).set(dbUpdates).where(eq(users.id, id));
+        console.log(`[storage] Updated user ${id} in database`);
+      } catch (err) {
+        console.error(`[storage] Failed to update user ${id} in database:`, err);
+      }
+    } else if (!db && (updates.avatar !== undefined || updates.displayName !== undefined)) {
+      console.warn(`[storage] Database not available - user ${id} changes only saved to memory`);
+    }
+    
     return updated;
   }
 
@@ -807,7 +876,7 @@ export class MemStorage implements IStorage {
 
   // Leaderboard
   async getLeaderboard(teamId?: string, limit = 10): Promise<User[]> {
-    let users = Array.from(this.users.values()).filter(u => u.role === "employee");
+    let users = Array.from(this.usersMap.values()).filter(u => u.role === "employee");
     if (teamId) {
       users = users.filter(u => u.teamId === teamId);
     }

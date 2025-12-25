@@ -81,11 +81,12 @@ const recentActivity = [
 
 export default function ProfilePage() {
   const { toast } = useToast();
-  const { user } = useAuth();
+  const { user, updateUser } = useAuth();
   const [isEditing, setIsEditing] = useState(false);
   const [editedName, setEditedName] = useState(user?.displayName || "");
   const [editedBio, setEditedBio] = useState("Video editor passionate about storytelling through visuals.");
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(user?.avatar || null);
+  const [isSavingAvatar, setIsSavingAvatar] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   
   const [cropDialogOpen, setCropDialogOpen] = useState(false);
@@ -118,24 +119,40 @@ export default function ProfilePage() {
   };
 
   const handleCropConfirm = async () => {
-    if (!imageToCrop || !croppedAreaPixels) return;
+    if (!imageToCrop || !croppedAreaPixels || !user) return;
     
+    setIsSavingAvatar(true);
     try {
       const croppedImage = await getCroppedImg(imageToCrop, croppedAreaPixels);
+      
+      const response = await fetch(`/api/users/${user.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ avatar: croppedImage }),
+      });
+      
+      if (!response.ok) {
+        throw new Error("Failed to save avatar");
+      }
+      
+      await response.json();
       setAvatarUrl(croppedImage);
+      updateUser({ avatar: croppedImage });
       setCropDialogOpen(false);
       URL.revokeObjectURL(imageToCrop);
       setImageToCrop(null);
       toast({
         title: "Avatar Updated",
-        description: "Your profile picture has been changed.",
+        description: "Your profile picture has been saved.",
       });
     } catch (e) {
       toast({
         title: "Error",
-        description: "Failed to crop image. Please try again.",
+        description: "Failed to save avatar. Please try again.",
         variant: "destructive",
       });
+    } finally {
+      setIsSavingAvatar(false);
     }
   };
 
@@ -429,8 +446,8 @@ export default function ProfilePage() {
             <Button variant="outline" onClick={handleCropCancel} data-testid="button-crop-cancel">
               Cancel
             </Button>
-            <Button onClick={handleCropConfirm} data-testid="button-crop-confirm">
-              Apply
+            <Button onClick={handleCropConfirm} disabled={isSavingAvatar} data-testid="button-crop-confirm">
+              {isSavingAvatar ? "Saving..." : "Apply"}
             </Button>
           </DialogFooter>
         </DialogContent>

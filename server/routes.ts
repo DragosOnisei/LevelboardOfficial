@@ -52,7 +52,12 @@ export async function registerRoutes(
     const { avatar, displayName } = req.body;
     const updates: Partial<{ avatar: string | null; displayName: string }> = {};
     
-    if (avatar !== undefined) updates.avatar = avatar;
+    if (avatar !== undefined) {
+      if (typeof avatar === "string" && avatar.length > 500000) {
+        return res.status(400).json({ error: "Avatar image is too large. Maximum size is 500KB." });
+      }
+      updates.avatar = avatar;
+    }
     if (displayName !== undefined) updates.displayName = displayName;
     
     const user = await storage.updateUser(req.params.id, updates);

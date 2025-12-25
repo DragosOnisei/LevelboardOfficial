@@ -88,11 +88,21 @@ function Router() {
   );
 }
 
-function AppLayout() {
+function AppContent() {
+  const { isLoading } = useAuth();
+  
   const sidebarStyle = {
     "--sidebar-width": "16rem",
     "--sidebar-width-icon": "3.5rem",
   } as React.CSSProperties;
+
+  if (isLoading) {
+    return (
+      <div className="flex h-screen w-full items-center justify-center">
+        <div className="text-muted-foreground">Loading...</div>
+      </div>
+    );
+  }
 
   return (
     <SidebarProvider style={sidebarStyle}>
@@ -117,7 +127,7 @@ function App() {
           <TooltipProvider>
             <ToastProvider>
               <Toaster />
-              <AppLayout />
+              <AppContent />
             </ToastProvider>
           </TooltipProvider>
         </AuthProvider>

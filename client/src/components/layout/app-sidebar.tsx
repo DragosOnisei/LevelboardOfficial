@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/sidebar";
 import { useAuth } from "@/lib/auth-context";
 import { RankBadge } from "@/components/game/rank-badge";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import type { UserRole, Rank } from "@shared/schema";
 
 interface NavItem {
@@ -127,6 +127,7 @@ export function AppSidebar() {
             data-testid="link-sidebar-profile"
           >
             <Avatar className="h-9 w-9">
+              {user.avatar && <AvatarImage src={user.avatar} alt={user.displayName} />}
               <AvatarFallback className="bg-primary/10 text-primary text-sm font-medium">
                 {initials}
               </AvatarFallback>

@@ -1,12 +1,14 @@
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, useState, useEffect, type ReactNode } from "react";
 import type { User, UserRole } from "@shared/schema";
 
 interface AuthContextType {
-  user: User | null;
-  isAuthenticated: boolean;
+  user: User;
+  isLoading: boolean;
   login: (user: User) => void;
   logout: () => void;
   switchRole: (role: UserRole) => void;
+  updateUser: (updates: Partial<User>) => void;
+  refreshUser: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -70,27 +72,61 @@ const demoUsers: Record<UserRole, User> = {
 };
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(demoUsers.employee);
+  const [user, setUser] = useState<User>(demoUsers.employee);
+  const [currentRole, setCurrentRole] = useState<UserRole>("employee");
+  const [isLoading, setIsLoading] = useState(true);
+
+  const fetchUser = async (role: UserRole) => {
+    setIsLoading(true);
+    try {
+      const response = await fetch(`/api/users/me?role=${role}`);
+      if (response.ok) {
+        const userData = await response.json();
+        setUser(userData);
+      } else {
+        setUser(demoUsers[role]);
+      }
+    } catch {
+      setUser(demoUsers[role]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchUser(currentRole);
+  }, [currentRole]);
 
   const login = (userData: User) => {
     setUser(userData);
   };
 
   const logout = () => {
-    setUser(null);
+    setUser(demoUsers.employee);
+    setCurrentRole("employee");
   };
 
   const switchRole = (role: UserRole) => {
-    setUser(demoUsers[role]);
+    setCurrentRole(role);
+  };
+
+  const updateUser = (updates: Partial<User>) => {
+    setUser({ ...user, ...updates });
+  };
+
+  const refreshUser = async () => {
+    await fetchUser(currentRole);
   };
 
   return (
     <AuthContext.Provider value={{ 
       user, 
-      isAuthenticated: !!user, 
+      isLoading, 
       login, 
       logout,
-      switchRole 
+      switchRole,
+      updateUser,
+      refreshUser
     }}>
       {children}
     </AuthContext.Provider>
