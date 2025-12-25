@@ -121,22 +121,27 @@ export function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter className="p-4 border-t border-sidebar-border">
-        <div className="flex items-center gap-3">
-          <Avatar className="h-9 w-9">
-            <AvatarFallback className="bg-primary/10 text-primary text-sm font-medium">
-              {initials}
-            </AvatarFallback>
-          </Avatar>
-          <div className="flex flex-col flex-1 min-w-0">
-            <span className="text-sm font-medium truncate">{user.displayName}</span>
-            <RankBadge 
-              rank={user.currentRank as Rank} 
-              level={user.currentLevel} 
-              size="sm" 
-              animated={false}
-            />
+        <Link href="/profile">
+          <div 
+            className="flex items-center gap-3 cursor-pointer rounded-md p-2 -m-2 hover-elevate"
+            data-testid="link-sidebar-profile"
+          >
+            <Avatar className="h-9 w-9">
+              <AvatarFallback className="bg-primary/10 text-primary text-sm font-medium">
+                {initials}
+              </AvatarFallback>
+            </Avatar>
+            <div className="flex flex-col flex-1 min-w-0">
+              <span className="text-sm font-medium truncate">{user.displayName}</span>
+              <RankBadge 
+                rank={user.currentRank as Rank} 
+                level={user.currentLevel} 
+                size="sm" 
+                animated={false}
+              />
+            </div>
           </div>
-        </div>
+        </Link>
       </SidebarFooter>
     </Sidebar>
   );
