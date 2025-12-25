@@ -32,7 +32,7 @@ interface LeaderboardEntry {
   badges: number;
 }
 
-const generateLeaderboard = (users: User[]): LeaderboardEntry[] => {
+const generateLeaderboard = (users: User[], sortBy: string): LeaderboardEntry[] => {
   return users
     .filter(u => u.role === "employee")
     .map(u => ({
@@ -43,9 +43,15 @@ const generateLeaderboard = (users: User[]): LeaderboardEntry[] => {
       xp: u.totalXpLifetime || 0,
       xpThisMonth: Math.floor(Math.random() * 1000) + 200,
       change: Math.floor(Math.random() * 21) - 10,
-      badges: Math.floor(Math.random() * 5),
+      badges: Math.floor(Math.random() * 5) + 1,
     }))
-    .sort((a, b) => b.xp - a.xp);
+    .sort((a, b) => {
+      if (sortBy === "badges") {
+        if (b.badges !== a.badges) return b.badges - a.badges;
+        return a.name.localeCompare(b.name);
+      }
+      return b.xp - a.xp;
+    });
 };
 
 export default function LeaderboardPage() {
@@ -57,7 +63,7 @@ export default function LeaderboardPage() {
     queryKey: ["/api/users"],
   });
 
-  const leaderboard = generateLeaderboard(users);
+  const leaderboard = generateLeaderboard(users, categoryFilter);
   const currentUserRank = leaderboard.findIndex(e => e.id === user?.id) + 1;
 
   if (isLoading) {
