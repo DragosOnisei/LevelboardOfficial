@@ -3,7 +3,7 @@ import { Link } from "wouter";
 import { motion } from "framer-motion";
 import { 
   Users, TrendingUp, Clock, CheckCircle, ChevronRight,
-  BarChart3, Award, Gift, AlertCircle
+  BarChart3, Award, Gift, AlertCircle, Plus, Zap
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,9 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
   SelectContent,
@@ -18,9 +21,20 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  DialogFooter,
+} from "@/components/ui/dialog";
 import { StatCard } from "@/components/game/stat-card";
 import { useAuth } from "@/lib/auth-context";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 import {
   LineChart,
   Line,
@@ -30,7 +44,8 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from "recharts";
-import type { User, RewardRequest } from "@shared/schema";
+import type { User, RewardRequest, Rank } from "@shared/schema";
+import { RANK_POINT_THRESHOLDS } from "@shared/schema";
 
 // Demo data for charts - different datasets for different time ranges
 const xpActivityData7Days = [
@@ -85,6 +100,13 @@ export default function ManagerDashboard() {
   const { user } = useAuth();
   const [timeRange, setTimeRange] = useState("7days");
   const [selectedTeam, setSelectedTeam] = useState("team-1");
+  const [awardDialogOpen, setAwardDialogOpen] = useState(false);
+  const [selectedEmployee, setSelectedEmployee] = useState<User | null>(null);
+  const [awardAmount, setAwardAmount] = useState("");
+  const [awardReason, setAwardReason] = useState("");
+  
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
 
   const { data: stats, isLoading } = useQuery<ManagerDashboardStats>({
     queryKey: ['/api/dashboard/stats', 'manager', selectedTeam],
@@ -100,6 +122,69 @@ export default function ManagerDashboard() {
     queryKey: [`/api/reward-requests?status=pending&teamId=${user?.teamId}`],
     enabled: !!user?.teamId,
   });
+
+  const { data: teamMembers = [] } = useQuery<User[]>({
+    queryKey: ['/api/users', 'team', selectedTeam],
+    queryFn: async () => {
+      const response = await fetch(`/api/users?teamId=${selectedTeam}`);
+      if (!response.ok) throw new Error('Failed to fetch team members');
+      return response.json();
+    },
+    enabled: !!selectedTeam,
+  });
+
+  const awardPointsMutation = useMutation({
+    mutationFn: async ({ userId, amount, reason }: { userId: string; amount: number; reason: string }) => {
+      const response = await apiRequest("POST", `/api/users/${userId}/award-points`, {
+        amount,
+        reason,
+        managerId: user?.id || "mgr-1",
+      });
+      return response.json();
+    },
+    onSuccess: (data: { user: User; leveledUp: boolean }) => {
+      queryClient.invalidateQueries({ queryKey: ['/api/dashboard/stats'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/users'] });
+      setAwardDialogOpen(false);
+      setAwardAmount("");
+      setAwardReason("");
+      setSelectedEmployee(null);
+      
+      const leveledUp = data?.leveledUp;
+      toast({
+        title: leveledUp ? "Level Up!" : "Points Awarded",
+        description: leveledUp 
+          ? `${selectedEmployee?.displayName} reached Level ${data?.user?.currentLevel}!`
+          : `${awardAmount} points awarded to ${selectedEmployee?.displayName}`,
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to award points. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleAwardPoints = () => {
+    if (!selectedEmployee || !awardAmount || !awardReason) return;
+    const amount = parseInt(awardAmount);
+    if (isNaN(amount) || amount <= 0) return;
+    
+    awardPointsMutation.mutate({
+      userId: selectedEmployee.id,
+      amount,
+      reason: awardReason,
+    });
+  };
+
+  const openAwardDialog = (employee: User) => {
+    setSelectedEmployee(employee);
+    setAwardAmount("");
+    setAwardReason("");
+    setAwardDialogOpen(true);
+  };
 
   if (!user) return null;
 
@@ -248,7 +333,7 @@ export default function ManagerDashboard() {
                       </p>
                     </div>
                     <div className="text-right">
-                      <p className="text-sm font-semibold">{member.currentXp?.toLocaleString()} XP</p>
+                      <p className="text-sm font-semibold">{member.lifetimePoints?.toLocaleString() || 0} Points</p>
                     </div>
                   </Link>
                 )) : (
@@ -374,22 +459,22 @@ export default function ManagerDashboard() {
         </Card>
       </motion.div>
 
-      {/* Team Progress Overview */}
+      {/* Team Members - Award Points Section */}
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.5 }}
       >
         <Card>
-          <CardHeader>
+          <CardHeader className="flex flex-row items-center justify-between gap-4">
             <CardTitle className="flex items-center gap-2">
-              <Users className="h-5 w-5 text-blue-500" />
-              Team Progress Overview
+              <Zap className="h-5 w-5 text-amber-500" />
+              Award Points to Team Members
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {leaderboard.slice(0, 3).map((member) => (
+              {teamMembers.filter(m => m.role === "employee").map((member) => (
                 <div
                   key={member.id}
                   className="p-4 rounded-lg border space-y-3"
@@ -400,30 +485,117 @@ export default function ManagerDashboard() {
                         {member.displayName?.split(" ").map(n => n[0]).join("") || "?"}
                       </AvatarFallback>
                     </Avatar>
-                    <div>
-                      <p className="font-medium">{member.displayName}</p>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium truncate">{member.displayName}</p>
                       <p className="text-sm text-muted-foreground">
                         {member.currentRank} Level {member.currentLevel}
                       </p>
                     </div>
                   </div>
-                  <div className="space-y-1">
-                    <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">Level Progress</span>
-                      <span className="font-medium">68%</span>
-                    </div>
-                    <Progress value={68} className="h-2" />
-                  </div>
+                  {(() => {
+                    const rank = member.currentRank as Rank;
+                    const level = member.currentLevel || 1;
+                    const currentPoints = member.currentPoints || 0;
+                    const thresholds = RANK_POINT_THRESHOLDS[rank] || RANK_POINT_THRESHOLDS.Entry;
+                    const pointsNeeded = thresholds[level - 1] || 500;
+                    const progress = Math.min((currentPoints / pointsNeeded) * 100, 100);
+                    
+                    return (
+                      <div className="space-y-1">
+                        <div className="flex justify-between text-sm">
+                          <span className="text-muted-foreground">Points Progress</span>
+                          <span className="font-medium">{currentPoints} / {pointsNeeded}</span>
+                        </div>
+                        <Progress value={progress} className="h-2" />
+                      </div>
+                    );
+                  })()}
                   <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">XP Total</span>
-                    <span className="font-medium">{member.currentXp?.toLocaleString()}</span>
+                    <span className="text-muted-foreground">Lifetime Points</span>
+                    <span className="font-medium">{member.lifetimePoints?.toLocaleString() || 0}</span>
                   </div>
+                  <Button 
+                    className="w-full gap-2" 
+                    size="sm"
+                    onClick={() => openAwardDialog(member)}
+                    data-testid={`button-award-points-${member.id}`}
+                  >
+                    <Plus className="h-4 w-4" />
+                    Award Points
+                  </Button>
                 </div>
               ))}
+              {teamMembers.filter(m => m.role === "employee").length === 0 && (
+                <p className="text-sm text-muted-foreground text-center py-4 col-span-full">
+                  No team members found
+                </p>
+              )}
             </div>
           </CardContent>
         </Card>
       </motion.div>
+
+      {/* Award Points Dialog */}
+      <Dialog open={awardDialogOpen} onOpenChange={setAwardDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Zap className="h-5 w-5 text-amber-500" />
+              Award Points
+            </DialogTitle>
+            <DialogDescription>
+              Award points to {selectedEmployee?.displayName} for their achievements
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="amount">Points Amount</Label>
+              <Input
+                id="amount"
+                type="number"
+                min="1"
+                placeholder="Enter points (e.g., 50)"
+                value={awardAmount}
+                onChange={(e) => setAwardAmount(e.target.value)}
+                data-testid="input-award-amount"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="reason">Reason</Label>
+              <Textarea
+                id="reason"
+                placeholder="What is this award for? (e.g., Completed project ahead of schedule)"
+                value={awardReason}
+                onChange={(e) => setAwardReason(e.target.value)}
+                className="min-h-[100px]"
+                data-testid="input-award-reason"
+              />
+            </div>
+            {selectedEmployee && (
+              <div className="p-3 rounded-lg bg-muted/50 text-sm">
+                <p className="text-muted-foreground">
+                  Current progress: <span className="font-medium text-foreground">{selectedEmployee.currentPoints || 0} points</span>
+                </p>
+                <p className="text-muted-foreground">
+                  {selectedEmployee.currentRank} Level {selectedEmployee.currentLevel}
+                </p>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAwardDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button 
+              onClick={handleAwardPoints}
+              disabled={!awardAmount || !awardReason || awardPointsMutation.isPending}
+              data-testid="button-confirm-award"
+            >
+              {awardPointsMutation.isPending ? "Awarding..." : "Award Points"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
