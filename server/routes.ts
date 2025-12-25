@@ -258,7 +258,7 @@ export async function registerRoutes(
       const result = await storage.awardPoints(req.params.userId, managerId, amount, reason);
       
       // Create notification for the user
-      await storage.createNotification({
+      const notificationData = {
         userId: req.params.userId,
         type: result.leveledUp ? "level_up" : (isDeduction ? "system" : "xp_gain"),
         title: result.leveledUp ? "Level Up!" : (isDeduction ? "Points Deducted" : "Points Earned!"),
@@ -274,7 +274,10 @@ export async function registerRoutes(
           rank: result.user.currentRank 
         },
         read: false,
-      });
+      };
+      console.log("Creating notification:", notificationData);
+      const notification = await storage.createNotification(notificationData);
+      console.log("Notification created:", notification);
 
       res.status(201).json(result);
     } catch (error) {

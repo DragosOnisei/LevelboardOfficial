@@ -115,6 +115,8 @@ export function NotificationCenter() {
   const { data: notifications = [], isLoading } = useQuery<Notification[]>({
     queryKey: [`/api/notifications?userId=${user?.id}`],
     enabled: !!user,
+    refetchInterval: isOpen ? 5000 : 30000, // Refetch every 5s when open, 30s when closed
+    staleTime: 0, // Always treat as stale to ensure fresh data
   });
 
   const markReadMutation = useMutation({
