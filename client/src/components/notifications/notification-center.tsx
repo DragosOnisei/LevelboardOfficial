@@ -122,7 +122,7 @@ export function NotificationCenter() {
       await apiRequest("PATCH", `/api/notifications/${id}/read`);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
+      queryClient.invalidateQueries({ queryKey: [`/api/notifications?userId=${user?.id}`] });
     },
   });
 
@@ -131,7 +131,7 @@ export function NotificationCenter() {
       await apiRequest("POST", "/api/notifications/mark-all-read", { userId: user?.id });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
+      queryClient.invalidateQueries({ queryKey: [`/api/notifications?userId=${user?.id}`] });
     },
   });
 
@@ -140,7 +140,7 @@ export function NotificationCenter() {
       await apiRequest("DELETE", `/api/notifications/${id}`);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
+      queryClient.invalidateQueries({ queryKey: [`/api/notifications?userId=${user?.id}`] });
     },
   });
 
