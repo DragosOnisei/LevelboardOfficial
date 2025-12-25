@@ -1,5 +1,6 @@
 import { useState, useRef, useCallback, useEffect } from "react";
 import { motion } from "framer-motion";
+import { useParams } from "wouter";
 import { 
   User, Mail, Calendar, Award, TrendingUp, Edit2,
   Camera, Save, Trophy, Zap, Star, Clock, Target, ZoomIn, ZoomOut
@@ -28,8 +29,8 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/lib/auth-context";
 import { RankBadge } from "@/components/game/rank-badge";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { useMutation } from "@tanstack/react-query";
-import type { Rank } from "@shared/schema";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import type { Rank, User as UserType } from "@shared/schema";
 
 async function getCroppedImg(imageSrc: string, pixelCrop: Area): Promise<string> {
   const image = new Image();
@@ -102,11 +103,29 @@ const recentActivity = [
 
 export default function ProfilePage() {
   const { toast } = useToast();
-  const { user, updateUser, refreshUser } = useAuth();
+  const { user: currentUser, updateUser, refreshUser } = useAuth();
+  const params = useParams<{ userId?: string }>();
+  const viewingUserId = params.userId;
+  const isViewingOther = viewingUserId && viewingUserId !== currentUser?.id;
+
+  // Fetch the other user's data if viewing someone else's profile
+  const { data: otherUser } = useQuery<UserType>({
+    queryKey: ['/api/users', viewingUserId],
+    queryFn: async () => {
+      const response = await fetch(`/api/users/${viewingUserId}`);
+      if (!response.ok) throw new Error('Failed to fetch user');
+      return response.json();
+    },
+    enabled: !!isViewingOther,
+  });
+
+  // Use the appropriate user data based on whether viewing own or other profile
+  const user = isViewingOther ? otherUser : currentUser;
+
   const [isEditing, setIsEditing] = useState(false);
-  const [editedName, setEditedName] = useState(user?.displayName || "");
-  const [editedBio, setEditedBio] = useState(user?.bio || "");
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(user?.avatar || null);
+  const [editedName, setEditedName] = useState(currentUser?.displayName || "");
+  const [editedBio, setEditedBio] = useState(currentUser?.bio || "");
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(currentUser?.avatar || null);
   const [isSavingAvatar, setIsSavingAvatar] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   
@@ -120,12 +139,14 @@ export default function ProfilePage() {
     setCroppedAreaPixels(croppedAreaPixels);
   }, []);
 
-  // Sync edited values when user data changes
+  // Sync edited values when user data changes (only for own profile)
   useEffect(() => {
-    setEditedName(user?.displayName || "");
-    setEditedBio(user?.bio || "");
-    setAvatarUrl(user?.avatar || null);
-  }, [user?.displayName, user?.bio, user?.avatar]);
+    if (!isViewingOther) {
+      setEditedName(currentUser?.displayName || "");
+      setEditedBio(currentUser?.bio || "");
+      setAvatarUrl(currentUser?.avatar || null);
+    }
+  }, [currentUser?.displayName, currentUser?.bio, currentUser?.avatar, isViewingOther]);
 
   const handleAvatarChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];

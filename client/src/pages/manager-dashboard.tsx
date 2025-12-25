@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "wouter";
 import { motion } from "framer-motion";
 import { 
   Users, TrendingUp, Clock, CheckCircle, ChevronRight,
@@ -221,9 +222,10 @@ export default function ManagerDashboard() {
             <CardContent>
               <div className="space-y-3">
                 {leaderboard.length > 0 ? leaderboard.map((member, index) => (
-                  <div
+                  <Link
                     key={member.id}
-                    className="flex items-center gap-4 p-3 rounded-lg bg-muted/30"
+                    href={`/profile/${member.id}`}
+                    className="flex items-center gap-4 p-3 rounded-lg bg-muted/30 hover-elevate cursor-pointer"
                     data-testid={`leaderboard-row-${member.id}`}
                   >
                     <span className={`flex items-center justify-center h-7 w-7 rounded-full text-sm font-bold ${
@@ -248,7 +250,7 @@ export default function ManagerDashboard() {
                     <div className="text-right">
                       <p className="text-sm font-semibold">{member.currentXp?.toLocaleString()} XP</p>
                     </div>
-                  </div>
+                  </Link>
                 )) : (
                   <p className="text-sm text-muted-foreground text-center py-4">
                     No team members found

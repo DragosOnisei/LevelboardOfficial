@@ -65,6 +65,7 @@ function Router() {
       <Route path="/tutorials" component={TutorialsPage} />
       <Route path="/assessments" component={AssessmentsPage} />
       <Route path="/team" component={TeamMembersPage} />
+      <Route path="/profile/:userId" component={ProfilePage} />
       <Route path="/profile" component={ProfilePage} />
       
       {/* Manager Routes */}
