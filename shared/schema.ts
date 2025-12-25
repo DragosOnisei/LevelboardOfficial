@@ -169,6 +169,27 @@ export const pointApprovals = pgTable("point_approvals", {
   resolvedAt: timestamp("resolved_at"),
 });
 
+// Houses (Harry Potter-style groupings)
+export const houses = pgTable("houses", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  roleScope: text("role_scope").notNull(), // "employee" for team member houses, "manager" for manager houses
+  description: text("description"),
+  color: text("color").notNull().default("blue"), // blue, green, red, purple, orange, yellow
+  icon: text("icon").default("users"), // lucide icon name
+  createdBy: varchar("created_by").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// House Members (assigns users to houses)
+export const houseMembers = pgTable("house_members", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  houseId: varchar("house_id").notNull(),
+  userId: varchar("user_id").notNull(),
+  assignedBy: varchar("assigned_by").notNull(),
+  assignedAt: timestamp("assigned_at").defaultNow(),
+});
+
 // Settings (per user role-specific settings)
 export const userSettings = pgTable("user_settings", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -202,6 +223,8 @@ export const insertRewardRequestSchema = createInsertSchema(rewardRequests).omit
 export const insertXpRuleSchema = createInsertSchema(xpRules).omit({ id: true, createdAt: true });
 export const insertUserSettingsSchema = createInsertSchema(userSettings).omit({ id: true });
 export const insertPointApprovalSchema = createInsertSchema(pointApprovals).omit({ id: true, createdAt: true, resolvedAt: true });
+export const insertHouseSchema = createInsertSchema(houses).omit({ id: true, createdAt: true });
+export const insertHouseMemberSchema = createInsertSchema(houseMembers).omit({ id: true, assignedAt: true });
 
 // Types
 export type InsertUser = z.infer<typeof insertUserSchema>;
@@ -229,6 +252,10 @@ export type UserSettings = typeof userSettings.$inferSelect;
 export type InsertUserSettings = z.infer<typeof insertUserSettingsSchema>;
 export type PointApproval = typeof pointApprovals.$inferSelect;
 export type InsertPointApproval = z.infer<typeof insertPointApprovalSchema>;
+export type House = typeof houses.$inferSelect;
+export type InsertHouse = z.infer<typeof insertHouseSchema>;
+export type HouseMember = typeof houseMembers.$inferSelect;
+export type InsertHouseMember = z.infer<typeof insertHouseMemberSchema>;
 
 // Employee Rank configuration
 export const RANKS = ["Entry", "Junior", "Mid", "Senior", "Lead", "Supervisor"] as const;

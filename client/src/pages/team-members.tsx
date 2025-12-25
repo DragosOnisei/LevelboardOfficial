@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { 
-  Users, Search, UserPlus, Filter, Calendar, Plus, Minus, Star, AlertCircle
+  Users, Search, UserPlus, Filter, Calendar, Plus, Minus, Star, AlertCircle, Home, Settings2
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -26,13 +26,22 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useAuth } from "@/lib/auth-context";
 import { useToast } from "@/hooks/use-toast";
 import { RankBadge } from "@/components/game/rank-badge";
 import { BadgeDisplay } from "@/components/game/badge-display";
-import type { User, Rank, Badge as BadgeType, UserBadge } from "@shared/schema";
+import { HouseBadge, HouseColorDot } from "@/components/game/house-badge";
+import { ManageHousesList, AssignHouseDialog } from "@/components/game/house-management";
+import type { User, Rank, Badge as BadgeType, UserBadge, House } from "@shared/schema";
 
 function MemberBadges({ userId }: { userId: string }) {
   const { data: userBadges = [] } = useQuery<(UserBadge & { badge: BadgeType })[]>({
@@ -60,15 +69,43 @@ export default function TeamMembersPage() {
   const { toast } = useToast();
   const [searchQuery, setSearchQuery] = useState("");
   const [rankFilter, setRankFilter] = useState("all");
+  const [houseFilter, setHouseFilter] = useState("all");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [pointsDialogOpen, setPointsDialogOpen] = useState(false);
   const [selectedMember, setSelectedMember] = useState<User | null>(null);
   const [pointAmount, setPointAmount] = useState(10);
   const [pointReason, setPointReason] = useState("");
   const [isDeducting, setIsDeducting] = useState(false);
+  const [assignHouseDialogOpen, setAssignHouseDialogOpen] = useState(false);
+  const [memberForHouse, setMemberForHouse] = useState<User | null>(null);
 
   const { data: users = [], isLoading } = useQuery<User[]>({
     queryKey: ["/api/users"],
+  });
+
+  const { data: houses = [] } = useQuery<House[]>({
+    queryKey: ["/api/houses", "employee"],
+    queryFn: async () => {
+      const res = await fetch("/api/houses?roleScope=employee");
+      return res.json();
+    },
+  });
+
+  const { data: memberHouses = {}, isLoading: isLoadingHouses } = useQuery<Record<string, House>>({
+    queryKey: ["/api/houses", "member-houses", users],
+    queryFn: async () => {
+      if (users.length === 0) return {};
+      const res = await fetch("/api/houses/batch-users", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userIds: users.map(u => u.id),
+          roleScope: "employee",
+        }),
+      });
+      return res.json();
+    },
+    enabled: users.length > 0,
   });
 
   const { data: dailyLimit, refetch: refetchDailyLimit } = useQuery<{ dailyGiven: number; dailyLimit: number; remainingLimit: number }>({
@@ -162,7 +199,11 @@ export default function TeamMembersPage() {
     const matchesSearch = member.displayName.toLowerCase().includes(searchQuery.toLowerCase()) ||
                           member.email.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesRank = rankFilter === "all" || member.currentRank === rankFilter;
-    return matchesSearch && matchesRank;
+    const memberHouse = memberHouses[member.id];
+    const matchesHouse = houseFilter === "all" || 
+                         (houseFilter === "none" && !memberHouse) ||
+                         (memberHouse && memberHouse.id === houseFilter);
+    return matchesSearch && matchesRank && matchesHouse;
   });
 
   const uniqueRanks = Array.from(new Set(teamMembers.map(m => m.currentRank)));
@@ -218,12 +259,32 @@ export default function TeamMembersPage() {
             {teamMembers.length} members in your team
           </p>
         </div>
-        {user?.role === "manager" && (
-          <Button className="gap-2" data-testid="button-invite-member">
-            <UserPlus className="h-4 w-4" />
-            Invite Member
-          </Button>
-        )}
+        <div className="flex items-center gap-2">
+          {user?.role === "manager" && (
+            <Sheet>
+              <SheetTrigger asChild>
+                <Button variant="outline" className="gap-2" data-testid="button-manage-houses">
+                  <Home className="h-4 w-4" />
+                  Manage Houses
+                </Button>
+              </SheetTrigger>
+              <SheetContent>
+                <SheetHeader>
+                  <SheetTitle>House Management</SheetTitle>
+                </SheetHeader>
+                <div className="mt-6">
+                  <ManageHousesList roleScope="employee" createdBy={user?.id || ""} />
+                </div>
+              </SheetContent>
+            </Sheet>
+          )}
+          {user?.role === "manager" && (
+            <Button className="gap-2" data-testid="button-invite-member">
+              <UserPlus className="h-4 w-4" />
+              Invite Member
+            </Button>
+          )}
+        </div>
       </motion.div>
 
       <div className="flex flex-col sm:flex-row gap-4">
@@ -246,6 +307,24 @@ export default function TeamMembersPage() {
             <SelectItem value="all">All Ranks</SelectItem>
             {uniqueRanks.map(rank => (
               <SelectItem key={rank} value={rank}>{rank}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select value={houseFilter} onValueChange={setHouseFilter}>
+          <SelectTrigger className="w-[170px]" data-testid="select-house-filter">
+            <Home className="h-4 w-4 mr-2" />
+            <SelectValue placeholder="House" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Houses</SelectItem>
+            <SelectItem value="none">No House</SelectItem>
+            {houses.map(house => (
+              <SelectItem key={house.id} value={house.id}>
+                <div className="flex items-center gap-2">
+                  <HouseColorDot color={house.color} />
+                  {house.name}
+                </div>
+              </SelectItem>
             ))}
           </SelectContent>
         </Select>
@@ -275,10 +354,13 @@ export default function TeamMembersPage() {
                           {initials}
                         </AvatarFallback>
                       </Avatar>
-                      <div>
+                      <div className="flex-1 min-w-0">
                         <h3 className="font-medium">{member.displayName}</h3>
-                        <p className="text-sm text-muted-foreground">{member.email}</p>
+                        <p className="text-sm text-muted-foreground truncate">{member.email}</p>
                       </div>
+                      {memberHouses[member.id] && (
+                        <HouseBadge house={memberHouses[member.id]} size="sm" />
+                      )}
                   </div>
 
                   <div className="space-y-4">
@@ -330,6 +412,17 @@ export default function TeamMembersPage() {
                         >
                           <Minus className="h-3 w-3" />
                           Deduct
+                        </Button>
+                        <Button 
+                          size="sm" 
+                          variant="ghost"
+                          onClick={() => {
+                            setMemberForHouse(member);
+                            setAssignHouseDialogOpen(true);
+                          }}
+                          data-testid={`button-assign-house-${member.id}`}
+                        >
+                          <Home className="h-3 w-3" />
                         </Button>
                       </div>
                     )}
@@ -490,6 +583,19 @@ export default function TeamMembersPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {memberForHouse && (
+        <AssignHouseDialog
+          open={assignHouseDialogOpen}
+          onOpenChange={(open) => {
+            setAssignHouseDialogOpen(open);
+            if (!open) setMemberForHouse(null);
+          }}
+          user={memberForHouse}
+          roleScope="employee"
+          assignedBy={user?.id || ""}
+        />
+      )}
     </div>
   );
 }

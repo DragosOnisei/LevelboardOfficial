@@ -1,14 +1,23 @@
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { 
   Building2, Users, TrendingUp, Activity, ChevronRight,
   Shield, Link2, FileText, CheckCircle, AlertTriangle,
-  BarChart3, PieChart, Settings
+  BarChart3, PieChart, Settings, Home
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { StatCard } from "@/components/game/stat-card";
 import { useAuth } from "@/lib/auth-context";
 import { useQuery } from "@tanstack/react-query";
@@ -24,7 +33,9 @@ import {
   Pie,
   Cell,
 } from "recharts";
-import type { Department, Team } from "@shared/schema";
+import { HouseBadge } from "@/components/game/house-badge";
+import { ManageHousesList, AssignHouseDialog } from "@/components/game/house-management";
+import type { Department, Team, User, House } from "@shared/schema";
 
 interface OwnerDashboardStats {
   user: any;
@@ -71,6 +82,8 @@ function formatTimeAgo(date: Date): string {
 
 export default function OwnerDashboard() {
   const { user } = useAuth();
+  const [assignHouseDialogOpen, setAssignHouseDialogOpen] = useState(false);
+  const [managerForHouse, setManagerForHouse] = useState<User | null>(null);
 
   const { data: stats, isLoading } = useQuery<OwnerDashboardStats>({
     queryKey: [`/api/dashboard/stats?role=owner`],
@@ -85,6 +98,31 @@ export default function OwnerDashboard() {
   const { data: teams = [] } = useQuery<Team[]>({
     queryKey: ["/api/teams"],
     enabled: !!user,
+  });
+
+  const { data: managers = [] } = useQuery<User[]>({
+    queryKey: ["/api/users", "managers"],
+    queryFn: async () => {
+      const res = await fetch("/api/users?role=manager");
+      return res.json();
+    },
+  });
+
+  const { data: managerHouses = {}, isLoading: isLoadingHouses } = useQuery<Record<string, House>>({
+    queryKey: ["/api/houses", "manager-houses", managers],
+    queryFn: async () => {
+      if (managers.length === 0) return {};
+      const res = await fetch("/api/houses/batch-users", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userIds: managers.map(m => m.id),
+          roleScope: "manager",
+        }),
+      });
+      return res.json();
+    },
+    enabled: managers.length > 0,
   });
 
   if (!user) return null;
@@ -228,11 +266,96 @@ export default function OwnerDashboard() {
           </Card>
         </motion.div>
 
-        {/* System Activity Feed */}
+        {/* Manager Houses */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.3 }}
+        >
+          <Card className="h-full">
+            <CardHeader className="flex flex-row items-center justify-between gap-4">
+              <CardTitle className="flex items-center gap-2">
+                <Home className="h-5 w-5 text-purple-500" />
+                Manager Houses
+              </CardTitle>
+              <Sheet>
+                <SheetTrigger asChild>
+                  <Button variant="ghost" size="sm" className="gap-1" data-testid="button-manage-manager-houses">
+                    Manage <ChevronRight className="h-4 w-4" />
+                  </Button>
+                </SheetTrigger>
+                <SheetContent>
+                  <SheetHeader>
+                    <SheetTitle>Manager House Management</SheetTitle>
+                  </SheetHeader>
+                  <div className="mt-6">
+                    <ManageHousesList roleScope="manager" createdBy={user?.id || ""} />
+                  </div>
+                </SheetContent>
+              </Sheet>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {managers.length > 0 ? managers.map((manager) => {
+                const managerHouse = managerHouses[manager.id];
+                const initials = manager.displayName
+                  .split(" ")
+                  .map(n => n[0])
+                  .join("")
+                  .toUpperCase()
+                  .slice(0, 2);
+                return (
+                  <div
+                    key={manager.id}
+                    className="flex items-center justify-between p-3 rounded-lg border"
+                    data-testid={`manager-house-${manager.id}`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <Avatar className="h-8 w-8">
+                        <AvatarFallback className="bg-primary/10 text-primary text-xs">
+                          {initials}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div>
+                        <p className="text-sm font-medium">{manager.displayName}</p>
+                        <p className="text-xs text-muted-foreground">{manager.currentRank}</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {managerHouse ? (
+                        <HouseBadge house={managerHouse} size="sm" />
+                      ) : (
+                        <Badge variant="outline" className="text-xs text-muted-foreground">
+                          No House
+                        </Badge>
+                      )}
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => {
+                          setManagerForHouse(manager);
+                          setAssignHouseDialogOpen(true);
+                        }}
+                        data-testid={`button-assign-manager-house-${manager.id}`}
+                      >
+                        <Home className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                );
+              }) : (
+                <p className="text-sm text-muted-foreground text-center py-4">
+                  No managers configured
+                </p>
+              )}
+            </CardContent>
+          </Card>
+        </motion.div>
+
+        {/* System Activity Feed */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.4 }}
         >
           <Card className="h-full">
             <CardHeader className="flex flex-row items-center justify-between gap-4">
@@ -443,6 +566,19 @@ export default function OwnerDashboard() {
           </Card>
         </motion.div>
       </div>
+
+      {managerForHouse && (
+        <AssignHouseDialog
+          open={assignHouseDialogOpen}
+          onOpenChange={(open) => {
+            setAssignHouseDialogOpen(open);
+            if (!open) setManagerForHouse(null);
+          }}
+          user={managerForHouse}
+          roleScope="manager"
+          assignedBy={user?.id || ""}
+        />
+      )}
     </div>
   );
 }

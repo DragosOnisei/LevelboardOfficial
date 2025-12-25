@@ -573,6 +573,167 @@ export async function registerRoutes(
 
   // ============ DASHBOARD STATS ROUTES ============
 
+  // ============ HOUSE ROUTES ============
+
+  // Valid roleScopes for houses
+  const validRoleScopes = ["employee", "manager"] as const;
+  const roleScopeSchema = z.enum(validRoleScopes);
+  const houseColorSchema = z.enum(["blue", "green", "red", "purple", "orange", "yellow"]);
+  
+  const createHouseSchema = z.object({
+    name: z.string().min(1).max(50),
+    roleScope: roleScopeSchema,
+    description: z.string().max(200).optional(),
+    color: houseColorSchema.optional().default("blue"),
+    icon: z.string().max(30).optional().default("users"),
+    createdBy: z.string().min(1),
+  });
+
+  const updateHouseSchema = z.object({
+    name: z.string().min(1).max(50).optional(),
+    description: z.string().max(200).optional(),
+    color: houseColorSchema.optional(),
+    icon: z.string().max(30).optional(),
+  });
+
+  const assignHouseSchema = z.object({
+    userId: z.string().min(1),
+    assignedBy: z.string().min(1),
+  });
+
+  // Get all houses (optionally filtered by roleScope)
+  app.get("/api/houses", async (req, res) => {
+    const roleScope = req.query.roleScope as string | undefined;
+    if (roleScope && !validRoleScopes.includes(roleScope as any)) {
+      return res.status(400).json({ error: "Invalid roleScope. Must be 'employee' or 'manager'" });
+    }
+    const houses = await storage.getHouses(roleScope);
+    res.json(houses);
+  });
+
+  // Batch get houses for multiple users (avoids N+1 queries)
+  app.post("/api/houses/batch-users", async (req, res) => {
+    try {
+      const schema = z.object({
+        userIds: z.array(z.string()),
+        roleScope: roleScopeSchema,
+      });
+      const { userIds, roleScope } = schema.parse(req.body);
+      
+      const housesMap: Record<string, any> = {};
+      await Promise.all(
+        userIds.map(async (userId) => {
+          const house = await storage.getUserHouse(userId, roleScope);
+          if (house) {
+            housesMap[userId] = house;
+          }
+        })
+      );
+      res.json(housesMap);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to get batch houses" });
+    }
+  });
+
+  // Get house by ID
+  app.get("/api/houses/:id", async (req, res) => {
+    const house = await storage.getHouse(req.params.id);
+    if (!house) {
+      return res.status(404).json({ error: "House not found" });
+    }
+    res.json(house);
+  });
+
+  // Create house
+  app.post("/api/houses", async (req, res) => {
+    try {
+      const data = createHouseSchema.parse(req.body);
+      const house = await storage.createHouse(data);
+      res.status(201).json(house);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create house" });
+    }
+  });
+
+  // Update house
+  app.patch("/api/houses/:id", async (req, res) => {
+    try {
+      const updates = updateHouseSchema.parse(req.body);
+      const house = await storage.updateHouse(req.params.id, updates);
+      if (!house) {
+        return res.status(404).json({ error: "House not found" });
+      }
+      res.json(house);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to update house" });
+    }
+  });
+
+  // Delete house
+  app.delete("/api/houses/:id", async (req, res) => {
+    const deleted = await storage.deleteHouse(req.params.id);
+    if (!deleted) {
+      return res.status(404).json({ error: "House not found" });
+    }
+    res.json({ success: true });
+  });
+
+  // Get house members
+  app.get("/api/houses/:id/members", async (req, res) => {
+    const members = await storage.getHouseMembers(req.params.id);
+    const membersWithUsers = await Promise.all(
+      members.map(async (m) => {
+        const user = await storage.getUser(m.userId);
+        return { ...m, user };
+      })
+    );
+    res.json(membersWithUsers);
+  });
+
+  // Assign user to house
+  app.post("/api/houses/:id/assign", async (req, res) => {
+    try {
+      const { userId, assignedBy } = assignHouseSchema.parse(req.body);
+      const member = await storage.assignUserToHouse(req.params.id, userId, assignedBy);
+      res.status(201).json(member);
+    } catch (error: any) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: error.message || "Failed to assign user to house" });
+    }
+  });
+
+  // Remove user from house
+  app.delete("/api/houses/:id/members/:userId", async (req, res) => {
+    const removed = await storage.removeUserFromHouse(req.params.id, req.params.userId);
+    if (!removed) {
+      return res.status(404).json({ error: "Member not found in house" });
+    }
+    res.json({ success: true });
+  });
+
+  // Get user's house (by roleScope)
+  app.get("/api/users/:userId/house", async (req, res) => {
+    const roleScope = req.query.roleScope as string || "employee";
+    if (!validRoleScopes.includes(roleScope as any)) {
+      return res.status(400).json({ error: "Invalid roleScope. Must be 'employee' or 'manager'" });
+    }
+    const house = await storage.getUserHouse(req.params.userId, roleScope);
+    res.json(house || null);
+  });
+
+  // ============ DASHBOARD ROUTES ============
+
   // Get dashboard stats for current user role
   app.get("/api/dashboard/stats", async (req, res) => {
     const role = req.query.role as string || "employee";

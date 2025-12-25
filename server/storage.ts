@@ -14,6 +14,8 @@ import {
   type XpRule, type InsertXpRule,
   type UserSettings, type InsertUserSettings,
   type PointApproval, type InsertPointApproval,
+  type House, type InsertHouse,
+  type HouseMember, type InsertHouseMember,
   type UserRole,
   RANKS, RANK_XP_THRESHOLDS, RANK_POINT_THRESHOLDS, type Rank,
   users
@@ -97,6 +99,17 @@ export interface IStorage {
 
   // Leaderboard
   getLeaderboard(teamId?: string, limit?: number): Promise<User[]>;
+
+  // Houses
+  getHouses(roleScope?: string): Promise<House[]>;
+  getHouse(id: string): Promise<House | undefined>;
+  createHouse(house: InsertHouse): Promise<House>;
+  updateHouse(id: string, updates: Partial<House>): Promise<House | undefined>;
+  deleteHouse(id: string): Promise<boolean>;
+  getHouseMembers(houseId: string): Promise<HouseMember[]>;
+  getUserHouse(userId: string, roleScope: string): Promise<House | undefined>;
+  assignUserToHouse(houseId: string, userId: string, assignedBy: string): Promise<HouseMember>;
+  removeUserFromHouse(houseId: string, userId: string): Promise<boolean>;
 }
 
 export class MemStorage implements IStorage {
@@ -115,6 +128,8 @@ export class MemStorage implements IStorage {
   private xpRules: Map<string, XpRule>;
   private userSettings: Map<string, UserSettings>;
   private pointApprovals: Map<string, PointApproval>;
+  private houses: Map<string, House>;
+  private houseMembers: Map<string, HouseMember>;
 
   constructor() {
     this.usersMap = new Map();
@@ -132,6 +147,8 @@ export class MemStorage implements IStorage {
     this.xpRules = new Map();
     this.userSettings = new Map();
     this.pointApprovals = new Map();
+    this.houses = new Map();
+    this.houseMembers = new Map();
 
     this.seedData();
   }
@@ -1168,6 +1185,100 @@ export class MemStorage implements IStorage {
     return users
       .sort((a, b) => (b.lifetimePoints || 0) - (a.lifetimePoints || 0))
       .slice(0, limit);
+  }
+
+  // Houses
+  async getHouses(roleScope?: string): Promise<House[]> {
+    let houseList = Array.from(this.houses.values());
+    if (roleScope) {
+      houseList = houseList.filter(h => h.roleScope === roleScope);
+    }
+    return houseList.sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  async getHouse(id: string): Promise<House | undefined> {
+    return this.houses.get(id);
+  }
+
+  async createHouse(house: InsertHouse): Promise<House> {
+    const id = randomUUID();
+    const newHouse: House = {
+      id,
+      name: house.name,
+      roleScope: house.roleScope,
+      description: house.description || null,
+      color: house.color || "blue",
+      icon: house.icon || "users",
+      createdBy: house.createdBy,
+      createdAt: new Date(),
+    };
+    this.houses.set(id, newHouse);
+    return newHouse;
+  }
+
+  async updateHouse(id: string, updates: Partial<House>): Promise<House | undefined> {
+    const house = this.houses.get(id);
+    if (!house) return undefined;
+    const updated = { ...house, ...updates };
+    this.houses.set(id, updated);
+    return updated;
+  }
+
+  async deleteHouse(id: string): Promise<boolean> {
+    // Also remove all house members
+    const members = Array.from(this.houseMembers.values()).filter(m => m.houseId === id);
+    members.forEach(m => this.houseMembers.delete(m.id));
+    return this.houses.delete(id);
+  }
+
+  async getHouseMembers(houseId: string): Promise<HouseMember[]> {
+    return Array.from(this.houseMembers.values()).filter(m => m.houseId === houseId);
+  }
+
+  async getUserHouse(userId: string, roleScope: string): Promise<House | undefined> {
+    const membership = Array.from(this.houseMembers.values()).find(m => m.userId === userId);
+    if (!membership) return undefined;
+    const house = this.houses.get(membership.houseId);
+    if (house && house.roleScope === roleScope) {
+      return house;
+    }
+    return undefined;
+  }
+
+  async assignUserToHouse(houseId: string, userId: string, assignedBy: string): Promise<HouseMember> {
+    // Get the house to check its roleScope
+    const house = this.houses.get(houseId);
+    if (!house) throw new Error("House not found");
+    
+    // Remove user from any existing house in the same roleScope
+    const existingMemberships = Array.from(this.houseMembers.values()).filter(m => {
+      if (m.userId !== userId) return false;
+      const memberHouse = this.houses.get(m.houseId);
+      return memberHouse && memberHouse.roleScope === house.roleScope;
+    });
+    existingMemberships.forEach(m => this.houseMembers.delete(m.id));
+
+    // Add new membership
+    const id = randomUUID();
+    const member: HouseMember = {
+      id,
+      houseId,
+      userId,
+      assignedBy,
+      assignedAt: new Date(),
+    };
+    this.houseMembers.set(id, member);
+    return member;
+  }
+
+  async removeUserFromHouse(houseId: string, userId: string): Promise<boolean> {
+    const membership = Array.from(this.houseMembers.values()).find(
+      m => m.houseId === houseId && m.userId === userId
+    );
+    if (membership) {
+      return this.houseMembers.delete(membership.id);
+    }
+    return false;
   }
 }
 
