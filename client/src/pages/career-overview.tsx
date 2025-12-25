@@ -162,6 +162,7 @@ export default function CareerOverviewPage() {
               const isCurrent = index === currentRankIndex;
               const isLocked = index > currentRankIndex;
               const colors = RANK_COLORS[rank];
+              const thresholds = RANK_XP_THRESHOLDS[rank];
 
               return (
                 <motion.div
@@ -216,12 +217,63 @@ export default function CareerOverviewPage() {
                           <p className={`text-sm mt-1 ${isLocked ? "text-muted-foreground/60" : "text-muted-foreground"}`}>
                             {RANK_DESCRIPTIONS[rank]}
                           </p>
-                          <div className="flex items-center gap-4 mt-2 text-xs text-muted-foreground">
-                            <span>5 Levels</span>
-                            <span>XP Range: {RANK_XP_THRESHOLDS[rank][0].toLocaleString()} - {RANK_XP_THRESHOLDS[rank][5].toLocaleString()}</span>
-                          </div>
+                          {!isCurrent && (
+                            <div className="flex items-center gap-4 mt-2 text-xs text-muted-foreground">
+                              <span>5 Levels</span>
+                              <span>XP Range: {thresholds[0].toLocaleString()} - {thresholds[5].toLocaleString()}</span>
+                            </div>
+                          )}
                         </div>
                       </div>
+
+                      {isCurrent && (
+                        <div className="mt-4 ml-[4.5rem] space-y-2">
+                          {[1, 2, 3, 4, 5].map((level) => {
+                            const levelCompleted = level < currentLevel;
+                            const levelCurrent = level === currentLevel;
+                            const levelLocked = level > currentLevel;
+                            const levelStartXp = thresholds[level - 1];
+                            const levelEndXp = thresholds[level];
+
+                            return (
+                              <div 
+                                key={level}
+                                className={`flex items-center gap-3 p-2 rounded-md ${
+                                  levelCurrent ? `${colors.bg} ${colors.border} border` : ""
+                                } ${levelLocked ? "opacity-50" : ""}`}
+                                data-testid={`level-${rank.toLowerCase()}-${level}`}
+                              >
+                                <div className={`h-8 w-8 rounded-md flex items-center justify-center text-sm font-medium ${
+                                  levelCompleted 
+                                    ? "bg-green-500/20 text-green-500" 
+                                    : levelCurrent 
+                                      ? `${colors.bg} ${colors.text}` 
+                                      : "bg-muted text-muted-foreground"
+                                }`}>
+                                  {levelCompleted ? (
+                                    <Check className="h-4 w-4" />
+                                  ) : (
+                                    `L${level}`
+                                  )}
+                                </div>
+                                <div className="flex-1">
+                                  <div className="flex items-center gap-2">
+                                    <span className={`text-sm font-medium ${levelLocked ? "text-muted-foreground" : ""}`}>
+                                      Level {level}
+                                    </span>
+                                    {levelCurrent && (
+                                      <Badge variant="outline" className="text-xs h-5">You are here</Badge>
+                                    )}
+                                  </div>
+                                  <span className="text-xs text-muted-foreground">
+                                    {levelStartXp.toLocaleString()} - {levelEndXp.toLocaleString()} XP
+                                  </span>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
                     </CardContent>
                   </Card>
                 </motion.div>
