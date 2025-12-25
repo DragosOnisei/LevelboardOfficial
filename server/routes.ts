@@ -47,6 +47,21 @@ export async function registerRoutes(
     res.json(users);
   });
 
+  // Update user (avatar, displayName, etc.)
+  app.patch("/api/users/:id", async (req, res) => {
+    const { avatar, displayName } = req.body;
+    const updates: Partial<{ avatar: string | null; displayName: string }> = {};
+    
+    if (avatar !== undefined) updates.avatar = avatar;
+    if (displayName !== undefined) updates.displayName = displayName;
+    
+    const user = await storage.updateUser(req.params.id, updates);
+    if (!user) {
+      return res.status(404).json({ error: "User not found" });
+    }
+    res.json(user);
+  });
+
   // ============ NOTIFICATION ROUTES ============
 
   // Get user notifications
