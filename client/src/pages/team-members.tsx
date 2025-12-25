@@ -1,8 +1,7 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { 
-  Users, Search, Mail, Award, TrendingUp, 
-  MoreVertical, MessageSquare, UserPlus, Filter
+  Users, Search, Award, UserPlus, Filter, Calendar
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -18,12 +17,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth-context";
 import { RankBadge } from "@/components/game/rank-badge";
@@ -67,6 +60,25 @@ export default function TeamMembersPage() {
   const getXpProgress = (member: User) => {
     const xpForNextLevel = 500;
     return ((member.currentXp || 0) % xpForNextLevel) / xpForNextLevel * 100;
+  };
+
+  const getTenure = (startDate: Date | string | null | undefined) => {
+    if (!startDate) return "New member";
+    const start = new Date(startDate);
+    const now = new Date();
+    const months = (now.getFullYear() - start.getFullYear()) * 12 + (now.getMonth() - start.getMonth());
+    const years = Math.floor(months / 12);
+    const remainingMonths = months % 12;
+    
+    if (years === 0) {
+      return remainingMonths <= 1 ? "1 month" : `${remainingMonths} months`;
+    }
+    if (remainingMonths === 0) {
+      return years === 1 ? "1 year" : `${years} years`;
+    }
+    const yearText = years === 1 ? "1 year" : `${years} years`;
+    const monthText = remainingMonths === 1 ? "1 month" : `${remainingMonths} months`;
+    return `${yearText} and ${monthText}`;
   };
 
   return (
@@ -136,8 +148,7 @@ export default function TeamMembersPage() {
             >
               <Card className="hover-elevate" data-testid={`member-card-${member.id}`}>
                 <CardContent className="p-6">
-                  <div className="flex items-start justify-between mb-4">
-                    <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-3 mb-4">
                       <Avatar className="h-12 w-12">
                         <AvatarFallback className="bg-primary/10 text-primary">
                           {initials}
@@ -147,28 +158,6 @@ export default function TeamMembersPage() {
                         <h3 className="font-medium">{member.displayName}</h3>
                         <p className="text-sm text-muted-foreground">{member.email}</p>
                       </div>
-                    </div>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" className="h-8 w-8" data-testid={`button-member-menu-${member.id}`}>
-                          <MoreVertical className="h-4 w-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem data-testid={`menu-message-${member.id}`}>
-                          <MessageSquare className="h-4 w-4 mr-2" />
-                          Send Message
-                        </DropdownMenuItem>
-                        <DropdownMenuItem data-testid={`menu-email-${member.id}`}>
-                          <Mail className="h-4 w-4 mr-2" />
-                          Send Email
-                        </DropdownMenuItem>
-                        <DropdownMenuItem data-testid={`menu-award-${member.id}`}>
-                          <Award className="h-4 w-4 mr-2" />
-                          Award XP
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
                   </div>
 
                   <div className="space-y-4">
@@ -194,8 +183,8 @@ export default function TeamMembersPage() {
 
                     <div className="flex items-center justify-between text-sm">
                       <div className="flex items-center gap-1 text-muted-foreground">
-                        <TrendingUp className="h-4 w-4" />
-                        <span>{(member.totalXpLifetime || 0).toLocaleString()} lifetime</span>
+                        <Calendar className="h-4 w-4" />
+                        <span>{getTenure(member.createdAt)}</span>
                       </div>
                       <Badge variant="secondary" className="gap-1">
                         <Award className="h-3 w-3" />
