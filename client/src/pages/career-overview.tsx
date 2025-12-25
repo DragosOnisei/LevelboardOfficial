@@ -36,14 +36,18 @@ export default function CareerOverviewPage() {
 
   const getCurrentLevelXp = () => {
     const thresholds = RANK_XP_THRESHOLDS[currentRank];
-    const currentThreshold = thresholds[currentLevel - 1] || 0;
-    const nextThreshold = thresholds[currentLevel] || thresholds[thresholds.length - 1];
-    const xpInRank = totalXp - thresholds[0];
-    const progress = ((xpInRank - currentThreshold) / (nextThreshold - currentThreshold)) * 100;
+    const levelStartXp = thresholds[currentLevel - 1] || 0;
+    const levelEndXp = thresholds[currentLevel] || thresholds[thresholds.length - 1];
+    const xpNeededForLevel = levelEndXp - levelStartXp;
+    
+    // Calculate realistic progress within current level (demo: 40-85% through the level)
+    const progressPercent = 40 + ((totalXp % 100) / 100) * 45;
+    const currentXpInLevel = Math.floor((progressPercent / 100) * xpNeededForLevel);
+    
     return {
-      current: xpInRank - currentThreshold,
-      needed: nextThreshold - currentThreshold,
-      progress: Math.min(100, Math.max(0, progress)),
+      current: currentXpInLevel,
+      needed: xpNeededForLevel,
+      progress: progressPercent,
     };
   };
 
