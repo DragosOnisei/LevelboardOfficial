@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { 
   Users, TrendingUp, Clock, CheckCircle, ChevronRight,
@@ -30,16 +31,44 @@ import {
 } from "recharts";
 import type { User, RewardRequest } from "@shared/schema";
 
-// Demo data for charts (would come from analytics endpoint in production)
-const xpActivityData = [
-  { day: "Mon", xp: 450 },
-  { day: "Tue", xp: 680 },
-  { day: "Wed", xp: 520 },
-  { day: "Thu", xp: 890 },
-  { day: "Fri", xp: 750 },
-  { day: "Sat", xp: 320 },
-  { day: "Sun", xp: 180 },
+// Demo data for charts - different datasets for different time ranges
+const xpActivityData7Days = [
+  { label: "Mon", xp: 450 },
+  { label: "Tue", xp: 680 },
+  { label: "Wed", xp: 520 },
+  { label: "Thu", xp: 890 },
+  { label: "Fri", xp: 750 },
+  { label: "Sat", xp: 320 },
+  { label: "Sun", xp: 180 },
 ];
+
+const xpActivityData30Days = [
+  { label: "Week 1", xp: 2850 },
+  { label: "Week 2", xp: 3420 },
+  { label: "Week 3", xp: 2980 },
+  { label: "Week 4", xp: 3650 },
+];
+
+const xpActivityData90Days = [
+  { label: "Oct", xp: 8500 },
+  { label: "Nov", xp: 9200 },
+  { label: "Dec", xp: 10800 },
+];
+
+const timeRangeLabels: Record<string, string> = {
+  "7days": "Last 7 Days",
+  "30days": "Last 30 Days",
+  "90days": "Last 90 Days",
+};
+
+const getChartData = (range: string) => {
+  switch (range) {
+    case "7days": return xpActivityData7Days;
+    case "30days": return xpActivityData30Days;
+    case "90days": return xpActivityData90Days;
+    default: return xpActivityData7Days;
+  }
+};
 
 interface ManagerDashboardStats {
   user: User;
@@ -53,6 +82,7 @@ interface ManagerDashboardStats {
 
 export default function ManagerDashboard() {
   const { user } = useAuth();
+  const [timeRange, setTimeRange] = useState("7days");
 
   const { data: stats, isLoading } = useQuery<ManagerDashboardStats>({
     queryKey: [`/api/dashboard/stats?role=manager`],
@@ -105,7 +135,7 @@ export default function ManagerDashboard() {
           <p className="text-muted-foreground">Manage your team's performance and progress</p>
         </div>
         <div className="flex items-center gap-3">
-          <Select defaultValue="30days">
+          <Select value={timeRange} onValueChange={setTimeRange}>
             <SelectTrigger className="w-36" data-testid="select-date-range">
               <SelectValue placeholder="Date range" />
             </SelectTrigger>
@@ -233,16 +263,16 @@ export default function ManagerDashboard() {
             <CardHeader className="flex flex-row items-center justify-between gap-4">
               <CardTitle className="flex items-center gap-2">
                 <TrendingUp className="h-5 w-5 text-green-500" />
-                XP Activity (Last 7 Days)
+                XP Activity ({timeRangeLabels[timeRange]})
               </CardTitle>
             </CardHeader>
             <CardContent>
               <div className="h-[280px]">
                 <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={xpActivityData}>
+                  <LineChart data={getChartData(timeRange)}>
                     <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
                     <XAxis 
-                      dataKey="day" 
+                      dataKey="label" 
                       className="text-xs fill-muted-foreground"
                       tick={{ fontSize: 12 }}
                     />
