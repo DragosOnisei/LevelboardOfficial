@@ -49,8 +49,8 @@ export async function registerRoutes(
 
   // Update user (avatar, displayName, etc.)
   app.patch("/api/users/:id", async (req, res) => {
-    const { avatar, displayName } = req.body;
-    const updates: Partial<{ avatar: string | null; displayName: string }> = {};
+    const { avatar, displayName, role, currentRank, bio, titleLabel } = req.body;
+    const updates: Partial<{ avatar: string | null; displayName: string; role: string; currentRank: string; bio: string | null; titleLabel: string }> = {};
     
     if (avatar !== undefined) {
       if (typeof avatar === "string" && avatar.length > 500000) {
@@ -59,6 +59,10 @@ export async function registerRoutes(
       updates.avatar = avatar;
     }
     if (displayName !== undefined) updates.displayName = displayName;
+    if (role !== undefined) updates.role = role;
+    if (currentRank !== undefined) updates.currentRank = currentRank;
+    if (bio !== undefined) updates.bio = bio;
+    if (titleLabel !== undefined) updates.titleLabel = titleLabel;
     
     const user = await storage.updateUser(req.params.id, updates);
     if (!user) {

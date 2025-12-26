@@ -33,6 +33,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { StatCard } from "@/components/game/stat-card";
 import { useAuth } from "@/lib/auth-context";
@@ -107,6 +108,8 @@ export default function OwnerDashboard() {
   const [managerEmail, setManagerEmail] = useState("");
   const [managerName, setManagerName] = useState("");
   const [managerTeam, setManagerTeam] = useState("");
+  const [managerDialogTab, setManagerDialogTab] = useState<"new" | "promote">("new");
+  const [selectedEmployeeToPromote, setSelectedEmployeeToPromote] = useState("");
 
   const { data: stats, isLoading } = useQuery<OwnerDashboardStats>({
     queryKey: [`/api/dashboard/stats?role=owner`],
@@ -127,6 +130,14 @@ export default function OwnerDashboard() {
     queryKey: ["/api/users", "managers"],
     queryFn: async () => {
       const res = await fetch("/api/users?role=manager");
+      return res.json();
+    },
+  });
+
+  const { data: employees = [] } = useQuery<User[]>({
+    queryKey: ["/api/users", "employees"],
+    queryFn: async () => {
+      const res = await fetch("/api/users?role=employee");
       return res.json();
     },
   });
@@ -196,6 +207,45 @@ export default function OwnerDashboard() {
     });
   };
 
+  const promoteToManagerMutation = useMutation({
+    mutationFn: async (userId: string) => {
+      const response = await apiRequest("PATCH", `/api/users/${userId}`, {
+        role: "manager",
+        currentRank: "Manager",
+      });
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+      setAddManagerDialogOpen(false);
+      setSelectedEmployeeToPromote("");
+      setManagerDialogTab("new");
+      toast({
+        title: "Employee Promoted",
+        description: "Employee has been promoted to manager successfully.",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to promote employee",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handlePromoteToManager = () => {
+    if (!selectedEmployeeToPromote) {
+      toast({
+        title: "No Employee Selected",
+        description: "Please select an employee to promote",
+        variant: "destructive",
+      });
+      return;
+    }
+    promoteToManagerMutation.mutate(selectedEmployeeToPromote);
+  };
+
   if (!user) return null;
 
   if (isLoading) {
@@ -252,68 +302,123 @@ export default function OwnerDashboard() {
       </motion.div>
 
       {/* Add Manager Dialog */}
-      <Dialog open={addManagerDialogOpen} onOpenChange={setAddManagerDialogOpen}>
-        <DialogContent>
+      <Dialog open={addManagerDialogOpen} onOpenChange={(open) => {
+        setAddManagerDialogOpen(open);
+        if (!open) {
+          setManagerDialogTab("new");
+          setSelectedEmployeeToPromote("");
+        }
+      }}>
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Add New Manager</DialogTitle>
+            <DialogTitle>Add Manager</DialogTitle>
             <DialogDescription>
-              Create a new manager account for your organization
+              Create a new manager or promote an existing employee
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label htmlFor="manager-email">Email Address</Label>
-              <Input
-                id="manager-email"
-                type="email"
-                placeholder="manager@company.com"
-                value={managerEmail}
-                onChange={(e) => setManagerEmail(e.target.value)}
-                data-testid="input-manager-email"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="manager-name">Full Name</Label>
-              <Input
-                id="manager-name"
-                placeholder="John Smith"
-                value={managerName}
-                onChange={(e) => setManagerName(e.target.value)}
-                data-testid="input-manager-name"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="manager-team">Assign to Team</Label>
-              <Select value={managerTeam} onValueChange={setManagerTeam}>
-                <SelectTrigger id="manager-team" data-testid="select-manager-team">
-                  <SelectValue placeholder="Select a team" />
-                </SelectTrigger>
-                <SelectContent>
-                  {teams.map((team) => (
-                    <SelectItem key={team.id} value={team.id}>
-                      {team.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          <div className="flex justify-end gap-3">
-            <Button 
-              variant="outline" 
-              onClick={() => setAddManagerDialogOpen(false)}
-              data-testid="button-cancel-add-manager"
-            >
-              Cancel
-            </Button>
-            <Button 
-              onClick={handleAddManager}
-              disabled={addManagerMutation.isPending}
-              data-testid="button-submit-add-manager"
-            >
-              {addManagerMutation.isPending ? "Adding..." : "Add Manager"}
-            </Button>
-          </div>
+          <Tabs value={managerDialogTab} onValueChange={(v) => setManagerDialogTab(v as "new" | "promote")}>
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="new" data-testid="tab-new-manager">New Manager</TabsTrigger>
+              <TabsTrigger value="promote" data-testid="tab-promote-manager">Promote Employee</TabsTrigger>
+            </TabsList>
+            <TabsContent value="new" className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label htmlFor="manager-email">Email Address</Label>
+                <Input
+                  id="manager-email"
+                  type="email"
+                  placeholder="manager@company.com"
+                  value={managerEmail}
+                  onChange={(e) => setManagerEmail(e.target.value)}
+                  data-testid="input-manager-email"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="manager-name">Full Name</Label>
+                <Input
+                  id="manager-name"
+                  placeholder="John Smith"
+                  value={managerName}
+                  onChange={(e) => setManagerName(e.target.value)}
+                  data-testid="input-manager-name"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="manager-team">Assign to Team</Label>
+                <Select value={managerTeam} onValueChange={setManagerTeam}>
+                  <SelectTrigger id="manager-team" data-testid="select-manager-team">
+                    <SelectValue placeholder="Select a team" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {teams.map((team) => (
+                      <SelectItem key={team.id} value={team.id}>
+                        {team.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="flex justify-end gap-3 pt-4">
+                <Button 
+                  variant="outline" 
+                  onClick={() => setAddManagerDialogOpen(false)}
+                  data-testid="button-cancel-add-manager"
+                >
+                  Cancel
+                </Button>
+                <Button 
+                  onClick={handleAddManager}
+                  disabled={addManagerMutation.isPending}
+                  data-testid="button-submit-add-manager"
+                >
+                  {addManagerMutation.isPending ? "Adding..." : "Add Manager"}
+                </Button>
+              </div>
+            </TabsContent>
+            <TabsContent value="promote" className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label htmlFor="promote-employee">Select Employee to Promote</Label>
+                <Select value={selectedEmployeeToPromote} onValueChange={setSelectedEmployeeToPromote}>
+                  <SelectTrigger id="promote-employee" data-testid="select-promote-employee">
+                    <SelectValue placeholder="Select an employee" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {employees.map((emp) => (
+                      <SelectItem key={emp.id} value={emp.id}>
+                        <div className="flex items-center gap-2">
+                          <span>{emp.displayName}</span>
+                          <span className="text-muted-foreground text-xs">({emp.email})</span>
+                        </div>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              {selectedEmployeeToPromote && (
+                <div className="bg-muted/50 rounded-md p-3 text-sm">
+                  <p className="text-muted-foreground">
+                    This employee will be promoted to manager role and can manage team members.
+                  </p>
+                </div>
+              )}
+              <div className="flex justify-end gap-3 pt-4">
+                <Button 
+                  variant="outline" 
+                  onClick={() => setAddManagerDialogOpen(false)}
+                  data-testid="button-cancel-promote"
+                >
+                  Cancel
+                </Button>
+                <Button 
+                  onClick={handlePromoteToManager}
+                  disabled={promoteToManagerMutation.isPending || !selectedEmployeeToPromote}
+                  data-testid="button-submit-promote"
+                >
+                  {promoteToManagerMutation.isPending ? "Promoting..." : "Promote to Manager"}
+                </Button>
+              </div>
+            </TabsContent>
+          </Tabs>
         </DialogContent>
       </Dialog>
 
