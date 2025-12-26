@@ -69,7 +69,10 @@ shared/
 
 ### Badges & XP
 - `GET /api/badges` - Get all badges
+- `GET /api/badges/awardable` - Get special badges managers can award
+- `POST /api/badges` - Create a new special badge (managers only)
 - `GET /api/users/:userId/badges` - Get user badges
+- `POST /api/users/:userId/badges` - Award a badge to user
 - `GET /api/xp-events?userId={userId}` - Get XP events
 
 ### Settings
