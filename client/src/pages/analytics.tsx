@@ -35,22 +35,26 @@ import {
 } from "recharts";
 import type { Department, Team, User } from "@shared/schema";
 
-const monthlyXpData = [
-  { month: "Jul", xp: 12500 },
-  { month: "Aug", xp: 15200 },
-  { month: "Sep", xp: 18400 },
-  { month: "Oct", xp: 22100 },
-  { month: "Nov", xp: 19800 },
-  { month: "Dec", xp: 24500 },
-];
-
-const rankDistribution = [
-  { name: "Entry", value: 8, color: "#94a3b8" },
-  { name: "Junior", value: 12, color: "#22c55e" },
-  { name: "Mid", value: 8, color: "#3b82f6" },
-  { name: "Senior", value: 4, color: "#a855f7" },
-  { name: "Lead", value: 2, color: "#f59e0b" },
-];
+// Modern gradient colors for rank distribution
+const RANK_COLORS: Record<string, string> = {
+  "Entry": "#94a3b8",
+  "Junior": "#22d3ee",
+  "Mid": "#3b82f6",
+  "Senior": "#a855f7",
+  "Lead": "#f59e0b",
+  "Team Lead": "#10b981",
+  "Manager": "#ec4899",
+  "Senior Manager": "#8b5cf6",
+  "Director": "#14b8a6",
+  "Senior Director": "#f97316",
+  "VP": "#6366f1",
+  "COO": "#ef4444",
+  "CFO": "#84cc16",
+  "CTO": "#06b6d4",
+  "CEO": "#fbbf24",
+  "Chairman": "#f43f5e",
+  "Board Member": "#64748b",
+};
 
 const engagementData = [
   { day: "Mon", active: 28, tutorials: 12, assignments: 5 },
@@ -238,101 +242,150 @@ export default function AnalyticsPage() {
         </TabsList>
 
         <TabsContent value="overview" className="space-y-6">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
-              <Card>
-                <CardHeader>
-                  <CardTitle>XP Trend</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="h-[300px]">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <AreaChart data={monthlyXpData}>
-                        <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                        <XAxis dataKey="month" className="text-xs" />
-                        <YAxis className="text-xs" />
-                        <Tooltip
-                          contentStyle={{
-                            backgroundColor: "hsl(var(--card))",
-                            border: "1px solid hsl(var(--border))",
-                            borderRadius: "8px"
-                          }}
-                        />
-                        <Area
-                          type="monotone"
-                          dataKey="xp"
-                          stroke="hsl(var(--primary))"
-                          fill="hsl(var(--primary) / 0.2)"
-                        />
-                      </AreaChart>
-                    </ResponsiveContainer>
-                  </div>
-                </CardContent>
-              </Card>
-            </motion.div>
-
-            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
-              <Card>
-                <CardHeader>
-                  <CardTitle>Rank Distribution</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="h-[300px] flex items-center">
-                    <ResponsiveContainer width="50%" height="100%">
-                      <RechartsPie>
-                        <Pie
-                          data={rankDistribution}
-                          dataKey="value"
-                          nameKey="name"
-                          cx="50%"
-                          cy="50%"
-                          outerRadius={80}
-                          innerRadius={50}
-                        >
-                          {rankDistribution.map((entry, index) => (
-                            <Cell key={`cell-${index}`} fill={entry.color} />
-                          ))}
-                        </Pie>
-                        <Tooltip />
-                      </RechartsPie>
-                    </ResponsiveContainer>
-                    <div className="flex-1 space-y-2">
-                      {rankDistribution.map((rank) => (
-                        <div key={rank.name} className="flex items-center justify-between text-sm">
-                          <div className="flex items-center gap-2">
-                            <div className="h-3 w-3 rounded-full" style={{ backgroundColor: rank.color }} />
-                            <span>{rank.name}</span>
-                          </div>
-                          <span className="font-medium">{rank.value} users</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </motion.div>
-          </div>
-
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
-            <Card>
-              <CardHeader>
-                <CardTitle>XP by Department</CardTitle>
+          {/* Company-Wide Rank & Level Distribution */}
+          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
+            <Card className="overflow-hidden">
+              <CardHeader className="pb-2">
+                <CardTitle className="flex items-center gap-2">
+                  <Award className="h-5 w-5 text-primary" />
+                  Company-Wide Rank & Level Distribution
+                </CardTitle>
+                <p className="text-sm text-muted-foreground">
+                  Overview of all employees across departments, ranks, and levels
+                </p>
               </CardHeader>
               <CardContent>
-                <div className="h-[250px]">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={departments.map(d => ({ 
-                      name: d.name, 
-                      xp: Math.floor(Math.random() * 20000) + 10000 
-                    }))}>
-                      <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                      <XAxis dataKey="name" className="text-xs" />
-                      <YAxis className="text-xs" />
-                      <Tooltip />
-                      <Bar dataKey="xp" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
+                {(() => {
+                  // Build distribution from actual user data
+                  const rankLevelCounts: Record<string, { count: number; levels: Record<number, number> }> = {};
+                  
+                  users.forEach(user => {
+                    const rank = user.currentRank || "Entry";
+                    const level = user.currentLevel || 1;
+                    
+                    if (!rankLevelCounts[rank]) {
+                      rankLevelCounts[rank] = { count: 0, levels: {} };
+                    }
+                    rankLevelCounts[rank].count++;
+                    rankLevelCounts[rank].levels[level] = (rankLevelCounts[rank].levels[level] || 0) + 1;
+                  });
+
+                  // Convert to chart data sorted by count
+                  const chartData = Object.entries(rankLevelCounts)
+                    .map(([name, data]) => ({
+                      name,
+                      value: data.count,
+                      levels: data.levels,
+                      color: RANK_COLORS[name] || "#6b7280",
+                    }))
+                    .sort((a, b) => b.value - a.value);
+
+                  const totalUsers = users.length;
+
+                  return (
+                    <div className="flex flex-col lg:flex-row gap-6">
+                      {/* Pie Chart with glow effect */}
+                      <div className="relative flex-shrink-0">
+                        <div 
+                          className="absolute inset-0 blur-2xl opacity-30"
+                          style={{ 
+                            background: `radial-gradient(circle, ${chartData[0]?.color || '#3b82f6'} 0%, transparent 70%)` 
+                          }}
+                        />
+                        <ResponsiveContainer width={280} height={280}>
+                          <RechartsPie>
+                            <defs>
+                              {chartData.map((entry, index) => (
+                                <linearGradient key={`gradient-${index}`} id={`rankGradient-${index}`} x1="0" y1="0" x2="1" y2="1">
+                                  <stop offset="0%" stopColor={entry.color} stopOpacity={1} />
+                                  <stop offset="100%" stopColor={entry.color} stopOpacity={0.6} />
+                                </linearGradient>
+                              ))}
+                            </defs>
+                            <Pie
+                              data={chartData}
+                              dataKey="value"
+                              nameKey="name"
+                              cx="50%"
+                              cy="50%"
+                              outerRadius={110}
+                              innerRadius={70}
+                              paddingAngle={2}
+                              cornerRadius={4}
+                              stroke="none"
+                            >
+                              {chartData.map((entry, index) => (
+                                <Cell 
+                                  key={`cell-${index}`} 
+                                  fill={`url(#rankGradient-${index})`}
+                                  style={{ filter: `drop-shadow(0 0 6px ${entry.color}40)` }}
+                                />
+                              ))}
+                            </Pie>
+                            <Tooltip
+                              contentStyle={{
+                                backgroundColor: "hsl(var(--card))",
+                                border: "1px solid hsl(var(--border))",
+                                borderRadius: "8px",
+                                boxShadow: "0 4px 12px rgba(0,0,0,0.15)"
+                              }}
+                              formatter={(value: number, name: string) => [
+                                `${value} users (${((value / totalUsers) * 100).toFixed(1)}%)`,
+                                name
+                              ]}
+                            />
+                          </RechartsPie>
+                        </ResponsiveContainer>
+                        {/* Center label */}
+                        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                          <div className="text-center">
+                            <div className="text-3xl font-bold">{totalUsers}</div>
+                            <div className="text-xs text-muted-foreground">Total</div>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Legend with level breakdown */}
+                      <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {chartData.map((rank) => (
+                          <div 
+                            key={rank.name}
+                            className="p-3 rounded-lg border bg-card/50 hover-elevate"
+                          >
+                            <div className="flex items-center justify-between mb-2">
+                              <div className="flex items-center gap-2">
+                                <div 
+                                  className="h-3 w-3 rounded-full"
+                                  style={{ 
+                                    backgroundColor: rank.color,
+                                    boxShadow: `0 0 8px ${rank.color}60`
+                                  }} 
+                                />
+                                <span className="font-medium">{rank.name}</span>
+                              </div>
+                              <Badge variant="secondary" className="text-xs">
+                                {rank.value} user{rank.value !== 1 ? 's' : ''}
+                              </Badge>
+                            </div>
+                            {/* Level breakdown */}
+                            <div className="flex flex-wrap gap-1">
+                              {Object.entries(rank.levels)
+                                .sort(([a], [b]) => Number(a) - Number(b))
+                                .map(([level, count]) => (
+                                  <span 
+                                    key={level}
+                                    className="text-xs px-1.5 py-0.5 rounded bg-muted text-muted-foreground"
+                                  >
+                                    L{level}: {count}
+                                  </span>
+                                ))}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })()}
               </CardContent>
             </Card>
           </motion.div>
