@@ -360,7 +360,7 @@ export default function TeamMembersPage() {
                       </div>
                     </div>
                     {memberHouses[member.id] && (
-                      <div className="mt-2">
+                      <div className="mt-2 flex justify-center">
                         <HouseBadge house={memberHouses[member.id]} size="sm" />
                       </div>
                     )}
