@@ -44,7 +44,7 @@ import { RankBadge } from "@/components/game/rank-badge";
 import { BadgeDisplay } from "@/components/game/badge-display";
 import { HouseBadge, HouseColorDot } from "@/components/game/house-badge";
 import { ManageHousesList, AssignHouseDialog } from "@/components/game/house-management";
-import type { User, Rank, Badge as BadgeType, UserBadge, House } from "@shared/schema";
+import type { User, Rank, Badge as BadgeType, UserBadge, House, CareerTemplate } from "@shared/schema";
 
 function MemberBadges({ userId }: { userId: string }) {
   const { data: userBadges = [] } = useQuery<(UserBadge & { badge: BadgeType })[]>({
@@ -92,6 +92,7 @@ export default function TeamMembersPage() {
   const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteName, setInviteName] = useState("");
+  const [inviteCareerPathId, setInviteCareerPathId] = useState<string>("");
   const [inviteRank, setInviteRank] = useState<string>("Entry");
   const [inviteLevel, setInviteLevel] = useState(1);
   const [inviteHouseId, setInviteHouseId] = useState<string>("");
@@ -124,6 +125,27 @@ export default function TeamMembersPage() {
     },
     enabled: users.length > 0,
   });
+
+  const { data: careerTemplates = [] } = useQuery<CareerTemplate[]>({
+    queryKey: ["/api/career-templates"],
+  });
+
+  const activeCareerTemplates = careerTemplates.filter(t => t.status === "active");
+
+  interface RankConfig {
+    name: string;
+    levels: number;
+    xpPerLevel: number;
+    xpToRankUp: number;
+    levelUpBonus: string;
+    salaryRaisePercent: number;
+    color: string;
+  }
+
+  const selectedCareerTemplate = careerTemplates.find(t => t.id === inviteCareerPathId);
+  const careerPathRanks: RankConfig[] = selectedCareerTemplate 
+    ? (Array.isArray(selectedCareerTemplate.ranks) ? selectedCareerTemplate.ranks as RankConfig[] : [])
+    : [];
 
   const { data: dailyLimit, refetch: refetchDailyLimit } = useQuery<{ dailyGiven: number; dailyLimit: number; remainingLimit: number }>({
     queryKey: ["/api/managers", user?.id, "daily-points", isDeducting ? "deduct" : "award"],
@@ -270,13 +292,14 @@ export default function TeamMembersPage() {
   });
 
   const inviteMemberMutation = useMutation({
-    mutationFn: async ({ email, name, rank, level, houseId }: { email: string; name: string; rank: string; level: number; houseId?: string }) => {
+    mutationFn: async ({ email, name, rank, level, houseId, careerPathId }: { email: string; name: string; rank: string; level: number; houseId?: string; careerPathId?: string }) => {
       const res = await apiRequest("POST", "/api/users/invite", {
         email,
         displayName: name,
         currentRank: rank,
         currentLevel: level,
         houseId: houseId || null,
+        careerPathId: careerPathId || null,
         teamId: user?.teamId,
         invitedBy: user?.id,
       });
@@ -287,6 +310,7 @@ export default function TeamMembersPage() {
       setInviteDialogOpen(false);
       setInviteEmail("");
       setInviteName("");
+      setInviteCareerPathId("");
       setInviteRank("Entry");
       setInviteLevel(1);
       setInviteHouseId("");
@@ -1100,6 +1124,34 @@ export default function TeamMembersPage() {
                 data-testid="input-invite-name"
               />
             </div>
+            <div className="space-y-2">
+              <Label htmlFor="invite-career-path">Career Path</Label>
+              <Select 
+                value={inviteCareerPathId} 
+                onValueChange={(value) => {
+                  setInviteCareerPathId(value);
+                  const template = careerTemplates.find(t => t.id === value);
+                  if (template && Array.isArray(template.ranks) && template.ranks.length > 0) {
+                    const firstRank = template.ranks[0] as RankConfig;
+                    setInviteRank(firstRank.name);
+                    setInviteLevel(1);
+                  }
+                }}
+              >
+                <SelectTrigger id="invite-career-path" data-testid="select-invite-career-path">
+                  <BookOpen className="h-4 w-4 mr-2" />
+                  <SelectValue placeholder="Select career path" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="default">Default Path</SelectItem>
+                  {activeCareerTemplates.map(template => (
+                    <SelectItem key={template.id} value={template.id}>
+                      {template.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="invite-rank">Starting Rank</Label>
@@ -1108,11 +1160,24 @@ export default function TeamMembersPage() {
                     <SelectValue placeholder="Select rank" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="Entry">Entry</SelectItem>
-                    <SelectItem value="Junior">Junior</SelectItem>
-                    <SelectItem value="Mid">Mid</SelectItem>
-                    <SelectItem value="Senior">Senior</SelectItem>
-                    <SelectItem value="Lead">Lead</SelectItem>
+                    {careerPathRanks.length > 0 ? (
+                      careerPathRanks.map(rank => (
+                        <SelectItem key={rank.name} value={rank.name}>
+                          <div className="flex items-center gap-2">
+                            <div className="w-2 h-2 rounded-full" style={{ backgroundColor: rank.color }} />
+                            {rank.name}
+                          </div>
+                        </SelectItem>
+                      ))
+                    ) : (
+                      <>
+                        <SelectItem value="Entry">Entry</SelectItem>
+                        <SelectItem value="Junior">Junior</SelectItem>
+                        <SelectItem value="Mid">Mid</SelectItem>
+                        <SelectItem value="Senior">Senior</SelectItem>
+                        <SelectItem value="Lead">Lead</SelectItem>
+                      </>
+                    )}
                   </SelectContent>
                 </Select>
               </div>
@@ -1122,7 +1187,9 @@ export default function TeamMembersPage() {
                   id="invite-level"
                   type="number"
                   min={1}
-                  max={10}
+                  max={selectedCareerTemplate && careerPathRanks.length > 0 
+                    ? (careerPathRanks.find(r => r.name === inviteRank)?.levels || 10)
+                    : 10}
                   value={inviteLevel}
                   onChange={(e) => setInviteLevel(parseInt(e.target.value) || 1)}
                   className="[appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
@@ -1163,6 +1230,7 @@ export default function TeamMembersPage() {
                   rank: inviteRank,
                   level: inviteLevel,
                   houseId: inviteHouseId && inviteHouseId !== "none" ? inviteHouseId : undefined,
+                  careerPathId: inviteCareerPathId && inviteCareerPathId !== "default" ? inviteCareerPathId : undefined,
                 });
               }}
               disabled={inviteMemberMutation.isPending || !inviteEmail.trim() || !inviteName.trim()}

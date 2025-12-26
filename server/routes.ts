@@ -140,7 +140,7 @@ export async function registerRoutes(
   // Invite a new team member
   app.post("/api/users/invite", async (req, res) => {
     try {
-      const { email, displayName, currentRank, currentLevel, houseId, teamId, invitedBy, role } = req.body;
+      const { email, displayName, currentRank, currentLevel, houseId, careerPathId, teamId, invitedBy, role } = req.body;
       
       if (!email || !displayName) {
         return res.status(400).json({ error: "Email and name are required" });
@@ -172,6 +172,7 @@ export async function registerRoutes(
         totalXpLifetime: 0,
         lifetimePoints: 0,
         teamId: teamId || "team-1",
+        careerPathId: careerPathId || null,
         avatar: null,
         bio: null,
       });

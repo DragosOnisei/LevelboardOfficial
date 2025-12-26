@@ -319,6 +319,7 @@ export class DatabaseStorage implements IStorage {
       totalXpLifetime: user.totalXpLifetime || 0,
       lifetimePoints: user.lifetimePoints || 0,
       titleLabel: user.titleLabel || "Team Member",
+      careerPathId: user.careerPathId || null,
       createdAt: new Date(),
     };
     await db!.insert(users).values(newUser);
@@ -1765,6 +1766,7 @@ export class MemStorage implements IStorage {
       totalXpLifetime: insertUser.totalXpLifetime || 0,
       lifetimePoints: insertUser.lifetimePoints || 0,
       titleLabel: insertUser.titleLabel || "Team Member",
+      careerPathId: insertUser.careerPathId || null,
       createdAt: new Date(),
     };
     this.usersMap.set(id, user);
