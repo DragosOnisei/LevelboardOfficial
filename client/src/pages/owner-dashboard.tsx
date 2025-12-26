@@ -213,14 +213,26 @@ export default function OwnerDashboard() {
       const response = await apiRequest("PATCH", `/api/users/${userId}`, {
         role: "manager",
         currentRank: "Manager",
+        level: 1,
       });
-      return response.json();
+      const updatedUser = await response.json();
+      
+      await apiRequest("POST", "/api/notifications", {
+        userId: userId,
+        type: "promotion",
+        title: "Congratulations on Your Promotion!",
+        message: "You have been promoted to Manager Level 1. You can now manage team members and assignments.",
+      });
+      
+      return updatedUser;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
       setAddManagerDialogOpen(false);
       setSelectedEmployeeToPromote("");
       setManagerDialogTab("new");
+      setEmployeeSearchQuery("");
       toast({
         title: "Employee Promoted",
         description: "Employee has been promoted to manager successfully.",
