@@ -151,13 +151,20 @@ export default function EmployeeDashboard() {
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4, delay: 0.1 }}
-        className="grid grid-cols-1 sm:grid-cols-3 gap-4"
+        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
       >
         <StatCard
-          title="Badges Earned"
-          value={displayBadges.length}
-          subtitle="Keep collecting!"
-          icon={Award}
+          title="Lifetime Points"
+          value={user.lifetimePoints || 0}
+          subtitle="From manager awards"
+          icon={Zap}
+          color="primary"
+        />
+        <StatCard
+          title="Lifetime XP"
+          value={user.totalXpLifetime || 0}
+          subtitle="From tutorials/skills"
+          icon={Sparkles}
           color="warning"
         />
         <StatCard
