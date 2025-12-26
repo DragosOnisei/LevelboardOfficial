@@ -16,6 +16,9 @@ import {
   type PointApproval, type InsertPointApproval,
   type House, type InsertHouse,
   type HouseMember, type InsertHouseMember,
+  type Assignment, type InsertAssignment,
+  type AssignmentQuestion, type InsertAssignmentQuestion,
+  type AssignmentAssignee, type InsertAssignmentAssignee,
   type UserRole,
   RANKS, RANK_XP_THRESHOLDS, RANK_POINT_THRESHOLDS, type Rank,
   users,
@@ -116,6 +119,26 @@ export interface IStorage {
   getUserHouse(userId: string, roleScope: string): Promise<House | undefined>;
   assignUserToHouse(houseId: string, userId: string, assignedBy: string): Promise<HouseMember>;
   removeUserFromHouse(houseId: string, userId: string): Promise<boolean>;
+
+  // Assignments
+  createAssignment(assignment: InsertAssignment): Promise<Assignment>;
+  getAssignment(id: string): Promise<Assignment | undefined>;
+  getAssignments(): Promise<Assignment[]>;
+  getAssignmentsByCreator(creatorId: string): Promise<Assignment[]>;
+  updateAssignment(id: string, updates: Partial<InsertAssignment>): Promise<Assignment | undefined>;
+  deleteAssignment(id: string): Promise<boolean>;
+
+  // Assignment Questions
+  createAssignmentQuestion(question: InsertAssignmentQuestion): Promise<AssignmentQuestion>;
+  getAssignmentQuestions(assignmentId: string): Promise<AssignmentQuestion[]>;
+  updateAssignmentQuestion(id: string, updates: Partial<InsertAssignmentQuestion>): Promise<AssignmentQuestion | undefined>;
+  deleteAssignmentQuestion(id: string): Promise<boolean>;
+
+  // Assignment Assignees
+  assignUserToAssignment(assignee: InsertAssignmentAssignee): Promise<AssignmentAssignee>;
+  getAssignmentAssignees(assignmentId: string): Promise<AssignmentAssignee[]>;
+  getUserAssignments(userId: string): Promise<AssignmentAssignee[]>;
+  updateAssignmentProgress(id: string, updates: { status?: string; score?: number; startedAt?: Date; completedAt?: Date }): Promise<AssignmentAssignee | undefined>;
 }
 
 export class MemStorage implements IStorage {
@@ -136,6 +159,9 @@ export class MemStorage implements IStorage {
   private pointApprovals: Map<string, PointApproval>;
   private houses: Map<string, House>;
   private houseMembers: Map<string, HouseMember>;
+  private assignments: Map<string, Assignment>;
+  private assignmentQuestions: Map<string, AssignmentQuestion>;
+  private assignmentAssignees: Map<string, AssignmentAssignee>;
 
   constructor() {
     this.usersMap = new Map();
@@ -155,6 +181,9 @@ export class MemStorage implements IStorage {
     this.pointApprovals = new Map();
     this.houses = new Map();
     this.houseMembers = new Map();
+    this.assignments = new Map();
+    this.assignmentQuestions = new Map();
+    this.assignmentAssignees = new Map();
 
     this.seedData();
   }
@@ -1371,6 +1400,143 @@ export class MemStorage implements IStorage {
       return true;
     }
     return false;
+  }
+
+  // Assignments
+  async createAssignment(assignment: InsertAssignment): Promise<Assignment> {
+    const id = randomUUID();
+    const newAssignment: Assignment = {
+      id,
+      title: assignment.title,
+      description: assignment.description,
+      category: assignment.category,
+      difficulty: assignment.difficulty || "beginner",
+      duration: assignment.duration || 30,
+      xpReward: assignment.xpReward || 100,
+      passingScore: assignment.passingScore || 70,
+      linkedTutorialId: assignment.linkedTutorialId || null,
+      status: assignment.status || "draft",
+      createdBy: assignment.createdBy,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    this.assignments.set(id, newAssignment);
+    return newAssignment;
+  }
+
+  async getAssignment(id: string): Promise<Assignment | undefined> {
+    return this.assignments.get(id);
+  }
+
+  async getAssignments(): Promise<Assignment[]> {
+    return Array.from(this.assignments.values()).sort((a, b) => 
+      (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0)
+    );
+  }
+
+  async getAssignmentsByCreator(creatorId: string): Promise<Assignment[]> {
+    return Array.from(this.assignments.values())
+      .filter(a => a.createdBy === creatorId)
+      .sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
+  }
+
+  async updateAssignment(id: string, updates: Partial<InsertAssignment>): Promise<Assignment | undefined> {
+    const assignment = this.assignments.get(id);
+    if (!assignment) return undefined;
+    const updated: Assignment = { 
+      ...assignment, 
+      ...updates, 
+      updatedAt: new Date() 
+    };
+    this.assignments.set(id, updated);
+    return updated;
+  }
+
+  async deleteAssignment(id: string): Promise<boolean> {
+    // Also delete related questions and assignees
+    Array.from(this.assignmentQuestions.entries()).forEach(([qId, question]) => {
+      if (question.assignmentId === id) {
+        this.assignmentQuestions.delete(qId);
+      }
+    });
+    Array.from(this.assignmentAssignees.entries()).forEach(([aId, assignee]) => {
+      if (assignee.assignmentId === id) {
+        this.assignmentAssignees.delete(aId);
+      }
+    });
+    return this.assignments.delete(id);
+  }
+
+  // Assignment Questions
+  async createAssignmentQuestion(question: InsertAssignmentQuestion): Promise<AssignmentQuestion> {
+    const id = randomUUID();
+    const newQuestion: AssignmentQuestion = {
+      id,
+      assignmentId: question.assignmentId,
+      questionText: question.questionText,
+      questionType: question.questionType || "multiple_choice",
+      options: question.options || null,
+      correctAnswer: question.correctAnswer,
+      orderIndex: question.orderIndex || 0,
+      createdAt: new Date(),
+    };
+    this.assignmentQuestions.set(id, newQuestion);
+    return newQuestion;
+  }
+
+  async getAssignmentQuestions(assignmentId: string): Promise<AssignmentQuestion[]> {
+    return Array.from(this.assignmentQuestions.values())
+      .filter(q => q.assignmentId === assignmentId)
+      .sort((a, b) => (a.orderIndex || 0) - (b.orderIndex || 0));
+  }
+
+  async updateAssignmentQuestion(id: string, updates: Partial<InsertAssignmentQuestion>): Promise<AssignmentQuestion | undefined> {
+    const question = this.assignmentQuestions.get(id);
+    if (!question) return undefined;
+    const updated: AssignmentQuestion = { ...question, ...updates };
+    this.assignmentQuestions.set(id, updated);
+    return updated;
+  }
+
+  async deleteAssignmentQuestion(id: string): Promise<boolean> {
+    return this.assignmentQuestions.delete(id);
+  }
+
+  // Assignment Assignees
+  async assignUserToAssignment(assignee: InsertAssignmentAssignee): Promise<AssignmentAssignee> {
+    const id = randomUUID();
+    const newAssignee: AssignmentAssignee = {
+      id,
+      assignmentId: assignee.assignmentId,
+      userId: assignee.userId,
+      status: assignee.status || "pending",
+      score: assignee.score ?? null,
+      startedAt: assignee.startedAt || null,
+      completedAt: assignee.completedAt || null,
+      assignedBy: assignee.assignedBy,
+      assignedAt: new Date(),
+    };
+    this.assignmentAssignees.set(id, newAssignee);
+    return newAssignee;
+  }
+
+  async getAssignmentAssignees(assignmentId: string): Promise<AssignmentAssignee[]> {
+    return Array.from(this.assignmentAssignees.values())
+      .filter(a => a.assignmentId === assignmentId);
+  }
+
+  async getUserAssignments(userId: string): Promise<AssignmentAssignee[]> {
+    return Array.from(this.assignmentAssignees.values())
+      .filter(a => a.userId === userId)
+      .sort((a, b) => (b.assignedAt?.getTime() || 0) - (a.assignedAt?.getTime() || 0));
+  }
+
+  async updateAssignmentProgress(id: string, updates: { status?: string; score?: number; startedAt?: Date; completedAt?: Date }): Promise<AssignmentAssignee | undefined> {
+    const assignee = this.assignmentAssignees.get(id);
+    if (!assignee) return undefined;
+    const updated: AssignmentAssignee = { ...assignee, ...updates };
+    this.assignmentAssignees.set(id, updated);
+    return updated;
   }
 }
 
