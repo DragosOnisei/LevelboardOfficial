@@ -276,7 +276,7 @@ export default function TutorialsPage() {
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="skillPoints">Skill Points</Label>
+                    <Label htmlFor="skillPoints">Points</Label>
                     <Input
                       id="skillPoints"
                       type="number"
