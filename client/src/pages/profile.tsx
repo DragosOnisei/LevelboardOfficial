@@ -198,14 +198,16 @@ export default function ProfilePage() {
     setCroppedAreaPixels(croppedAreaPixels);
   }, []);
 
-  // Sync edited values when user data changes (only for own profile)
+  // Sync edited values when user data changes
   useEffect(() => {
-    if (!isViewingOther) {
+    if (isViewingOther && otherUser) {
+      setAvatarUrl(otherUser.avatar || null);
+    } else if (!isViewingOther) {
       setEditedName(currentUser?.displayName || "");
       setEditedBio(currentUser?.bio || "");
       setAvatarUrl(currentUser?.avatar || null);
     }
-  }, [currentUser?.displayName, currentUser?.bio, currentUser?.avatar, isViewingOther]);
+  }, [currentUser?.displayName, currentUser?.bio, currentUser?.avatar, isViewingOther, otherUser]);
 
   const handleAvatarChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -343,23 +345,27 @@ export default function ProfilePage() {
                     {initials}
                   </AvatarFallback>
                 </Avatar>
-                <input
-                  type="file"
-                  ref={fileInputRef}
-                  onChange={handleAvatarChange}
-                  accept="image/*"
-                  className="hidden"
-                  data-testid="input-avatar-upload"
-                />
-                <Button
-                  size="icon"
-                  variant="secondary"
-                  className="h-8 w-8 rounded-full"
-                  onClick={() => fileInputRef.current?.click()}
-                  data-testid="button-change-avatar"
-                >
-                  <Camera className="h-4 w-4" />
-                </Button>
+                {!isViewingOther && (
+                  <>
+                    <input
+                      type="file"
+                      ref={fileInputRef}
+                      onChange={handleAvatarChange}
+                      accept="image/*"
+                      className="hidden"
+                      data-testid="input-avatar-upload"
+                    />
+                    <Button
+                      size="icon"
+                      variant="secondary"
+                      className="h-8 w-8 rounded-full"
+                      onClick={() => fileInputRef.current?.click()}
+                      data-testid="button-change-avatar"
+                    >
+                      <Camera className="h-4 w-4" />
+                    </Button>
+                  </>
+                )}
               </div>
               
               <div className="flex-1 text-center sm:text-left">
