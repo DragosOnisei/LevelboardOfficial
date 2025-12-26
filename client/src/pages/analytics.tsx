@@ -56,14 +56,6 @@ const RANK_COLORS: Record<string, string> = {
   "Board Member": "#64748b",
 };
 
-const engagementData = [
-  { day: "Mon", active: 28, tutorials: 12, assignments: 5 },
-  { day: "Tue", active: 32, tutorials: 18, assignments: 8 },
-  { day: "Wed", active: 30, tutorials: 15, assignments: 6 },
-  { day: "Thu", active: 34, tutorials: 20, assignments: 10 },
-  { day: "Fri", active: 26, tutorials: 10, assignments: 4 },
-];
-
 const topPerformers = [
   { name: "Alex Chen", xp: 4350, change: 15, rank: "Junior L3" },
   { name: "Jordan Lee", xp: 3820, change: 12, rank: "Junior L2" },
@@ -224,7 +216,6 @@ export default function AnalyticsPage() {
       <Tabs defaultValue="overview" className="space-y-6">
         <TabsList>
           <TabsTrigger value="overview" data-testid="tab-overview">Overview</TabsTrigger>
-          <TabsTrigger value="engagement" data-testid="tab-engagement">Engagement</TabsTrigger>
           <TabsTrigger value="leaderboard" data-testid="tab-leaderboard">Leaderboard</TabsTrigger>
         </TabsList>
 
@@ -378,29 +369,7 @@ export default function AnalyticsPage() {
           </motion.div>
         </TabsContent>
 
-        <TabsContent value="engagement" className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Weekly Engagement</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="h-[300px]">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={engagementData}>
-                    <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                    <XAxis dataKey="day" className="text-xs" />
-                    <YAxis className="text-xs" />
-                    <Tooltip />
-                    <Bar dataKey="active" fill="#3b82f6" name="Active Users" radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="tutorials" fill="#22c55e" name="Tutorials" radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="assignments" fill="#a855f7" name="Assignments" radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
+        
         <TabsContent value="leaderboard" className="space-y-6">
           <Card>
             <CardHeader>
