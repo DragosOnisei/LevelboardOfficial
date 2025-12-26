@@ -1485,5 +1485,75 @@ export async function registerRoutes(
     }
   });
 
+  // ============ COMPANY DELETION SCHEDULE ROUTES ============
+
+  // Get current deletion schedule (if any)
+  app.get("/api/company/deletion-schedule", async (req, res) => {
+    try {
+      const tenantId = req.query.tenantId as string || "tenant-1";
+      const schedule = await storage.getCompanyDeletionSchedule(tenantId);
+      res.json(schedule || null);
+    } catch (error) {
+      console.error("Get deletion schedule error:", error);
+      res.status(500).json({ error: "Failed to get deletion schedule" });
+    }
+  });
+
+  // Schedule company deletion (requires Owner Level 2+)
+  app.post("/api/company/schedule-deletion", async (req, res) => {
+    try {
+      const { tenantId, scheduledBy, userLevel } = req.body;
+
+      if (!tenantId || !scheduledBy) {
+        return res.status(400).json({ error: "tenantId and scheduledBy are required" });
+      }
+
+      if (userLevel === undefined || userLevel < 2) {
+        return res.status(403).json({ error: "Only Owner Level 2 or higher can schedule company deletion" });
+      }
+
+      const existingSchedule = await storage.getCompanyDeletionSchedule(tenantId);
+      if (existingSchedule) {
+        return res.status(400).json({ error: "A deletion is already scheduled for this company" });
+      }
+
+      const deletionDate = new Date();
+      deletionDate.setDate(deletionDate.getDate() + 30);
+
+      const schedule = await storage.scheduleCompanyDeletion({
+        tenantId,
+        scheduledBy,
+        deletionDate,
+        status: "pending",
+      });
+
+      res.status(201).json(schedule);
+    } catch (error) {
+      console.error("Schedule deletion error:", error);
+      res.status(500).json({ error: "Failed to schedule deletion" });
+    }
+  });
+
+  // Cancel scheduled deletion
+  app.post("/api/company/cancel-deletion", async (req, res) => {
+    try {
+      const { scheduleId, cancelledBy } = req.body;
+
+      if (!scheduleId || !cancelledBy) {
+        return res.status(400).json({ error: "scheduleId and cancelledBy are required" });
+      }
+
+      const schedule = await storage.cancelCompanyDeletion(scheduleId, cancelledBy);
+      if (!schedule) {
+        return res.status(404).json({ error: "Deletion schedule not found" });
+      }
+
+      res.json(schedule);
+    } catch (error) {
+      console.error("Cancel deletion error:", error);
+      res.status(500).json({ error: "Failed to cancel deletion" });
+    }
+  });
+
   return httpServer;
 }

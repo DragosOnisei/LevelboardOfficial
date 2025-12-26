@@ -20,6 +20,7 @@ import {
   type AssignmentQuestion, type InsertAssignmentQuestion,
   type AssignmentAssignee, type InsertAssignmentAssignee,
   type CareerTemplate, type InsertCareerTemplate,
+  type CompanyDeletionSchedule, type InsertCompanyDeletionSchedule,
   type UserRole,
   RANKS, RANK_XP_THRESHOLDS, RANK_POINT_THRESHOLDS, type Rank,
   users,
@@ -41,7 +42,8 @@ import {
   assignments,
   assignmentQuestions,
   assignmentAssignees,
-  careerTemplates
+  careerTemplates,
+  companyDeletionSchedule
 } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db } from "./db";
@@ -166,6 +168,11 @@ export interface IStorage {
   createCareerTemplate(template: InsertCareerTemplate): Promise<CareerTemplate>;
   updateCareerTemplate(id: string, updates: Partial<InsertCareerTemplate>): Promise<CareerTemplate | undefined>;
   deleteCareerTemplate(id: string): Promise<boolean>;
+
+  // Company Deletion Schedule
+  getCompanyDeletionSchedule(tenantId: string): Promise<CompanyDeletionSchedule | undefined>;
+  scheduleCompanyDeletion(schedule: InsertCompanyDeletionSchedule): Promise<CompanyDeletionSchedule>;
+  cancelCompanyDeletion(id: string, cancelledBy: string): Promise<CompanyDeletionSchedule | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1096,6 +1103,46 @@ export class DatabaseStorage implements IStorage {
   async deleteCareerTemplate(id: string): Promise<boolean> {
     const result = await db!.delete(careerTemplates).where(eq(careerTemplates.id, id));
     return true;
+  }
+
+  // Company Deletion Schedule
+  async getCompanyDeletionSchedule(tenantId: string): Promise<CompanyDeletionSchedule | undefined> {
+    const result = await db!.select().from(companyDeletionSchedule)
+      .where(and(
+        eq(companyDeletionSchedule.tenantId, tenantId),
+        eq(companyDeletionSchedule.status, "pending")
+      ))
+      .orderBy(desc(companyDeletionSchedule.scheduledAt))
+      .limit(1);
+    return result[0];
+  }
+
+  async scheduleCompanyDeletion(schedule: InsertCompanyDeletionSchedule): Promise<CompanyDeletionSchedule> {
+    const id = randomUUID();
+    const newSchedule: CompanyDeletionSchedule = {
+      id,
+      tenantId: schedule.tenantId,
+      scheduledBy: schedule.scheduledBy,
+      scheduledAt: new Date(),
+      deletionDate: schedule.deletionDate,
+      status: "pending",
+      cancelledAt: null,
+      cancelledBy: null,
+    };
+    await db!.insert(companyDeletionSchedule).values(newSchedule);
+    return newSchedule;
+  }
+
+  async cancelCompanyDeletion(id: string, cancelledBy: string): Promise<CompanyDeletionSchedule | undefined> {
+    const existing = await db!.select().from(companyDeletionSchedule).where(eq(companyDeletionSchedule.id, id));
+    if (existing.length === 0) return undefined;
+    const updates = {
+      status: "cancelled",
+      cancelledAt: new Date(),
+      cancelledBy,
+    };
+    await db!.update(companyDeletionSchedule).set(updates).where(eq(companyDeletionSchedule.id, id));
+    return { ...existing[0], ...updates } as CompanyDeletionSchedule;
   }
 }
 
@@ -2590,6 +2637,44 @@ export class MemStorage implements IStorage {
 
   async deleteCareerTemplate(id: string): Promise<boolean> {
     return this.careerTemplatesMap.delete(id);
+  }
+
+  // Company Deletion Schedule (MemStorage stub - not persisted)
+  private companyDeletionSchedules: Map<string, CompanyDeletionSchedule> = new Map();
+
+  async getCompanyDeletionSchedule(tenantId: string): Promise<CompanyDeletionSchedule | undefined> {
+    return Array.from(this.companyDeletionSchedules.values())
+      .filter(s => s.tenantId === tenantId && s.status === "pending")
+      .sort((a, b) => (b.scheduledAt?.getTime() || 0) - (a.scheduledAt?.getTime() || 0))[0];
+  }
+
+  async scheduleCompanyDeletion(schedule: InsertCompanyDeletionSchedule): Promise<CompanyDeletionSchedule> {
+    const id = randomUUID();
+    const newSchedule: CompanyDeletionSchedule = {
+      id,
+      tenantId: schedule.tenantId,
+      scheduledBy: schedule.scheduledBy,
+      scheduledAt: new Date(),
+      deletionDate: schedule.deletionDate,
+      status: "pending",
+      cancelledAt: null,
+      cancelledBy: null,
+    };
+    this.companyDeletionSchedules.set(id, newSchedule);
+    return newSchedule;
+  }
+
+  async cancelCompanyDeletion(id: string, cancelledBy: string): Promise<CompanyDeletionSchedule | undefined> {
+    const existing = this.companyDeletionSchedules.get(id);
+    if (!existing) return undefined;
+    const updated: CompanyDeletionSchedule = {
+      ...existing,
+      status: "cancelled",
+      cancelledAt: new Date(),
+      cancelledBy,
+    };
+    this.companyDeletionSchedules.set(id, updated);
+    return updated;
   }
 }
 

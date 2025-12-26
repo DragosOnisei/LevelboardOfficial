@@ -466,3 +466,18 @@ export const MANAGER_RANK_POINT_THRESHOLDS: Record<ManagerRank, number[]> = {
   "Senior Director": [3000, 3600, 4200, 4800, 6000],
   "VP": [4000, 4800, 5600, 6400, 8000],
 };
+
+// Company Deletion Schedule - 30-day cooldown before permanent deletion
+export const companyDeletionSchedule = pgTable("company_deletion_schedule", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").notNull(),
+  scheduledBy: varchar("scheduled_by").notNull(),
+  scheduledAt: timestamp("scheduled_at").defaultNow(),
+  deletionDate: timestamp("deletion_date").notNull(),
+  status: text("status").notNull().default("pending"),
+  cancelledAt: timestamp("cancelled_at"),
+  cancelledBy: varchar("cancelled_by"),
+});
+
+export type CompanyDeletionSchedule = typeof companyDeletionSchedule.$inferSelect;
+export type InsertCompanyDeletionSchedule = typeof companyDeletionSchedule.$inferInsert;
