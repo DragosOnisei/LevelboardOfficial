@@ -205,14 +205,14 @@ export default function CareerTemplatesPage() {
         name: newTemplateName,
         description: newTemplateDesc || null,
         ranks: newTemplateRanks,
-        status: "draft",
+        status: "active",
       });
     } else {
       createTemplateMutation.mutate({
         name: newTemplateName,
         description: newTemplateDesc || null,
         ranks: newTemplateRanks,
-        status: "draft",
+        status: "active",
         createdBy: currentUser?.id || "own-1",
       });
     }
@@ -225,7 +225,7 @@ export default function CareerTemplatesPage() {
       name: newTemplateName,
       description: newTemplateDesc || null,
       ranks: newTemplateRanks,
-      status: "draft",
+      status: "active",
       createdBy: currentUser?.id || "own-1",
     });
   };
