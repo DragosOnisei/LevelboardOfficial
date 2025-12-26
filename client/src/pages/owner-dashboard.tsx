@@ -439,7 +439,7 @@ export default function OwnerDashboard() {
         </div>
         <div className="flex gap-2 flex-wrap">
           <Button 
-            variant="outline"
+            variant="destructive"
             className="gap-2" 
             data-testid="button-demote-employee"
             onClick={() => setDemoteDialogOpen(true)}
