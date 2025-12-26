@@ -1143,12 +1143,17 @@ export default function TeamMembersPage() {
                   <SelectValue placeholder="Select career path" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="default">Default Path</SelectItem>
-                  {activeCareerTemplates.map(template => (
-                    <SelectItem key={template.id} value={template.id}>
-                      {template.name}
-                    </SelectItem>
-                  ))}
+                  {activeCareerTemplates.length === 0 ? (
+                    <div className="px-2 py-4 text-sm text-muted-foreground text-center">
+                      No career templates available. Create one first.
+                    </div>
+                  ) : (
+                    activeCareerTemplates.map(template => (
+                      <SelectItem key={template.id} value={template.id}>
+                        {template.name}
+                      </SelectItem>
+                    ))
+                  )}
                 </SelectContent>
               </Select>
             </div>
@@ -1233,7 +1238,7 @@ export default function TeamMembersPage() {
                   careerPathId: inviteCareerPathId && inviteCareerPathId !== "default" ? inviteCareerPathId : undefined,
                 });
               }}
-              disabled={inviteMemberMutation.isPending || !inviteEmail.trim() || !inviteName.trim()}
+              disabled={inviteMemberMutation.isPending || !inviteEmail.trim() || !inviteName.trim() || !inviteCareerPathId || activeCareerTemplates.length === 0}
               data-testid="button-send-invite"
             >
               {inviteMemberMutation.isPending ? "Sending..." : "Send Invitation"}
