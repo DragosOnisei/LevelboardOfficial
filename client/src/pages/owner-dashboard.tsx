@@ -55,7 +55,17 @@ import {
 import { HouseBadge } from "@/components/game/house-badge";
 import { ManageHousesList, AssignHouseDialog } from "@/components/game/house-management";
 import type { Department, Team, User, House } from "@shared/schema";
-import { CORPORATE_TITLES, ROLE_TIERS, type RoleTier } from "@shared/schema";
+import { CORPORATE_TITLES, ROLE_TIERS, type RoleTier, getTierFromTitle, legacyRoleToTier } from "@shared/schema";
+
+// Helper to determine a user's tier
+function getUserTier(user: User): RoleTier {
+  // Try to get tier from current rank/title first
+  const rankBasedTier = getTierFromTitle(user.currentRank?.toLowerCase().replace(/\s+/g, "_") || "");
+  if (rankBasedTier) return rankBasedTier;
+  
+  // Fall back to role-based tier
+  return legacyRoleToTier(user.role);
+}
 
 interface OwnerDashboardStats {
   user: any;
@@ -1016,77 +1026,319 @@ export default function OwnerDashboard() {
 
       </div>
 
-      {/* Company Role Distribution */}
+      {/* Tabs for Org Chart and Analytics */}
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.5 }}
       >
-        <Card className="overflow-hidden">
-          <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2">
-              <PieChart className="h-5 w-5 text-cyan-500" />
-              Company Role Distribution
-            </CardTitle>
-            <p className="text-sm text-muted-foreground">
-              Team composition by job title ({allUsers.length} total employees)
-            </p>
-          </CardHeader>
-          <CardContent>
-            <div className="h-[320px] flex flex-col lg:flex-row items-center gap-6">
-              <ResponsiveContainer width="100%" height="100%" className="lg:max-w-[320px]">
-                <RechartsPie>
-                  <Pie
-                    data={roleDistribution}
-                    dataKey="value"
-                    nameKey="name"
-                    cx="50%"
-                    cy="50%"
-                    outerRadius={120}
-                    innerRadius={70}
-                    paddingAngle={2}
-                    cornerRadius={4}
-                  >
-                    {roleDistribution.map((entry, index) => (
-                      <Cell 
-                        key={`cell-${index}`} 
-                        fill={entry.color}
-                        stroke="transparent"
+        <Tabs defaultValue="org-chart" className="w-full">
+          <TabsList className="mb-4">
+            <TabsTrigger value="org-chart" data-testid="tab-org-chart">
+              <Users className="h-4 w-4 mr-2" />
+              Organization Chart
+            </TabsTrigger>
+            <TabsTrigger value="analytics" data-testid="tab-analytics">
+              <BarChart3 className="h-4 w-4 mr-2" />
+              All Analytics
+            </TabsTrigger>
+          </TabsList>
+
+          {/* Organization Chart Tab */}
+          <TabsContent value="org-chart">
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="flex items-center gap-2">
+                  <Building2 className="h-5 w-5 text-cyan-500" />
+                  Company Organization Chart
+                </CardTitle>
+                <p className="text-sm text-muted-foreground">
+                  Hierarchy showing who reports to whom ({allUsers.length} total employees)
+                </p>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-6 overflow-x-auto">
+                  {/* Governance Tier (CEO, Chairman, Board) */}
+                  {(() => {
+                    const governanceTier = allUsers.filter(u => getUserTier(u) === "governance");
+                    if (governanceTier.length === 0) return null;
+                    return (
+                      <div className="space-y-3">
+                        <div className="flex items-center gap-2">
+                          <Badge variant="outline" className="bg-amber-500/10 text-amber-600 border-amber-500/30">
+                            Governance
+                          </Badge>
+                        </div>
+                        <div className="flex flex-wrap justify-center gap-4">
+                          {governanceTier.map((person) => {
+                            const dept = departments.find(d => d.id === person.departmentId);
+                            const initials = person.displayName
+                              .split(" ")
+                              .map(n => n[0])
+                              .join("")
+                              .toUpperCase()
+                              .slice(0, 2);
+                            return (
+                              <div
+                                key={person.id}
+                                className="flex flex-col items-center p-4 rounded-lg border-2 border-amber-500/30 bg-amber-500/5 min-w-[140px]"
+                                data-testid={`org-person-${person.id}`}
+                              >
+                                <Avatar className="h-12 w-12 mb-2 ring-2 ring-amber-500/50">
+                                  {person.avatar && <AvatarImage src={person.avatar} alt={person.displayName} />}
+                                  <AvatarFallback className="bg-amber-500/20 text-amber-700 dark:text-amber-300">
+                                    {initials}
+                                  </AvatarFallback>
+                                </Avatar>
+                                <p className="font-semibold text-sm text-center">{person.displayName}</p>
+                                <p className="text-xs text-amber-600 dark:text-amber-400">{person.titleLabel || person.currentRank}</p>
+                                {dept && <p className="text-xs text-muted-foreground">{dept.name}</p>}
+                              </div>
+                            );
+                          })}
+                        </div>
+                        <div className="flex justify-center">
+                          <div className="w-px h-6 bg-border" />
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  {/* Executive Tier (VP, Directors) */}
+                  {(() => {
+                    const execTier = allUsers.filter(u => getUserTier(u) === "executive");
+                    if (execTier.length === 0) return null;
+                    return (
+                      <div className="space-y-3">
+                        <div className="flex items-center gap-2">
+                          <Badge variant="outline" className="bg-purple-500/10 text-purple-600 border-purple-500/30">
+                            Executive
+                          </Badge>
+                        </div>
+                        <div className="flex flex-wrap justify-center gap-4">
+                          {execTier.map((person) => {
+                            const dept = departments.find(d => d.id === person.departmentId);
+                            const initials = person.displayName
+                              .split(" ")
+                              .map(n => n[0])
+                              .join("")
+                              .toUpperCase()
+                              .slice(0, 2);
+                            return (
+                              <div
+                                key={person.id}
+                                className="flex flex-col items-center p-4 rounded-lg border-2 border-purple-500/30 bg-purple-500/5 min-w-[140px]"
+                                data-testid={`org-person-${person.id}`}
+                              >
+                                <Avatar className="h-10 w-10 mb-2 ring-2 ring-purple-500/50">
+                                  {person.avatar && <AvatarImage src={person.avatar} alt={person.displayName} />}
+                                  <AvatarFallback className="bg-purple-500/20 text-purple-700 dark:text-purple-300">
+                                    {initials}
+                                  </AvatarFallback>
+                                </Avatar>
+                                <p className="font-medium text-sm text-center">{person.displayName}</p>
+                                <p className="text-xs text-purple-600 dark:text-purple-400">{person.titleLabel || person.currentRank}</p>
+                                {dept && <p className="text-xs text-muted-foreground">{dept.name}</p>}
+                              </div>
+                            );
+                          })}
+                        </div>
+                        <div className="flex justify-center">
+                          <div className="w-px h-6 bg-border" />
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  {/* Management Tier (Managers, Supervisors) */}
+                  {(() => {
+                    const mgmtTier = allUsers.filter(u => getUserTier(u) === "management");
+                    if (mgmtTier.length === 0) return null;
+                    return (
+                      <div className="space-y-3">
+                        <div className="flex items-center gap-2">
+                          <Badge variant="outline" className="bg-green-500/10 text-green-600 border-green-500/30">
+                            Management
+                          </Badge>
+                        </div>
+                        <div className="flex flex-wrap justify-center gap-4">
+                          {mgmtTier.map((person) => {
+                            const dept = departments.find(d => d.id === person.departmentId);
+                            const team = teams.find(t => t.id === person.teamId);
+                            const initials = person.displayName
+                              .split(" ")
+                              .map(n => n[0])
+                              .join("")
+                              .toUpperCase()
+                              .slice(0, 2);
+                            return (
+                              <div
+                                key={person.id}
+                                className="flex flex-col items-center p-3 rounded-lg border border-green-500/30 bg-green-500/5 min-w-[130px]"
+                                data-testid={`org-person-${person.id}`}
+                              >
+                                <Avatar className="h-9 w-9 mb-2 ring-2 ring-green-500/50">
+                                  {person.avatar && <AvatarImage src={person.avatar} alt={person.displayName} />}
+                                  <AvatarFallback className="bg-green-500/20 text-green-700 dark:text-green-300 text-xs">
+                                    {initials}
+                                  </AvatarFallback>
+                                </Avatar>
+                                <p className="font-medium text-sm text-center">{person.displayName}</p>
+                                <p className="text-xs text-green-600 dark:text-green-400">{person.titleLabel || person.currentRank}</p>
+                                {(dept || team) && (
+                                  <p className="text-xs text-muted-foreground">
+                                    {team?.name || dept?.name}
+                                  </p>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                        <div className="flex justify-center">
+                          <div className="w-px h-6 bg-border" />
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  {/* Staff Tier (Employees) */}
+                  {(() => {
+                    const staffTier = allUsers.filter(u => getUserTier(u) === "staff");
+                    if (staffTier.length === 0) return null;
+                    
+                    // Group by department
+                    const byDept: Record<string, typeof staffTier> = {};
+                    staffTier.forEach(person => {
+                      const deptId = person.departmentId || "unassigned";
+                      if (!byDept[deptId]) byDept[deptId] = [];
+                      byDept[deptId].push(person);
+                    });
+
+                    return (
+                      <div className="space-y-3">
+                        <div className="flex items-center gap-2">
+                          <Badge variant="outline" className="bg-cyan-500/10 text-cyan-600 border-cyan-500/30">
+                            Staff
+                          </Badge>
+                          <span className="text-xs text-muted-foreground">({staffTier.length} employees)</span>
+                        </div>
+                        <div className="space-y-4">
+                          {Object.entries(byDept).map(([deptId, people]) => {
+                            const dept = departments.find(d => d.id === deptId);
+                            return (
+                              <div key={deptId} className="space-y-2">
+                                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                                  {dept?.name || "Unassigned"}
+                                </p>
+                                <div className="flex flex-wrap gap-3">
+                                  {people.map((person) => {
+                                    const initials = person.displayName
+                                      .split(" ")
+                                      .map(n => n[0])
+                                      .join("")
+                                      .toUpperCase()
+                                      .slice(0, 2);
+                                    return (
+                                      <div
+                                        key={person.id}
+                                        className="flex items-center gap-2 p-2 rounded-lg border bg-muted/30 hover-elevate"
+                                        data-testid={`org-person-${person.id}`}
+                                      >
+                                        <Avatar className="h-7 w-7">
+                                          {person.avatar && <AvatarImage src={person.avatar} alt={person.displayName} />}
+                                          <AvatarFallback className="bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 text-xs">
+                                            {initials}
+                                          </AvatarFallback>
+                                        </Avatar>
+                                        <div className="min-w-0">
+                                          <p className="text-sm font-medium truncate">{person.displayName}</p>
+                                          <p className="text-xs text-muted-foreground">{person.titleLabel || person.currentRank}</p>
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Analytics Tab */}
+          <TabsContent value="analytics">
+            <Card className="overflow-hidden">
+              <CardHeader className="pb-2">
+                <CardTitle className="flex items-center gap-2">
+                  <PieChart className="h-5 w-5 text-cyan-500" />
+                  Company Role Distribution
+                </CardTitle>
+                <p className="text-sm text-muted-foreground">
+                  Team composition by job title ({allUsers.length} total employees)
+                </p>
+              </CardHeader>
+              <CardContent>
+                <div className="h-[320px] flex flex-col lg:flex-row items-center gap-6">
+                  <ResponsiveContainer width="100%" height="100%" className="lg:max-w-[320px]">
+                    <RechartsPie>
+                      <Pie
+                        data={roleDistribution}
+                        dataKey="value"
+                        nameKey="name"
+                        cx="50%"
+                        cy="50%"
+                        outerRadius={120}
+                        innerRadius={70}
+                        paddingAngle={2}
+                        cornerRadius={4}
+                      >
+                        {roleDistribution.map((entry, index) => (
+                          <Cell 
+                            key={`cell-${index}`} 
+                            fill={entry.color}
+                            stroke="transparent"
+                          />
+                        ))}
+                      </Pie>
+                      <Tooltip
+                        contentStyle={{
+                          backgroundColor: "hsl(var(--card))",
+                          border: "1px solid hsl(var(--border))",
+                          borderRadius: "12px",
+                          boxShadow: "0 4px 12px rgba(0,0,0,0.15)",
+                          padding: "12px 16px"
+                        }}
+                        formatter={(value: number, name: string) => [`${value}`, name]}
                       />
+                    </RechartsPie>
+                  </ResponsiveContainer>
+                  <div className="flex-1 grid grid-cols-2 sm:grid-cols-3 gap-3 w-full">
+                    {roleDistribution.map((role) => (
+                      <div 
+                        key={role.name} 
+                        className="flex items-center gap-3 p-3 rounded-lg bg-muted/30 hover-elevate"
+                      >
+                        <div
+                          className="h-4 w-4 rounded-full shrink-0"
+                          style={{ backgroundColor: role.color, boxShadow: `0 0 8px ${role.color}40` }}
+                        />
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium truncate">{role.name}</p>
+                          <p className="text-xs text-muted-foreground">{role.value} {role.value === 1 ? 'person' : 'people'}</p>
+                        </div>
+                      </div>
                     ))}
-                  </Pie>
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: "hsl(var(--card))",
-                      border: "1px solid hsl(var(--border))",
-                      borderRadius: "12px",
-                      boxShadow: "0 4px 12px rgba(0,0,0,0.15)",
-                      padding: "12px 16px"
-                    }}
-                    formatter={(value: number, name: string) => [`${value}`, name]}
-                  />
-                </RechartsPie>
-              </ResponsiveContainer>
-              <div className="flex-1 grid grid-cols-2 sm:grid-cols-3 gap-3 w-full">
-                {roleDistribution.map((role) => (
-                  <div 
-                    key={role.name} 
-                    className="flex items-center gap-3 p-3 rounded-lg bg-muted/30 hover-elevate"
-                  >
-                    <div
-                      className="h-4 w-4 rounded-full shrink-0"
-                      style={{ backgroundColor: role.color, boxShadow: `0 0 8px ${role.color}40` }}
-                    />
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium truncate">{role.name}</p>
-                      <p className="text-xs text-muted-foreground">{role.value} {role.value === 1 ? 'person' : 'people'}</p>
-                    </div>
                   </div>
-                ))}
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
       </motion.div>
 
       {managerForHouse && (
