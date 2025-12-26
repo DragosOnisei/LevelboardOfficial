@@ -1,7 +1,7 @@
 import { useState, useMemo } from "react";
 import { motion } from "framer-motion";
 import { 
-  Building2, Users, TrendingUp, Activity, ChevronRight,
+  Building2, Users, TrendingUp, TrendingDown, Activity, ChevronRight,
   Shield, Link2, FileText, CheckCircle, AlertTriangle,
   BarChart3, PieChart, Settings, Home, Search
 } from "lucide-react";
@@ -127,6 +127,9 @@ export default function OwnerDashboard() {
   const [managerName, setManagerName] = useState("");
   const [managerTeam, setManagerTeam] = useState("");
   const [promoteDialogOpen, setPromoteDialogOpen] = useState(false);
+  const [demoteDialogOpen, setDemoteDialogOpen] = useState(false);
+  const [selectedEmployeeToDemote, setSelectedEmployeeToDemote] = useState("");
+  const [demoteEmployeeSearchQuery, setDemoteEmployeeSearchQuery] = useState("");
   const [selectedEmployeeToPromote, setSelectedEmployeeToPromote] = useState("");
   const [employeeSearchQuery, setEmployeeSearchQuery] = useState("");
   const [selectedTier, setSelectedTier] = useState<"staff" | "management" | "executive" | "governance">("staff");
@@ -434,7 +437,17 @@ export default function OwnerDashboard() {
           <h1 className="text-2xl font-bold">Organization Overview</h1>
           <p className="text-muted-foreground">Enterprise command center for your entire organization</p>
         </div>
-        <Button 
+        <div className="flex gap-2 flex-wrap">
+          <Button 
+            variant="outline"
+            className="gap-2" 
+            data-testid="button-demote-employee"
+            onClick={() => setDemoteDialogOpen(true)}
+          >
+            <TrendingDown className="h-4 w-4" />
+            Demote Employee
+          </Button>
+          <Button 
             className="gap-2" 
             data-testid="button-promote-employee"
             onClick={() => setPromoteDialogOpen(true)}
@@ -442,6 +455,7 @@ export default function OwnerDashboard() {
             <TrendingUp className="h-4 w-4" />
             Promote Employee
           </Button>
+        </div>
       </motion.div>
 
       {/* Promote Employee Dialog */}
@@ -624,6 +638,143 @@ export default function OwnerDashboard() {
                 data-testid="button-submit-promote"
               >
                 {promoteMutation.isPending ? "Promoting..." : "Promote"}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Demote Employee Dialog */}
+      <Dialog open={demoteDialogOpen} onOpenChange={(open) => {
+        setDemoteDialogOpen(open);
+        if (!open) {
+          setSelectedEmployeeToDemote("");
+          setDemoteEmployeeSearchQuery("");
+        }
+      }}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Demote Employee</DialogTitle>
+            <DialogDescription>
+              Select an employee to demote to a lower level or rank
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="demote-employee-search">Search Employee</Label>
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  id="demote-employee-search"
+                  placeholder="Type to search..."
+                  value={demoteEmployeeSearchQuery}
+                  onChange={(e) => {
+                    setDemoteEmployeeSearchQuery(e.target.value);
+                    setSelectedEmployeeToDemote("");
+                  }}
+                  className="pl-9"
+                  data-testid="input-demote-employee-search"
+                />
+              </div>
+            </div>
+            <div className="max-h-60 overflow-y-auto border rounded-md">
+              {[...employees, ...managers]
+                .filter((emp) => {
+                  if (!demoteEmployeeSearchQuery) return true;
+                  const query = demoteEmployeeSearchQuery.toLowerCase();
+                  return (
+                    emp.displayName.toLowerCase().includes(query) ||
+                    emp.email.toLowerCase().includes(query) ||
+                    (emp.currentRank?.toLowerCase().includes(query) ?? false)
+                  );
+                })
+                .filter((emp) => (emp.currentLevel || 1) > 1 || emp.currentRank !== "Entry")
+                .map((emp) => {
+                  const dept = departments.find(d => d.id === emp.departmentId);
+                  const isSelected = selectedEmployeeToDemote === emp.id;
+                  return (
+                    <div
+                      key={emp.id}
+                      onClick={() => setSelectedEmployeeToDemote(emp.id)}
+                      className={`p-3 cursor-pointer border-b last:border-b-0 hover-elevate ${
+                        isSelected ? "bg-primary/10" : ""
+                      }`}
+                      data-testid={`demote-employee-option-${emp.id}`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <p className="font-medium">{emp.displayName}</p>
+                          <p className="text-xs text-muted-foreground">{emp.email}</p>
+                        </div>
+                        <div className="text-right">
+                          <Badge variant="outline" className="text-xs">
+                            {emp.currentRank || "Entry"} L{emp.currentLevel || 1}
+                          </Badge>
+                          {dept && (
+                            <p className="text-xs text-muted-foreground mt-1">{dept.name}</p>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              {[...employees, ...managers]
+                .filter((emp) => {
+                  if (!demoteEmployeeSearchQuery) return true;
+                  const query = demoteEmployeeSearchQuery.toLowerCase();
+                  return (
+                    emp.displayName.toLowerCase().includes(query) ||
+                    emp.email.toLowerCase().includes(query) ||
+                    (emp.currentRank?.toLowerCase().includes(query) ?? false)
+                  );
+                })
+                .filter((emp) => (emp.currentLevel || 1) > 1 || emp.currentRank !== "Entry")
+                .length === 0 && (
+                <div className="p-4 text-center text-muted-foreground text-sm">
+                  No employees eligible for demotion
+                </div>
+              )}
+            </div>
+
+            {selectedEmployeeToDemote && (
+              <div className="p-3 bg-destructive/10 border border-destructive/20 rounded-md">
+                <p className="text-sm text-muted-foreground">
+                  <span className="font-medium text-foreground">
+                    {[...employees, ...managers].find(e => e.id === selectedEmployeeToDemote)?.displayName}
+                  </span>{" "}
+                  will be demoted by one level.
+                </p>
+              </div>
+            )}
+
+            <div className="flex justify-end gap-3 pt-2">
+              <Button 
+                variant="outline" 
+                onClick={() => setDemoteDialogOpen(false)}
+                data-testid="button-cancel-demote"
+              >
+                Cancel
+              </Button>
+              <Button 
+                variant="destructive"
+                onClick={() => {
+                  const emp = [...employees, ...managers].find(e => e.id === selectedEmployeeToDemote);
+                  if (emp) {
+                    const newLevel = Math.max(1, (emp.currentLevel || 1) - 1);
+                    promoteMutation.mutate({
+                      userId: emp.id,
+                      newRank: emp.currentRank || "Entry",
+                      newLevel: newLevel,
+                    });
+                    setDemoteDialogOpen(false);
+                    setSelectedEmployeeToDemote("");
+                    setDemoteEmployeeSearchQuery("");
+                  }
+                }}
+                disabled={promoteMutation.isPending || !selectedEmployeeToDemote}
+                data-testid="button-submit-demote"
+              >
+                {promoteMutation.isPending ? "Demoting..." : "Demote"}
               </Button>
             </div>
           </div>
