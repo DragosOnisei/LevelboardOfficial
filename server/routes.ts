@@ -1140,7 +1140,14 @@ export async function registerRoutes(
         });
       }
       
-      res.json({ ...updated, score, passed });
+      res.json({ 
+        ...updated, 
+        score, 
+        passed,
+        correctAnswers: correctCount,
+        totalQuestions: questions.length,
+        xpEarned: passed ? (assignment.xpReward || 0) : 0,
+      });
     } catch (error) {
       console.error("Submit assignment error:", error);
       res.status(500).json({ error: "Failed to submit assignment" });
