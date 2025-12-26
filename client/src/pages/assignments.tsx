@@ -245,8 +245,8 @@ export default function AssignmentsPage() {
                 <CheckCircle className="h-5 w-5 text-green-500" />
               </div>
               <div>
-                <p className="text-2xl font-bold">{isManagerOrOwner ? publishedAssignments.length : completedAssignments.length}</p>
-                <p className="text-sm text-muted-foreground">{isManagerOrOwner ? "Published" : "Completed"}</p>
+                <p className="text-2xl font-bold">{isManagerOrOwner ? assignments.length : completedAssignments.length}</p>
+                <p className="text-sm text-muted-foreground">{isManagerOrOwner ? "Created" : "Completed"}</p>
               </div>
             </div>
           </CardContent>
@@ -258,8 +258,8 @@ export default function AssignmentsPage() {
                 <ClipboardCheck className="h-5 w-5 text-blue-500" />
               </div>
               <div>
-                <p className="text-2xl font-bold">{isManagerOrOwner ? draftAssignments.length : availableAssignments.length}</p>
-                <p className="text-sm text-muted-foreground">{isManagerOrOwner ? "Drafts" : "Available"}</p>
+                <p className="text-2xl font-bold">{isManagerOrOwner ? publishedAssignments.length : availableAssignments.length}</p>
+                <p className="text-sm text-muted-foreground">{isManagerOrOwner ? "Published" : "Available"}</p>
               </div>
             </div>
           </CardContent>
@@ -294,29 +294,37 @@ export default function AssignmentsPage() {
 
       <Tabs value={selectedTab} onValueChange={setSelectedTab} className="space-y-6">
         <TabsList>
-          <TabsTrigger value="available" data-testid="tab-available">
-            {isManagerOrOwner ? `Published (${publishedAssignments.length})` : `Available (${availableAssignments.length})`}
-          </TabsTrigger>
-          {!isManagerOrOwner && (
-            <TabsTrigger value="completed" data-testid="tab-completed">
-              Completed ({completedAssignments.length})
-            </TabsTrigger>
+          {isManagerOrOwner ? (
+            <>
+              <TabsTrigger value="available" data-testid="tab-created">
+                Created Assignments ({assignments.length})
+              </TabsTrigger>
+            </>
+          ) : (
+            <>
+              <TabsTrigger value="available" data-testid="tab-available">
+                Available ({availableAssignments.length})
+              </TabsTrigger>
+              <TabsTrigger value="completed" data-testid="tab-completed">
+                Completed ({completedAssignments.length})
+              </TabsTrigger>
+              <TabsTrigger value="locked" data-testid="tab-locked">
+                Locked ({lockedAssignments.length})
+              </TabsTrigger>
+            </>
           )}
-          <TabsTrigger value="locked" data-testid="tab-locked">
-            {isManagerOrOwner ? `Drafts (${draftAssignments.length})` : `Locked (${lockedAssignments.length})`}
-          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="available" className="space-y-4">
-          {availableAssignments.length === 0 ? (
+          {(isManagerOrOwner ? assignments : availableAssignments).length === 0 ? (
             <Card>
               <CardContent className="p-8 text-center">
                 <ClipboardCheck className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                <p className="text-muted-foreground">No available assignments</p>
+                <p className="text-muted-foreground">{isManagerOrOwner ? "No created assignments yet" : "No available assignments"}</p>
               </CardContent>
             </Card>
           ) : (
-            availableAssignments.map((assignment, index) => (
+            (isManagerOrOwner ? assignments : availableAssignments).map((assignment, index) => (
               <motion.div
                 key={assignment.id}
                 initial={{ opacity: 0, y: 20 }}
@@ -332,7 +340,12 @@ export default function AssignmentsPage() {
                           <Badge variant="secondary" className={difficultyColors[assignment.difficulty]}>
                             {assignment.difficulty}
                           </Badge>
-                          {assignment.status === "in-progress" && (
+                          {isManagerOrOwner && (
+                            <Badge variant={assignment.status === "locked" ? "outline" : "default"}>
+                              {assignment.status === "locked" ? "Draft" : "Published"}
+                            </Badge>
+                          )}
+                          {!isManagerOrOwner && assignment.status === "in-progress" && (
                             <Badge variant="outline" className="gap-1">
                               <Clock className="h-3 w-3" />
                               In Progress
