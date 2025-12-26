@@ -339,7 +339,7 @@ export default function CareerTemplatesPage() {
                     className="space-y-4 py-4"
                   >
                     {/* Summary Panel */}
-                    <div className="grid grid-cols-3 gap-3 p-3 rounded-lg bg-muted/30 border">
+                    <div className="grid grid-cols-4 gap-3 p-3 rounded-lg bg-muted/30 border">
                       <div className="text-center">
                         <p className="text-lg font-bold">{newTemplateRanks.length}</p>
                         <p className="text-xs text-muted-foreground">Ranks</p>
@@ -351,6 +351,10 @@ export default function CareerTemplatesPage() {
                       <div className="text-center">
                         <p className="text-lg font-bold">{getTotalXpRequired(newTemplateRanks).toLocaleString()}</p>
                         <p className="text-xs text-muted-foreground">Total XP</p>
+                      </div>
+                      <div className="text-center">
+                        <p className="text-lg font-bold text-green-600">+{getTotalSalaryRaise(newTemplateRanks)}%</p>
+                        <p className="text-xs text-muted-foreground">Max Raise</p>
                       </div>
                     </div>
 
