@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertNotificationSchema, insertXpEventSchema, insertUserSettingsSchema, insertTutorialSchema, insertXpRuleSchema, insertPointEventSchema, insertTutorialRequirementSchema, insertAssignmentSchema, insertAssignmentQuestionSchema } from "@shared/schema";
+import { insertNotificationSchema, insertXpEventSchema, insertUserSettingsSchema, insertTutorialSchema, insertXpRuleSchema, insertPointEventSchema, insertTutorialRequirementSchema, insertAssignmentSchema, insertAssignmentQuestionSchema, RANK_THRESHOLDS } from "@shared/schema";
 import { z } from "zod";
 
 export async function registerRoutes(
@@ -70,6 +70,70 @@ export async function registerRoutes(
       return res.status(404).json({ error: "User not found" });
     }
     res.json(user);
+  });
+
+  // Promote user to a new role/rank with automatic point adjustment
+  app.post("/api/users/:id/promote", async (req, res) => {
+    try {
+      const { role, currentRank, promotedBy } = req.body;
+      
+      if (!role || !currentRank) {
+        return res.status(400).json({ error: "Role and rank are required" });
+      }
+
+      // Get the user to be promoted
+      const existingUser = await storage.getUser(req.params.id);
+      if (!existingUser) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      // Get the threshold for the new rank
+      const threshold = RANK_THRESHOLDS[currentRank as keyof typeof RANK_THRESHOLDS];
+      if (!threshold) {
+        return res.status(400).json({ error: `Unknown rank: ${currentRank}` });
+      }
+
+      // Calculate points to add if user doesn't have enough
+      const pointsNeeded = Math.max(0, threshold.minLifetimePoints - existingUser.lifetimePoints);
+      const xpNeeded = Math.max(0, threshold.minXp - existingUser.totalXpLifetime);
+
+      // Update the user with new role, rank, level, and adjusted points
+      const updates = {
+        role,
+        currentRank,
+        currentLevel: threshold.startLevel,
+        currentPoints: 0, // Reset current points for new rank
+        lifetimePoints: Math.max(existingUser.lifetimePoints, threshold.minLifetimePoints),
+        totalXpLifetime: Math.max(existingUser.totalXpLifetime, threshold.minXp),
+      };
+
+      const updatedUser = await storage.updateUser(req.params.id, updates);
+
+      // If points were added, log it as a point event
+      if (pointsNeeded > 0 && promotedBy) {
+        await storage.createPointEvent({
+          userId: req.params.id,
+          managerId: promotedBy,
+          amount: pointsNeeded,
+          reason: `Promotion adjustment to ${currentRank}`,
+          metadata: { type: "promotion", newRank: currentRank, newRole: role },
+        });
+      }
+
+      // Create promotion notification
+      await storage.createNotification({
+        userId: req.params.id,
+        type: "promotion",
+        title: "Congratulations on Your Promotion!",
+        message: `You have been promoted to ${currentRank} Level 1. ${role === "manager" ? "You can now manage team members and assignments." : "Keep up the great work!"}`,
+        read: false,
+      });
+
+      res.json(updatedUser);
+    } catch (error) {
+      console.error("Promotion error:", error);
+      res.status(500).json({ error: "Failed to promote user" });
+    }
   });
 
   // Invite a new team member

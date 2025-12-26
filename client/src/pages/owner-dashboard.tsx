@@ -210,21 +210,12 @@ export default function OwnerDashboard() {
 
   const promoteToManagerMutation = useMutation({
     mutationFn: async (userId: string) => {
-      const response = await apiRequest("PATCH", `/api/users/${userId}`, {
+      const response = await apiRequest("POST", `/api/users/${userId}/promote`, {
         role: "manager",
         currentRank: "Manager",
-        level: 1,
+        promotedBy: user?.id,
       });
-      const updatedUser = await response.json();
-      
-      await apiRequest("POST", "/api/notifications", {
-        userId: userId,
-        type: "promotion",
-        title: "Congratulations on Your Promotion!",
-        message: "You have been promoted to Manager Level 1. You can now manage team members and assignments.",
-      });
-      
-      return updatedUser;
+      return response.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/users"] });
@@ -235,7 +226,7 @@ export default function OwnerDashboard() {
       setEmployeeSearchQuery("");
       toast({
         title: "Employee Promoted",
-        description: "Employee has been promoted to manager successfully.",
+        description: "Employee has been promoted to Manager Level 1 with the required points.",
       });
     },
     onError: (error: Error) => {

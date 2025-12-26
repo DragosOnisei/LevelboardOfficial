@@ -6,6 +6,23 @@ import { z } from "zod";
 // Role types
 export type UserRole = "employee" | "manager" | "owner";
 
+// Rank thresholds - minimum lifetime points required to reach each rank/role
+// These are cumulative totals based on the standard career path
+export const RANK_THRESHOLDS = {
+  // Employee ranks (based on Standard Career Path: 5 levels per rank)
+  "Entry": { minLifetimePoints: 0, minXp: 0, startLevel: 1 },
+  "Junior": { minLifetimePoints: 2500, minXp: 2500, startLevel: 1 },
+  "Mid": { minLifetimePoints: 6250, minXp: 6250, startLevel: 1 },
+  "Senior": { minLifetimePoints: 11250, minXp: 11250, startLevel: 1 },
+  "Lead": { minLifetimePoints: 18750, minXp: 18750, startLevel: 1 },
+  // Manager ranks (separate track from employee)
+  "Manager": { minLifetimePoints: 5000, minXp: 5000, startLevel: 1 },
+  "Senior Manager": { minLifetimePoints: 15000, minXp: 15000, startLevel: 1 },
+  "Director": { minLifetimePoints: 30000, minXp: 30000, startLevel: 1 },
+} as const;
+
+export type RankName = keyof typeof RANK_THRESHOLDS;
+
 // User table
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
