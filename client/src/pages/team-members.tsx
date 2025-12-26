@@ -88,6 +88,13 @@ export default function TeamMembersPage() {
   const [newBadgeName, setNewBadgeName] = useState("");
   const [newBadgeDescription, setNewBadgeDescription] = useState("");
   const [newBadgeIcon, setNewBadgeIcon] = useState("award");
+  
+  const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteName, setInviteName] = useState("");
+  const [inviteRank, setInviteRank] = useState<string>("Entry");
+  const [inviteLevel, setInviteLevel] = useState(1);
+  const [inviteHouseId, setInviteHouseId] = useState<string>("");
 
   const { data: users = [], isLoading } = useQuery<User[]>({
     queryKey: ["/api/users"],
@@ -262,6 +269,52 @@ export default function TeamMembersPage() {
     },
   });
 
+  const inviteMemberMutation = useMutation({
+    mutationFn: async ({ email, name, rank, level, houseId }: { email: string; name: string; rank: string; level: number; houseId?: string }) => {
+      const res = await apiRequest("POST", "/api/users/invite", {
+        email,
+        displayName: name,
+        currentRank: rank,
+        currentLevel: level,
+        houseId: houseId || null,
+        teamId: user?.teamId,
+        invitedBy: user?.id,
+      });
+      return res.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+      setInviteDialogOpen(false);
+      setInviteEmail("");
+      setInviteName("");
+      setInviteRank("Entry");
+      setInviteLevel(1);
+      setInviteHouseId("");
+      toast({
+        title: "Invitation Sent",
+        description: `An invitation has been sent to ${data.email}`,
+      });
+    },
+    onError: (error: any) => {
+      let errorMessage = "Failed to send invitation. Please try again.";
+      try {
+        if (error?.message) {
+          const parsed = JSON.parse(error.message);
+          errorMessage = parsed.error || errorMessage;
+        }
+      } catch {
+        if (typeof error?.message === 'string') {
+          errorMessage = error.message;
+        }
+      }
+      toast({
+        title: "Error",
+        description: errorMessage,
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleOpenPointsDialog = (member: User, deduct: boolean) => {
     setSelectedMember(member);
     setIsDeducting(deduct);
@@ -375,7 +428,11 @@ export default function TeamMembersPage() {
             </Sheet>
           )}
           {user?.role === "manager" && (
-            <Button className="gap-2" data-testid="button-invite-member">
+            <Button 
+              className="gap-2" 
+              data-testid="button-invite-member"
+              onClick={() => setInviteDialogOpen(true)}
+            >
               <UserPlus className="h-4 w-4" />
               Invite Member
             </Button>
@@ -1005,6 +1062,113 @@ export default function TeamMembersPage() {
               data-testid="button-create-badge"
             >
               {createBadgeMutation.isPending ? "Creating..." : "Create Badge"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={inviteDialogOpen} onOpenChange={setInviteDialogOpen}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <UserPlus className="h-5 w-5 text-primary" />
+              Invite New Team Member
+            </DialogTitle>
+            <DialogDescription>
+              Send an invitation to a new employee to join your team.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="invite-email">Email Address</Label>
+              <Input
+                id="invite-email"
+                type="email"
+                placeholder="employee@company.com"
+                value={inviteEmail}
+                onChange={(e) => setInviteEmail(e.target.value)}
+                data-testid="input-invite-email"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="invite-name">Full Name</Label>
+              <Input
+                id="invite-name"
+                placeholder="John Smith"
+                value={inviteName}
+                onChange={(e) => setInviteName(e.target.value)}
+                data-testid="input-invite-name"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="invite-rank">Starting Rank</Label>
+                <Select value={inviteRank} onValueChange={setInviteRank}>
+                  <SelectTrigger id="invite-rank" data-testid="select-invite-rank">
+                    <SelectValue placeholder="Select rank" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Entry">Entry</SelectItem>
+                    <SelectItem value="Junior">Junior</SelectItem>
+                    <SelectItem value="Mid">Mid</SelectItem>
+                    <SelectItem value="Senior">Senior</SelectItem>
+                    <SelectItem value="Lead">Lead</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="invite-level">Starting Level</Label>
+                <Input
+                  id="invite-level"
+                  type="number"
+                  min={1}
+                  max={10}
+                  value={inviteLevel}
+                  onChange={(e) => setInviteLevel(parseInt(e.target.value) || 1)}
+                  className="[appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  data-testid="input-invite-level"
+                />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="invite-house">Assign to House (Optional)</Label>
+              <Select value={inviteHouseId} onValueChange={setInviteHouseId}>
+                <SelectTrigger id="invite-house" data-testid="select-invite-house">
+                  <Home className="h-4 w-4 mr-2" />
+                  <SelectValue placeholder="Select house (optional)" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">No House</SelectItem>
+                  {houses.map(house => (
+                    <SelectItem key={house.id} value={house.id}>
+                      <div className="flex items-center gap-2">
+                        <HouseColorDot color={house.color} />
+                        {house.name}
+                      </div>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setInviteDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button 
+              onClick={() => {
+                inviteMemberMutation.mutate({
+                  email: inviteEmail,
+                  name: inviteName,
+                  rank: inviteRank,
+                  level: inviteLevel,
+                  houseId: inviteHouseId && inviteHouseId !== "none" ? inviteHouseId : undefined,
+                });
+              }}
+              disabled={inviteMemberMutation.isPending || !inviteEmail.trim() || !inviteName.trim()}
+              data-testid="button-send-invite"
+            >
+              {inviteMemberMutation.isPending ? "Sending..." : "Send Invitation"}
             </Button>
           </DialogFooter>
         </DialogContent>

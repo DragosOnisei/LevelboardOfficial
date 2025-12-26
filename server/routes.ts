@@ -67,6 +67,71 @@ export async function registerRoutes(
     res.json(user);
   });
 
+  // Invite a new team member
+  app.post("/api/users/invite", async (req, res) => {
+    try {
+      const { email, displayName, currentRank, currentLevel, houseId, teamId, invitedBy } = req.body;
+      
+      if (!email || !displayName) {
+        return res.status(400).json({ error: "Email and name are required" });
+      }
+
+      // Check if user with this email already exists
+      const existingUsers = await storage.getAllUsers();
+      const existingUser = existingUsers.find(u => u.email.toLowerCase() === email.toLowerCase());
+      if (existingUser) {
+        return res.status(400).json({ error: "A user with this email already exists" });
+      }
+
+      // Generate a username from email (before @)
+      const username = email.split("@")[0].toLowerCase().replace(/[^a-z0-9]/g, "") + "-" + Date.now();
+      
+      // Generate a temporary password (in a real app, this would be sent via email)
+      const tempPassword = `temp-${Date.now()}-${Math.random().toString(36).substring(7)}`;
+
+      // Create the new user
+      const newUser = await storage.createUser({
+        username,
+        password: tempPassword,
+        email,
+        displayName,
+        role: "employee",
+        currentRank: currentRank || "Entry",
+        currentLevel: currentLevel || 1,
+        currentPoints: 0,
+        totalXpLifetime: 0,
+        lifetimePoints: 0,
+        teamId: teamId || "team-1",
+        avatar: null,
+        bio: null,
+      });
+
+      // If a house is specified, assign the user to it
+      if (houseId && houseId !== "none") {
+        try {
+          await storage.assignUserToHouse(newUser.id, houseId, invitedBy || null);
+        } catch (e) {
+          // House assignment is optional, don't fail the whole request
+          console.error("Failed to assign house:", e);
+        }
+      }
+
+      // Create a notification for the invited user
+      await storage.createNotification({
+        userId: newUser.id,
+        type: "welcome",
+        title: "Welcome to Levelboard!",
+        message: "You've been invited to join the team. Start completing tutorials and assignments to earn XP and badges!",
+        read: false,
+      });
+
+      res.status(201).json(newUser);
+    } catch (error) {
+      console.error("Error inviting user:", error);
+      res.status(500).json({ error: "Failed to invite user" });
+    }
+  });
+
   // ============ NOTIFICATION ROUTES ============
 
   // Get user notifications
