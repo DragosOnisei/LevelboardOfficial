@@ -104,7 +104,7 @@ export default function AssignmentsPage() {
   const { toast } = useToast();
   const { user } = useAuth();
   const [, navigate] = useLocation();
-  const [selectedTab, setSelectedTab] = useState("available");
+  const [selectedTab, setSelectedTab] = useState(user?.role === "manager" || user?.role === "owner" ? "created" : "available");
 
   const isManagerOrOwner = user?.role === "manager" || user?.role === "owner";
   const isEmployee = user?.role === "employee";
@@ -116,8 +116,15 @@ export default function AssignmentsPage() {
     refetchOnMount: 'always',
   });
 
-  const managerAssignmentsQuery = useQuery<SchemaAssignment[]>({
+  const managerCreatedAssignmentsQuery = useQuery<SchemaAssignment[]>({
     queryKey: [`/api/assignments?creatorId=${user?.id}`],
+    enabled: isManagerOrOwner && !!user?.id,
+    staleTime: 0,
+    refetchOnMount: 'always',
+  });
+
+  const managerOwnAssignmentsQuery = useQuery<UserAssignmentWithDetails[]>({
+    queryKey: ['/api/users', user?.id, 'assignments'],
     enabled: isManagerOrOwner && !!user?.id,
     staleTime: 0,
     refetchOnMount: 'always',
@@ -141,15 +148,32 @@ export default function AssignmentsPage() {
     },
   });
 
-  const isLoading = isEmployee ? employeeAssignmentsQuery.isLoading : managerAssignmentsQuery.isLoading;
+  const isLoading = isEmployee 
+    ? employeeAssignmentsQuery.isLoading 
+    : (managerCreatedAssignmentsQuery.isLoading || managerOwnAssignmentsQuery.isLoading);
+
+  const createdAssignments: UIAssignment[] = (() => {
+    if (isManagerOrOwner) {
+      const data = managerCreatedAssignmentsQuery.data || [];
+      return data.map(transformManagerAssignment);
+    }
+    return [];
+  })();
+
+  const managerOwnAssignments: UIAssignment[] = (() => {
+    if (isManagerOrOwner) {
+      const data = managerOwnAssignmentsQuery.data || [];
+      return data.map(transformEmployeeAssignment).filter((a): a is UIAssignment => a !== null);
+    }
+    return [];
+  })();
 
   const assignments: UIAssignment[] = (() => {
     if (isEmployee) {
       const data = employeeAssignmentsQuery.data || [];
       return data.map(transformEmployeeAssignment).filter((a): a is UIAssignment => a !== null);
     } else {
-      const data = managerAssignmentsQuery.data || [];
-      return data.map(transformManagerAssignment);
+      return createdAssignments;
     }
   })();
 
@@ -160,6 +184,10 @@ export default function AssignmentsPage() {
   // For managers: published = available, drafts = locked
   const publishedAssignments = availableAssignments;
   const draftAssignments = lockedAssignments;
+
+  // Manager's own assignments (assigned to them)
+  const myAvailableAssignments = managerOwnAssignments.filter(a => a.status === "available" || a.status === "in-progress");
+  const myCompletedAssignments = managerOwnAssignments.filter(a => a.status === "completed");
 
   const totalXpEarned = completedAssignments.reduce((sum, a) => sum + a.xpReward, 0);
   const avgScore = completedAssignments.length > 0
@@ -296,8 +324,14 @@ export default function AssignmentsPage() {
         <TabsList>
           {isManagerOrOwner ? (
             <>
-              <TabsTrigger value="available" data-testid="tab-created">
-                Created Assignments ({assignments.length})
+              <TabsTrigger value="created" data-testid="tab-created">
+                Created Assignments ({createdAssignments.length})
+              </TabsTrigger>
+              <TabsTrigger value="my-assignments" data-testid="tab-my-assignments">
+                My Assignments ({myAvailableAssignments.length})
+              </TabsTrigger>
+              <TabsTrigger value="my-completed" data-testid="tab-my-completed">
+                My Completed ({myCompletedAssignments.length})
               </TabsTrigger>
             </>
           ) : (
@@ -315,16 +349,224 @@ export default function AssignmentsPage() {
           )}
         </TabsList>
 
-        <TabsContent value="available" className="space-y-4">
-          {(isManagerOrOwner ? assignments : availableAssignments).length === 0 ? (
+        {/* Manager: Created Assignments Tab */}
+        <TabsContent value="created" className="space-y-4">
+          {createdAssignments.length === 0 ? (
             <Card>
               <CardContent className="p-8 text-center">
                 <ClipboardCheck className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                <p className="text-muted-foreground">{isManagerOrOwner ? "No created assignments yet" : "No available assignments"}</p>
+                <p className="text-muted-foreground">No created assignments yet</p>
               </CardContent>
             </Card>
           ) : (
-            (isManagerOrOwner ? assignments : availableAssignments).map((assignment, index) => (
+            createdAssignments.map((assignment, index) => (
+              <motion.div
+                key={assignment.id}
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: index * 0.1 }}
+              >
+                <Card data-testid={`assignment-created-${assignment.id}`}>
+                  <CardContent className="p-6">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2 mb-2 flex-wrap">
+                          <h3 className="font-semibold text-lg">{assignment.title}</h3>
+                          <Badge variant="secondary" className={difficultyColors[assignment.difficulty]}>
+                            {assignment.difficulty}
+                          </Badge>
+                          <Badge variant={assignment.status === "locked" ? "outline" : "default"}>
+                            {assignment.status === "locked" ? "Draft" : "Published"}
+                          </Badge>
+                        </div>
+                        <p className="text-sm text-muted-foreground mb-3">
+                          {assignment.description}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
+                          <span className="flex items-center gap-1">
+                            <Clock className="h-4 w-4" />
+                            {assignment.duration} min
+                          </span>
+                          <span>Pass: {assignment.passingScore}%</span>
+                          <Badge variant="secondary">{assignment.category}</Badge>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-4">
+                        <div className="text-right">
+                          <p className="text-lg font-bold text-primary">+{assignment.xpReward} XP</p>
+                          <p className="text-xs text-muted-foreground">reward</p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Link href={`/assignments/${assignment.assignmentId}/edit`}>
+                            <Button variant="outline" size="icon" data-testid={`button-edit-${assignment.id}`}>
+                              <Pencil className="h-4 w-4" />
+                            </Button>
+                          </Link>
+                          <Link href={`/assignments/${assignment.assignmentId}/details`}>
+                            <Button data-testid={`button-view-${assignment.id}`}>
+                              <Eye className="h-4 w-4 mr-2" />
+                              View
+                            </Button>
+                          </Link>
+                        </div>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              </motion.div>
+            ))
+          )}
+        </TabsContent>
+
+        {/* Manager: My Assignments Tab (assigned to them) */}
+        <TabsContent value="my-assignments" className="space-y-4">
+          {myAvailableAssignments.length === 0 ? (
+            <Card>
+              <CardContent className="p-8 text-center">
+                <ClipboardCheck className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                <p className="text-muted-foreground">No assignments assigned to you</p>
+              </CardContent>
+            </Card>
+          ) : (
+            myAvailableAssignments.map((assignment, index) => (
+              <motion.div
+                key={assignment.id}
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: index * 0.1 }}
+              >
+                <Card data-testid={`assignment-my-${assignment.id}`}>
+                  <CardContent className="p-6">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2 mb-2 flex-wrap">
+                          <h3 className="font-semibold text-lg">{assignment.title}</h3>
+                          <Badge variant="secondary" className={difficultyColors[assignment.difficulty]}>
+                            {assignment.difficulty}
+                          </Badge>
+                          {assignment.status === "in-progress" && (
+                            <Badge variant="outline" className="gap-1">
+                              <Clock className="h-3 w-3" />
+                              In Progress
+                            </Badge>
+                          )}
+                        </div>
+                        <p className="text-sm text-muted-foreground mb-3">
+                          {assignment.description}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
+                          <span className="flex items-center gap-1">
+                            <Clock className="h-4 w-4" />
+                            {assignment.duration} min
+                          </span>
+                          <span>Pass: {assignment.passingScore}%</span>
+                          <Badge variant="secondary">{assignment.category}</Badge>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-4">
+                        <div className="text-right">
+                          <p className="text-lg font-bold text-primary">+{assignment.xpReward} XP</p>
+                          <p className="text-xs text-muted-foreground">reward</p>
+                        </div>
+                        {assignment.status === "in-progress" ? (
+                          <Button 
+                            onClick={() => handleContinueAssignment(assignment)} 
+                            data-testid={`button-continue-my-${assignment.id}`}
+                          >
+                            Continue
+                            <ChevronRight className="h-4 w-4 ml-1" />
+                          </Button>
+                        ) : (
+                          <Button 
+                            onClick={() => handleStartAssignment(assignment)} 
+                            data-testid={`button-start-my-${assignment.id}`}
+                            disabled={startAssignmentMutation.isPending}
+                          >
+                            {startAssignmentMutation.isPending ? (
+                              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                            ) : (
+                              <Play className="h-4 w-4 mr-2" />
+                            )}
+                            Start
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              </motion.div>
+            ))
+          )}
+        </TabsContent>
+
+        {/* Manager: My Completed Assignments Tab */}
+        <TabsContent value="my-completed" className="space-y-4">
+          {myCompletedAssignments.length === 0 ? (
+            <Card>
+              <CardContent className="p-8 text-center">
+                <CheckCircle className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                <p className="text-muted-foreground">No completed assignments yet</p>
+              </CardContent>
+            </Card>
+          ) : (
+            myCompletedAssignments.map((assignment, index) => (
+              <motion.div
+                key={assignment.id}
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: index * 0.1 }}
+              >
+                <Card data-testid={`assignment-my-completed-${assignment.id}`}>
+                  <CardContent className="p-6">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2 mb-2 flex-wrap">
+                          <CheckCircle className="h-5 w-5 text-green-500" />
+                          <h3 className="font-semibold text-lg">{assignment.title}</h3>
+                          <Badge variant="secondary" className={difficultyColors[assignment.difficulty]}>
+                            {assignment.difficulty}
+                          </Badge>
+                        </div>
+                        <p className="text-sm text-muted-foreground mb-3">
+                          {assignment.description}
+                        </p>
+                        <div className="flex items-center gap-4 text-sm text-muted-foreground flex-wrap">
+                          <span className="flex items-center gap-1">
+                            <Calendar className="h-4 w-4" />
+                            Completed {assignment.completedAt?.toLocaleDateString()}
+                          </span>
+                          <Badge variant="secondary">{assignment.category}</Badge>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-6">
+                        <div className="text-center">
+                          <p className="text-3xl font-bold text-green-500">{assignment.score ?? 0}%</p>
+                          <p className="text-xs text-muted-foreground">Score</p>
+                        </div>
+                        <div className="text-center">
+                          <p className="text-lg font-bold text-primary">+{assignment.xpReward}</p>
+                          <p className="text-xs text-muted-foreground">XP earned</p>
+                        </div>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              </motion.div>
+            ))
+          )}
+        </TabsContent>
+
+        {/* Employee: Available Assignments Tab */}
+        <TabsContent value="available" className="space-y-4">
+          {availableAssignments.length === 0 ? (
+            <Card>
+              <CardContent className="p-8 text-center">
+                <ClipboardCheck className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                <p className="text-muted-foreground">No available assignments</p>
+              </CardContent>
+            </Card>
+          ) : (
+            availableAssignments.map((assignment, index) => (
               <motion.div
                 key={assignment.id}
                 initial={{ opacity: 0, y: 20 }}
@@ -340,12 +582,7 @@ export default function AssignmentsPage() {
                           <Badge variant="secondary" className={difficultyColors[assignment.difficulty]}>
                             {assignment.difficulty}
                           </Badge>
-                          {isManagerOrOwner && (
-                            <Badge variant={assignment.status === "locked" ? "outline" : "default"}>
-                              {assignment.status === "locked" ? "Draft" : "Published"}
-                            </Badge>
-                          )}
-                          {!isManagerOrOwner && assignment.status === "in-progress" && (
+                          {assignment.status === "in-progress" && (
                             <Badge variant="outline" className="gap-1">
                               <Clock className="h-3 w-3" />
                               In Progress
@@ -372,21 +609,7 @@ export default function AssignmentsPage() {
                           <p className="text-lg font-bold text-primary">+{assignment.xpReward} XP</p>
                           <p className="text-xs text-muted-foreground">reward</p>
                         </div>
-                        {isManagerOrOwner ? (
-                          <div className="flex items-center gap-2">
-                            <Link href={`/assignments/${assignment.assignmentId}/edit`}>
-                              <Button variant="outline" size="icon" data-testid={`button-edit-${assignment.id}`}>
-                                <Pencil className="h-4 w-4" />
-                              </Button>
-                            </Link>
-                            <Link href={`/assignments/${assignment.assignmentId}`}>
-                              <Button data-testid={`button-view-${assignment.id}`}>
-                                <Eye className="h-4 w-4 mr-2" />
-                                View
-                              </Button>
-                            </Link>
-                          </div>
-                        ) : assignment.status === "in-progress" ? (
+                        {assignment.status === "in-progress" ? (
                           <Button 
                             onClick={() => handleContinueAssignment(assignment)} 
                             data-testid={`button-continue-${assignment.id}`}
