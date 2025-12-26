@@ -14,19 +14,13 @@ export type UserRole = "employee" | "manager" | "owner";
 export const CORPORATE_TITLES = {
   governance: [
     { key: "board_member", label: "Board Member", minPoints: 100000 },
-    { key: "owner", label: "Owner / Shareholder", minPoints: 100000 },
+    { key: "owner", label: "Owner", minPoints: 100000 },
   ],
   executive: [
     { key: "ceo", label: "CEO", minPoints: 75000 },
     { key: "coo", label: "COO", minPoints: 70000 },
     { key: "cfo", label: "CFO", minPoints: 70000 },
-    { key: "cto", label: "CTO / CIO", minPoints: 70000 },
-    { key: "cmo", label: "CMO", minPoints: 70000 },
-    { key: "chro", label: "CHRO", minPoints: 70000 },
-    { key: "cso", label: "CSO / CRO", minPoints: 70000 },
-    { key: "general_counsel", label: "General Counsel", minPoints: 65000 },
-    { key: "head_product", label: "Head of Product", minPoints: 60000 },
-    { key: "head_customer_success", label: "Head of Customer Success", minPoints: 60000 },
+    { key: "cto", label: "CTO", minPoints: 70000 },
   ],
   management: [
     { key: "team_lead", label: "Team Lead", minPoints: 10000 },
