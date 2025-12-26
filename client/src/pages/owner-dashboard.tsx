@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { motion } from "framer-motion";
 import { 
   Building2, Users, TrendingUp, Activity, ChevronRight,
@@ -66,14 +66,26 @@ interface OwnerDashboardStats {
   systemHealth: string;
 }
 
-// Demo rank distribution (would come from analytics endpoint)
-const rankDistribution = [
-  { name: "Entry", value: 8, color: "#94a3b8" },
-  { name: "Junior", value: 12, color: "#22c55e" },
-  { name: "Mid", value: 8, color: "#3b82f6" },
-  { name: "Senior", value: 4, color: "#a855f7" },
-  { name: "Lead", value: 2, color: "#f59e0b" },
-];
+// Colors for different tiers/ranks
+const TIER_COLORS: Record<string, string> = {
+  "Entry": "#94a3b8",
+  "Junior": "#22c55e",
+  "Mid": "#3b82f6",
+  "Senior": "#a855f7",
+  "Lead": "#f59e0b",
+  "Team Lead": "#f59e0b",
+  "Manager": "#ec4899",
+  "Senior Manager": "#8b5cf6",
+  "Director": "#6366f1",
+  "Senior Director": "#4f46e5",
+  "VP": "#7c3aed",
+  "CEO": "#dc2626",
+  "COO": "#ea580c",
+  "CFO": "#16a34a",
+  "CTO": "#0891b2",
+  "Chairman": "#991b1b",
+  "Board Member": "#7f1d1d",
+};
 
 // Demo audit log entries
 const auditLogEntries = [
@@ -147,6 +159,11 @@ export default function OwnerDashboard() {
       const res = await fetch("/api/users?role=employee");
       return res.json();
     },
+  });
+
+  // Fetch all users for rank distribution chart
+  const { data: allUsers = [] } = useQuery<User[]>({
+    queryKey: ["/api/users"],
   });
 
   const { data: managerHouses = {}, isLoading: isLoadingHouses } = useQuery<Record<string, House>>({
@@ -367,11 +384,21 @@ export default function OwnerDashboard() {
     );
   }
 
-  // Calculate XP by team for chart
-  const xpByTeamData = teams.map(t => ({
-    team: t.name,
-    xp: Math.floor(Math.random() * 20000) + 10000, // Demo data
-  }));
+  // Calculate rank distribution from all users
+  const rankDistribution = useMemo(() => {
+    const rankCounts: Record<string, number> = {};
+    
+    allUsers.forEach(user => {
+      const rank = user.currentRank || "Unknown";
+      rankCounts[rank] = (rankCounts[rank] || 0) + 1;
+    });
+
+    return Object.entries(rankCounts).map(([name, value]) => ({
+      name,
+      value,
+      color: TIER_COLORS[name] || "#64748b",
+    }));
+  }, [allUsers]);
 
   return (
     <div className="p-6 space-y-6 max-w-7xl mx-auto">
@@ -977,107 +1004,66 @@ export default function OwnerDashboard() {
 
       </div>
 
-      {/* Bottom Charts Row */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* XP Distribution by Team */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.5 }}
-        >
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <BarChart3 className="h-5 w-5 text-primary" />
-                XP Distribution by Team
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="h-[250px]">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={xpByTeamData.length > 0 ? xpByTeamData : [{ team: "No teams", xp: 0 }]} layout="vertical">
-                    <CartesianGrid strokeDasharray="3 3" className="stroke-muted" horizontal={false} />
-                    <XAxis type="number" className="text-xs fill-muted-foreground" />
-                    <YAxis 
-                      type="category" 
-                      dataKey="team" 
-                      className="text-xs fill-muted-foreground"
-                      width={100}
-                      tick={{ fontSize: 11 }}
-                    />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: "hsl(var(--card))",
-                        border: "1px solid hsl(var(--border))",
-                        borderRadius: "8px"
-                      }}
-                    />
-                    <Bar dataKey="xp" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </CardContent>
-          </Card>
-        </motion.div>
-
-        {/* Rank Progression Funnel */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.6 }}
-        >
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <PieChart className="h-5 w-5 text-purple-500" />
-                Rank Distribution
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="h-[250px] flex items-center">
-                <ResponsiveContainer width="50%" height="100%">
-                  <RechartsPie>
-                    <Pie
-                      data={rankDistribution}
-                      dataKey="value"
-                      nameKey="name"
-                      cx="50%"
-                      cy="50%"
-                      outerRadius={80}
-                      innerRadius={50}
-                    >
-                      {rankDistribution.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={entry.color} />
-                      ))}
-                    </Pie>
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: "hsl(var(--card))",
-                        border: "1px solid hsl(var(--border))",
-                        borderRadius: "8px"
-                      }}
-                    />
-                  </RechartsPie>
-                </ResponsiveContainer>
-                <div className="flex-1 space-y-2">
-                  {rankDistribution.map((rank) => (
-                    <div key={rank.name} className="flex items-center justify-between text-sm">
-                      <div className="flex items-center gap-2">
-                        <div
-                          className="h-3 w-3 rounded-full"
-                          style={{ backgroundColor: rank.color }}
-                        />
-                        <span>{rank.name}</span>
-                      </div>
-                      <span className="font-medium">{rank.value} users</span>
+      {/* Company-Wide Rank Distribution */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.5 }}
+      >
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <PieChart className="h-5 w-5 text-purple-500" />
+              Company-Wide Rank Distribution
+            </CardTitle>
+            <p className="text-sm text-muted-foreground">
+              All employees across staff, management, and executive tiers ({allUsers.length} total)
+            </p>
+          </CardHeader>
+          <CardContent>
+            <div className="h-[300px] flex items-center gap-8">
+              <ResponsiveContainer width="40%" height="100%">
+                <RechartsPie>
+                  <Pie
+                    data={rankDistribution}
+                    dataKey="value"
+                    nameKey="name"
+                    cx="50%"
+                    cy="50%"
+                    outerRadius={100}
+                    innerRadius={60}
+                  >
+                    {rankDistribution.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={entry.color} />
+                    ))}
+                  </Pie>
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: "hsl(var(--card))",
+                      border: "1px solid hsl(var(--border))",
+                      borderRadius: "8px"
+                    }}
+                  />
+                </RechartsPie>
+              </ResponsiveContainer>
+              <div className="flex-1 grid grid-cols-2 gap-x-8 gap-y-2">
+                {rankDistribution.map((rank) => (
+                  <div key={rank.name} className="flex items-center justify-between text-sm">
+                    <div className="flex items-center gap-2">
+                      <div
+                        className="h-3 w-3 rounded-full"
+                        style={{ backgroundColor: rank.color }}
+                      />
+                      <span>{rank.name}</span>
                     </div>
-                  ))}
-                </div>
+                    <span className="font-medium">{rank.value} users</span>
+                  </div>
+                ))}
               </div>
-            </CardContent>
-          </Card>
-        </motion.div>
-      </div>
+            </div>
+          </CardContent>
+        </Card>
+      </motion.div>
 
       {managerForHouse && (
         <AssignHouseDialog
