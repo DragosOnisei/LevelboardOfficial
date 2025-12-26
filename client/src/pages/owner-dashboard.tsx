@@ -55,6 +55,7 @@ import {
 import { HouseBadge } from "@/components/game/house-badge";
 import { ManageHousesList, AssignHouseDialog } from "@/components/game/house-management";
 import type { Department, Team, User, House } from "@shared/schema";
+import { CORPORATE_TITLES, ROLE_TIERS, type RoleTier } from "@shared/schema";
 
 interface OwnerDashboardStats {
   user: any;
@@ -111,8 +112,8 @@ export default function OwnerDashboard() {
   const [promoteDialogOpen, setPromoteDialogOpen] = useState(false);
   const [selectedEmployeeToPromote, setSelectedEmployeeToPromote] = useState("");
   const [employeeSearchQuery, setEmployeeSearchQuery] = useState("");
-  const [selectedRole, setSelectedRole] = useState<"employee" | "manager">("employee");
-  const [selectedRank, setSelectedRank] = useState("Junior");
+  const [selectedTier, setSelectedTier] = useState<"staff" | "management" | "executive" | "governance">("staff");
+  const [selectedTitleKey, setSelectedTitleKey] = useState("junior");
   const [selectedLevel, setSelectedLevel] = useState(1);
 
   const { data: stats, isLoading } = useQuery<OwnerDashboardStats>({
@@ -212,12 +213,17 @@ export default function OwnerDashboard() {
   };
 
   const promoteMutation = useMutation({
-    mutationFn: async ({ userId, role, rank, level }: { userId: string; role: string; rank: string; level: number }) => {
+    mutationFn: async ({ userId, tier, titleKey, level }: { userId: string; tier: RoleTier; titleKey: string; level: number }) => {
+      const titleInfo = CORPORATE_TITLES[tier].find(t => t.key === titleKey);
+      const legacyRole = tier === "governance" || tier === "executive" ? "owner" 
+        : tier === "management" ? "manager" : "employee";
       const response = await apiRequest("POST", `/api/users/${userId}/promote`, {
-        role,
-        currentRank: rank,
+        role: legacyRole,
+        currentRank: titleInfo?.label || titleKey,
         currentLevel: level,
         promotedBy: user?.id,
+        tier,
+        titleKey,
       });
       return response.json();
     },
@@ -227,12 +233,13 @@ export default function OwnerDashboard() {
       setPromoteDialogOpen(false);
       setSelectedEmployeeToPromote("");
       setEmployeeSearchQuery("");
-      setSelectedRole("employee");
-      setSelectedRank("Junior");
+      setSelectedTier("staff");
+      setSelectedTitleKey("junior");
       setSelectedLevel(1);
+      const titleInfo = CORPORATE_TITLES[selectedTier].find(t => t.key === selectedTitleKey);
       toast({
         title: "Employee Promoted",
-        description: `Employee has been promoted to ${selectedRank} Level ${selectedLevel}.`,
+        description: `Employee has been promoted to ${titleInfo?.label || selectedTitleKey}${selectedTier === "staff" ? ` Level ${selectedLevel}` : ""}.`,
       });
     },
     onError: (error: Error) => {
@@ -255,14 +262,18 @@ export default function OwnerDashboard() {
     }
     promoteMutation.mutate({
       userId: selectedEmployeeToPromote,
-      role: selectedRole,
-      rank: selectedRank,
+      tier: selectedTier,
+      titleKey: selectedTitleKey,
       level: selectedLevel,
     });
   };
 
-  const employeeRanks = ["Entry", "Junior", "Mid", "Senior", "Lead"];
-  const managerRanks = ["Manager", "Senior Manager", "Director"];
+  const tierLabels: Record<RoleTier, string> = {
+    governance: "Governance",
+    executive: "Executive",
+    management: "Management",
+    staff: "Staff",
+  };
 
   if (!user) return null;
 
@@ -325,8 +336,8 @@ export default function OwnerDashboard() {
         if (!open) {
           setSelectedEmployeeToPromote("");
           setEmployeeSearchQuery("");
-          setSelectedRole("employee");
-          setSelectedRank("Junior");
+          setSelectedTier("staff");
+          setSelectedTitleKey("junior");
           setSelectedLevel(1);
         }
       }}>
@@ -412,64 +423,74 @@ export default function OwnerDashboard() {
 
             {selectedEmployeeToPromote && (
               <>
-                <div className="grid grid-cols-3 gap-3">
+                <div className={`grid ${selectedTier === "staff" ? "grid-cols-3" : "grid-cols-2"} gap-3`}>
                   <div className="space-y-2">
-                    <Label htmlFor="promote-role">Role</Label>
+                    <Label htmlFor="promote-tier">Tier</Label>
                     <Select 
-                      value={selectedRole} 
-                      onValueChange={(v: "employee" | "manager") => {
-                        setSelectedRole(v);
-                        setSelectedRank(v === "manager" ? "Manager" : "Junior");
+                      value={selectedTier} 
+                      onValueChange={(v: RoleTier) => {
+                        setSelectedTier(v);
+                        const firstTitle = CORPORATE_TITLES[v][0];
+                        setSelectedTitleKey(firstTitle?.key || "");
                         setSelectedLevel(1);
                       }}
                     >
-                      <SelectTrigger id="promote-role" data-testid="select-promote-role">
+                      <SelectTrigger id="promote-tier" data-testid="select-promote-tier">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="employee">Employee</SelectItem>
-                        <SelectItem value="manager">Manager</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="promote-rank">Rank</Label>
-                    <Select value={selectedRank} onValueChange={setSelectedRank}>
-                      <SelectTrigger id="promote-rank" data-testid="select-promote-rank">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {(selectedRole === "manager" ? managerRanks : employeeRanks).map((rank) => (
-                          <SelectItem key={rank} value={rank}>
-                            {rank}
+                        {ROLE_TIERS.map((tier) => (
+                          <SelectItem key={tier} value={tier}>
+                            {tierLabels[tier]}
                           </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="promote-level">Level</Label>
-                    <Select value={String(selectedLevel)} onValueChange={(v) => setSelectedLevel(Number(v))}>
-                      <SelectTrigger id="promote-level" data-testid="select-promote-level">
+                    <Label htmlFor="promote-title">Title</Label>
+                    <Select value={selectedTitleKey} onValueChange={setSelectedTitleKey}>
+                      <SelectTrigger id="promote-title" data-testid="select-promote-title">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        {[1, 2, 3, 4, 5].map((level) => (
-                          <SelectItem key={level} value={String(level)}>
-                            Level {level}
+                        {CORPORATE_TITLES[selectedTier].map((title) => (
+                          <SelectItem key={title.key} value={title.key}>
+                            {title.label}
                           </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
                   </div>
+                  {selectedTier === "staff" && (
+                    <div className="space-y-2">
+                      <Label htmlFor="promote-level">Level</Label>
+                      <Select value={String(selectedLevel)} onValueChange={(v) => setSelectedLevel(Number(v))}>
+                        <SelectTrigger id="promote-level" data-testid="select-promote-level">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {[1, 2, 3, 4, 5].map((level) => (
+                            <SelectItem key={level} value={String(level)}>
+                              Level {level}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
                 </div>
                 <div className="bg-muted/50 rounded-md p-3 text-sm">
                   <p className="text-muted-foreground">
                     <span className="font-medium text-foreground">
                       {[...employees, ...managers].find(e => e.id === selectedEmployeeToPromote)?.displayName}
                     </span>{" "}
-                    will be promoted to <span className="font-medium text-foreground">{selectedRank} Level {selectedLevel}</span>
-                    {selectedRole === "manager" && " with manager privileges"}.
+                    will be promoted to{" "}
+                    <span className="font-medium text-foreground">
+                      {CORPORATE_TITLES[selectedTier].find(t => t.key === selectedTitleKey)?.label || selectedTitleKey}
+                      {selectedTier === "staff" ? ` Level ${selectedLevel}` : ""}
+                    </span>
+                    {(selectedTier === "management" || selectedTier === "executive" || selectedTier === "governance") && " with elevated privileges"}.
                   </p>
                 </div>
               </>

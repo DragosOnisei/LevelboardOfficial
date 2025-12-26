@@ -3,25 +3,94 @@ import { pgTable, text, varchar, integer, boolean, timestamp, jsonb } from "driz
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
-// Role types
+// Corporate Hierarchy Tiers
+export const ROLE_TIERS = ["governance", "executive", "management", "staff"] as const;
+export type RoleTier = typeof ROLE_TIERS[number];
+
+// Legacy role types for backward compatibility
 export type UserRole = "employee" | "manager" | "owner";
 
-// Rank thresholds - minimum lifetime points required to reach each rank/role
-// These are cumulative totals based on the standard career path
-export const RANK_THRESHOLDS = {
-  // Employee ranks (based on Standard Career Path: 5 levels per rank)
-  "Entry": { minLifetimePoints: 0, minXp: 0, startLevel: 1 },
-  "Junior": { minLifetimePoints: 2500, minXp: 2500, startLevel: 1 },
-  "Mid": { minLifetimePoints: 6250, minXp: 6250, startLevel: 1 },
-  "Senior": { minLifetimePoints: 11250, minXp: 11250, startLevel: 1 },
-  "Lead": { minLifetimePoints: 18750, minXp: 18750, startLevel: 1 },
-  // Manager ranks (separate track from employee)
-  "Manager": { minLifetimePoints: 5000, minXp: 5000, startLevel: 1 },
-  "Senior Manager": { minLifetimePoints: 15000, minXp: 15000, startLevel: 1 },
-  "Director": { minLifetimePoints: 30000, minXp: 30000, startLevel: 1 },
+// Corporate titles organized by tier
+export const CORPORATE_TITLES = {
+  governance: [
+    { key: "board_member", label: "Board Member", minPoints: 100000 },
+    { key: "owner", label: "Owner / Shareholder", minPoints: 100000 },
+  ],
+  executive: [
+    { key: "ceo", label: "CEO", minPoints: 75000 },
+    { key: "coo", label: "COO", minPoints: 70000 },
+    { key: "cfo", label: "CFO", minPoints: 70000 },
+    { key: "cto", label: "CTO / CIO", minPoints: 70000 },
+    { key: "cmo", label: "CMO", minPoints: 70000 },
+    { key: "chro", label: "CHRO", minPoints: 70000 },
+    { key: "cso", label: "CSO / CRO", minPoints: 70000 },
+    { key: "general_counsel", label: "General Counsel", minPoints: 65000 },
+    { key: "head_product", label: "Head of Product", minPoints: 60000 },
+    { key: "head_customer_success", label: "Head of Customer Success", minPoints: 60000 },
+  ],
+  management: [
+    { key: "vp", label: "VP / Director", minPoints: 40000 },
+    { key: "director", label: "Director", minPoints: 30000 },
+    { key: "manager", label: "Manager", minPoints: 15000 },
+    { key: "senior_manager", label: "Senior Manager", minPoints: 20000 },
+    { key: "supervisor", label: "Supervisor / Team Lead", minPoints: 10000 },
+  ],
+  staff: [
+    { key: "lead", label: "Lead", minPoints: 18750 },
+    { key: "senior", label: "Senior", minPoints: 11250 },
+    { key: "mid", label: "Mid", minPoints: 6250 },
+    { key: "junior", label: "Junior", minPoints: 2500 },
+    { key: "entry", label: "Entry", minPoints: 0 },
+  ],
 } as const;
 
-export type RankName = keyof typeof RANK_THRESHOLDS;
+// Flat list of all titles for validation
+export const ALL_TITLES = [
+  ...CORPORATE_TITLES.governance,
+  ...CORPORATE_TITLES.executive,
+  ...CORPORATE_TITLES.management,
+  ...CORPORATE_TITLES.staff,
+] as const;
+
+// Get tier from title key
+export function getTierFromTitle(titleKey: string): RoleTier | null {
+  for (const tier of ROLE_TIERS) {
+    if (CORPORATE_TITLES[tier].some(t => t.key === titleKey)) {
+      return tier;
+    }
+  }
+  return null;
+}
+
+// Map legacy role to tier
+export function legacyRoleToTier(role: string): RoleTier {
+  switch (role) {
+    case "owner": return "governance";
+    case "manager": return "management";
+    default: return "staff";
+  }
+}
+
+// Build RANK_THRESHOLDS from CORPORATE_TITLES for full coverage
+function buildRankThresholds() {
+  const thresholds: Record<string, { minLifetimePoints: number; minXp: number; startLevel: number }> = {};
+  
+  for (const tier of ROLE_TIERS) {
+    for (const title of CORPORATE_TITLES[tier]) {
+      thresholds[title.label] = {
+        minLifetimePoints: title.minPoints,
+        minXp: title.minPoints,
+        startLevel: 1,
+      };
+    }
+  }
+  
+  return thresholds;
+}
+
+export const RANK_THRESHOLDS = buildRankThresholds();
+
+export type RankName = string;
 
 // User table
 export const users = pgTable("users", {
