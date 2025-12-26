@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { 
-  BarChart3, TrendingUp, Users, Award, Download,
+  BarChart3, TrendingUp, Users, Award,
   Filter, ArrowUp, ArrowDown, Minus
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -124,10 +124,6 @@ export default function AnalyticsPage() {
               ))}
             </SelectContent>
           </Select>
-          <Button variant="outline" className="gap-2" data-testid="button-export">
-            <Download className="h-4 w-4" />
-            Export
-          </Button>
         </div>
       </motion.div>
 

@@ -434,12 +434,7 @@ export default function OwnerDashboard() {
           <h1 className="text-2xl font-bold">Organization Overview</h1>
           <p className="text-muted-foreground">Enterprise command center for your entire organization</p>
         </div>
-        <div className="flex items-center gap-3">
-          <Button variant="outline" className="gap-2">
-            <FileText className="h-4 w-4" />
-            Export Report
-          </Button>
-          <Button 
+        <Button 
             className="gap-2" 
             data-testid="button-promote-employee"
             onClick={() => setPromoteDialogOpen(true)}
@@ -447,7 +442,6 @@ export default function OwnerDashboard() {
             <TrendingUp className="h-4 w-4" />
             Promote Employee
           </Button>
-        </div>
       </motion.div>
 
       {/* Promote Employee Dialog */}

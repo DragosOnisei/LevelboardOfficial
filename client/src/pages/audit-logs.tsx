@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { 
-  FileText, Search, Filter, Download, Calendar, 
+  FileText, Search, Filter, Calendar, 
   User, Shield, Activity, ChevronDown, ExternalLink
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -195,10 +195,6 @@ export default function AuditLogsPage() {
           </h1>
           <p className="text-muted-foreground">Track all system activity and changes</p>
         </div>
-        <Button variant="outline" className="gap-2" data-testid="button-export-logs">
-          <Download className="h-4 w-4" />
-          Export Logs
-        </Button>
       </motion.div>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
