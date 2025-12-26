@@ -66,25 +66,26 @@ interface OwnerDashboardStats {
   systemHealth: string;
 }
 
-// Colors for different tiers/ranks
+// Modern gradient-inspired colors for rank distribution
 const TIER_COLORS: Record<string, string> = {
-  "Entry": "#94a3b8",
-  "Junior": "#22c55e",
-  "Mid": "#3b82f6",
-  "Senior": "#a855f7",
-  "Lead": "#f59e0b",
-  "Team Lead": "#f59e0b",
-  "Manager": "#ec4899",
-  "Senior Manager": "#8b5cf6",
-  "Director": "#6366f1",
-  "Senior Director": "#4f46e5",
-  "VP": "#7c3aed",
-  "CEO": "#dc2626",
-  "COO": "#ea580c",
-  "CFO": "#16a34a",
-  "CTO": "#0891b2",
-  "Chairman": "#991b1b",
-  "Board Member": "#7f1d1d",
+  "Entry": "#64748b",
+  "Junior": "#06b6d4",
+  "Mid": "#8b5cf6",
+  "Senior": "#f472b6",
+  "Lead": "#fbbf24",
+  "Team Lead": "#fb923c",
+  "Supervisor": "#a78bfa",
+  "Manager": "#34d399",
+  "Senior Manager": "#2dd4bf",
+  "Director": "#818cf8",
+  "Senior Director": "#c084fc",
+  "VP": "#e879f9",
+  "CEO": "#f43f5e",
+  "COO": "#fb7185",
+  "CFO": "#4ade80",
+  "CTO": "#22d3ee",
+  "Chairman": "#f97316",
+  "Board Member": "#facc15",
 };
 
 // Demo audit log entries
@@ -1010,10 +1011,10 @@ export default function OwnerDashboard() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.5 }}
       >
-        <Card>
-          <CardHeader>
+        <Card className="overflow-hidden">
+          <CardHeader className="pb-2">
             <CardTitle className="flex items-center gap-2">
-              <PieChart className="h-5 w-5 text-purple-500" />
+              <PieChart className="h-5 w-5 text-cyan-500" />
               Company-Wide Rank Distribution
             </CardTitle>
             <p className="text-sm text-muted-foreground">
@@ -1021,8 +1022,8 @@ export default function OwnerDashboard() {
             </p>
           </CardHeader>
           <CardContent>
-            <div className="h-[300px] flex items-center gap-8">
-              <ResponsiveContainer width="40%" height="100%">
+            <div className="h-[320px] flex flex-col lg:flex-row items-center gap-6">
+              <ResponsiveContainer width="100%" height="100%" className="lg:max-w-[320px]">
                 <RechartsPie>
                   <Pie
                     data={rankDistribution}
@@ -1030,33 +1031,45 @@ export default function OwnerDashboard() {
                     nameKey="name"
                     cx="50%"
                     cy="50%"
-                    outerRadius={100}
-                    innerRadius={60}
+                    outerRadius={120}
+                    innerRadius={70}
+                    paddingAngle={2}
+                    cornerRadius={4}
                   >
                     {rankDistribution.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={entry.color} />
+                      <Cell 
+                        key={`cell-${index}`} 
+                        fill={entry.color}
+                        stroke="transparent"
+                      />
                     ))}
                   </Pie>
                   <Tooltip
                     contentStyle={{
                       backgroundColor: "hsl(var(--card))",
                       border: "1px solid hsl(var(--border))",
-                      borderRadius: "8px"
+                      borderRadius: "12px",
+                      boxShadow: "0 4px 12px rgba(0,0,0,0.15)",
+                      padding: "12px 16px"
                     }}
+                    formatter={(value: number, name: string) => [`${value} users`, name]}
                   />
                 </RechartsPie>
               </ResponsiveContainer>
-              <div className="flex-1 grid grid-cols-2 gap-x-8 gap-y-2">
+              <div className="flex-1 grid grid-cols-2 sm:grid-cols-3 gap-3 w-full">
                 {rankDistribution.map((rank) => (
-                  <div key={rank.name} className="flex items-center justify-between text-sm">
-                    <div className="flex items-center gap-2">
-                      <div
-                        className="h-3 w-3 rounded-full"
-                        style={{ backgroundColor: rank.color }}
-                      />
-                      <span>{rank.name}</span>
+                  <div 
+                    key={rank.name} 
+                    className="flex items-center gap-3 p-3 rounded-lg bg-muted/30 hover-elevate"
+                  >
+                    <div
+                      className="h-4 w-4 rounded-full shrink-0"
+                      style={{ backgroundColor: rank.color, boxShadow: `0 0 8px ${rank.color}40` }}
+                    />
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium truncate">{rank.name}</p>
+                      <p className="text-xs text-muted-foreground">{rank.value} {rank.value === 1 ? 'user' : 'users'}</p>
                     </div>
-                    <span className="font-medium">{rank.value} users</span>
                   </div>
                 ))}
               </div>
