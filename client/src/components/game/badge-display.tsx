@@ -14,7 +14,7 @@ interface BadgeItem {
   name: string;
   description: string;
   icon: string;
-  rarity: "common" | "rare" | "epic" | "legendary";
+  rarity: "normal" | "rare" | "legendary" | "special";
   earnedAt?: Date;
 }
 
@@ -39,25 +39,25 @@ const iconMap: Record<string, typeof Zap> = {
 };
 
 const rarityColors: Record<string, { bg: string; border: string; glow: string }> = {
-  common: {
-    bg: "bg-slate-100 dark:bg-slate-800",
-    border: "border-slate-300 dark:border-slate-600",
+  normal: {
+    bg: "bg-white dark:bg-slate-800",
+    border: "border-slate-300 dark:border-slate-500",
     glow: "",
   },
   rare: {
-    bg: "bg-blue-100 dark:bg-blue-900/30",
-    border: "border-blue-400 dark:border-blue-600",
-    glow: "shadow-blue-500/20",
-  },
-  epic: {
-    bg: "bg-purple-100 dark:bg-purple-900/30",
-    border: "border-purple-400 dark:border-purple-600",
-    glow: "shadow-purple-500/30",
+    bg: "bg-blue-50 dark:bg-blue-950/50",
+    border: "border-blue-400 dark:border-blue-500",
+    glow: "shadow-blue-500/30 shadow-md",
   },
   legendary: {
-    bg: "bg-gradient-to-br from-yellow-100 to-amber-100 dark:from-yellow-900/30 dark:to-amber-900/30",
-    border: "border-yellow-400 dark:border-yellow-500",
-    glow: "shadow-yellow-500/40 shadow-lg",
+    bg: "bg-gradient-to-br from-amber-100 via-yellow-50 to-amber-100 dark:from-amber-900/40 dark:via-yellow-900/30 dark:to-amber-900/40",
+    border: "border-amber-400 dark:border-amber-500",
+    glow: "shadow-amber-500/50 shadow-lg",
+  },
+  special: {
+    bg: "bg-emerald-50 dark:bg-emerald-950/50",
+    border: "border-emerald-400 dark:border-emerald-500",
+    glow: "shadow-emerald-500/30 shadow-md",
   },
 };
 
@@ -83,9 +83,9 @@ function BadgeIcon({ badge, size }: { badge: BadgeItem; size: "sm" | "md" | "lg"
     >
       <Icon className={`${iconSizes[size]} ${
         badge.rarity === "legendary" 
-          ? "text-yellow-600 dark:text-yellow-400" 
-          : badge.rarity === "epic"
-          ? "text-purple-600 dark:text-purple-400"
+          ? "text-amber-600 dark:text-amber-400" 
+          : badge.rarity === "special"
+          ? "text-emerald-600 dark:text-emerald-400"
           : badge.rarity === "rare"
           ? "text-blue-600 dark:text-blue-400"
           : "text-slate-600 dark:text-slate-400"
@@ -158,7 +158,7 @@ export const demoBadges: BadgeItem[] = [
     name: "Speed Demon",
     description: "Delivered 10 projects ahead of deadline",
     icon: "clock",
-    rarity: "epic",
+    rarity: "special",
     earnedAt: new Date(),
   },
   {
@@ -166,7 +166,7 @@ export const demoBadges: BadgeItem[] = [
     name: "First Steps",
     description: "Completed your first tutorial",
     icon: "book",
-    rarity: "common",
+    rarity: "normal",
     earnedAt: new Date(),
   },
   {

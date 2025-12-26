@@ -186,17 +186,17 @@ export class MemStorage implements IStorage {
     };
     this.teams.set(team2.id, team2);
 
-    // Seed badges
+    // Seed badges (rarities: normal=white, rare=blue, legendary=gold, special=green for manager-created)
     const seedBadges: InsertBadge[] = [
       { name: "Quick Learner", description: "Completed 5 tutorials in one week", icon: "zap", category: "achievement", rarity: "rare" },
-      { name: "Speed Demon", description: "Delivered 10 projects ahead of deadline", icon: "clock", category: "achievement", rarity: "epic" },
-      { name: "First Steps", description: "Completed your first tutorial", icon: "book", category: "achievement", rarity: "common" },
+      { name: "Speed Demon", description: "Delivered 10 projects ahead of deadline", icon: "clock", category: "achievement", rarity: "rare" },
+      { name: "First Steps", description: "Completed your first tutorial", icon: "book", category: "achievement", rarity: "normal" },
       { name: "Color Master", description: "Unlocked all nodes in the Colorist skill tree", icon: "sparkles", category: "specialization", rarity: "legendary" },
       { name: "Team Player", description: "Helped 5 colleagues with their projects", icon: "heart", category: "achievement", rarity: "rare" },
-      { name: "Perfectionist", description: "Achieved 100% on 3 quiz attempts", icon: "target", category: "achievement", rarity: "epic" },
-      { name: "Early Bird", description: "Completed 5 projects before noon", icon: "star", category: "achievement", rarity: "common" },
+      { name: "Perfectionist", description: "Achieved 100% on 3 quiz attempts", icon: "target", category: "achievement", rarity: "rare" },
+      { name: "Early Bird", description: "Completed 5 projects before noon", icon: "star", category: "achievement", rarity: "normal" },
       { name: "Motion Specialist", description: "Completed all Motion Graphics tutorials", icon: "flame", category: "specialization", rarity: "rare" },
-      { name: "Sound Wizard", description: "Mastered the Sound skill tree", icon: "award", category: "specialization", rarity: "epic" },
+      { name: "Sound Wizard", description: "Mastered the Sound skill tree", icon: "award", category: "specialization", rarity: "legendary" },
       { name: "Workflow Pro", description: "Optimized team workflow 10 times", icon: "trophy", category: "achievement", rarity: "legendary" },
     ];
 

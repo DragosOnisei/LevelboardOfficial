@@ -39,8 +39,8 @@ export const notifications = pgTable("notifications", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
-// Badge rarity types
-export const BADGE_RARITIES = ["normal", "rare", "unique", "special", "legendary"] as const;
+// Badge rarity types (in order of importance: normal < rare < legendary, special is manager-created)
+export const BADGE_RARITIES = ["normal", "rare", "legendary", "special"] as const;
 export type BadgeRarity = typeof BADGE_RARITIES[number];
 
 // Badges table
@@ -50,7 +50,7 @@ export const badges = pgTable("badges", {
   description: text("description").notNull(),
   icon: text("icon").notNull(),
   category: text("category").notNull(), // achievement, specialization, award
-  rarity: text("rarity").notNull().default("normal"), // normal, rare, unique, special, legendary
+  rarity: text("rarity").notNull().default("normal"), // normal (white), rare (blue), legendary (gold), special (green)
   isSystemBadge: boolean("is_system_badge").notNull().default(true), // true for system-awarded, false for manager-created special badges
   createdBy: varchar("created_by"), // manager ID for special badges (null for system badges)
   createdAt: timestamp("created_at").defaultNow(),
