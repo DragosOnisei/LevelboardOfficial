@@ -123,19 +123,70 @@ export async function registerRoutes(
     res.json(badges);
   });
 
+  // Get awardable badges (special badges that managers can award)
+  app.get("/api/badges/awardable", async (req, res) => {
+    const badges = await storage.getAwardableBadges();
+    res.json(badges);
+  });
+
+  // Create a new special badge (manager only)
+  app.post("/api/badges", async (req, res) => {
+    try {
+      const { name, description, icon, createdBy } = req.body;
+      if (!name || !description || !icon || !createdBy) {
+        return res.status(400).json({ error: "name, description, icon, and createdBy are required" });
+      }
+      
+      const badge = await storage.createBadge({
+        name,
+        description,
+        icon,
+        category: "award",
+        rarity: "special", // Manager-created badges are always special rarity
+        isSystemBadge: false,
+        createdBy,
+      });
+      
+      res.status(201).json(badge);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create badge" });
+    }
+  });
+
   // Get user badges
   app.get("/api/users/:userId/badges", async (req, res) => {
     const badges = await storage.getUserBadges(req.params.userId);
     res.json(badges);
   });
 
-  // Award badge to user
+  // Award badge to user (manager action)
   app.post("/api/users/:userId/badges", async (req, res) => {
-    const { badgeId } = req.body;
+    const { badgeId, awardedBy, reason } = req.body;
     if (!badgeId) {
       return res.status(400).json({ error: "badgeId is required" });
     }
-    const userBadge = await storage.awardBadge(req.params.userId, badgeId);
+    
+    // Check if user already has this badge
+    const alreadyHas = await storage.hasUserBadge(req.params.userId, badgeId);
+    if (alreadyHas) {
+      return res.status(400).json({ error: "User already has this badge" });
+    }
+    
+    const userBadge = await storage.awardBadge(req.params.userId, badgeId, awardedBy, reason);
+    
+    // Create a notification for the user
+    const badge = await storage.getBadge(badgeId);
+    if (badge) {
+      await storage.createNotification({
+        userId: req.params.userId,
+        type: "badge_unlock",
+        title: "New Badge Awarded!",
+        message: `You've been awarded the "${badge.name}" badge!`,
+        data: { badgeName: badge.name, badgeIcon: badge.icon, badgeRarity: badge.rarity },
+        read: false,
+      });
+    }
+    
     res.status(201).json(userBadge);
   });
 
