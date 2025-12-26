@@ -719,6 +719,7 @@ export default function CreateAssignmentPage() {
                   >
                     <Checkbox
                       checked={selectedAssignees.includes(employee.id)}
+                      onClick={(e) => e.stopPropagation()}
                       onCheckedChange={() => toggleAssignee(employee.id)}
                     />
                     <div className="flex-1">
