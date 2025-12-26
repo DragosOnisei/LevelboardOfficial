@@ -88,6 +88,7 @@ function Router() {
       <Route path="/departments" component={DepartmentsPage} />
       <Route path="/analytics" component={AnalyticsPage} />
       <Route path="/templates" component={CareerTemplatesPage} />
+      <Route path="/career-templates" component={CareerTemplatesPage} />
       <Route path="/integrations" component={IntegrationsPage} />
       <Route path="/branding" component={BrandingPage} />
       <Route path="/audit-logs" component={AuditLogsPage} />
