@@ -35,12 +35,15 @@ export async function registerRoutes(
   app.get("/api/users", async (req, res) => {
     const role = req.query.role as string;
     const teamId = req.query.teamId as string;
+    const departmentId = req.query.departmentId as string;
     
     let users;
     if (role) {
       users = await storage.getUsersByRole(role as any);
     } else if (teamId) {
       users = await storage.getUsersByTeam(teamId);
+    } else if (departmentId) {
+      users = await storage.getUsersByDepartment(departmentId);
     } else {
       users = await storage.getAllUsers();
     }

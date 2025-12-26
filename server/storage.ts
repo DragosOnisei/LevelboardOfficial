@@ -55,6 +55,7 @@ export interface IStorage {
   getUserByUsername(username: string): Promise<User | undefined>;
   getUsersByRole(role: UserRole): Promise<User[]>;
   getUsersByTeam(teamId: string): Promise<User[]>;
+  getUsersByDepartment(departmentId: string): Promise<User[]>;
   getAllUsers(): Promise<User[]>;
   createUser(user: InsertUser): Promise<User>;
   updateUser(id: string, updates: Partial<User>): Promise<User | undefined>;
@@ -303,6 +304,10 @@ export class DatabaseStorage implements IStorage {
 
   async getUsersByTeam(teamId: string): Promise<User[]> {
     return await db!.select().from(users).where(eq(users.teamId, teamId));
+  }
+
+  async getUsersByDepartment(departmentId: string): Promise<User[]> {
+    return await db!.select().from(users).where(eq(users.departmentId, departmentId));
   }
 
   async getAllUsers(): Promise<User[]> {
@@ -1777,6 +1782,12 @@ export class MemStorage implements IStorage {
 
   async getUsersByTeam(teamId: string): Promise<User[]> {
     const memUsers = Array.from(this.usersMap.values()).filter(u => u.teamId === teamId);
+    await this.syncAvatarsFromDb(memUsers);
+    return memUsers;
+  }
+
+  async getUsersByDepartment(departmentId: string): Promise<User[]> {
+    const memUsers = Array.from(this.usersMap.values()).filter(u => u.departmentId === departmentId);
     await this.syncAvatarsFromDb(memUsers);
     return memUsers;
   }

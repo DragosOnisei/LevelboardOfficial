@@ -3,7 +3,8 @@ import { motion } from "framer-motion";
 import { useParams } from "wouter";
 import { 
   User, Mail, Calendar, Award, TrendingUp, Edit2,
-  Camera, Save, Trophy, Zap, Star, Clock, Target, ZoomIn, ZoomOut, Home
+  Camera, Save, Trophy, Zap, Star, Clock, Target, ZoomIn, ZoomOut, Home,
+  Building2, Users
 } from "lucide-react";
 import Cropper from "react-easy-crop";
 import type { Area, Point } from "react-easy-crop";
@@ -30,7 +31,7 @@ import { useAuth } from "@/lib/auth-context";
 import { RankBadge } from "@/components/game/rank-badge";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import type { Rank, User as UserType, House } from "@shared/schema";
+import type { Rank, User as UserType, House, Department, Team } from "@shared/schema";
 import { RANK_POINT_THRESHOLDS } from "@shared/schema";
 import {
   Select,
@@ -154,6 +155,61 @@ export default function ProfilePage() {
   });
   
   const currentHouse = userHouses[0];
+  
+  // Fetch department info
+  const { data: department } = useQuery<Department>({
+    queryKey: ["/api/departments", user?.departmentId],
+    queryFn: async () => {
+      const response = await fetch(`/api/departments/${user?.departmentId}`);
+      if (!response.ok) throw new Error("Failed to fetch department");
+      return response.json();
+    },
+    enabled: !!user?.departmentId,
+  });
+  
+  // Fetch team info (includes managerId)
+  const { data: team } = useQuery<Team>({
+    queryKey: ["/api/teams", user?.teamId],
+    queryFn: async () => {
+      const response = await fetch(`/api/teams/${user?.teamId}`);
+      if (!response.ok) throw new Error("Failed to fetch team");
+      return response.json();
+    },
+    enabled: !!user?.teamId,
+  });
+  
+  // Fetch manager info (the team manager)
+  const { data: manager } = useQuery<UserType>({
+    queryKey: ["/api/users", team?.managerId],
+    queryFn: async () => {
+      const response = await fetch(`/api/users/${team?.managerId}`);
+      if (!response.ok) throw new Error("Failed to fetch manager");
+      return response.json();
+    },
+    enabled: !!team?.managerId,
+  });
+  
+  // Fetch department employees (for org chart) - works for both own and other user profiles
+  const { data: departmentEmployees = [] } = useQuery<UserType[]>({
+    queryKey: ["/api/users", { departmentId: user?.departmentId }],
+    queryFn: async () => {
+      const response = await fetch(`/api/users?departmentId=${user?.departmentId}`);
+      if (!response.ok) throw new Error("Failed to fetch department employees");
+      return response.json();
+    },
+    enabled: !!user?.departmentId,
+  });
+  
+  // Fetch all teams (for org chart to get team names)
+  const { data: allTeams = [] } = useQuery<Team[]>({
+    queryKey: ["/api/teams"],
+    queryFn: async () => {
+      const response = await fetch("/api/teams");
+      if (!response.ok) throw new Error("Failed to fetch teams");
+      return response.json();
+    },
+    enabled: !!user?.departmentId,
+  });
   
   const assignHouseMutation = useMutation({
     mutationFn: async ({ userId, houseId }: { userId: string; houseId: string }) => {
@@ -379,6 +435,23 @@ export default function ProfilePage() {
                 </div>
                 <p className="text-muted-foreground mt-1">{user?.email}</p>
                 
+                {(department || manager) && (
+                  <div className="flex items-center gap-4 mt-2 flex-wrap justify-center sm:justify-start">
+                    {department && (
+                      <Badge variant="outline" className="gap-1" data-testid="badge-department">
+                        <Building2 className="h-3 w-3" />
+                        {department.name}
+                      </Badge>
+                    )}
+                    {manager && (
+                      <span className="text-sm text-muted-foreground flex items-center gap-1" data-testid="text-reports-to">
+                        <Users className="h-3 w-3" />
+                        Reports to: {manager.displayName}
+                      </span>
+                    )}
+                  </div>
+                )}
+                
                 {currentUser?.role === "manager" && isViewingOther && (
                   <div className="mt-2 flex items-center gap-2 justify-center sm:justify-start flex-wrap">
                     {currentHouse ? (
@@ -440,6 +513,11 @@ export default function ProfilePage() {
           <TabsTrigger value="activity" data-testid="tab-activity">
             Recent Activity
           </TabsTrigger>
+          {user?.departmentId && (
+            <TabsTrigger value="department" data-testid="tab-department">
+              {isViewingOther ? "Department" : "My Department"}
+            </TabsTrigger>
+          )}
         </TabsList>
 
         <TabsContent value="achievements" className="space-y-4">
@@ -520,6 +598,141 @@ export default function ProfilePage() {
             </CardContent>
           </Card>
         </TabsContent>
+
+        {!isViewingOther && user?.departmentId && (
+          <TabsContent value="department" className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Building2 className="h-5 w-5" />
+                  {department?.name || "Department"} Organization
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-6">
+                  {/* Department Head / Managers */}
+                  {(() => {
+                    const managers = departmentEmployees.filter(emp => emp.role === "manager");
+                    const teamMembersByTeam = new Map<string, UserType[]>();
+                    const departmentTeams = allTeams.filter(t => t.departmentId === user?.departmentId);
+                    
+                    departmentTeams.forEach(t => {
+                      const members = departmentEmployees.filter(emp => emp.teamId === t.id && emp.role === "employee");
+                      teamMembersByTeam.set(t.id, members);
+                    });
+                    
+                    return (
+                      <>
+                        {/* Managers Section */}
+                        {managers.length > 0 && (
+                          <div className="text-center">
+                            <p className="text-xs text-muted-foreground uppercase tracking-wide mb-3">Department Leadership</p>
+                            <div className="flex justify-center gap-4 flex-wrap">
+                              {managers.map((mgr) => (
+                                <motion.div
+                                  key={mgr.id}
+                                  initial={{ opacity: 0, y: -10 }}
+                                  animate={{ opacity: 1, y: 0 }}
+                                  className="flex flex-col items-center gap-2 p-3 rounded-lg bg-muted/50"
+                                  data-testid={`org-manager-${mgr.id}`}
+                                >
+                                  <Avatar className="h-12 w-12">
+                                    {mgr.avatar && <AvatarImage src={mgr.avatar} alt={mgr.displayName} />}
+                                    <AvatarFallback className="bg-primary/10 text-primary">
+                                      {mgr.displayName?.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2) || "M"}
+                                    </AvatarFallback>
+                                  </Avatar>
+                                  <div className="text-center">
+                                    <p className="font-medium text-sm">{mgr.displayName}</p>
+                                    <p className="text-xs text-muted-foreground">{mgr.titleLabel || "Manager"}</p>
+                                  </div>
+                                </motion.div>
+                              ))}
+                            </div>
+                            <div className="mt-4 border-l-2 border-muted-foreground/20 h-8 mx-auto w-0" />
+                          </div>
+                        )}
+                        
+                        {/* Teams Section */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          {departmentTeams.map((teamItem) => {
+                            const teamMembers = teamMembersByTeam.get(teamItem.id) || [];
+                            const teamManager = managers.find(m => m.id === teamItem.managerId);
+                            
+                            return (
+                              <Card key={teamItem.id} className="bg-muted/30" data-testid={`org-team-${teamItem.id}`}>
+                                <CardHeader className="pb-2">
+                                  <CardTitle className="text-sm flex items-center gap-2">
+                                    <Users className="h-4 w-4" />
+                                    {teamItem.name}
+                                    {teamManager && (
+                                      <span className="text-xs text-muted-foreground font-normal">
+                                        (Led by {teamManager.displayName})
+                                      </span>
+                                    )}
+                                  </CardTitle>
+                                </CardHeader>
+                                <CardContent className="pt-0">
+                                  {teamMembers.length > 0 ? (
+                                    <div className="space-y-2">
+                                      {teamMembers.map((member) => (
+                                        <motion.div
+                                          key={member.id}
+                                          initial={{ opacity: 0, x: -10 }}
+                                          animate={{ opacity: 1, x: 0 }}
+                                          className={`flex items-center gap-3 p-2 rounded-md ${
+                                            member.id === user?.id 
+                                              ? "bg-primary/10 ring-1 ring-primary/20" 
+                                              : ""
+                                          }`}
+                                          data-testid={`org-member-${member.id}`}
+                                        >
+                                          <Avatar className="h-8 w-8">
+                                            {member.avatar && <AvatarImage src={member.avatar} alt={member.displayName} />}
+                                            <AvatarFallback className="bg-muted text-muted-foreground text-xs">
+                                              {member.displayName?.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2) || "U"}
+                                            </AvatarFallback>
+                                          </Avatar>
+                                          <div className="flex-1 min-w-0">
+                                            <p className="text-sm font-medium truncate">
+                                              {member.displayName}
+                                              {member.id === user?.id && (
+                                                <span className="ml-2 text-xs text-primary">(You)</span>
+                                              )}
+                                            </p>
+                                            <p className="text-xs text-muted-foreground truncate">{member.titleLabel}</p>
+                                          </div>
+                                          <RankBadge 
+                                            rank={(member.currentRank || "Entry") as Rank} 
+                                            level={member.currentLevel || 1}
+                                            size="sm"
+                                          />
+                                        </motion.div>
+                                      ))}
+                                    </div>
+                                  ) : (
+                                    <p className="text-sm text-muted-foreground text-center py-2">No team members</p>
+                                  )}
+                                </CardContent>
+                              </Card>
+                            );
+                          })}
+                        </div>
+                        
+                        {departmentTeams.length === 0 && managers.length === 0 && (
+                          <div className="text-center py-8 text-muted-foreground">
+                            <Building2 className="h-12 w-12 mx-auto mb-2 opacity-50" />
+                            <p>No department structure available</p>
+                          </div>
+                        )}
+                      </>
+                    );
+                  })()}
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        )}
       </Tabs>
 
       <Dialog open={assignHouseDialogOpen} onOpenChange={setAssignHouseDialogOpen}>
