@@ -108,9 +108,12 @@ export default function OwnerDashboard() {
   const [managerEmail, setManagerEmail] = useState("");
   const [managerName, setManagerName] = useState("");
   const [managerTeam, setManagerTeam] = useState("");
-  const [managerDialogTab, setManagerDialogTab] = useState<"new" | "promote">("new");
+  const [promoteDialogOpen, setPromoteDialogOpen] = useState(false);
   const [selectedEmployeeToPromote, setSelectedEmployeeToPromote] = useState("");
   const [employeeSearchQuery, setEmployeeSearchQuery] = useState("");
+  const [selectedRole, setSelectedRole] = useState<"employee" | "manager">("employee");
+  const [selectedRank, setSelectedRank] = useState("Junior");
+  const [selectedLevel, setSelectedLevel] = useState(1);
 
   const { data: stats, isLoading } = useQuery<OwnerDashboardStats>({
     queryKey: [`/api/dashboard/stats?role=owner`],
@@ -208,11 +211,12 @@ export default function OwnerDashboard() {
     });
   };
 
-  const promoteToManagerMutation = useMutation({
-    mutationFn: async (userId: string) => {
+  const promoteMutation = useMutation({
+    mutationFn: async ({ userId, role, rank, level }: { userId: string; role: string; rank: string; level: number }) => {
       const response = await apiRequest("POST", `/api/users/${userId}/promote`, {
-        role: "manager",
-        currentRank: "Manager",
+        role,
+        currentRank: rank,
+        currentLevel: level,
         promotedBy: user?.id,
       });
       return response.json();
@@ -220,13 +224,15 @@ export default function OwnerDashboard() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/users"] });
       queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
-      setAddManagerDialogOpen(false);
+      setPromoteDialogOpen(false);
       setSelectedEmployeeToPromote("");
-      setManagerDialogTab("new");
       setEmployeeSearchQuery("");
+      setSelectedRole("employee");
+      setSelectedRank("Junior");
+      setSelectedLevel(1);
       toast({
         title: "Employee Promoted",
-        description: "Employee has been promoted to Manager Level 1 with the required points.",
+        description: `Employee has been promoted to ${selectedRank} Level ${selectedLevel}.`,
       });
     },
     onError: (error: Error) => {
@@ -238,7 +244,7 @@ export default function OwnerDashboard() {
     },
   });
 
-  const handlePromoteToManager = () => {
+  const handlePromote = () => {
     if (!selectedEmployeeToPromote) {
       toast({
         title: "No Employee Selected",
@@ -247,8 +253,16 @@ export default function OwnerDashboard() {
       });
       return;
     }
-    promoteToManagerMutation.mutate(selectedEmployeeToPromote);
+    promoteMutation.mutate({
+      userId: selectedEmployeeToPromote,
+      role: selectedRole,
+      rank: selectedRank,
+      level: selectedLevel,
+    });
   };
+
+  const employeeRanks = ["Entry", "Junior", "Mid", "Senior", "Lead"];
+  const managerRanks = ["Manager", "Senior Manager", "Director"];
 
   if (!user) return null;
 
@@ -296,149 +310,54 @@ export default function OwnerDashboard() {
           </Button>
           <Button 
             className="gap-2" 
-            data-testid="button-add-manager"
-            onClick={() => setAddManagerDialogOpen(true)}
+            data-testid="button-promote-employee"
+            onClick={() => setPromoteDialogOpen(true)}
           >
-            <Users className="h-4 w-4" />
-            Add Manager
+            <TrendingUp className="h-4 w-4" />
+            Promote Employee
           </Button>
         </div>
       </motion.div>
 
-      {/* Add Manager Dialog */}
-      <Dialog open={addManagerDialogOpen} onOpenChange={(open) => {
-        setAddManagerDialogOpen(open);
+      {/* Promote Employee Dialog */}
+      <Dialog open={promoteDialogOpen} onOpenChange={(open) => {
+        setPromoteDialogOpen(open);
         if (!open) {
-          setManagerDialogTab("new");
           setSelectedEmployeeToPromote("");
           setEmployeeSearchQuery("");
+          setSelectedRole("employee");
+          setSelectedRank("Junior");
+          setSelectedLevel(1);
         }
       }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Add Manager</DialogTitle>
+            <DialogTitle>Promote Employee</DialogTitle>
             <DialogDescription>
-              Create a new manager or promote an existing employee
+              Select an employee and their new role, rank, and level
             </DialogDescription>
           </DialogHeader>
-          <Tabs value={managerDialogTab} onValueChange={(v) => setManagerDialogTab(v as "new" | "promote")}>
-            <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="new" data-testid="tab-new-manager">New Manager</TabsTrigger>
-              <TabsTrigger value="promote" data-testid="tab-promote-manager">Promote Employee</TabsTrigger>
-            </TabsList>
-            <TabsContent value="new" className="space-y-4 py-4">
-              <div className="space-y-2">
-                <Label htmlFor="manager-email">Email Address</Label>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="promote-employee-search">Search Employee</Label>
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
-                  id="manager-email"
-                  type="email"
-                  placeholder="manager@company.com"
-                  value={managerEmail}
-                  onChange={(e) => setManagerEmail(e.target.value)}
-                  data-testid="input-manager-email"
+                  id="promote-employee-search"
+                  placeholder="Type to search..."
+                  value={employeeSearchQuery}
+                  onChange={(e) => {
+                    setEmployeeSearchQuery(e.target.value);
+                    setSelectedEmployeeToPromote("");
+                  }}
+                  className="pl-9"
+                  data-testid="input-promote-employee-search"
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="manager-name">Full Name</Label>
-                <Input
-                  id="manager-name"
-                  placeholder="John Smith"
-                  value={managerName}
-                  onChange={(e) => setManagerName(e.target.value)}
-                  data-testid="input-manager-name"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="manager-team">Assign to Team</Label>
-                <Select value={managerTeam} onValueChange={setManagerTeam}>
-                  <SelectTrigger id="manager-team" data-testid="select-manager-team">
-                    <SelectValue placeholder="Select a team" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {teams.map((team) => (
-                      <SelectItem key={team.id} value={team.id}>
-                        {team.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="flex justify-end gap-3 pt-4">
-                <Button 
-                  variant="outline" 
-                  onClick={() => setAddManagerDialogOpen(false)}
-                  data-testid="button-cancel-add-manager"
-                >
-                  Cancel
-                </Button>
-                <Button 
-                  onClick={handleAddManager}
-                  disabled={addManagerMutation.isPending}
-                  data-testid="button-submit-add-manager"
-                >
-                  {addManagerMutation.isPending ? "Adding..." : "Add Manager"}
-                </Button>
-              </div>
-            </TabsContent>
-            <TabsContent value="promote" className="space-y-4 py-4">
-              <div className="space-y-2">
-                <Label htmlFor="promote-employee-search">Search Employee</Label>
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    id="promote-employee-search"
-                    placeholder="Type to search employees..."
-                    value={employeeSearchQuery}
-                    onChange={(e) => {
-                      setEmployeeSearchQuery(e.target.value);
-                      setSelectedEmployeeToPromote("");
-                    }}
-                    className="pl-9"
-                    data-testid="input-promote-employee-search"
-                  />
-                </div>
-              </div>
-              <div className="max-h-48 overflow-y-auto border rounded-md">
-                {employees
-                  .filter((emp) => {
-                    if (!employeeSearchQuery) return true;
-                    const query = employeeSearchQuery.toLowerCase();
-                    return (
-                      emp.displayName.toLowerCase().includes(query) ||
-                      emp.email.toLowerCase().includes(query) ||
-                      (emp.currentRank?.toLowerCase().includes(query) ?? false)
-                    );
-                  })
-                  .map((emp) => {
-                    const dept = departments.find(d => d.id === emp.departmentId);
-                    const isSelected = selectedEmployeeToPromote === emp.id;
-                    return (
-                      <div
-                        key={emp.id}
-                        onClick={() => setSelectedEmployeeToPromote(emp.id)}
-                        className={`p-3 cursor-pointer border-b last:border-b-0 hover-elevate ${
-                          isSelected ? "bg-primary/10" : ""
-                        }`}
-                        data-testid={`employee-option-${emp.id}`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <div>
-                            <p className="font-medium">{emp.displayName}</p>
-                            <p className="text-xs text-muted-foreground">{emp.email}</p>
-                          </div>
-                          <div className="text-right">
-                            <Badge variant="outline" className="text-xs">
-                              {emp.currentRank || "Entry"}
-                            </Badge>
-                            {dept && (
-                              <p className="text-xs text-muted-foreground mt-1">{dept.name}</p>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                {employees.filter((emp) => {
+            </div>
+            <div className="max-h-40 overflow-y-auto border rounded-md">
+              {[...employees, ...managers]
+                .filter((emp) => {
                   if (!employeeSearchQuery) return true;
                   const query = employeeSearchQuery.toLowerCase();
                   return (
@@ -446,40 +365,133 @@ export default function OwnerDashboard() {
                     emp.email.toLowerCase().includes(query) ||
                     (emp.currentRank?.toLowerCase().includes(query) ?? false)
                   );
-                }).length === 0 && (
-                  <div className="p-4 text-center text-muted-foreground text-sm">
-                    No employees found
+                })
+                .map((emp) => {
+                  const dept = departments.find(d => d.id === emp.departmentId);
+                  const isSelected = selectedEmployeeToPromote === emp.id;
+                  return (
+                    <div
+                      key={emp.id}
+                      onClick={() => setSelectedEmployeeToPromote(emp.id)}
+                      className={`p-3 cursor-pointer border-b last:border-b-0 hover-elevate ${
+                        isSelected ? "bg-primary/10" : ""
+                      }`}
+                      data-testid={`employee-option-${emp.id}`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <p className="font-medium">{emp.displayName}</p>
+                          <p className="text-xs text-muted-foreground">{emp.email}</p>
+                        </div>
+                        <div className="text-right">
+                          <Badge variant="outline" className="text-xs">
+                            {emp.currentRank || "Entry"} L{emp.currentLevel || 1}
+                          </Badge>
+                          {dept && (
+                            <p className="text-xs text-muted-foreground mt-1">{dept.name}</p>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              {[...employees, ...managers].filter((emp) => {
+                if (!employeeSearchQuery) return true;
+                const query = employeeSearchQuery.toLowerCase();
+                return (
+                  emp.displayName.toLowerCase().includes(query) ||
+                  emp.email.toLowerCase().includes(query) ||
+                  (emp.currentRank?.toLowerCase().includes(query) ?? false)
+                );
+              }).length === 0 && (
+                <div className="p-4 text-center text-muted-foreground text-sm">
+                  No employees found
+                </div>
+              )}
+            </div>
+
+            {selectedEmployeeToPromote && (
+              <>
+                <div className="grid grid-cols-3 gap-3">
+                  <div className="space-y-2">
+                    <Label htmlFor="promote-role">Role</Label>
+                    <Select 
+                      value={selectedRole} 
+                      onValueChange={(v: "employee" | "manager") => {
+                        setSelectedRole(v);
+                        setSelectedRank(v === "manager" ? "Manager" : "Junior");
+                        setSelectedLevel(1);
+                      }}
+                    >
+                      <SelectTrigger id="promote-role" data-testid="select-promote-role">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="employee">Employee</SelectItem>
+                        <SelectItem value="manager">Manager</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </div>
-                )}
-              </div>
-              {selectedEmployeeToPromote && (
+                  <div className="space-y-2">
+                    <Label htmlFor="promote-rank">Rank</Label>
+                    <Select value={selectedRank} onValueChange={setSelectedRank}>
+                      <SelectTrigger id="promote-rank" data-testid="select-promote-rank">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {(selectedRole === "manager" ? managerRanks : employeeRanks).map((rank) => (
+                          <SelectItem key={rank} value={rank}>
+                            {rank}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="promote-level">Level</Label>
+                    <Select value={String(selectedLevel)} onValueChange={(v) => setSelectedLevel(Number(v))}>
+                      <SelectTrigger id="promote-level" data-testid="select-promote-level">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {[1, 2, 3, 4, 5].map((level) => (
+                          <SelectItem key={level} value={String(level)}>
+                            Level {level}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
                 <div className="bg-muted/50 rounded-md p-3 text-sm">
                   <p className="text-muted-foreground">
                     <span className="font-medium text-foreground">
-                      {employees.find(e => e.id === selectedEmployeeToPromote)?.displayName}
+                      {[...employees, ...managers].find(e => e.id === selectedEmployeeToPromote)?.displayName}
                     </span>{" "}
-                    will be promoted to manager role and can manage team members.
+                    will be promoted to <span className="font-medium text-foreground">{selectedRank} Level {selectedLevel}</span>
+                    {selectedRole === "manager" && " with manager privileges"}.
                   </p>
                 </div>
-              )}
-              <div className="flex justify-end gap-3 pt-4">
-                <Button 
-                  variant="outline" 
-                  onClick={() => setAddManagerDialogOpen(false)}
-                  data-testid="button-cancel-promote"
-                >
-                  Cancel
-                </Button>
-                <Button 
-                  onClick={handlePromoteToManager}
-                  disabled={promoteToManagerMutation.isPending || !selectedEmployeeToPromote}
-                  data-testid="button-submit-promote"
-                >
-                  {promoteToManagerMutation.isPending ? "Promoting..." : "Promote to Manager"}
-                </Button>
-              </div>
-            </TabsContent>
-          </Tabs>
+              </>
+            )}
+
+            <div className="flex justify-end gap-3 pt-2">
+              <Button 
+                variant="outline" 
+                onClick={() => setPromoteDialogOpen(false)}
+                data-testid="button-cancel-promote"
+              >
+                Cancel
+              </Button>
+              <Button 
+                onClick={handlePromote}
+                disabled={promoteMutation.isPending || !selectedEmployeeToPromote}
+                data-testid="button-submit-promote"
+              >
+                {promoteMutation.isPending ? "Promoting..." : "Promote"}
+              </Button>
+            </div>
+          </div>
         </DialogContent>
       </Dialog>
 

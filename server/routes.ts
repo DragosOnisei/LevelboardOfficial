@@ -75,7 +75,7 @@ export async function registerRoutes(
   // Promote user to a new role/rank with automatic point adjustment
   app.post("/api/users/:id/promote", async (req, res) => {
     try {
-      const { role, currentRank, promotedBy } = req.body;
+      const { role, currentRank, currentLevel, promotedBy } = req.body;
       
       if (!role || !currentRank) {
         return res.status(400).json({ error: "Role and rank are required" });
@@ -93,15 +93,16 @@ export async function registerRoutes(
         return res.status(400).json({ error: `Unknown rank: ${currentRank}` });
       }
 
+      const targetLevel = currentLevel || threshold.startLevel;
+
       // Calculate points to add if user doesn't have enough
       const pointsNeeded = Math.max(0, threshold.minLifetimePoints - existingUser.lifetimePoints);
-      const xpNeeded = Math.max(0, threshold.minXp - existingUser.totalXpLifetime);
 
       // Update the user with new role, rank, level, and adjusted points
       const updates = {
         role,
         currentRank,
-        currentLevel: threshold.startLevel,
+        currentLevel: targetLevel,
         currentPoints: 0, // Reset current points for new rank
         lifetimePoints: Math.max(existingUser.lifetimePoints, threshold.minLifetimePoints),
         totalXpLifetime: Math.max(existingUser.totalXpLifetime, threshold.minXp),
@@ -125,7 +126,7 @@ export async function registerRoutes(
         userId: req.params.id,
         type: "promotion",
         title: "Congratulations on Your Promotion!",
-        message: `You have been promoted to ${currentRank} Level 1. ${role === "manager" ? "You can now manage team members and assignments." : "Keep up the great work!"}`,
+        message: `You have been promoted to ${currentRank} Level ${targetLevel}. ${role === "manager" ? "You can now manage team members and assignments." : "Keep up the great work!"}`,
         read: false,
       });
 
