@@ -178,7 +178,7 @@ export default function ProfilePage() {
     enabled: !!user?.teamId,
   });
   
-  // Fetch manager info (the team manager)
+  // Fetch manager info (the team manager) - only if not the user themselves
   const { data: manager } = useQuery<UserType>({
     queryKey: ["/api/users", team?.managerId],
     queryFn: async () => {
@@ -186,8 +186,22 @@ export default function ProfilePage() {
       if (!response.ok) throw new Error("Failed to fetch manager");
       return response.json();
     },
-    enabled: !!team?.managerId,
+    enabled: !!team?.managerId && team?.managerId !== user?.id,
   });
+  
+  // Fetch owners (for "reports to" display and org chart)
+  const { data: owners = [] } = useQuery<UserType[]>({
+    queryKey: ["/api/users", { role: "owner" }],
+    queryFn: async () => {
+      const response = await fetch("/api/users?role=owner");
+      if (!response.ok) throw new Error("Failed to fetch owners");
+      return response.json();
+    },
+    enabled: user?.role === "manager" || !!user?.departmentId,
+  });
+  
+  // Determine who this user reports to
+  const reportsTo = user?.role === "manager" ? owners[0] : manager;
   
   // Fetch department employees (for org chart) - works for both own and other user profiles
   const { data: departmentEmployees = [] } = useQuery<UserType[]>({
@@ -435,7 +449,7 @@ export default function ProfilePage() {
                 </div>
                 <p className="text-muted-foreground mt-1">{user?.email}</p>
                 
-                {(department || manager) && (
+                {(department || reportsTo) && (
                   <div className="flex items-center gap-4 mt-2 flex-wrap justify-center sm:justify-start">
                     {department && (
                       <Badge variant="outline" className="gap-1" data-testid="badge-department">
@@ -443,10 +457,10 @@ export default function ProfilePage() {
                         {department.name}
                       </Badge>
                     )}
-                    {manager && (
+                    {reportsTo && (
                       <span className="text-sm text-muted-foreground flex items-center gap-1" data-testid="text-reports-to">
                         <Users className="h-3 w-3" />
-                        Reports to: {manager.displayName}
+                        Reports to: {reportsTo.displayName}
                       </span>
                     )}
                   </div>
@@ -623,6 +637,36 @@ export default function ProfilePage() {
                     
                     return (
                       <>
+                        {/* Owner/Executive Section - who managers report to */}
+                        {owners.length > 0 && (
+                          <div className="text-center">
+                            <p className="text-xs text-muted-foreground uppercase tracking-wide mb-3">Reports To</p>
+                            <div className="flex justify-center gap-4 flex-wrap">
+                              {owners.slice(0, 1).map((owner) => (
+                                <motion.div
+                                  key={owner.id}
+                                  initial={{ opacity: 0, y: -10 }}
+                                  animate={{ opacity: 1, y: 0 }}
+                                  className="flex flex-col items-center gap-2 p-3 rounded-lg bg-primary/10 border border-primary/20"
+                                  data-testid={`org-owner-${owner.id}`}
+                                >
+                                  <Avatar className="h-12 w-12">
+                                    {owner.avatar && <AvatarImage src={owner.avatar} alt={owner.displayName} />}
+                                    <AvatarFallback className="bg-primary/20 text-primary">
+                                      {owner.displayName?.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2) || "O"}
+                                    </AvatarFallback>
+                                  </Avatar>
+                                  <div className="text-center">
+                                    <p className="font-medium text-sm">{owner.displayName}</p>
+                                    <p className="text-xs text-muted-foreground">{owner.titleLabel || "Owner"}</p>
+                                  </div>
+                                </motion.div>
+                              ))}
+                            </div>
+                            <div className="mt-4 border-l-2 border-muted-foreground/20 h-8 mx-auto w-0" />
+                          </div>
+                        )}
+                        
                         {/* Managers Section */}
                         {managers.length > 0 && (
                           <div className="text-center">
