@@ -116,16 +116,6 @@ export default function EmployeeDashboard() {
               <div className="flex-1 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-lg font-semibold">Level Progress</h3>
-                  <div className="flex flex-wrap gap-2">
-                    <Badge variant="secondary" className="gap-1">
-                      <Zap className="h-3 w-3" />
-                      {user.lifetimePoints?.toLocaleString() || 0} Lifetime Points
-                    </Badge>
-                    <Badge variant="outline" className="gap-1">
-                      <Sparkles className="h-3 w-3" />
-                      {user.totalXpLifetime?.toLocaleString() || 0} XP
-                    </Badge>
-                  </div>
                 </div>
                 {/* Points Progress Bar */}
                 {(() => {
@@ -161,15 +151,8 @@ export default function EmployeeDashboard() {
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4, delay: 0.1 }}
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+        className="grid grid-cols-1 sm:grid-cols-3 gap-4"
       >
-        <StatCard
-          title="Lifetime Points"
-          value={user.lifetimePoints || 0}
-          subtitle="From manager awards"
-          icon={Zap}
-          color="primary"
-        />
         <StatCard
           title="Badges Earned"
           value={displayBadges.length}

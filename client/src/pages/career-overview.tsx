@@ -145,7 +145,7 @@ export default function CareerOverviewPage() {
             </div>
           )}
 
-          <div className="grid grid-cols-3 gap-4 pt-2">
+          <div className="pt-2">
             <div className="text-center p-3 rounded-lg bg-muted/50">
               <div className="flex items-center justify-center gap-1 text-muted-foreground mb-1">
                 <TrendingUp className="h-3.5 w-3.5" />
@@ -153,22 +153,6 @@ export default function CareerOverviewPage() {
               </div>
               <p className="text-lg font-semibold" data-testid="text-current-points">{currentPoints.toLocaleString()}</p>
               <p className="text-xs text-muted-foreground">Toward next level</p>
-            </div>
-            <div className="text-center p-3 rounded-lg bg-muted/50">
-              <div className="flex items-center justify-center gap-1 text-muted-foreground mb-1">
-                <Award className="h-3.5 w-3.5" />
-                <span className="text-xs">Lifetime Points</span>
-              </div>
-              <p className="text-lg font-semibold" data-testid="text-lifetime-points">{lifetimePoints.toLocaleString()}</p>
-              <p className="text-xs text-muted-foreground">From managers</p>
-            </div>
-            <div className="text-center p-3 rounded-lg bg-muted/50">
-              <div className="flex items-center justify-center gap-1 text-muted-foreground mb-1">
-                <Sparkles className="h-3.5 w-3.5" />
-                <span className="text-xs">Lifetime XP</span>
-              </div>
-              <p className="text-lg font-semibold" data-testid="text-lifetime-xp">{totalXpLifetime.toLocaleString()}</p>
-              <p className="text-xs text-muted-foreground">From tutorials/skills</p>
             </div>
           </div>
 
