@@ -340,6 +340,18 @@ export const userSettings = pgTable("user_settings", {
   integrationAlerts: boolean("integration_alerts").default(true),
 });
 
+// Career Templates (owner-created progression paths for teams)
+export const careerTemplates = pgTable("career_templates", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  description: text("description"),
+  ranks: jsonb("ranks").notNull(), // Array of RankConfig: { name, levels, xpPerLevel, xpToRankUp, levelUpBonus, salaryRaisePercent, color }
+  status: text("status").notNull().default("draft"), // draft, active
+  createdBy: varchar("created_by").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 // Insert schemas
 export const insertUserSchema = createInsertSchema(users).omit({ id: true, createdAt: true });
 export const insertNotificationSchema = createInsertSchema(notifications).omit({ id: true, createdAt: true });
@@ -361,6 +373,7 @@ export const insertHouseMemberSchema = createInsertSchema(houseMembers).omit({ i
 export const insertAssignmentSchema = createInsertSchema(assignments).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertAssignmentQuestionSchema = createInsertSchema(assignmentQuestions).omit({ id: true, createdAt: true });
 export const insertAssignmentAssigneeSchema = createInsertSchema(assignmentAssignees).omit({ id: true, assignedAt: true });
+export const insertCareerTemplateSchema = createInsertSchema(careerTemplates).omit({ id: true, createdAt: true, updatedAt: true });
 
 // Types
 export type InsertUser = z.infer<typeof insertUserSchema>;
@@ -401,6 +414,8 @@ export type AssignmentQuestion = typeof assignmentQuestions.$inferSelect;
 export type InsertAssignmentQuestion = z.infer<typeof insertAssignmentQuestionSchema>;
 export type AssignmentAssignee = typeof assignmentAssignees.$inferSelect;
 export type InsertAssignmentAssignee = z.infer<typeof insertAssignmentAssigneeSchema>;
+export type CareerTemplate = typeof careerTemplates.$inferSelect;
+export type InsertCareerTemplate = z.infer<typeof insertCareerTemplateSchema>;
 
 // Employee Rank configuration
 export const RANKS = ["Entry", "Junior", "Mid", "Senior", "Lead", "Supervisor"] as const;

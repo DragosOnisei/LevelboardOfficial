@@ -1397,5 +1397,92 @@ export async function registerRoutes(
     res.json(assigneesWithUsers);
   });
 
+  // ============ CAREER TEMPLATES ROUTES ============
+
+  // Get all career templates
+  app.get("/api/career-templates", async (req, res) => {
+    try {
+      const templates = await storage.getCareerTemplates();
+      res.json(templates);
+    } catch (error) {
+      console.error("Get career templates error:", error);
+      res.status(500).json({ error: "Failed to get career templates" });
+    }
+  });
+
+  // Get a single career template
+  app.get("/api/career-templates/:id", async (req, res) => {
+    try {
+      const template = await storage.getCareerTemplate(req.params.id);
+      if (!template) {
+        return res.status(404).json({ error: "Career template not found" });
+      }
+      res.json(template);
+    } catch (error) {
+      console.error("Get career template error:", error);
+      res.status(500).json({ error: "Failed to get career template" });
+    }
+  });
+
+  // Create a career template (owner only)
+  app.post("/api/career-templates", async (req, res) => {
+    try {
+      const { name, description, ranks, status, createdBy } = req.body;
+      
+      if (!name || !ranks || !createdBy) {
+        return res.status(400).json({ error: "Name, ranks, and createdBy are required" });
+      }
+
+      const template = await storage.createCareerTemplate({
+        name,
+        description: description || null,
+        ranks,
+        status: status || "draft",
+        createdBy,
+      });
+      
+      res.status(201).json(template);
+    } catch (error) {
+      console.error("Create career template error:", error);
+      res.status(500).json({ error: "Failed to create career template" });
+    }
+  });
+
+  // Update a career template
+  app.patch("/api/career-templates/:id", async (req, res) => {
+    try {
+      const { name, description, ranks, status } = req.body;
+      const updates: Record<string, unknown> = {};
+      
+      if (name !== undefined) updates.name = name;
+      if (description !== undefined) updates.description = description;
+      if (ranks !== undefined) updates.ranks = ranks;
+      if (status !== undefined) updates.status = status;
+
+      const template = await storage.updateCareerTemplate(req.params.id, updates);
+      if (!template) {
+        return res.status(404).json({ error: "Career template not found" });
+      }
+      res.json(template);
+    } catch (error) {
+      console.error("Update career template error:", error);
+      res.status(500).json({ error: "Failed to update career template" });
+    }
+  });
+
+  // Delete a career template
+  app.delete("/api/career-templates/:id", async (req, res) => {
+    try {
+      const deleted = await storage.deleteCareerTemplate(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ error: "Career template not found" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Delete career template error:", error);
+      res.status(500).json({ error: "Failed to delete career template" });
+    }
+  });
+
   return httpServer;
 }

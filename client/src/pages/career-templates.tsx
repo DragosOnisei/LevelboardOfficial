@@ -1,9 +1,9 @@
-import { useState, useMemo } from "react";
+import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
   Award, Plus, ChevronRight, Pencil, Trash2, Copy,
-  MoreVertical, ArrowUp, Star, Target, Zap, DollarSign,
-  Check, ChevronLeft, GripVertical, TrendingUp
+  MoreVertical, ArrowUp, Target, Zap,
+  Check, ChevronLeft, Loader2
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,6 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Progress } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Dialog,
@@ -29,19 +28,15 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
   Accordion,
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { useToast } from "@/hooks/use-toast";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useAuth } from "@/lib/auth-context";
 
 interface RankConfig {
   name: string;
@@ -56,10 +51,12 @@ interface RankConfig {
 interface CareerTemplate {
   id: string;
   name: string;
-  description: string;
-  ranks: RankConfig[];
-  usedByTeams: number;
-  status: "active" | "draft";
+  description: string | null;
+  ranks: unknown;
+  status: string;
+  createdBy: string;
+  createdAt: string | null;
+  updatedAt: string | null;
 }
 
 const RANK_COLORS = [
@@ -83,51 +80,6 @@ const defaultRank: RankConfig = {
   color: "#94a3b8",
 };
 
-const defaultTemplates: CareerTemplate[] = [
-  {
-    id: "1",
-    name: "Standard Career Path",
-    description: "Default progression from Entry to Lead with 5 ranks and 5 levels each",
-    ranks: [
-      { name: "Entry", levels: 5, xpPerLevel: 500, xpToRankUp: 2500, levelUpBonus: "Recognition badge", salaryRaisePercent: 3, color: "#94a3b8" },
-      { name: "Junior", levels: 5, xpPerLevel: 750, xpToRankUp: 3750, levelUpBonus: "Skill certificate", salaryRaisePercent: 5, color: "#22c55e" },
-      { name: "Mid", levels: 5, xpPerLevel: 1000, xpToRankUp: 5000, levelUpBonus: "Project lead opportunity", salaryRaisePercent: 8, color: "#3b82f6" },
-      { name: "Senior", levels: 5, xpPerLevel: 1500, xpToRankUp: 7500, levelUpBonus: "Mentorship role", salaryRaisePercent: 12, color: "#a855f7" },
-      { name: "Lead", levels: 5, xpPerLevel: 2000, xpToRankUp: 0, levelUpBonus: "Executive training", salaryRaisePercent: 15, color: "#f59e0b" },
-    ],
-    usedByTeams: 4,
-    status: "active",
-  },
-  {
-    id: "2",
-    name: "Creative Track",
-    description: "Specialized path for creative roles with focus on portfolio and peer recognition",
-    ranks: [
-      { name: "Apprentice", levels: 4, xpPerLevel: 400, xpToRankUp: 1600, levelUpBonus: "Portfolio showcase", salaryRaisePercent: 3, color: "#94a3b8" },
-      { name: "Creator", levels: 4, xpPerLevel: 600, xpToRankUp: 2400, levelUpBonus: "Creative workshop access", salaryRaisePercent: 5, color: "#22c55e" },
-      { name: "Specialist", levels: 4, xpPerLevel: 900, xpToRankUp: 3600, levelUpBonus: "Industry conference", salaryRaisePercent: 8, color: "#3b82f6" },
-      { name: "Master", levels: 4, xpPerLevel: 1200, xpToRankUp: 4800, levelUpBonus: "Creative direction role", salaryRaisePercent: 10, color: "#a855f7" },
-      { name: "Director", levels: 3, xpPerLevel: 1800, xpToRankUp: 0, levelUpBonus: "Executive sponsorship", salaryRaisePercent: 15, color: "#f59e0b" },
-    ],
-    usedByTeams: 2,
-    status: "active",
-  },
-  {
-    id: "3",
-    name: "Technical Ladder",
-    description: "Engineering-focused progression emphasizing technical skills and mentorship",
-    ranks: [
-      { name: "Associate", levels: 3, xpPerLevel: 600, xpToRankUp: 1800, levelUpBonus: "Tech certification", salaryRaisePercent: 4, color: "#94a3b8" },
-      { name: "Engineer", levels: 4, xpPerLevel: 800, xpToRankUp: 3200, levelUpBonus: "Architecture review access", salaryRaisePercent: 6, color: "#22c55e" },
-      { name: "Senior Engineer", levels: 4, xpPerLevel: 1100, xpToRankUp: 4400, levelUpBonus: "Tech lead rotation", salaryRaisePercent: 10, color: "#3b82f6" },
-      { name: "Staff Engineer", levels: 3, xpPerLevel: 1500, xpToRankUp: 4500, levelUpBonus: "Principal mentorship", salaryRaisePercent: 12, color: "#a855f7" },
-      { name: "Principal", levels: 2, xpPerLevel: 2500, xpToRankUp: 0, levelUpBonus: "Strategic influence", salaryRaisePercent: 20, color: "#f59e0b" },
-    ],
-    usedByTeams: 0,
-    status: "draft",
-  },
-];
-
 const WIZARD_STEPS = [
   { id: 1, title: "Basic Info", description: "Name and description" },
   { id: 2, title: "Career Path", description: "Define ranks and progression" },
@@ -135,7 +87,7 @@ const WIZARD_STEPS = [
 
 export default function CareerTemplatesPage() {
   const { toast } = useToast();
-  const [templates, setTemplates] = useState(defaultTemplates);
+  const { currentUser } = useAuth();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [selectedTemplate, setSelectedTemplate] = useState<CareerTemplate | null>(null);
   
@@ -149,6 +101,61 @@ export default function CareerTemplatesPage() {
     { name: "Senior", levels: 5, xpPerLevel: 1500, xpToRankUp: 7500, levelUpBonus: "Mentorship role", salaryRaisePercent: 12, color: "#a855f7" },
     { name: "Lead", levels: 5, xpPerLevel: 2000, xpToRankUp: 0, levelUpBonus: "Executive training", salaryRaisePercent: 15, color: "#f59e0b" },
   ]);
+
+  const { data: templates = [], isLoading } = useQuery<CareerTemplate[]>({
+    queryKey: ["/api/career-templates"],
+  });
+
+  const createTemplateMutation = useMutation({
+    mutationFn: async (data: { name: string; description: string | null; ranks: RankConfig[]; status: string; createdBy: string }) => {
+      return apiRequest("/api/career-templates", { method: "POST", body: JSON.stringify(data) });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/career-templates"] });
+      toast({ title: "Template Created", description: "Your career template has been saved." });
+      resetWizard();
+      setIsCreateOpen(false);
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to create template.", variant: "destructive" });
+    },
+  });
+
+  const deleteTemplateMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return apiRequest(`/api/career-templates/${id}`, { method: "DELETE" });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/career-templates"] });
+      toast({ title: "Template Deleted", description: "The template has been removed." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to delete template.", variant: "destructive" });
+    },
+  });
+
+  const duplicateTemplateMutation = useMutation({
+    mutationFn: async (template: CareerTemplate) => {
+      const ranks = Array.isArray(template.ranks) ? template.ranks : [];
+      return apiRequest("/api/career-templates", {
+        method: "POST",
+        body: JSON.stringify({
+          name: `${template.name} (Copy)`,
+          description: template.description,
+          ranks,
+          status: "draft",
+          createdBy: currentUser?.id || "own-1",
+        }),
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/career-templates"] });
+      toast({ title: "Template Duplicated", description: "A copy of the template has been created." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to duplicate template.", variant: "destructive" });
+    },
+  });
 
   const resetWizard = () => {
     setWizardStep(1);
@@ -166,45 +173,26 @@ export default function CareerTemplatesPage() {
   const handleCreateTemplate = () => {
     if (!newTemplateName.trim() || newTemplateRanks.length === 0) return;
     
-    const newTemplate: CareerTemplate = {
-      id: Date.now().toString(),
+    createTemplateMutation.mutate({
       name: newTemplateName,
-      description: newTemplateDesc,
+      description: newTemplateDesc || null,
       ranks: newTemplateRanks,
-      usedByTeams: 0,
       status: "draft",
-    };
-
-    setTemplates([...templates, newTemplate]);
-    toast({
-      title: "Template Created",
-      description: `${newTemplateName} has been created with ${newTemplateRanks.length} ranks.`,
-    });
-    resetWizard();
-    setIsCreateOpen(false);
-  };
-
-  const handleDuplicate = (template: CareerTemplate) => {
-    const duplicate: CareerTemplate = {
-      ...template,
-      id: Date.now().toString(),
-      name: `${template.name} (Copy)`,
-      usedByTeams: 0,
-      status: "draft",
-    };
-    setTemplates([...templates, duplicate]);
-    toast({
-      title: "Template Duplicated",
-      description: `A copy of ${template.name} has been created.`,
+      createdBy: currentUser?.id || "own-1",
     });
   };
 
-  const handleDelete = (id: string) => {
-    setTemplates(templates.filter(t => t.id !== id));
-    toast({
-      title: "Template Deleted",
-      description: "The template has been removed.",
-    });
+  const handleDeleteTemplate = (id: string) => {
+    deleteTemplateMutation.mutate(id);
+  };
+
+  const handleDuplicateTemplate = (template: CareerTemplate) => {
+    duplicateTemplateMutation.mutate(template);
+  };
+
+  const getRanksArray = (ranks: unknown): RankConfig[] => {
+    if (Array.isArray(ranks)) return ranks as RankConfig[];
+    return [];
   };
 
   const updateRank = (index: number, field: keyof RankConfig, value: string | number) => {
@@ -555,6 +543,12 @@ export default function CareerTemplatesPage() {
         </Dialog>
       </motion.div>
 
+      {isLoading ? (
+        <div className="flex items-center justify-center py-12">
+          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+        </div>
+      ) : (
+        <>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
         <Card>
           <CardContent className="pt-6">
@@ -589,7 +583,7 @@ export default function CareerTemplatesPage() {
                 <Zap className="h-5 w-5 text-blue-500" />
               </div>
               <div>
-                <p className="text-2xl font-bold">{templates.reduce((sum, t) => sum + t.usedByTeams, 0)}</p>
+                <p className="text-2xl font-bold">{templates.length > 0 ? templates.length : 0}</p>
                 <p className="text-sm text-muted-foreground">Teams Using Templates</p>
               </div>
             </div>
@@ -627,13 +621,13 @@ export default function CareerTemplatesPage() {
                       <Pencil className="h-4 w-4 mr-2" />
                       Edit Template
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => handleDuplicate(template)}>
+                    <DropdownMenuItem onClick={() => handleDuplicateTemplate(template)}>
                       <Copy className="h-4 w-4 mr-2" />
                       Duplicate
                     </DropdownMenuItem>
                     <DropdownMenuItem 
                       className="text-destructive"
-                      onClick={() => handleDelete(template.id)}
+                      onClick={() => handleDeleteTemplate(template.id)}
                     >
                       <Trash2 className="h-4 w-4 mr-2" />
                       Delete
@@ -644,7 +638,7 @@ export default function CareerTemplatesPage() {
               <CardContent>
                 <div className="space-y-4">
                   <div className="flex flex-wrap gap-2">
-                    {template.ranks.map((rank, i) => (
+                    {getRanksArray(template.ranks).map((rank, i) => (
                       <div
                         key={rank.name}
                         className="flex items-center gap-2 px-3 py-1.5 rounded-full border"
@@ -656,7 +650,7 @@ export default function CareerTemplatesPage() {
                         />
                         <span className="text-sm font-medium">{rank.name}</span>
                         <span className="text-xs text-muted-foreground">L1-{rank.levels}</span>
-                        {i < template.ranks.length - 1 && (
+                        {i < getRanksArray(template.ranks).length - 1 && (
                           <ArrowUp className="h-3 w-3 text-muted-foreground ml-1" />
                         )}
                       </div>
@@ -665,23 +659,23 @@ export default function CareerTemplatesPage() {
 
                   <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 pt-2">
                     <div className="text-center p-3 rounded-lg bg-muted/30">
-                      <p className="text-lg font-bold">{template.ranks.length}</p>
+                      <p className="text-lg font-bold">{getRanksArray(template.ranks).length}</p>
                       <p className="text-xs text-muted-foreground">Ranks</p>
                     </div>
                     <div className="text-center p-3 rounded-lg bg-muted/30">
-                      <p className="text-lg font-bold">{getTotalLevels(template.ranks)}</p>
+                      <p className="text-lg font-bold">{getTotalLevels(getRanksArray(template.ranks))}</p>
                       <p className="text-xs text-muted-foreground">Total Levels</p>
                     </div>
                     <div className="text-center p-3 rounded-lg bg-muted/30">
-                      <p className="text-lg font-bold">{getTotalXpRequired(template.ranks).toLocaleString()}</p>
+                      <p className="text-lg font-bold">{getTotalXpRequired(getRanksArray(template.ranks)).toLocaleString()}</p>
                       <p className="text-xs text-muted-foreground">Total XP</p>
                     </div>
                     <div className="text-center p-3 rounded-lg bg-muted/30">
-                      <p className="text-lg font-bold text-green-600">+{getTotalSalaryRaise(template.ranks)}%</p>
+                      <p className="text-lg font-bold text-green-600">+{getTotalSalaryRaise(getRanksArray(template.ranks))}%</p>
                       <p className="text-xs text-muted-foreground">Max Raise</p>
                     </div>
                     <div className="text-center p-3 rounded-lg bg-muted/30">
-                      <p className="text-lg font-bold">{template.usedByTeams}</p>
+                      <p className="text-lg font-bold">{template.status === "active" ? 1 : 0}</p>
                       <p className="text-xs text-muted-foreground">Teams Using</p>
                     </div>
                   </div>
@@ -704,6 +698,8 @@ export default function CareerTemplatesPage() {
             Create Template
           </Button>
         </Card>
+      )}
+      </>
       )}
     </div>
   );

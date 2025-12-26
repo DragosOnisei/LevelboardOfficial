@@ -19,6 +19,7 @@ import {
   type Assignment, type InsertAssignment,
   type AssignmentQuestion, type InsertAssignmentQuestion,
   type AssignmentAssignee, type InsertAssignmentAssignee,
+  type CareerTemplate, type InsertCareerTemplate,
   type UserRole,
   RANKS, RANK_XP_THRESHOLDS, RANK_POINT_THRESHOLDS, type Rank,
   users,
@@ -39,7 +40,8 @@ import {
   houseMembers,
   assignments,
   assignmentQuestions,
-  assignmentAssignees
+  assignmentAssignees,
+  careerTemplates
 } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db } from "./db";
@@ -157,6 +159,13 @@ export interface IStorage {
   getUserAssignments(userId: string): Promise<AssignmentAssignee[]>;
   getAssignmentAssignee(assignmentId: string, userId: string): Promise<AssignmentAssignee | undefined>;
   updateAssignmentProgress(id: string, updates: { status?: string; score?: number; startedAt?: Date; completedAt?: Date }): Promise<AssignmentAssignee | undefined>;
+
+  // Career Templates
+  getCareerTemplates(): Promise<CareerTemplate[]>;
+  getCareerTemplate(id: string): Promise<CareerTemplate | undefined>;
+  createCareerTemplate(template: InsertCareerTemplate): Promise<CareerTemplate>;
+  updateCareerTemplate(id: string, updates: Partial<InsertCareerTemplate>): Promise<CareerTemplate | undefined>;
+  deleteCareerTemplate(id: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1049,6 +1058,44 @@ export class DatabaseStorage implements IStorage {
     await db!.update(assignmentAssignees).set(updates).where(eq(assignmentAssignees.id, id));
     return { ...existing[0], ...updates } as AssignmentAssignee;
   }
+
+  // Career Templates
+  async getCareerTemplates(): Promise<CareerTemplate[]> {
+    return await db!.select().from(careerTemplates).orderBy(desc(careerTemplates.createdAt));
+  }
+
+  async getCareerTemplate(id: string): Promise<CareerTemplate | undefined> {
+    const result = await db!.select().from(careerTemplates).where(eq(careerTemplates.id, id));
+    return result[0];
+  }
+
+  async createCareerTemplate(template: InsertCareerTemplate): Promise<CareerTemplate> {
+    const newTemplate: CareerTemplate = {
+      id: randomUUID(),
+      name: template.name,
+      description: template.description ?? null,
+      ranks: template.ranks,
+      status: template.status ?? "draft",
+      createdBy: template.createdBy,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    await db!.insert(careerTemplates).values(newTemplate);
+    return newTemplate;
+  }
+
+  async updateCareerTemplate(id: string, updates: Partial<InsertCareerTemplate>): Promise<CareerTemplate | undefined> {
+    const existing = await db!.select().from(careerTemplates).where(eq(careerTemplates.id, id));
+    if (existing.length === 0) return undefined;
+    const updateData = { ...updates, updatedAt: new Date() };
+    await db!.update(careerTemplates).set(updateData).where(eq(careerTemplates.id, id));
+    return { ...existing[0], ...updateData } as CareerTemplate;
+  }
+
+  async deleteCareerTemplate(id: string): Promise<boolean> {
+    const result = await db!.delete(careerTemplates).where(eq(careerTemplates.id, id));
+    return true;
+  }
 }
 
 export class MemStorage implements IStorage {
@@ -1072,6 +1119,7 @@ export class MemStorage implements IStorage {
   private assignments: Map<string, Assignment>;
   private assignmentQuestions: Map<string, AssignmentQuestion>;
   private assignmentAssignees: Map<string, AssignmentAssignee>;
+  private careerTemplatesMap: Map<string, CareerTemplate>;
 
   constructor() {
     this.usersMap = new Map();
@@ -1094,6 +1142,7 @@ export class MemStorage implements IStorage {
     this.assignments = new Map();
     this.assignmentQuestions = new Map();
     this.assignmentAssignees = new Map();
+    this.careerTemplatesMap = new Map();
 
     this.seedData();
   }
@@ -2501,6 +2550,44 @@ export class MemStorage implements IStorage {
     const updated: AssignmentAssignee = { ...assignee, ...updates };
     this.assignmentAssignees.set(id, updated);
     return updated;
+  }
+
+  // Career Templates
+  async getCareerTemplates(): Promise<CareerTemplate[]> {
+    return Array.from(this.careerTemplatesMap.values())
+      .sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
+  }
+
+  async getCareerTemplate(id: string): Promise<CareerTemplate | undefined> {
+    return this.careerTemplatesMap.get(id);
+  }
+
+  async createCareerTemplate(template: InsertCareerTemplate): Promise<CareerTemplate> {
+    const id = randomUUID();
+    const newTemplate: CareerTemplate = {
+      id,
+      name: template.name,
+      description: template.description ?? null,
+      ranks: template.ranks,
+      status: template.status ?? "draft",
+      createdBy: template.createdBy,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    this.careerTemplatesMap.set(id, newTemplate);
+    return newTemplate;
+  }
+
+  async updateCareerTemplate(id: string, updates: Partial<InsertCareerTemplate>): Promise<CareerTemplate | undefined> {
+    const existing = this.careerTemplatesMap.get(id);
+    if (!existing) return undefined;
+    const updated: CareerTemplate = { ...existing, ...updates, updatedAt: new Date() };
+    this.careerTemplatesMap.set(id, updated);
+    return updated;
+  }
+
+  async deleteCareerTemplate(id: string): Promise<boolean> {
+    return this.careerTemplatesMap.delete(id);
   }
 }
 
