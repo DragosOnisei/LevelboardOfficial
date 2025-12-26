@@ -20,11 +20,13 @@ import {
   RANKS, RANK_XP_THRESHOLDS, RANK_POINT_THRESHOLDS, type Rank,
   users,
   houses,
-  houseMembers
+  houseMembers,
+  badges,
+  userBadges
 } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db } from "./db";
-import { eq } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 
 export interface IStorage {
   // Users
@@ -823,16 +825,37 @@ export class MemStorage implements IStorage {
     return this.notifications.delete(id);
   }
 
-  // Badges
+  // Badges - Persisted to PostgreSQL database
   async getAllBadges(): Promise<Badge[]> {
+    if (db) {
+      const dbBadges = await db.select().from(badges);
+      return dbBadges;
+    }
     return Array.from(this.badges.values());
   }
 
   async getBadge(id: string): Promise<Badge | undefined> {
+    if (db) {
+      const result = await db.select().from(badges).where(eq(badges.id, id));
+      return result[0];
+    }
     return this.badges.get(id);
   }
 
   async createBadge(badge: InsertBadge): Promise<Badge> {
+    if (db) {
+      const [newBadge] = await db.insert(badges).values({
+        name: badge.name,
+        description: badge.description,
+        icon: badge.icon,
+        category: badge.category,
+        rarity: badge.rarity || "normal",
+        isSystemBadge: badge.isSystemBadge ?? true,
+        createdBy: badge.createdBy || null,
+      }).returning();
+      return newBadge;
+    }
+    // Fallback to in-memory
     const id = randomUUID();
     const newBadge: Badge = { 
       id,
@@ -851,22 +874,50 @@ export class MemStorage implements IStorage {
 
   async getAwardableBadges(): Promise<Badge[]> {
     // Return all special badges (manually created by managers) that can be awarded
+    if (db) {
+      const dbBadges = await db.select().from(badges).where(eq(badges.rarity, "special"));
+      return dbBadges;
+    }
     return Array.from(this.badges.values()).filter(b => b.rarity === "special");
   }
 
   async hasUserBadge(userId: string, badgeId: string): Promise<boolean> {
+    if (db) {
+      const result = await db.select().from(userBadges)
+        .where(and(eq(userBadges.userId, userId), eq(userBadges.badgeId, badgeId)));
+      return result.length > 0;
+    }
     return Array.from(this.userBadges.values()).some(ub => ub.userId === userId && ub.badgeId === badgeId);
   }
 
   async getUserBadges(userId: string): Promise<(UserBadge & { badge: Badge })[]> {
-    const userBadges = Array.from(this.userBadges.values()).filter(ub => ub.userId === userId);
-    return userBadges.map(ub => ({
+    if (db) {
+      const results = await db.select().from(userBadges)
+        .innerJoin(badges, eq(userBadges.badgeId, badges.id))
+        .where(eq(userBadges.userId, userId));
+      return results.map(r => ({
+        ...r.user_badges,
+        badge: r.badges,
+      }));
+    }
+    const userBadgesList = Array.from(this.userBadges.values()).filter(ub => ub.userId === userId);
+    return userBadgesList.map(ub => ({
       ...ub,
       badge: this.badges.get(ub.badgeId)!,
     })).filter(ub => ub.badge);
   }
 
   async awardBadge(userId: string, badgeId: string, awardedBy?: string, reason?: string): Promise<UserBadge> {
+    if (db) {
+      const [userBadge] = await db.insert(userBadges).values({
+        userId,
+        badgeId,
+        awardedBy: awardedBy || null,
+        reason: reason || null,
+      }).returning();
+      return userBadge;
+    }
+    // Fallback to in-memory
     const id = randomUUID();
     const userBadge: UserBadge = {
       id,
