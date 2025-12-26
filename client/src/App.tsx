@@ -34,6 +34,7 @@ import CareerOverviewPage from "@/pages/career-overview";
 import CreateAssignmentPage from "@/pages/create-assignment";
 import TakeAssignmentPage from "@/pages/take-assignment";
 import AssignmentDetailsPage from "@/pages/assignment-details";
+import EditAssignmentPage from "@/pages/edit-assignment";
 import PlaceholderPage from "@/pages/placeholder-page";
 import type { UserRole } from "@shared/schema";
 
@@ -69,6 +70,7 @@ function Router() {
       <Route path="/skill-tree" component={SkillTreePage} />
       <Route path="/tutorials" component={TutorialsPage} />
       <Route path="/assignments/create" component={CreateAssignmentPage} />
+      <Route path="/assignments/:id/edit" component={EditAssignmentPage} />
       <Route path="/assignments/:id/take" component={TakeAssignmentPage} />
       <Route path="/assignments/:id/details" component={AssignmentDetailsPage} />
       <Route path="/assignments" component={AssignmentsPage} />
