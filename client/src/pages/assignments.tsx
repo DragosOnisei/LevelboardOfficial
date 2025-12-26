@@ -111,11 +111,15 @@ export default function AssignmentsPage() {
   const employeeAssignmentsQuery = useQuery<UserAssignmentWithDetails[]>({
     queryKey: ['/api/users', user?.id, 'assignments'],
     enabled: isEmployee && !!user?.id,
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
 
   const managerAssignmentsQuery = useQuery<SchemaAssignment[]>({
     queryKey: [`/api/assignments?creatorId=${user?.id}`],
     enabled: isManagerOrOwner && !!user?.id,
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
 
   const startAssignmentMutation = useMutation({
