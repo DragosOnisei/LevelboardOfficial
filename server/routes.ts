@@ -125,8 +125,8 @@ export async function registerRoutes(
       await storage.createNotification({
         userId: req.params.id,
         type: "promotion",
-        title: "Congratulations on Your Promotion!",
-        message: `You have been promoted to ${currentRank} Level ${targetLevel}. ${role === "manager" ? "You can now manage team members and assignments." : "Keep up the great work!"}`,
+        title: "Position Update",
+        message: `Your position has been updated to ${currentRank} Level ${targetLevel}.${role === "manager" ? " You can now manage team members and assignments." : ""}`,
         read: false,
       });
 
