@@ -653,8 +653,11 @@ export default function CareerTemplatesPage() {
     mutationFn: async (data: { name: string; description: string | null; ranks: RankConfig[]; status: string; createdBy: string }) => {
       return apiRequest("POST", "/api/career-templates", data);
     },
-    onSuccess: () => {
+    onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ["/api/career-templates"] });
+      if (variables.status === "active") {
+        queryClient.invalidateQueries({ queryKey: ["/api/departments"] });
+      }
       toast({ title: "Template Created", description: "Your career template has been saved." });
       resetWizard();
       setIsCreateOpen(false);
@@ -701,8 +704,11 @@ export default function CareerTemplatesPage() {
     mutationFn: async (data: { id: string; name: string; description: string | null; ranks: RankConfig[]; status: string }) => {
       return apiRequest("PATCH", `/api/career-templates/${data.id}`, data);
     },
-    onSuccess: () => {
+    onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ["/api/career-templates"] });
+      if (variables.status === "active") {
+        queryClient.invalidateQueries({ queryKey: ["/api/departments"] });
+      }
       toast({ title: "Template Updated", description: "Your career template has been updated." });
       resetWizard();
       setIsCreateOpen(false);
