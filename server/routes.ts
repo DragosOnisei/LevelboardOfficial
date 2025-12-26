@@ -81,6 +81,15 @@ export async function registerRoutes(
         return res.status(400).json({ error: "Role and rank are required" });
       }
 
+      // Server-side validation: Owner/Board Member can only be Level 1
+      // Level 2+ is reserved for the original account creator
+      const isOwnerRank = currentRank === "Owner" || currentRank === "Board Member";
+      if (isOwnerRank && currentLevel > 1) {
+        return res.status(403).json({ 
+          error: "Owner and Board Member positions can only be Level 1. Level 2+ is reserved for the original account creator." 
+        });
+      }
+
       // Get the user to be promoted
       const existingUser = await storage.getUser(req.params.id);
       if (!existingUser) {

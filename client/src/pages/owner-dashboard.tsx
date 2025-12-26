@@ -145,13 +145,11 @@ function DeletionScheduleSection({ userId, tenantId }: { userId: string; tenantI
 
   const scheduleMutation = useMutation({
     mutationFn: async () => {
-      return apiRequest("/api/company/schedule-deletion", {
-        method: "POST",
-        body: JSON.stringify({
-          tenantId,
-          scheduledBy: userId,
-        }),
+      const response = await apiRequest("POST", "/api/company/schedule-deletion", {
+        tenantId,
+        scheduledBy: userId,
       });
+      return response.json();
     },
     onSuccess: () => {
       toast({
@@ -173,13 +171,11 @@ function DeletionScheduleSection({ userId, tenantId }: { userId: string; tenantI
 
   const cancelMutation = useMutation({
     mutationFn: async (scheduleId: string) => {
-      return apiRequest("/api/company/cancel-deletion", {
-        method: "POST",
-        body: JSON.stringify({
-          scheduleId,
-          cancelledBy: userId,
-        }),
+      const response = await apiRequest("POST", "/api/company/cancel-deletion", {
+        scheduleId,
+        cancelledBy: userId,
       });
+      return response.json();
     },
     onSuccess: () => {
       toast({
@@ -775,7 +771,12 @@ export default function OwnerDashboard() {
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="change-title">Rank</Label>
-                    <Select value={selectedTitleKey} onValueChange={setSelectedTitleKey}>
+                    <Select value={selectedTitleKey} onValueChange={(v) => {
+                      setSelectedTitleKey(v);
+                      if (v === "owner" || v === "board_member") {
+                        setSelectedLevel(1);
+                      }
+                    }}>
                       <SelectTrigger id="change-title" data-testid="select-change-title">
                         <SelectValue />
                       </SelectTrigger>
@@ -795,7 +796,10 @@ export default function OwnerDashboard() {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        {[1, 2, 3, 4, 5].map((level) => (
+                        {(selectedTitleKey === "owner" || selectedTitleKey === "board_member" 
+                          ? [1] 
+                          : [1, 2, 3, 4, 5]
+                        ).map((level) => (
                           <SelectItem key={level} value={String(level)}>
                             Level {level}
                           </SelectItem>
