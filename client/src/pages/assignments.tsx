@@ -189,9 +189,13 @@ export default function AssignmentsPage() {
   const myAvailableAssignments = managerOwnAssignments.filter(a => a.status === "available" || a.status === "in-progress");
   const myCompletedAssignments = managerOwnAssignments.filter(a => a.status === "completed");
 
-  const totalXpEarned = completedAssignments.reduce((sum, a) => sum + a.xpReward, 0);
-  const avgScore = completedAssignments.length > 0
-    ? Math.round(completedAssignments.reduce((sum, a) => sum + (a.score || 0), 0) / completedAssignments.length)
+  // Calculate stats based on user role
+  // For managers: stats are from their personal assignments (assigned TO them)
+  // For employees: stats are from their completed assignments
+  const personalCompletedAssignments = isManagerOrOwner ? myCompletedAssignments : completedAssignments;
+  const totalXpEarned = personalCompletedAssignments.reduce((sum, a) => sum + a.xpReward, 0);
+  const avgScore = personalCompletedAssignments.length > 0
+    ? Math.round(personalCompletedAssignments.reduce((sum, a) => sum + (a.score || 0), 0) / personalCompletedAssignments.length)
     : 0;
 
   const handleStartAssignment = (assignment: UIAssignment) => {
@@ -273,7 +277,7 @@ export default function AssignmentsPage() {
                 <CheckCircle className="h-5 w-5 text-green-500" />
               </div>
               <div>
-                <p className="text-2xl font-bold">{isManagerOrOwner ? assignments.length : completedAssignments.length}</p>
+                <p className="text-2xl font-bold">{isManagerOrOwner ? createdAssignments.length : completedAssignments.length}</p>
                 <p className="text-sm text-muted-foreground">{isManagerOrOwner ? "Created" : "Completed"}</p>
               </div>
             </div>
@@ -286,8 +290,8 @@ export default function AssignmentsPage() {
                 <ClipboardCheck className="h-5 w-5 text-blue-500" />
               </div>
               <div>
-                <p className="text-2xl font-bold">{isManagerOrOwner ? publishedAssignments.length : availableAssignments.length}</p>
-                <p className="text-sm text-muted-foreground">{isManagerOrOwner ? "Published" : "Available"}</p>
+                <p className="text-2xl font-bold">{isManagerOrOwner ? myCompletedAssignments.length : availableAssignments.length}</p>
+                <p className="text-sm text-muted-foreground">{isManagerOrOwner ? "My Completed" : "Available"}</p>
               </div>
             </div>
           </CardContent>
@@ -300,7 +304,7 @@ export default function AssignmentsPage() {
               </div>
               <div>
                 <p className="text-2xl font-bold">{avgScore}%</p>
-                <p className="text-sm text-muted-foreground">Avg Score</p>
+                <p className="text-sm text-muted-foreground">{isManagerOrOwner ? "My Avg Score" : "Avg Score"}</p>
               </div>
             </div>
           </CardContent>
@@ -313,7 +317,7 @@ export default function AssignmentsPage() {
               </div>
               <div>
                 <p className="text-2xl font-bold">{totalXpEarned}</p>
-                <p className="text-sm text-muted-foreground">XP Earned</p>
+                <p className="text-sm text-muted-foreground">{isManagerOrOwner ? "My XP Earned" : "XP Earned"}</p>
               </div>
             </div>
           </CardContent>
