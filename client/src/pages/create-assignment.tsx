@@ -15,7 +15,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   Form,
   FormControl,
@@ -717,11 +716,17 @@ export default function CreateAssignmentPage() {
                     onClick={() => toggleAssignee(employee.id)}
                     data-testid={`checkbox-assignee-${employee.id}`}
                   >
-                    <Checkbox
-                      checked={selectedAssignees.includes(employee.id)}
-                      tabIndex={-1}
-                      className="pointer-events-none"
-                    />
+                    <div 
+                      className={`h-4 w-4 shrink-0 rounded-sm border flex items-center justify-center ${
+                        selectedAssignees.includes(employee.id) 
+                          ? 'bg-primary border-primary text-primary-foreground' 
+                          : 'border-primary'
+                      }`}
+                      role="checkbox"
+                      aria-checked={selectedAssignees.includes(employee.id)}
+                    >
+                      {selectedAssignees.includes(employee.id) && <Check className="h-3 w-3" />}
+                    </div>
                     <div className="flex-1">
                       <p className="font-medium text-sm">{employee.displayName}</p>
                       <p className="text-xs text-muted-foreground">{employee.titleLabel}</p>
