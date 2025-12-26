@@ -1324,124 +1324,236 @@ export default function CareerTemplatesPage() {
         </Accordion>
       </div>
 
-      {/* Active Templates Section */}
-      {templates.length > 0 && (
-        <div className="space-y-4">
-          <h2 className="text-lg font-semibold flex items-center gap-2">
-            <Award className="h-5 w-5 text-primary" />
-            Your Active Templates
-          </h2>
-        </div>
-      )}
-
-      <div className="grid gap-4">
-        {templates.map((template, index) => (
-          <motion.div
-            key={template.id}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: index * 0.1 }}
-          >
-            <Card>
-              <CardHeader className="flex flex-row items-start justify-between gap-4">
-                <div className="flex-1">
-                  <div className="flex items-center gap-2">
-                    <CardTitle>{template.name}</CardTitle>
-                    <Badge variant={template.status === "active" ? "default" : "secondary"}>
-                      {template.status}
-                    </Badge>
-                  </div>
-                  <CardDescription className="mt-1">{template.description}</CardDescription>
+      {/* Custom Templates Section */}
+      {(() => {
+        const prebuiltNames = PRE_BUILT_TEMPLATES.flatMap(cat => cat.templates.map(t => t.name));
+        const customTemplates = templates.filter(t => !prebuiltNames.includes(t.name));
+        const activatedTemplates = templates.filter(t => prebuiltNames.includes(t.name));
+        
+        return (
+          <>
+            {customTemplates.length > 0 && (
+              <div className="space-y-4">
+                <div className="flex items-center gap-2">
+                  <Pencil className="h-5 w-5 text-purple-500" />
+                  <h2 className="text-lg font-semibold">Custom Templates</h2>
+                  <Badge variant="secondary" className="ml-2">
+                    {customTemplates.length} created
+                  </Badge>
                 </div>
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" data-testid={`button-template-menu-${template.id}`}>
-                      <MoreVertical className="h-4 w-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem onClick={() => handleEditTemplate(template)}>
-                      <Pencil className="h-4 w-4 mr-2" />
-                      Edit Template
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => handleDuplicateTemplate(template)}>
-                      <Copy className="h-4 w-4 mr-2" />
-                      Duplicate
-                    </DropdownMenuItem>
-                    <DropdownMenuItem 
-                      className="text-destructive"
-                      onClick={() => handleDeleteTemplate(template)}
+                <p className="text-sm text-muted-foreground">
+                  Career paths you've created from scratch for your organization.
+                </p>
+                <div className="grid gap-4">
+                  {customTemplates.map((template, index) => (
+                    <motion.div
+                      key={template.id}
+                      initial={{ opacity: 0, y: 20 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: index * 0.1 }}
                     >
-                      <Trash2 className="h-4 w-4 mr-2" />
-                      Delete
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  <div className="flex flex-wrap gap-2">
-                    {getRanksArray(template.ranks).map((rank, i) => (
-                      <div
-                        key={rank.name}
-                        className="flex items-center gap-2 px-3 py-1.5 rounded-full border"
-                        style={{ borderColor: rank.color }}
-                      >
-                        <div 
-                          className="w-2 h-2 rounded-full"
-                          style={{ backgroundColor: rank.color }}
-                        />
-                        <span className="text-sm font-medium">{rank.name}</span>
-                        <span className="text-xs text-muted-foreground">L1-{rank.levels}</span>
-                        {i < getRanksArray(template.ranks).length - 1 && (
-                          <ArrowUp className="h-3 w-3 text-muted-foreground ml-1" />
-                        )}
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 pt-2">
-                    <div className="text-center p-3 rounded-lg bg-muted/30">
-                      <p className="text-lg font-bold">{getRanksArray(template.ranks).length}</p>
-                      <p className="text-xs text-muted-foreground">Ranks</p>
-                    </div>
-                    <div className="text-center p-3 rounded-lg bg-muted/30">
-                      <p className="text-lg font-bold">{getTotalLevels(getRanksArray(template.ranks))}</p>
-                      <p className="text-xs text-muted-foreground">Total Levels</p>
-                    </div>
-                    <div className="text-center p-3 rounded-lg bg-muted/30">
-                      <p className="text-lg font-bold">{getTotalXpRequired(getRanksArray(template.ranks)).toLocaleString()}</p>
-                      <p className="text-xs text-muted-foreground">Total XP</p>
-                    </div>
-                    <div className="text-center p-3 rounded-lg bg-muted/30">
-                      <p className="text-lg font-bold text-green-600">+{getTotalSalaryRaise(getRanksArray(template.ranks))}%</p>
-                      <p className="text-xs text-muted-foreground">Max Raise</p>
-                    </div>
-                    <div className="text-center p-3 rounded-lg bg-muted/30">
-                      <p className="text-lg font-bold">{template.status === "active" ? 1 : 0}</p>
-                      <p className="text-xs text-muted-foreground">Teams Using</p>
-                    </div>
-                  </div>
+                      <Card>
+                        <CardHeader className="flex flex-row items-start justify-between gap-4">
+                          <div className="flex-1">
+                            <div className="flex items-center gap-2">
+                              <CardTitle>{template.name}</CardTitle>
+                              <Badge variant="outline" className="text-purple-600 border-purple-600">
+                                Custom
+                              </Badge>
+                              <Badge variant={template.status === "active" ? "default" : "secondary"}>
+                                {template.status}
+                              </Badge>
+                            </div>
+                            <CardDescription className="mt-1">{template.description}</CardDescription>
+                          </div>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="ghost" size="icon" data-testid={`button-template-menu-${template.id}`}>
+                                <MoreVertical className="h-4 w-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem onClick={() => handleEditTemplate(template)}>
+                                <Pencil className="h-4 w-4 mr-2" />
+                                Edit Template
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => handleDuplicateTemplate(template)}>
+                                <Copy className="h-4 w-4 mr-2" />
+                                Duplicate
+                              </DropdownMenuItem>
+                              <DropdownMenuItem 
+                                className="text-destructive"
+                                onClick={() => handleDeleteTemplate(template)}
+                              >
+                                <Trash2 className="h-4 w-4 mr-2" />
+                                Delete
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </CardHeader>
+                        <CardContent>
+                          <div className="space-y-4">
+                            <div className="flex flex-wrap gap-2">
+                              {getRanksArray(template.ranks).map((rank, i) => (
+                                <div
+                                  key={rank.name}
+                                  className="flex items-center gap-2 px-3 py-1.5 rounded-full border"
+                                  style={{ borderColor: rank.color }}
+                                >
+                                  <div 
+                                    className="w-2 h-2 rounded-full"
+                                    style={{ backgroundColor: rank.color }}
+                                  />
+                                  <span className="text-sm font-medium">{rank.name}</span>
+                                  <span className="text-xs text-muted-foreground">L1-{rank.levels}</span>
+                                  {i < getRanksArray(template.ranks).length - 1 && (
+                                    <ArrowUp className="h-3 w-3 text-muted-foreground ml-1" />
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                            <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 pt-2">
+                              <div className="text-center p-3 rounded-lg bg-muted/30">
+                                <p className="text-lg font-bold">{getRanksArray(template.ranks).length}</p>
+                                <p className="text-xs text-muted-foreground">Ranks</p>
+                              </div>
+                              <div className="text-center p-3 rounded-lg bg-muted/30">
+                                <p className="text-lg font-bold">{getTotalLevels(getRanksArray(template.ranks))}</p>
+                                <p className="text-xs text-muted-foreground">Total Levels</p>
+                              </div>
+                              <div className="text-center p-3 rounded-lg bg-muted/30">
+                                <p className="text-lg font-bold">{getTotalXpRequired(getRanksArray(template.ranks)).toLocaleString()}</p>
+                                <p className="text-xs text-muted-foreground">Total XP</p>
+                              </div>
+                              <div className="text-center p-3 rounded-lg bg-muted/30">
+                                <p className="text-lg font-bold text-green-600">+{getTotalSalaryRaise(getRanksArray(template.ranks))}%</p>
+                                <p className="text-xs text-muted-foreground">Max Raise</p>
+                              </div>
+                              <div className="text-center p-3 rounded-lg bg-muted/30">
+                                <p className="text-lg font-bold">{template.status === "active" ? 1 : 0}</p>
+                                <p className="text-xs text-muted-foreground">Teams Using</p>
+                              </div>
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    </motion.div>
+                  ))}
                 </div>
-              </CardContent>
-            </Card>
-          </motion.div>
-        ))}
-      </div>
+              </div>
+            )}
 
-      {templates.length === 0 && (
-        <Card className="p-12 text-center">
-          <Award className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-          <h3 className="text-lg font-medium mb-2">No career templates yet</h3>
-          <p className="text-muted-foreground mb-4">
-            Create your first template to define career progression paths.
-          </p>
-          <Button onClick={() => setIsCreateOpen(true)}>
-            <Plus className="h-4 w-4 mr-2" />
-            Create Template
-          </Button>
-        </Card>
-      )}
+            {/* Activated Pre-Built Templates Section */}
+            {activatedTemplates.length > 0 && (
+              <div className="space-y-4">
+                <div className="flex items-center gap-2">
+                  <Award className="h-5 w-5 text-primary" />
+                  <h2 className="text-lg font-semibold">Activated Templates</h2>
+                  <Badge variant="secondary" className="ml-2">
+                    {activatedTemplates.length} active
+                  </Badge>
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  Pre-built templates you've activated for your organization.
+                </p>
+                <div className="grid gap-4">
+                  {activatedTemplates.map((template, index) => (
+                    <motion.div
+                      key={template.id}
+                      initial={{ opacity: 0, y: 20 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: index * 0.1 }}
+                    >
+                      <Card>
+                        <CardHeader className="flex flex-row items-start justify-between gap-4">
+                          <div className="flex-1">
+                            <div className="flex items-center gap-2">
+                              <CardTitle>{template.name}</CardTitle>
+                              <Badge variant={template.status === "active" ? "default" : "secondary"}>
+                                {template.status}
+                              </Badge>
+                            </div>
+                            <CardDescription className="mt-1">{template.description}</CardDescription>
+                          </div>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="ghost" size="icon" data-testid={`button-template-menu-${template.id}`}>
+                                <MoreVertical className="h-4 w-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem onClick={() => handleEditTemplate(template)}>
+                                <Pencil className="h-4 w-4 mr-2" />
+                                Edit Template
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => handleDuplicateTemplate(template)}>
+                                <Copy className="h-4 w-4 mr-2" />
+                                Duplicate
+                              </DropdownMenuItem>
+                              <DropdownMenuItem 
+                                className="text-destructive"
+                                onClick={() => handleDeleteTemplate(template)}
+                              >
+                                <Trash2 className="h-4 w-4 mr-2" />
+                                Delete
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </CardHeader>
+                        <CardContent>
+                          <div className="space-y-4">
+                            <div className="flex flex-wrap gap-2">
+                              {getRanksArray(template.ranks).map((rank, i) => (
+                                <div
+                                  key={rank.name}
+                                  className="flex items-center gap-2 px-3 py-1.5 rounded-full border"
+                                  style={{ borderColor: rank.color }}
+                                >
+                                  <div 
+                                    className="w-2 h-2 rounded-full"
+                                    style={{ backgroundColor: rank.color }}
+                                  />
+                                  <span className="text-sm font-medium">{rank.name}</span>
+                                  <span className="text-xs text-muted-foreground">L1-{rank.levels}</span>
+                                  {i < getRanksArray(template.ranks).length - 1 && (
+                                    <ArrowUp className="h-3 w-3 text-muted-foreground ml-1" />
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                            <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 pt-2">
+                              <div className="text-center p-3 rounded-lg bg-muted/30">
+                                <p className="text-lg font-bold">{getRanksArray(template.ranks).length}</p>
+                                <p className="text-xs text-muted-foreground">Ranks</p>
+                              </div>
+                              <div className="text-center p-3 rounded-lg bg-muted/30">
+                                <p className="text-lg font-bold">{getTotalLevels(getRanksArray(template.ranks))}</p>
+                                <p className="text-xs text-muted-foreground">Total Levels</p>
+                              </div>
+                              <div className="text-center p-3 rounded-lg bg-muted/30">
+                                <p className="text-lg font-bold">{getTotalXpRequired(getRanksArray(template.ranks)).toLocaleString()}</p>
+                                <p className="text-xs text-muted-foreground">Total XP</p>
+                              </div>
+                              <div className="text-center p-3 rounded-lg bg-muted/30">
+                                <p className="text-lg font-bold text-green-600">+{getTotalSalaryRaise(getRanksArray(template.ranks))}%</p>
+                                <p className="text-xs text-muted-foreground">Max Raise</p>
+                              </div>
+                              <div className="text-center p-3 rounded-lg bg-muted/30">
+                                <p className="text-lg font-bold">{template.status === "active" ? 1 : 0}</p>
+                                <p className="text-xs text-muted-foreground">Teams Using</p>
+                              </div>
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    </motion.div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
+        );
+      })()}
       </>
       )}
 
