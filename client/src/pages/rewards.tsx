@@ -6,7 +6,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -63,6 +63,7 @@ function RewardCard({ request, users, onApprove, onDeny, isPending }: RewardCard
         <CardContent className="p-4">
           <div className="flex items-start gap-4">
             <Avatar className="h-10 w-10">
+              {user?.avatar && <AvatarImage src={user.avatar} alt={user.displayName} />}
               <AvatarFallback>
                 {user?.displayName?.split(" ").map(n => n[0]).join("") || "?"}
               </AvatarFallback>

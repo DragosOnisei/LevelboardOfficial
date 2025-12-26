@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Select,
@@ -307,6 +307,7 @@ export default function UserManagementPage() {
                     <TableCell>
                       <div className="flex items-center gap-3">
                         <Avatar className="h-9 w-9">
+                          {user.avatar && <AvatarImage src={user.avatar} alt={user.displayName} />}
                           <AvatarFallback className="bg-primary/10 text-primary text-sm">
                             {initials}
                           </AvatarFallback>
@@ -330,7 +331,7 @@ export default function UserManagementPage() {
                     </TableCell>
                     <TableCell>
                       <span className="font-medium">
-                        {(user.currentXp || 0).toLocaleString()}
+                        {(user.totalXpLifetime || 0).toLocaleString()}
                       </span>
                     </TableCell>
                     <TableCell>

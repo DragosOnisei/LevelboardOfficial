@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -447,6 +447,7 @@ export default function TeamMembersPage() {
                   <div className="mb-4">
                     <div className="flex items-center gap-3">
                       <Avatar className="h-12 w-12">
+                        {member.avatar && <AvatarImage src={member.avatar} alt={member.displayName} />}
                         <AvatarFallback className="bg-primary/10 text-primary">
                           {initials}
                         </AvatarFallback>

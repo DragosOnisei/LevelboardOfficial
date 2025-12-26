@@ -8,7 +8,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -25,6 +25,7 @@ import type { User } from "@shared/schema";
 interface LeaderboardEntry {
   id: string;
   name: string;
+  avatar: string | null;
   rank: string;
   level: number;
   xp: number;
@@ -39,6 +40,7 @@ const generateLeaderboard = (users: User[], sortBy: string): LeaderboardEntry[] 
     .map(u => ({
       id: u.id,
       name: u.displayName,
+      avatar: u.avatar,
       rank: u.currentRank,
       level: u.currentLevel,
       xp: u.totalXpLifetime || 0,
@@ -197,6 +199,7 @@ export default function LeaderboardPage() {
                           )}
                         </div>
                         <Avatar className="h-10 w-10">
+                          {entry.avatar && <AvatarImage src={entry.avatar} alt={entry.name} />}
                           <AvatarFallback className="bg-primary/10 text-primary text-sm">
                             {initials}
                           </AvatarFallback>
@@ -269,6 +272,7 @@ export default function LeaderboardPage() {
                     <CardContent className="pt-6">
                       <Medal className={`h-10 w-10 mx-auto mb-3 ${getMedalColor(position)}`} />
                       <Avatar className="h-16 w-16 mx-auto mb-3">
+                        {entry.avatar && <AvatarImage src={entry.avatar} alt={entry.name} />}
                         <AvatarFallback className="bg-primary/10 text-primary text-xl">
                           {initials}
                         </AvatarFallback>

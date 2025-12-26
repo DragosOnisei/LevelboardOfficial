@@ -8,7 +8,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
@@ -322,6 +322,7 @@ export default function ManagerDashboard() {
                       {index + 1}
                     </span>
                     <Avatar className="h-8 w-8">
+                      {member.avatar && <AvatarImage src={member.avatar} alt={member.displayName} />}
                       <AvatarFallback className="text-xs">
                         {member.displayName?.split(" ").map(n => n[0]).join("") || "?"}
                       </AvatarFallback>

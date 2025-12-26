@@ -17,7 +17,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { StatCard } from "@/components/game/stat-card";
 import { useAuth } from "@/lib/auth-context";
 import { useQuery } from "@tanstack/react-query";
@@ -311,6 +311,7 @@ export default function OwnerDashboard() {
                   >
                     <div className="flex items-center gap-3">
                       <Avatar className="h-8 w-8">
+                        {manager.avatar && <AvatarImage src={manager.avatar} alt={manager.displayName} />}
                         <AvatarFallback className="bg-primary/10 text-primary text-xs">
                           {initials}
                         </AvatarFallback>
