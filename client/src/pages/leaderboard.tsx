@@ -34,20 +34,42 @@ interface LeaderboardEntry {
   badges: number;
 }
 
-const generateLeaderboard = (users: User[], sortBy: string): LeaderboardEntry[] => {
+const seededRandom = (seed: string) => {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i++) {
+    hash = ((hash << 5) - hash) + seed.charCodeAt(i);
+    hash |= 0;
+  }
+  return Math.abs(hash % 100) / 100;
+};
+
+const generateLeaderboard = (users: User[], sortBy: string, timeFilter: string): LeaderboardEntry[] => {
   return users
     .filter(u => u.role === "employee")
-    .map(u => ({
-      id: u.id,
-      name: u.displayName,
-      avatar: u.avatar,
-      rank: u.currentRank,
-      level: u.currentLevel,
-      xp: u.totalXpLifetime || 0,
-      xpThisMonth: Math.floor(Math.random() * 1000) + 200,
-      change: Math.floor(Math.random() * 21) - 10,
-      badges: Math.floor(Math.random() * 5) + 1,
-    }))
+    .map(u => {
+      const totalXp = u.totalXpLifetime || 0;
+      const xpMultiplier = timeFilter === "this-week" ? 0.15 : timeFilter === "this-month" ? 0.4 : 1;
+      const displayXp = Math.floor(totalXp * xpMultiplier);
+      
+      const userSeed = u.id + timeFilter;
+      const randomBadges = Math.floor(seededRandom(userSeed + "badges") * 5) + 1;
+      const badgeMultiplier = timeFilter === "this-week" ? 0.3 : timeFilter === "this-month" ? 0.6 : 1;
+      const displayBadges = Math.max(1, Math.floor(randomBadges * badgeMultiplier));
+      
+      const changeBase = Math.floor(seededRandom(userSeed + "change") * 21) - 10;
+      
+      return {
+        id: u.id,
+        name: u.displayName,
+        avatar: u.avatar,
+        rank: u.currentRank,
+        level: u.currentLevel,
+        xp: displayXp,
+        xpThisMonth: Math.floor(displayXp * 0.3),
+        change: changeBase,
+        badges: displayBadges,
+      };
+    })
     .sort((a, b) => {
       if (sortBy === "badges") {
         if (b.badges !== a.badges) return b.badges - a.badges;
@@ -66,7 +88,7 @@ export default function LeaderboardPage() {
     queryKey: ["/api/users"],
   });
 
-  const leaderboard = generateLeaderboard(users, categoryFilter);
+  const leaderboard = generateLeaderboard(users, categoryFilter, timeFilter);
   const currentUserRank = leaderboard.findIndex(e => e.id === user?.id) + 1;
 
   if (isLoading) {
