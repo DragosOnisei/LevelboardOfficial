@@ -6,7 +6,7 @@ Levelboard is a gamified employee progression tracking application with three di
 ## Tech Stack
 - **Frontend**: React + TypeScript, Tailwind CSS, Shadcn/UI, Framer Motion for animations, Recharts for data visualization
 - **Backend**: Express.js with TypeScript
-- **Data**: In-memory storage (MemStorage) with seeded demo data
+- **Database**: PostgreSQL with Drizzle ORM for persistent data storage
 - **State Management**: TanStack Query for server state
 
 ## Project Structure
@@ -27,9 +27,10 @@ client/src/
 │   └── theme-provider.tsx       # Dark/light theme support
 server/
 ├── routes.ts            # API endpoints
-├── storage.ts           # In-memory storage with seeded data
+├── storage.ts           # DatabaseStorage with Drizzle ORM (falls back to MemStorage if no DB)
+├── db.ts                # Database connection
 shared/
-└── schema.ts            # Data models and types
+└── schema.ts            # Data models and types (Drizzle table definitions)
 ```
 
 ## Key Features
