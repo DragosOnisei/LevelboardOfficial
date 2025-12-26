@@ -341,6 +341,16 @@ export const userSettings = pgTable("user_settings", {
   integrationAlerts: boolean("integration_alerts").default(true),
 });
 
+// Skill Tutorials (links skills in skill trees to tutorials)
+export const skillTutorials = pgTable("skill_tutorials", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  skillId: text("skill_id").notNull().unique(), // Format: "departmentId-pathId-skillId" e.g. "marketing-digital-dm1"
+  tutorialUrl: text("tutorial_url"),
+  tutorialTitle: text("tutorial_title"),
+  updatedBy: varchar("updated_by"),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 // Career Templates (owner-created progression paths for teams)
 export const careerTemplates = pgTable("career_templates", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -375,6 +385,7 @@ export const insertAssignmentSchema = createInsertSchema(assignments).omit({ id:
 export const insertAssignmentQuestionSchema = createInsertSchema(assignmentQuestions).omit({ id: true, createdAt: true });
 export const insertAssignmentAssigneeSchema = createInsertSchema(assignmentAssignees).omit({ id: true, assignedAt: true });
 export const insertCareerTemplateSchema = createInsertSchema(careerTemplates).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertSkillTutorialSchema = createInsertSchema(skillTutorials).omit({ id: true, updatedAt: true });
 
 // Types
 export type InsertUser = z.infer<typeof insertUserSchema>;
@@ -417,6 +428,8 @@ export type AssignmentAssignee = typeof assignmentAssignees.$inferSelect;
 export type InsertAssignmentAssignee = z.infer<typeof insertAssignmentAssigneeSchema>;
 export type CareerTemplate = typeof careerTemplates.$inferSelect;
 export type InsertCareerTemplate = z.infer<typeof insertCareerTemplateSchema>;
+export type SkillTutorial = typeof skillTutorials.$inferSelect;
+export type InsertSkillTutorial = z.infer<typeof insertSkillTutorialSchema>;
 
 // Employee Rank configuration
 export const RANKS = ["Entry", "Junior", "Mid", "Senior", "Lead", "Supervisor"] as const;

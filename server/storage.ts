@@ -20,6 +20,7 @@ import {
   type AssignmentQuestion, type InsertAssignmentQuestion,
   type AssignmentAssignee, type InsertAssignmentAssignee,
   type CareerTemplate, type InsertCareerTemplate,
+  type SkillTutorial, type InsertSkillTutorial,
   type CompanyDeletionSchedule, type InsertCompanyDeletionSchedule,
   type UserRole,
   RANKS, RANK_XP_THRESHOLDS, RANK_POINT_THRESHOLDS, type Rank,
@@ -43,7 +44,8 @@ import {
   assignmentQuestions,
   assignmentAssignees,
   careerTemplates,
-  companyDeletionSchedule
+  companyDeletionSchedule,
+  skillTutorials
 } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db } from "./db";
@@ -171,6 +173,11 @@ export interface IStorage {
   createCareerTemplate(template: InsertCareerTemplate): Promise<CareerTemplate>;
   updateCareerTemplate(id: string, updates: Partial<InsertCareerTemplate>): Promise<CareerTemplate | undefined>;
   deleteCareerTemplate(id: string): Promise<boolean>;
+
+  // Skill Tutorials
+  getAllSkillTutorials(): Promise<SkillTutorial[]>;
+  getSkillTutorial(skillId: string): Promise<SkillTutorial | undefined>;
+  upsertSkillTutorial(data: InsertSkillTutorial): Promise<SkillTutorial>;
 
   // Company Deletion Schedule
   getCompanyDeletionSchedule(tenantId: string): Promise<CompanyDeletionSchedule | undefined>;
@@ -1120,6 +1127,37 @@ export class DatabaseStorage implements IStorage {
   async deleteCareerTemplate(id: string): Promise<boolean> {
     const result = await db!.delete(careerTemplates).where(eq(careerTemplates.id, id));
     return true;
+  }
+
+  // Skill Tutorials
+  async getAllSkillTutorials(): Promise<SkillTutorial[]> {
+    return await db!.select().from(skillTutorials);
+  }
+
+  async getSkillTutorial(skillId: string): Promise<SkillTutorial | undefined> {
+    const result = await db!.select().from(skillTutorials).where(eq(skillTutorials.skillId, skillId));
+    return result[0];
+  }
+
+  async upsertSkillTutorial(data: InsertSkillTutorial): Promise<SkillTutorial> {
+    const existing = await this.getSkillTutorial(data.skillId);
+    if (existing) {
+      await db!.update(skillTutorials)
+        .set({ ...data, updatedAt: new Date() })
+        .where(eq(skillTutorials.skillId, data.skillId));
+      return { ...existing, ...data, updatedAt: new Date() };
+    } else {
+      const newTutorial: SkillTutorial = {
+        id: randomUUID(),
+        skillId: data.skillId,
+        tutorialUrl: data.tutorialUrl || null,
+        tutorialTitle: data.tutorialTitle || null,
+        updatedBy: data.updatedBy || null,
+        updatedAt: new Date(),
+      };
+      await db!.insert(skillTutorials).values(newTutorial);
+      return newTutorial;
+    }
   }
 
   // Company Deletion Schedule
@@ -2675,6 +2713,38 @@ export class MemStorage implements IStorage {
 
   async deleteCareerTemplate(id: string): Promise<boolean> {
     return this.careerTemplatesMap.delete(id);
+  }
+
+  // Skill Tutorials (MemStorage stub)
+  private skillTutorialsMap: Map<string, SkillTutorial> = new Map();
+
+  async getAllSkillTutorials(): Promise<SkillTutorial[]> {
+    return Array.from(this.skillTutorialsMap.values());
+  }
+
+  async getSkillTutorial(skillId: string): Promise<SkillTutorial | undefined> {
+    return Array.from(this.skillTutorialsMap.values()).find(t => t.skillId === skillId);
+  }
+
+  async upsertSkillTutorial(data: InsertSkillTutorial): Promise<SkillTutorial> {
+    const existing = await this.getSkillTutorial(data.skillId);
+    if (existing) {
+      const updated: SkillTutorial = { ...existing, ...data, updatedAt: new Date() };
+      this.skillTutorialsMap.set(existing.id, updated);
+      return updated;
+    } else {
+      const id = randomUUID();
+      const newTutorial: SkillTutorial = {
+        id,
+        skillId: data.skillId,
+        tutorialUrl: data.tutorialUrl || null,
+        tutorialTitle: data.tutorialTitle || null,
+        updatedBy: data.updatedBy || null,
+        updatedAt: new Date(),
+      };
+      this.skillTutorialsMap.set(id, newTutorial);
+      return newTutorial;
+    }
   }
 
   // Company Deletion Schedule (MemStorage stub - not persisted)
