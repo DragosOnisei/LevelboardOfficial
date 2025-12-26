@@ -45,10 +45,12 @@ export interface IStorage {
 
   // Badges
   getAllBadges(): Promise<Badge[]>;
+  getAwardableBadges(): Promise<Badge[]>; // Badges that managers can manually award (special badges)
   getBadge(id: string): Promise<Badge | undefined>;
   createBadge(badge: InsertBadge): Promise<Badge>;
   getUserBadges(userId: string): Promise<(UserBadge & { badge: Badge })[]>;
-  awardBadge(userId: string, badgeId: string): Promise<UserBadge>;
+  awardBadge(userId: string, badgeId: string, awardedBy?: string, reason?: string): Promise<UserBadge>;
+  hasUserBadge(userId: string, badgeId: string): Promise<boolean>;
 
   // XP Events
   getXpEvents(userId: string, limit?: number): Promise<XpEvent[]>;
@@ -206,7 +208,10 @@ export class MemStorage implements IStorage {
         description: badge.description,
         icon: badge.icon,
         category: badge.category,
-        rarity: badge.rarity || "common",
+        rarity: badge.rarity || "normal",
+        isSystemBadge: true,
+        createdBy: null,
+        createdAt: new Date(),
       });
     });
 
@@ -453,6 +458,8 @@ export class MemStorage implements IStorage {
           id: ubId,
           userId: "emp-1",
           badgeId,
+          awardedBy: null,
+          reason: null,
           earnedAt: new Date(),
         });
       });
@@ -833,10 +840,22 @@ export class MemStorage implements IStorage {
       description: badge.description,
       icon: badge.icon,
       category: badge.category,
-      rarity: badge.rarity || "common",
+      rarity: badge.rarity || "normal",
+      isSystemBadge: badge.isSystemBadge ?? true,
+      createdBy: badge.createdBy || null,
+      createdAt: new Date(),
     };
     this.badges.set(id, newBadge);
     return newBadge;
+  }
+
+  async getAwardableBadges(): Promise<Badge[]> {
+    // Return all special badges (manually created by managers) that can be awarded
+    return Array.from(this.badges.values()).filter(b => b.rarity === "special");
+  }
+
+  async hasUserBadge(userId: string, badgeId: string): Promise<boolean> {
+    return Array.from(this.userBadges.values()).some(ub => ub.userId === userId && ub.badgeId === badgeId);
   }
 
   async getUserBadges(userId: string): Promise<(UserBadge & { badge: Badge })[]> {
@@ -847,12 +866,14 @@ export class MemStorage implements IStorage {
     })).filter(ub => ub.badge);
   }
 
-  async awardBadge(userId: string, badgeId: string): Promise<UserBadge> {
+  async awardBadge(userId: string, badgeId: string, awardedBy?: string, reason?: string): Promise<UserBadge> {
     const id = randomUUID();
     const userBadge: UserBadge = {
       id,
       userId,
       badgeId,
+      awardedBy: awardedBy || null,
+      reason: reason || null,
       earnedAt: new Date(),
     };
     this.userBadges.set(id, userBadge);
