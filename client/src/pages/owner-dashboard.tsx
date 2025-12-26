@@ -743,37 +743,68 @@ export default function OwnerDashboard() {
               )}
             </div>
 
-            {selectedEmployeeToDemote && (
+            {selectedEmployeeToDemote && (() => {
+              const selectedEmp = [...employees, ...managers].find(e => e.id === selectedEmployeeToDemote);
+              const currentRank = selectedEmp?.currentRank || "Entry";
+              const currentLevel = selectedEmp?.currentLevel || 1;
+              
+              const allRanks = [
+                "Entry", "Video Editor", "Junior", "Mid", "Senior", "Lead", "Manager", "Director", "VP", "Executive"
+              ];
+              const currentRankIndex = allRanks.indexOf(currentRank);
+              
+              const availableRanks = allRanks.slice(0, currentRankIndex + 1);
+              
+              const getAvailableLevels = (rank: string) => {
+                if (rank === currentRank) {
+                  return Array.from({ length: currentLevel - 1 }, (_, i) => i + 1);
+                }
+                return [1, 2, 3, 4, 5];
+              };
+              
+              const availableLevels = getAvailableLevels(demoteRank);
+
+              return (
               <>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label>New Rank</Label>
-                    <Select value={demoteRank} onValueChange={setDemoteRank}>
+                    <Select value={demoteRank} onValueChange={(v) => {
+                      setDemoteRank(v);
+                      if (v === currentRank) {
+                        setDemoteLevel(Math.max(1, currentLevel - 1));
+                      } else {
+                        setDemoteLevel(1);
+                      }
+                    }}>
                       <SelectTrigger data-testid="select-demote-rank">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="Entry">Entry</SelectItem>
-                        <SelectItem value="Junior">Junior</SelectItem>
-                        <SelectItem value="Mid">Mid</SelectItem>
-                        <SelectItem value="Senior">Senior</SelectItem>
-                        <SelectItem value="Lead">Lead</SelectItem>
-                        <SelectItem value="Manager">Manager</SelectItem>
+                        {availableRanks.map((rank) => (
+                          <SelectItem key={rank} value={rank}>{rank}</SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                   </div>
                   <div className="space-y-2">
                     <Label>New Level</Label>
-                    <Select value={demoteLevel.toString()} onValueChange={(v) => setDemoteLevel(parseInt(v))}>
+                    <Select 
+                      value={demoteLevel.toString()} 
+                      onValueChange={(v) => setDemoteLevel(parseInt(v))}
+                      disabled={availableLevels.length === 0}
+                    >
                       <SelectTrigger data-testid="select-demote-level">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        {[1, 2, 3, 4, 5].map((level) => (
+                        {availableLevels.length > 0 ? availableLevels.map((level) => (
                           <SelectItem key={level} value={level.toString()}>
                             Level {level}
                           </SelectItem>
-                        ))}
+                        )) : (
+                          <SelectItem value="1">Level 1</SelectItem>
+                        )}
                       </SelectContent>
                     </Select>
                   </div>
@@ -794,7 +825,7 @@ export default function OwnerDashboard() {
                 <div className="p-3 bg-destructive/10 border border-destructive/20 rounded-md">
                   <p className="text-sm text-muted-foreground">
                     <span className="font-medium text-foreground">
-                      {[...employees, ...managers].find(e => e.id === selectedEmployeeToDemote)?.displayName}
+                      {selectedEmp?.displayName}
                     </span>{" "}
                     will be demoted to{" "}
                     <span className="font-medium text-foreground">
@@ -803,7 +834,8 @@ export default function OwnerDashboard() {
                   </p>
                 </div>
               </>
-            )}
+              );
+            })()}
 
             <div className="flex justify-end gap-3 pt-2">
               <Button 
@@ -818,10 +850,24 @@ export default function OwnerDashboard() {
                 onClick={() => {
                   const emp = [...employees, ...managers].find(e => e.id === selectedEmployeeToDemote);
                   if (emp) {
+                    const rankToTitleKey: Record<string, { tier: "staff" | "management" | "executive" | "governance", key: string }> = {
+                      "Entry": { tier: "staff", key: "entry" },
+                      "Video Editor": { tier: "staff", key: "video_editor" },
+                      "Junior": { tier: "staff", key: "junior" },
+                      "Mid": { tier: "staff", key: "mid" },
+                      "Senior": { tier: "staff", key: "senior" },
+                      "Lead": { tier: "staff", key: "lead" },
+                      "Manager": { tier: "management", key: "manager" },
+                      "Director": { tier: "management", key: "director" },
+                      "VP": { tier: "executive", key: "vp" },
+                      "Executive": { tier: "executive", key: "executive" },
+                    };
+                    const titleInfo = rankToTitleKey[demoteRank] || { tier: "staff" as const, key: "entry" };
                     promoteMutation.mutate({
                       userId: emp.id,
-                      newRank: demoteRank,
-                      newLevel: demoteLevel,
+                      tier: titleInfo.tier,
+                      titleKey: titleInfo.key,
+                      level: demoteLevel,
                     });
                     setDemoteDialogOpen(false);
                     setSelectedEmployeeToDemote("");
