@@ -113,7 +113,7 @@ export default function AssignmentsPage() {
   });
 
   const managerAssignmentsQuery = useQuery<SchemaAssignment[]>({
-    queryKey: ['/api/assignments', `?creatorId=${user?.id}`],
+    queryKey: [`/api/assignments?creatorId=${user?.id}`],
     enabled: isManagerOrOwner && !!user?.id,
   });
 

@@ -1043,8 +1043,7 @@ export async function registerRoutes(
 
   // Start an assignment
   app.post("/api/users/:userId/assignments/:assignmentId/start", async (req, res) => {
-    const userAssignments = await storage.getUserAssignments(req.params.userId);
-    const userAssignment = userAssignments.find(ua => ua.assignmentId === req.params.assignmentId);
+    const userAssignment = await storage.getAssignmentAssignee(req.params.assignmentId, req.params.userId);
     
     if (!userAssignment) {
       return res.status(404).json({ error: "Assignment not found for this user" });
@@ -1070,8 +1069,7 @@ export async function registerRoutes(
         return res.status(400).json({ error: "answers array is required" });
       }
       
-      const userAssignments = await storage.getUserAssignments(req.params.userId);
-      const userAssignment = userAssignments.find(ua => ua.assignmentId === req.params.assignmentId);
+      const userAssignment = await storage.getAssignmentAssignee(req.params.assignmentId, req.params.userId);
       
       if (!userAssignment) {
         return res.status(404).json({ error: "Assignment not found for this user" });

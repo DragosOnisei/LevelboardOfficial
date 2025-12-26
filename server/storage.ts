@@ -138,6 +138,7 @@ export interface IStorage {
   assignUserToAssignment(assignee: InsertAssignmentAssignee): Promise<AssignmentAssignee>;
   getAssignmentAssignees(assignmentId: string): Promise<AssignmentAssignee[]>;
   getUserAssignments(userId: string): Promise<AssignmentAssignee[]>;
+  getAssignmentAssignee(assignmentId: string, userId: string): Promise<AssignmentAssignee | undefined>;
   updateAssignmentProgress(id: string, updates: { status?: string; score?: number; startedAt?: Date; completedAt?: Date }): Promise<AssignmentAssignee | undefined>;
 }
 
@@ -1529,6 +1530,11 @@ export class MemStorage implements IStorage {
     return Array.from(this.assignmentAssignees.values())
       .filter(a => a.userId === userId)
       .sort((a, b) => (b.assignedAt?.getTime() || 0) - (a.assignedAt?.getTime() || 0));
+  }
+
+  async getAssignmentAssignee(assignmentId: string, userId: string): Promise<AssignmentAssignee | undefined> {
+    return Array.from(this.assignmentAssignees.values())
+      .find(a => a.assignmentId === assignmentId && a.userId === userId);
   }
 
   async updateAssignmentProgress(id: string, updates: { status?: string; score?: number; startedAt?: Date; completedAt?: Date }): Promise<AssignmentAssignee | undefined> {
