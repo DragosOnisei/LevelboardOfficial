@@ -115,6 +115,14 @@ export default function OwnerDashboard() {
   const [selectedTier, setSelectedTier] = useState<"staff" | "management" | "executive" | "governance">("staff");
   const [selectedTitleKey, setSelectedTitleKey] = useState("junior");
   const [selectedLevel, setSelectedLevel] = useState(1);
+  
+  // Department management state
+  const [manageDepartmentsOpen, setManageDepartmentsOpen] = useState(false);
+  const [newDepartmentName, setNewDepartmentName] = useState("");
+  const [newDepartmentDescription, setNewDepartmentDescription] = useState("");
+  const [editingDepartmentId, setEditingDepartmentId] = useState<string | null>(null);
+  const [editDraftName, setEditDraftName] = useState("");
+  const [editDraftDescription, setEditDraftDescription] = useState("");
 
   const { data: stats, isLoading } = useQuery<OwnerDashboardStats>({
     queryKey: [`/api/dashboard/stats?role=owner`],
@@ -267,6 +275,75 @@ export default function OwnerDashboard() {
       level: selectedLevel,
     });
   };
+
+  // Department CRUD mutations
+  const createDepartmentMutation = useMutation({
+    mutationFn: async (data: { name: string; description?: string }) => {
+      const response = await apiRequest("POST", "/api/departments", data);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/departments"] });
+      setNewDepartmentName("");
+      setNewDepartmentDescription("");
+      toast({
+        title: "Department Created",
+        description: "New department has been created successfully.",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to create department",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const updateDepartmentMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: { name: string; description?: string } }) => {
+      const response = await apiRequest("PATCH", `/api/departments/${id}`, data);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/departments"] });
+      setEditingDepartmentId(null);
+      setEditDraftName("");
+      setEditDraftDescription("");
+      toast({
+        title: "Department Updated",
+        description: "Department has been updated successfully.",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to update department",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const deleteDepartmentMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const response = await apiRequest("DELETE", `/api/departments/${id}`);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/departments"] });
+      toast({
+        title: "Department Deleted",
+        description: "Department has been deleted successfully.",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to delete department",
+        variant: "destructive",
+      });
+    },
+  });
 
   const tierLabels: Record<RoleTier, string> = {
     governance: "Governance",
@@ -568,9 +645,180 @@ export default function OwnerDashboard() {
                 <Building2 className="h-5 w-5 text-primary" />
                 Departments
               </CardTitle>
-              <Button variant="ghost" size="sm" className="gap-1">
-                Manage <ChevronRight className="h-4 w-4" />
-              </Button>
+              <Sheet open={manageDepartmentsOpen} onOpenChange={setManageDepartmentsOpen}>
+                <SheetTrigger asChild>
+                  <Button variant="ghost" size="sm" className="gap-1" data-testid="button-manage-departments">
+                    Manage <ChevronRight className="h-4 w-4" />
+                  </Button>
+                </SheetTrigger>
+                <SheetContent className="w-[400px] sm:w-[540px]">
+                  <SheetHeader>
+                    <SheetTitle>Manage Departments</SheetTitle>
+                  </SheetHeader>
+                  <div className="mt-6 space-y-6">
+                    {/* Add New Department Form */}
+                    <div className="space-y-4 p-4 border rounded-lg">
+                      <h4 className="font-medium">Add New Department</h4>
+                      <div className="space-y-3">
+                        <div className="space-y-2">
+                          <Label htmlFor="dept-name">Department Name</Label>
+                          <Input
+                            id="dept-name"
+                            placeholder="e.g., Engineering, Marketing"
+                            value={newDepartmentName}
+                            onChange={(e) => setNewDepartmentName(e.target.value)}
+                            data-testid="input-department-name"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="dept-description">Description (optional)</Label>
+                          <Input
+                            id="dept-description"
+                            placeholder="Brief description of the department"
+                            value={newDepartmentDescription}
+                            onChange={(e) => setNewDepartmentDescription(e.target.value)}
+                            data-testid="input-department-description"
+                          />
+                        </div>
+                        <Button
+                          onClick={() => {
+                            if (newDepartmentName.trim()) {
+                              createDepartmentMutation.mutate({
+                                name: newDepartmentName.trim(),
+                                description: newDepartmentDescription.trim() || undefined,
+                              });
+                            }
+                          }}
+                          disabled={!newDepartmentName.trim() || createDepartmentMutation.isPending}
+                          className="w-full"
+                          data-testid="button-create-department"
+                        >
+                          {createDepartmentMutation.isPending ? "Creating..." : "Create Department"}
+                        </Button>
+                      </div>
+                    </div>
+
+                    {/* Existing Departments List */}
+                    <div className="space-y-3">
+                      <h4 className="font-medium">Existing Departments</h4>
+                      {departments.length > 0 ? (
+                        <div className="space-y-2">
+                          {departments.map((dept) => {
+                            const deptTeams = teams.filter(t => t.departmentId === dept.id);
+                            const isEditing = editingDepartmentId === dept.id;
+                            
+                            return (
+                              <div
+                                key={dept.id}
+                                className="p-3 border rounded-lg space-y-2"
+                                data-testid={`manage-department-${dept.id}`}
+                              >
+                                {isEditing ? (
+                                  <div className="space-y-3">
+                                    <div className="space-y-2">
+                                      <Label htmlFor="edit-dept-name">Name</Label>
+                                      <Input
+                                        id="edit-dept-name"
+                                        value={editDraftName}
+                                        onChange={(e) => setEditDraftName(e.target.value)}
+                                        data-testid="input-edit-department-name"
+                                      />
+                                    </div>
+                                    <div className="space-y-2">
+                                      <Label htmlFor="edit-dept-desc">Description (optional)</Label>
+                                      <Input
+                                        id="edit-dept-desc"
+                                        value={editDraftDescription}
+                                        onChange={(e) => setEditDraftDescription(e.target.value)}
+                                        placeholder="Brief description"
+                                        data-testid="input-edit-department-description"
+                                      />
+                                    </div>
+                                    <div className="flex gap-2">
+                                      <Button
+                                        size="sm"
+                                        onClick={() => {
+                                          if (editDraftName.trim()) {
+                                            updateDepartmentMutation.mutate({
+                                              id: dept.id,
+                                              data: {
+                                                name: editDraftName.trim(),
+                                                description: editDraftDescription.trim() || undefined,
+                                              },
+                                            });
+                                          }
+                                        }}
+                                        disabled={!editDraftName.trim() || updateDepartmentMutation.isPending}
+                                        data-testid="button-save-department"
+                                      >
+                                        {updateDepartmentMutation.isPending ? "Saving..." : "Save"}
+                                      </Button>
+                                      <Button
+                                        size="sm"
+                                        variant="outline"
+                                        onClick={() => {
+                                          setEditingDepartmentId(null);
+                                          setEditDraftName("");
+                                          setEditDraftDescription("");
+                                        }}
+                                        data-testid="button-cancel-edit-department"
+                                      >
+                                        Cancel
+                                      </Button>
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <div className="flex items-center justify-between">
+                                    <div>
+                                      <p className="font-medium">{dept.name}</p>
+                                      {dept.description && (
+                                        <p className="text-xs text-muted-foreground">{dept.description}</p>
+                                      )}
+                                      <p className="text-xs text-muted-foreground">{deptTeams.length} teams</p>
+                                    </div>
+                                    <div className="flex gap-1">
+                                      <Button
+                                        size="sm"
+                                        variant="ghost"
+                                        onClick={() => {
+                                          setEditingDepartmentId(dept.id);
+                                          setEditDraftName(dept.name);
+                                          setEditDraftDescription(dept.description || "");
+                                        }}
+                                        data-testid={`button-edit-department-${dept.id}`}
+                                      >
+                                        Edit
+                                      </Button>
+                                      <Button
+                                        size="sm"
+                                        variant="ghost"
+                                        className="text-destructive"
+                                        onClick={() => {
+                                          if (confirm(`Delete "${dept.name}"? This cannot be undone.`)) {
+                                            deleteDepartmentMutation.mutate(dept.id);
+                                          }
+                                        }}
+                                        disabled={deleteDepartmentMutation.isPending}
+                                        data-testid={`button-delete-department-${dept.id}`}
+                                      >
+                                        Delete
+                                      </Button>
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <p className="text-sm text-muted-foreground text-center py-4">
+                          No departments yet. Create one above.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </SheetContent>
+              </Sheet>
             </CardHeader>
             <CardContent className="space-y-4">
               {departments.length > 0 ? departments.map((dept) => {
