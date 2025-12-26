@@ -136,9 +136,11 @@ export default function OwnerDashboard() {
   const [demoteReason, setDemoteReason] = useState("");
   const [selectedEmployeeToPromote, setSelectedEmployeeToPromote] = useState("");
   const [employeeSearchQuery, setEmployeeSearchQuery] = useState("");
+  const [selectedDepartment, setSelectedDepartment] = useState("");
   const [selectedTier, setSelectedTier] = useState<"staff" | "management" | "executive" | "governance">("staff");
   const [selectedTitleKey, setSelectedTitleKey] = useState("junior");
   const [selectedLevel, setSelectedLevel] = useState(1);
+  const [changeReason, setChangeReason] = useState("");
   
   // Department management state
   const [manageDepartmentsOpen, setManageDepartmentsOpen] = useState(false);
@@ -441,43 +443,34 @@ export default function OwnerDashboard() {
           <h1 className="text-2xl font-bold">Organization Overview</h1>
           <p className="text-muted-foreground">Enterprise command center for your entire organization</p>
         </div>
-        <div className="flex gap-2 flex-wrap">
-          <Button 
-            variant="destructive"
-            className="gap-2" 
-            data-testid="button-demote-employee"
-            onClick={() => setDemoteDialogOpen(true)}
-          >
-            <TrendingDown className="h-4 w-4" />
-            Demote Employee
-          </Button>
-          <Button 
-            className="gap-2" 
-            data-testid="button-promote-employee"
-            onClick={() => setPromoteDialogOpen(true)}
-          >
-            <TrendingUp className="h-4 w-4" />
-            Promote Employee
-          </Button>
-        </div>
+        <Button 
+          className="gap-2" 
+          data-testid="button-change-position"
+          onClick={() => setPromoteDialogOpen(true)}
+        >
+          <Users className="h-4 w-4" />
+          Change Employee's Position
+        </Button>
       </motion.div>
 
-      {/* Promote Employee Dialog */}
+      {/* Change Employee Position Dialog */}
       <Dialog open={promoteDialogOpen} onOpenChange={(open) => {
         setPromoteDialogOpen(open);
         if (!open) {
           setSelectedEmployeeToPromote("");
           setEmployeeSearchQuery("");
+          setSelectedDepartment("");
           setSelectedTier("staff");
           setSelectedTitleKey("junior");
           setSelectedLevel(1);
+          setChangeReason("");
         }
       }}>
-        <DialogContent className="sm:max-w-2xl">
+        <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Promote Employee</DialogTitle>
+            <DialogTitle>Change Employee's Position</DialogTitle>
             <DialogDescription>
-              Select an employee and their new role, rank, and level
+              Select an employee and update their department, position, rank, and level
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
@@ -555,9 +548,28 @@ export default function OwnerDashboard() {
 
             {selectedEmployeeToPromote && (
               <>
-                <div className={`grid ${selectedTier === "staff" || selectedTier === "management" ? "grid-cols-3" : "grid-cols-2"} gap-3`}>
+                <div className="space-y-2">
+                  <Label htmlFor="change-department">Department</Label>
+                  <Select 
+                    value={selectedDepartment || [...employees, ...managers].find(e => e.id === selectedEmployeeToPromote)?.departmentId || ""} 
+                    onValueChange={setSelectedDepartment}
+                  >
+                    <SelectTrigger id="change-department" data-testid="select-change-department">
+                      <SelectValue placeholder="Select department" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {departments.map((dept) => (
+                        <SelectItem key={dept.id} value={dept.id}>
+                          {dept.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div className="space-y-2">
-                    <Label htmlFor="promote-tier">Tier</Label>
+                    <Label htmlFor="change-tier">Position</Label>
                     <Select 
                       value={selectedTier} 
                       onValueChange={(v: RoleTier) => {
@@ -567,7 +579,7 @@ export default function OwnerDashboard() {
                         setSelectedLevel(1);
                       }}
                     >
-                      <SelectTrigger id="promote-tier" data-testid="select-promote-tier">
+                      <SelectTrigger id="change-tier" data-testid="select-change-tier">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -580,9 +592,9 @@ export default function OwnerDashboard() {
                     </Select>
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="promote-title">Title</Label>
+                    <Label htmlFor="change-title">Rank</Label>
                     <Select value={selectedTitleKey} onValueChange={setSelectedTitleKey}>
-                      <SelectTrigger id="promote-title" data-testid="select-promote-title">
+                      <SelectTrigger id="change-title" data-testid="select-change-title">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -594,35 +606,53 @@ export default function OwnerDashboard() {
                       </SelectContent>
                     </Select>
                   </div>
-                  {(selectedTier === "staff" || selectedTier === "management") && (
-                    <div className="space-y-2">
-                      <Label htmlFor="promote-level">Level</Label>
-                      <Select value={String(selectedLevel)} onValueChange={(v) => setSelectedLevel(Number(v))}>
-                        <SelectTrigger id="promote-level" data-testid="select-promote-level">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {[1, 2, 3, 4, 5].map((level) => (
-                            <SelectItem key={level} value={String(level)}>
-                              Level {level}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  )}
+                  <div className="space-y-2">
+                    <Label htmlFor="change-level">Level</Label>
+                    <Select value={String(selectedLevel)} onValueChange={(v) => setSelectedLevel(Number(v))}>
+                      <SelectTrigger id="change-level" data-testid="select-change-level">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {[1, 2, 3, 4, 5].map((level) => (
+                          <SelectItem key={level} value={String(level)}>
+                            Level {level}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="change-reason">Reason for Change (optional)</Label>
+                  <Textarea
+                    id="change-reason"
+                    placeholder="Provide a reason for this position change..."
+                    value={changeReason}
+                    onChange={(e) => setChangeReason(e.target.value)}
+                    className="min-h-[80px]"
+                    data-testid="input-change-reason"
+                  />
+                </div>
+
                 <div className="bg-muted/50 rounded-md p-3 text-sm">
                   <p className="text-muted-foreground">
                     <span className="font-medium text-foreground">
                       {[...employees, ...managers].find(e => e.id === selectedEmployeeToPromote)?.displayName}
                     </span>{" "}
-                    will be promoted to{" "}
+                    will be moved to{" "}
                     <span className="font-medium text-foreground">
                       {CORPORATE_TITLES[selectedTier].find(t => t.key === selectedTitleKey)?.label || selectedTitleKey}
-                      {(selectedTier === "staff" || selectedTier === "management") ? ` Level ${selectedLevel}` : ""}
+                      {" Level "}{selectedLevel}
                     </span>
-                    {(selectedTier === "management" || selectedTier === "executive" || selectedTier === "governance") && " with elevated privileges"}.
+                    {selectedDepartment && (
+                      <>
+                        {" in "}
+                        <span className="font-medium text-foreground">
+                          {departments.find(d => d.id === selectedDepartment)?.name}
+                        </span>
+                      </>
+                    )}.
                   </p>
                 </div>
               </>
@@ -632,255 +662,16 @@ export default function OwnerDashboard() {
               <Button 
                 variant="outline" 
                 onClick={() => setPromoteDialogOpen(false)}
-                data-testid="button-cancel-promote"
+                data-testid="button-cancel-change"
               >
                 Cancel
               </Button>
               <Button 
                 onClick={handlePromote}
                 disabled={promoteMutation.isPending || !selectedEmployeeToPromote}
-                data-testid="button-submit-promote"
+                data-testid="button-submit-change"
               >
-                {promoteMutation.isPending ? "Promoting..." : "Promote"}
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* Demote Employee Dialog */}
-      <Dialog open={demoteDialogOpen} onOpenChange={(open) => {
-        setDemoteDialogOpen(open);
-        if (!open) {
-          setSelectedEmployeeToDemote("");
-          setDemoteEmployeeSearchQuery("");
-          setDemoteRank("Entry");
-          setDemoteLevel(1);
-          setDemoteReason("");
-        }
-      }}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Demote Employee</DialogTitle>
-            <DialogDescription>
-              Select an employee to demote to a lower level or rank
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label htmlFor="demote-employee-search">Search Employee</Label>
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  id="demote-employee-search"
-                  placeholder="Type to search..."
-                  value={demoteEmployeeSearchQuery}
-                  onChange={(e) => {
-                    setDemoteEmployeeSearchQuery(e.target.value);
-                    setSelectedEmployeeToDemote("");
-                  }}
-                  className="pl-9"
-                  data-testid="input-demote-employee-search"
-                />
-              </div>
-            </div>
-            <div className="max-h-60 overflow-y-auto border rounded-md">
-              {[...employees, ...managers]
-                .filter((emp) => {
-                  if (!demoteEmployeeSearchQuery) return true;
-                  const query = demoteEmployeeSearchQuery.toLowerCase();
-                  return (
-                    emp.displayName.toLowerCase().includes(query) ||
-                    emp.email.toLowerCase().includes(query) ||
-                    (emp.currentRank?.toLowerCase().includes(query) ?? false)
-                  );
-                })
-                .filter((emp) => (emp.currentLevel || 1) > 1 || emp.currentRank !== "Entry")
-                .map((emp) => {
-                  const dept = departments.find(d => d.id === emp.departmentId);
-                  const isSelected = selectedEmployeeToDemote === emp.id;
-                  return (
-                    <div
-                      key={emp.id}
-                      onClick={() => setSelectedEmployeeToDemote(emp.id)}
-                      className={`p-3 cursor-pointer border-b last:border-b-0 hover-elevate ${
-                        isSelected ? "bg-primary/10" : ""
-                      }`}
-                      data-testid={`demote-employee-option-${emp.id}`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <div>
-                          <p className="font-medium">{emp.displayName}</p>
-                          <p className="text-xs text-muted-foreground">{emp.email}</p>
-                        </div>
-                        <div className="text-right">
-                          <Badge variant="outline" className="text-xs">
-                            {emp.currentRank || "Entry"} L{emp.currentLevel || 1}
-                          </Badge>
-                          {dept && (
-                            <p className="text-xs text-muted-foreground mt-1">{dept.name}</p>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              {[...employees, ...managers]
-                .filter((emp) => {
-                  if (!demoteEmployeeSearchQuery) return true;
-                  const query = demoteEmployeeSearchQuery.toLowerCase();
-                  return (
-                    emp.displayName.toLowerCase().includes(query) ||
-                    emp.email.toLowerCase().includes(query) ||
-                    (emp.currentRank?.toLowerCase().includes(query) ?? false)
-                  );
-                })
-                .filter((emp) => (emp.currentLevel || 1) > 1 || emp.currentRank !== "Entry")
-                .length === 0 && (
-                <div className="p-4 text-center text-muted-foreground text-sm">
-                  No employees eligible for demotion
-                </div>
-              )}
-            </div>
-
-            {selectedEmployeeToDemote && (() => {
-              const selectedEmp = [...employees, ...managers].find(e => e.id === selectedEmployeeToDemote);
-              const currentRank = selectedEmp?.currentRank || "Entry";
-              const currentLevel = selectedEmp?.currentLevel || 1;
-              
-              const allRanks = [
-                "Entry", "Video Editor", "Junior", "Mid", "Senior", "Lead", "Manager", "Director", "VP", "Executive"
-              ];
-              const currentRankIndex = allRanks.indexOf(currentRank);
-              
-              const availableRanks = allRanks.slice(0, currentRankIndex + 1);
-              
-              const getAvailableLevels = (rank: string) => {
-                if (rank === currentRank) {
-                  return Array.from({ length: currentLevel - 1 }, (_, i) => i + 1);
-                }
-                return [1, 2, 3, 4, 5];
-              };
-              
-              const availableLevels = getAvailableLevels(demoteRank);
-
-              return (
-              <>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label>New Rank</Label>
-                    <Select value={demoteRank} onValueChange={(v) => {
-                      setDemoteRank(v);
-                      if (v === currentRank) {
-                        setDemoteLevel(Math.max(1, currentLevel - 1));
-                      } else {
-                        setDemoteLevel(1);
-                      }
-                    }}>
-                      <SelectTrigger data-testid="select-demote-rank">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {availableRanks.map((rank) => (
-                          <SelectItem key={rank} value={rank}>{rank}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-2">
-                    <Label>New Level</Label>
-                    <Select 
-                      value={demoteLevel.toString()} 
-                      onValueChange={(v) => setDemoteLevel(parseInt(v))}
-                      disabled={availableLevels.length === 0}
-                    >
-                      <SelectTrigger data-testid="select-demote-level">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {availableLevels.length > 0 ? availableLevels.map((level) => (
-                          <SelectItem key={level} value={level.toString()}>
-                            Level {level}
-                          </SelectItem>
-                        )) : (
-                          <SelectItem value="1">Level 1</SelectItem>
-                        )}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="demote-reason">Reason for Demotion</Label>
-                  <Textarea
-                    id="demote-reason"
-                    placeholder="Provide a reason for this demotion..."
-                    value={demoteReason}
-                    onChange={(e) => setDemoteReason(e.target.value)}
-                    className="min-h-[80px]"
-                    data-testid="input-demote-reason"
-                  />
-                </div>
-
-                <div className="p-3 bg-destructive/10 border border-destructive/20 rounded-md">
-                  <p className="text-sm text-muted-foreground">
-                    <span className="font-medium text-foreground">
-                      {selectedEmp?.displayName}
-                    </span>{" "}
-                    will be demoted to{" "}
-                    <span className="font-medium text-foreground">
-                      {demoteRank} Level {demoteLevel}
-                    </span>.
-                  </p>
-                </div>
-              </>
-              );
-            })()}
-
-            <div className="flex justify-end gap-3 pt-2">
-              <Button 
-                variant="outline" 
-                onClick={() => setDemoteDialogOpen(false)}
-                data-testid="button-cancel-demote"
-              >
-                Cancel
-              </Button>
-              <Button 
-                variant="destructive"
-                onClick={() => {
-                  const emp = [...employees, ...managers].find(e => e.id === selectedEmployeeToDemote);
-                  if (emp) {
-                    const rankToTitleKey: Record<string, { tier: "staff" | "management" | "executive" | "governance", key: string }> = {
-                      "Entry": { tier: "staff", key: "entry" },
-                      "Video Editor": { tier: "staff", key: "video_editor" },
-                      "Junior": { tier: "staff", key: "junior" },
-                      "Mid": { tier: "staff", key: "mid" },
-                      "Senior": { tier: "staff", key: "senior" },
-                      "Lead": { tier: "staff", key: "lead" },
-                      "Manager": { tier: "management", key: "manager" },
-                      "Director": { tier: "management", key: "director" },
-                      "VP": { tier: "executive", key: "vp" },
-                      "Executive": { tier: "executive", key: "executive" },
-                    };
-                    const titleInfo = rankToTitleKey[demoteRank] || { tier: "staff" as const, key: "entry" };
-                    promoteMutation.mutate({
-                      userId: emp.id,
-                      tier: titleInfo.tier,
-                      titleKey: titleInfo.key,
-                      level: demoteLevel,
-                    });
-                    setDemoteDialogOpen(false);
-                    setSelectedEmployeeToDemote("");
-                    setDemoteEmployeeSearchQuery("");
-                    setDemoteRank("Entry");
-                    setDemoteLevel(1);
-                    setDemoteReason("");
-                  }
-                }}
-                disabled={promoteMutation.isPending || !selectedEmployeeToDemote}
-                data-testid="button-submit-demote"
-              >
-                {promoteMutation.isPending ? "Demoting..." : "Demote"}
+                {promoteMutation.isPending ? "Saving..." : "Save Changes"}
               </Button>
             </div>
           </div>
