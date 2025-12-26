@@ -4,7 +4,8 @@ import { Link, useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { 
   ClipboardCheck, Clock, CheckCircle, XCircle, Play,
-  Award, TrendingUp, Calendar, ChevronRight, Star, Lock, Plus, Loader2
+  Award, TrendingUp, Calendar, ChevronRight, Star, Lock, Plus, Loader2,
+  Eye, Pencil, Users, FileText
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -155,6 +156,10 @@ export default function AssignmentsPage() {
   const completedAssignments = assignments.filter(a => a.status === "completed");
   const availableAssignments = assignments.filter(a => a.status === "available" || a.status === "in-progress");
   const lockedAssignments = assignments.filter(a => a.status === "locked");
+  
+  // For managers: published = available, drafts = locked
+  const publishedAssignments = availableAssignments;
+  const draftAssignments = lockedAssignments;
 
   const totalXpEarned = completedAssignments.reduce((sum, a) => sum + a.xpReward, 0);
   const avgScore = completedAssignments.length > 0
@@ -240,8 +245,8 @@ export default function AssignmentsPage() {
                 <CheckCircle className="h-5 w-5 text-green-500" />
               </div>
               <div>
-                <p className="text-2xl font-bold">{completedAssignments.length}</p>
-                <p className="text-sm text-muted-foreground">Completed</p>
+                <p className="text-2xl font-bold">{isManagerOrOwner ? publishedAssignments.length : completedAssignments.length}</p>
+                <p className="text-sm text-muted-foreground">{isManagerOrOwner ? "Published" : "Completed"}</p>
               </div>
             </div>
           </CardContent>
@@ -253,8 +258,8 @@ export default function AssignmentsPage() {
                 <ClipboardCheck className="h-5 w-5 text-blue-500" />
               </div>
               <div>
-                <p className="text-2xl font-bold">{availableAssignments.length}</p>
-                <p className="text-sm text-muted-foreground">Available</p>
+                <p className="text-2xl font-bold">{isManagerOrOwner ? draftAssignments.length : availableAssignments.length}</p>
+                <p className="text-sm text-muted-foreground">{isManagerOrOwner ? "Drafts" : "Available"}</p>
               </div>
             </div>
           </CardContent>
@@ -290,13 +295,15 @@ export default function AssignmentsPage() {
       <Tabs value={selectedTab} onValueChange={setSelectedTab} className="space-y-6">
         <TabsList>
           <TabsTrigger value="available" data-testid="tab-available">
-            Available ({availableAssignments.length})
+            {isManagerOrOwner ? `Published (${publishedAssignments.length})` : `Available (${availableAssignments.length})`}
           </TabsTrigger>
-          <TabsTrigger value="completed" data-testid="tab-completed">
-            Completed ({completedAssignments.length})
-          </TabsTrigger>
+          {!isManagerOrOwner && (
+            <TabsTrigger value="completed" data-testid="tab-completed">
+              Completed ({completedAssignments.length})
+            </TabsTrigger>
+          )}
           <TabsTrigger value="locked" data-testid="tab-locked">
-            Locked ({lockedAssignments.length})
+            {isManagerOrOwner ? `Drafts (${draftAssignments.length})` : `Locked (${lockedAssignments.length})`}
           </TabsTrigger>
         </TabsList>
 
@@ -352,7 +359,21 @@ export default function AssignmentsPage() {
                           <p className="text-lg font-bold text-primary">+{assignment.xpReward} XP</p>
                           <p className="text-xs text-muted-foreground">reward</p>
                         </div>
-                        {assignment.status === "in-progress" ? (
+                        {isManagerOrOwner ? (
+                          <div className="flex items-center gap-2">
+                            <Link href={`/assignments/${assignment.assignmentId}/edit`}>
+                              <Button variant="outline" size="icon" data-testid={`button-edit-${assignment.id}`}>
+                                <Pencil className="h-4 w-4" />
+                              </Button>
+                            </Link>
+                            <Link href={`/assignments/${assignment.assignmentId}`}>
+                              <Button data-testid={`button-view-${assignment.id}`}>
+                                <Eye className="h-4 w-4 mr-2" />
+                                View
+                              </Button>
+                            </Link>
+                          </div>
+                        ) : assignment.status === "in-progress" ? (
                           <Button 
                             onClick={() => handleContinueAssignment(assignment)} 
                             data-testid={`button-continue-${assignment.id}`}
