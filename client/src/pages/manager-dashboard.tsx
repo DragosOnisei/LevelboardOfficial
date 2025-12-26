@@ -432,12 +432,21 @@ export default function ManagerDashboard() {
                       )}
                     </div>
                     <div>
-                      <p className="text-sm font-medium">{item.userId}</p>
-                      <p className="text-sm text-muted-foreground">{item.type} request</p>
+                      <p className="text-sm font-medium">
+                        {teamMembers.find(m => m.id === item.userId)?.displayName || item.userId}
+                      </p>
+                      <p className="text-sm text-muted-foreground">
+                        {item.type === "level_up" ? "Level Up Request" : 
+                         item.type === "points" ? "Points Request" : 
+                         `${item.type.charAt(0).toUpperCase() + item.type.slice(1).replace(/_/g, ' ')} Request`}
+                      </p>
                     </div>
                   </div>
                   <div className="flex items-center gap-3">
-                    <Badge variant="outline">{item.type}</Badge>
+                    <Badge variant="outline">
+                      {item.type === "level_up" ? "Level Up" : 
+                       item.type.charAt(0).toUpperCase() + item.type.slice(1).replace(/_/g, ' ')}
+                    </Badge>
                     <div className="flex gap-2">
                       <Button size="sm" variant="outline" data-testid={`button-deny-${item.id}`}>
                         Deny
