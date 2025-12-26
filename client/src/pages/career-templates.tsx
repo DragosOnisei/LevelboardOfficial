@@ -108,7 +108,7 @@ export default function CareerTemplatesPage() {
 
   const createTemplateMutation = useMutation({
     mutationFn: async (data: { name: string; description: string | null; ranks: RankConfig[]; status: string; createdBy: string }) => {
-      return apiRequest("/api/career-templates", { method: "POST", body: JSON.stringify(data) });
+      return apiRequest("POST", "/api/career-templates", data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/career-templates"] });
@@ -123,7 +123,7 @@ export default function CareerTemplatesPage() {
 
   const deleteTemplateMutation = useMutation({
     mutationFn: async (id: string) => {
-      return apiRequest(`/api/career-templates/${id}`, { method: "DELETE" });
+      return apiRequest("DELETE", `/api/career-templates/${id}`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/career-templates"] });
@@ -137,15 +137,12 @@ export default function CareerTemplatesPage() {
   const duplicateTemplateMutation = useMutation({
     mutationFn: async (template: CareerTemplate) => {
       const ranks = Array.isArray(template.ranks) ? template.ranks : [];
-      return apiRequest("/api/career-templates", {
-        method: "POST",
-        body: JSON.stringify({
-          name: `${template.name} (Copy)`,
-          description: template.description,
-          ranks,
-          status: "draft",
-          createdBy: currentUser?.id || "own-1",
-        }),
+      return apiRequest("POST", "/api/career-templates", {
+        name: `${template.name} (Copy)`,
+        description: template.description,
+        ranks,
+        status: "draft",
+        createdBy: currentUser?.id || "own-1",
       });
     },
     onSuccess: () => {
