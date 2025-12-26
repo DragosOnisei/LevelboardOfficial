@@ -395,21 +395,28 @@ export default function CareerTemplatesPage() {
                                 <div className="space-y-2">
                                   <Label>Number of Levels</Label>
                                   <Input
-                                    type="number"
-                                    min={1}
-                                    max={10}
+                                    type="text"
+                                    inputMode="numeric"
+                                    pattern="[0-9]*"
                                     value={rank.levels}
-                                    onChange={(e) => updateRank(index, "levels", parseInt(e.target.value) || 1)}
+                                    onChange={(e) => {
+                                      const val = e.target.value.replace(/\D/g, '');
+                                      updateRank(index, "levels", Math.min(10, Math.max(1, parseInt(val) || 1)));
+                                    }}
                                     data-testid={`input-rank-levels-${index}`}
                                   />
                                 </div>
                                 <div className="space-y-2">
                                   <Label>Points per Level</Label>
                                   <Input
-                                    type="number"
-                                    min={100}
+                                    type="text"
+                                    inputMode="numeric"
+                                    pattern="[0-9]*"
                                     value={rank.xpPerLevel}
-                                    onChange={(e) => updateRank(index, "xpPerLevel", parseInt(e.target.value) || 100)}
+                                    onChange={(e) => {
+                                      const val = e.target.value.replace(/\D/g, '');
+                                      updateRank(index, "xpPerLevel", parseInt(val) || 100);
+                                    }}
                                     data-testid={`input-rank-xp-per-level-${index}`}
                                   />
                                   <p className="text-xs text-muted-foreground">Points needed to level up within this rank</p>
@@ -417,10 +424,14 @@ export default function CareerTemplatesPage() {
                                 <div className="space-y-2">
                                   <Label>XP to Rank Up</Label>
                                   <Input
-                                    type="number"
-                                    min={0}
+                                    type="text"
+                                    inputMode="numeric"
+                                    pattern="[0-9]*"
                                     value={rank.xpToRankUp}
-                                    onChange={(e) => updateRank(index, "xpToRankUp", parseInt(e.target.value) || 0)}
+                                    onChange={(e) => {
+                                      const val = e.target.value.replace(/\D/g, '');
+                                      updateRank(index, "xpToRankUp", parseInt(val) || 0);
+                                    }}
                                     data-testid={`input-rank-xp-to-rankup-${index}`}
                                   />
                                   <p className="text-xs text-muted-foreground">
@@ -443,11 +454,14 @@ export default function CareerTemplatesPage() {
                                   <Label>Salary Raise %</Label>
                                   <div className="flex items-center gap-2">
                                     <Input
-                                      type="number"
-                                      min={0}
-                                      max={50}
+                                      type="text"
+                                      inputMode="numeric"
+                                      pattern="[0-9]*"
                                       value={rank.salaryRaisePercent}
-                                      onChange={(e) => updateRank(index, "salaryRaisePercent", parseInt(e.target.value) || 0)}
+                                      onChange={(e) => {
+                                        const val = e.target.value.replace(/\D/g, '');
+                                        updateRank(index, "salaryRaisePercent", Math.min(50, parseInt(val) || 0));
+                                      }}
                                       data-testid={`input-rank-salary-${index}`}
                                     />
                                     <span className="text-muted-foreground">%</span>
