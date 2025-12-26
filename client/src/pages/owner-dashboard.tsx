@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
   SelectContent,
@@ -130,6 +131,9 @@ export default function OwnerDashboard() {
   const [demoteDialogOpen, setDemoteDialogOpen] = useState(false);
   const [selectedEmployeeToDemote, setSelectedEmployeeToDemote] = useState("");
   const [demoteEmployeeSearchQuery, setDemoteEmployeeSearchQuery] = useState("");
+  const [demoteRank, setDemoteRank] = useState("Entry");
+  const [demoteLevel, setDemoteLevel] = useState(1);
+  const [demoteReason, setDemoteReason] = useState("");
   const [selectedEmployeeToPromote, setSelectedEmployeeToPromote] = useState("");
   const [employeeSearchQuery, setEmployeeSearchQuery] = useState("");
   const [selectedTier, setSelectedTier] = useState<"staff" | "management" | "executive" | "governance">("staff");
@@ -650,6 +654,9 @@ export default function OwnerDashboard() {
         if (!open) {
           setSelectedEmployeeToDemote("");
           setDemoteEmployeeSearchQuery("");
+          setDemoteRank("Entry");
+          setDemoteLevel(1);
+          setDemoteReason("");
         }
       }}>
         <DialogContent className="sm:max-w-lg">
@@ -737,14 +744,65 @@ export default function OwnerDashboard() {
             </div>
 
             {selectedEmployeeToDemote && (
-              <div className="p-3 bg-destructive/10 border border-destructive/20 rounded-md">
-                <p className="text-sm text-muted-foreground">
-                  <span className="font-medium text-foreground">
-                    {[...employees, ...managers].find(e => e.id === selectedEmployeeToDemote)?.displayName}
-                  </span>{" "}
-                  will be demoted by one level.
-                </p>
-              </div>
+              <>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label>New Rank</Label>
+                    <Select value={demoteRank} onValueChange={setDemoteRank}>
+                      <SelectTrigger data-testid="select-demote-rank">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Entry">Entry</SelectItem>
+                        <SelectItem value="Junior">Junior</SelectItem>
+                        <SelectItem value="Mid">Mid</SelectItem>
+                        <SelectItem value="Senior">Senior</SelectItem>
+                        <SelectItem value="Lead">Lead</SelectItem>
+                        <SelectItem value="Manager">Manager</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>New Level</Label>
+                    <Select value={demoteLevel.toString()} onValueChange={(v) => setDemoteLevel(parseInt(v))}>
+                      <SelectTrigger data-testid="select-demote-level">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {[1, 2, 3, 4, 5].map((level) => (
+                          <SelectItem key={level} value={level.toString()}>
+                            Level {level}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="demote-reason">Reason for Demotion</Label>
+                  <Textarea
+                    id="demote-reason"
+                    placeholder="Provide a reason for this demotion..."
+                    value={demoteReason}
+                    onChange={(e) => setDemoteReason(e.target.value)}
+                    className="min-h-[80px]"
+                    data-testid="input-demote-reason"
+                  />
+                </div>
+
+                <div className="p-3 bg-destructive/10 border border-destructive/20 rounded-md">
+                  <p className="text-sm text-muted-foreground">
+                    <span className="font-medium text-foreground">
+                      {[...employees, ...managers].find(e => e.id === selectedEmployeeToDemote)?.displayName}
+                    </span>{" "}
+                    will be demoted to{" "}
+                    <span className="font-medium text-foreground">
+                      {demoteRank} Level {demoteLevel}
+                    </span>.
+                  </p>
+                </div>
+              </>
             )}
 
             <div className="flex justify-end gap-3 pt-2">
@@ -760,15 +818,17 @@ export default function OwnerDashboard() {
                 onClick={() => {
                   const emp = [...employees, ...managers].find(e => e.id === selectedEmployeeToDemote);
                   if (emp) {
-                    const newLevel = Math.max(1, (emp.currentLevel || 1) - 1);
                     promoteMutation.mutate({
                       userId: emp.id,
-                      newRank: emp.currentRank || "Entry",
-                      newLevel: newLevel,
+                      newRank: demoteRank,
+                      newLevel: demoteLevel,
                     });
                     setDemoteDialogOpen(false);
                     setSelectedEmployeeToDemote("");
                     setDemoteEmployeeSearchQuery("");
+                    setDemoteRank("Entry");
+                    setDemoteLevel(1);
+                    setDemoteReason("");
                   }
                 }}
                 disabled={promoteMutation.isPending || !selectedEmployeeToDemote}
