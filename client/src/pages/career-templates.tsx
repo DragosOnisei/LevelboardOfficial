@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
-  Award, Plus, ChevronRight, Pencil, Trash2, Copy,
+  Award, Plus, ChevronRight, ChevronDown, Pencil, Trash2, Copy,
   MoreVertical, ArrowUp, Target, Zap,
   Check, ChevronLeft, Loader2,
   Film, ClipboardList, Camera, Megaphone, Server,
@@ -36,6 +36,11 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -1214,18 +1219,22 @@ export default function CareerTemplatesPage() {
       </div>
 
       {/* Pre-Built Templates Section */}
-      <div className="space-y-4">
-        <div className="flex items-center gap-2">
-          <Sparkles className="h-5 w-5 text-amber-500" />
-          <h2 className="text-lg font-semibold">Pre-Built Career Templates</h2>
-          <Badge variant="secondary" className="ml-2">
-            {PRE_BUILT_TEMPLATES.reduce((sum, cat) => sum + cat.templates.length, 0)} available
-          </Badge>
-        </div>
-        <p className="text-sm text-muted-foreground">
-          Activate ready-made career paths for your team, or customize them to fit your needs.
-        </p>
-        <Accordion type="multiple" className="space-y-2">
+      <Collapsible defaultOpen={true} className="space-y-4">
+        <CollapsibleTrigger asChild>
+          <div className="flex items-center gap-2 cursor-pointer hover-elevate p-2 -m-2 rounded-lg">
+            <Sparkles className="h-5 w-5 text-amber-500" />
+            <h2 className="text-lg font-semibold">Pre-Built Career Templates</h2>
+            <Badge variant="secondary" className="ml-2">
+              {PRE_BUILT_TEMPLATES.reduce((sum, cat) => sum + cat.templates.length, 0)} available
+            </Badge>
+            <ChevronDown className="h-5 w-5 ml-auto transition-transform duration-200 [.open_&]:rotate-180" />
+          </div>
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <p className="text-sm text-muted-foreground mb-4">
+            Activate ready-made career paths for your team, or customize them to fit your needs.
+          </p>
+          <Accordion type="multiple" className="space-y-2">
           {PRE_BUILT_TEMPLATES.map((category) => {
             const IconComponent = getDepartmentIcon(category.icon);
             const activatedNames = templates.map(t => t.name);
@@ -1327,8 +1336,9 @@ export default function CareerTemplatesPage() {
               </AccordionItem>
             );
           })}
-        </Accordion>
-      </div>
+          </Accordion>
+        </CollapsibleContent>
+      </Collapsible>
 
       {/* Custom Templates Section */}
       {(() => {
