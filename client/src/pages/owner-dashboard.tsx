@@ -17,10 +17,28 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { StatCard } from "@/components/game/stat-card";
 import { useAuth } from "@/lib/auth-context";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 import {
   BarChart,
   Bar,
@@ -82,8 +100,13 @@ function formatTimeAgo(date: Date): string {
 
 export default function OwnerDashboard() {
   const { user } = useAuth();
+  const { toast } = useToast();
   const [assignHouseDialogOpen, setAssignHouseDialogOpen] = useState(false);
   const [managerForHouse, setManagerForHouse] = useState<User | null>(null);
+  const [addManagerDialogOpen, setAddManagerDialogOpen] = useState(false);
+  const [managerEmail, setManagerEmail] = useState("");
+  const [managerName, setManagerName] = useState("");
+  const [managerTeam, setManagerTeam] = useState("");
 
   const { data: stats, isLoading } = useQuery<OwnerDashboardStats>({
     queryKey: [`/api/dashboard/stats?role=owner`],
@@ -124,6 +147,54 @@ export default function OwnerDashboard() {
     },
     enabled: managers.length > 0,
   });
+
+  const addManagerMutation = useMutation({
+    mutationFn: async (data: { email: string; displayName: string; teamId: string }) => {
+      const response = await apiRequest("POST", "/api/users/invite", {
+        email: data.email,
+        displayName: data.displayName,
+        role: "manager",
+        teamId: data.teamId,
+        currentRank: "Manager",
+        currentLevel: 1,
+      });
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+      setAddManagerDialogOpen(false);
+      setManagerEmail("");
+      setManagerName("");
+      setManagerTeam("");
+      toast({
+        title: "Manager Added",
+        description: "New manager account has been created successfully.",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to add manager",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleAddManager = () => {
+    if (!managerEmail || !managerName || !managerTeam) {
+      toast({
+        title: "Missing Information",
+        description: "Please fill in all fields",
+        variant: "destructive",
+      });
+      return;
+    }
+    addManagerMutation.mutate({
+      email: managerEmail,
+      displayName: managerName,
+      teamId: managerTeam,
+    });
+  };
 
   if (!user) return null;
 
@@ -169,12 +240,82 @@ export default function OwnerDashboard() {
             <FileText className="h-4 w-4" />
             Export Report
           </Button>
-          <Button className="gap-2" data-testid="button-add-manager">
+          <Button 
+            className="gap-2" 
+            data-testid="button-add-manager"
+            onClick={() => setAddManagerDialogOpen(true)}
+          >
             <Users className="h-4 w-4" />
             Add Manager
           </Button>
         </div>
       </motion.div>
+
+      {/* Add Manager Dialog */}
+      <Dialog open={addManagerDialogOpen} onOpenChange={setAddManagerDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add New Manager</DialogTitle>
+            <DialogDescription>
+              Create a new manager account for your organization
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="manager-email">Email Address</Label>
+              <Input
+                id="manager-email"
+                type="email"
+                placeholder="manager@company.com"
+                value={managerEmail}
+                onChange={(e) => setManagerEmail(e.target.value)}
+                data-testid="input-manager-email"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="manager-name">Full Name</Label>
+              <Input
+                id="manager-name"
+                placeholder="John Smith"
+                value={managerName}
+                onChange={(e) => setManagerName(e.target.value)}
+                data-testid="input-manager-name"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="manager-team">Assign to Team</Label>
+              <Select value={managerTeam} onValueChange={setManagerTeam}>
+                <SelectTrigger id="manager-team" data-testid="select-manager-team">
+                  <SelectValue placeholder="Select a team" />
+                </SelectTrigger>
+                <SelectContent>
+                  {teams.map((team) => (
+                    <SelectItem key={team.id} value={team.id}>
+                      {team.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <div className="flex justify-end gap-3">
+            <Button 
+              variant="outline" 
+              onClick={() => setAddManagerDialogOpen(false)}
+              data-testid="button-cancel-add-manager"
+            >
+              Cancel
+            </Button>
+            <Button 
+              onClick={handleAddManager}
+              disabled={addManagerMutation.isPending}
+              data-testid="button-submit-add-manager"
+            >
+              {addManagerMutation.isPending ? "Adding..." : "Add Manager"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Tenant Stats Banner */}
       <motion.div
