@@ -105,6 +105,7 @@ export const users = pgTable("users", {
   totalXpLifetime: integer("total_xp_lifetime").notNull().default(0),
   lifetimePoints: integer("lifetime_points").notNull().default(0),
   titleLabel: text("title_label").default("Video Editor"),
+  careerPathId: varchar("career_path_id"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
