@@ -106,7 +106,7 @@ const achievements: Achievement[] = [
 const recentActivity = [
   { id: "1", action: "Completed tutorial", target: "Color Grading Basics", xp: 50, time: "2 hours ago" },
   { id: "2", action: "Earned badge", target: "Consistent Learner", xp: 150, time: "1 day ago" },
-  { id: "3", action: "Passed assessment", target: "Video Editing Fundamentals", xp: 200, time: "3 days ago" },
+  { id: "3", action: "Passed assignment", target: "Video Editing Fundamentals", xp: 200, time: "3 days ago" },
   { id: "4", action: "Completed tutorial", target: "Audio Mixing 101", xp: 75, time: "5 days ago" },
 ];
 

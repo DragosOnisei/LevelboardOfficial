@@ -596,7 +596,7 @@ export class MemStorage implements IStorage {
     const xpEvents: InsertXpEvent[] = [
       { userId: "emp-1", amount: 75, source: "tutorial", reason: "Completed Q4 Marketing Video tutorial" },
       { userId: "emp-1", amount: 50, source: "tutorial", reason: "Color Grading Fundamentals" },
-      { userId: "emp-1", amount: 25, source: "assessment", reason: "Passed Color Theory assessment" },
+      { userId: "emp-1", amount: 25, source: "assignment", reason: "Passed Color Theory assignment" },
     ];
 
     xpEvents.forEach(event => {
@@ -666,10 +666,10 @@ export class MemStorage implements IStorage {
         createdBy: "own-1",
       },
       {
-        name: "Assessment Pass",
-        description: "XP awarded for passing an assessment",
+        name: "Assignment Pass",
+        description: "XP awarded for passing an assignment",
         xpAmount: 100,
-        source: "assessment",
+        source: "assignment",
         createdBy: "own-1",
       },
       {

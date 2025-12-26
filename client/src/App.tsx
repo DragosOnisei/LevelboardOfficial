@@ -26,7 +26,7 @@ import AuditLogsPage from "@/pages/audit-logs";
 import UserManagementPage from "@/pages/user-management";
 import TeamAnalyticsPage from "@/pages/team-analytics";
 import LeaderboardPage from "@/pages/leaderboard";
-import AssessmentsPage from "@/pages/assessments";
+import AssignmentsPage from "@/pages/assignments";
 import TeamMembersPage from "@/pages/team-members";
 import SkillTreePage from "@/pages/skill-tree";
 import ProfilePage from "@/pages/profile";
@@ -65,7 +65,7 @@ function Router() {
       <Route path="/career" component={CareerOverviewPage} />
       <Route path="/skill-tree" component={SkillTreePage} />
       <Route path="/tutorials" component={TutorialsPage} />
-      <Route path="/assessments" component={AssessmentsPage} />
+      <Route path="/assignments" component={AssignmentsPage} />
       <Route path="/team" component={TeamMembersPage} />
       <Route path="/profile/:userId" component={ProfilePage} />
       <Route path="/profile" component={ProfilePage} />

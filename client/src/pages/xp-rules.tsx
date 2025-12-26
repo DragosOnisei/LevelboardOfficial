@@ -56,7 +56,7 @@ interface XpRule {
 
 const sourceIcons: Record<string, typeof Zap> = {
   tutorial: BookOpen,
-  assessment: Trophy,
+  assignment: Trophy,
   contribution: FileText,
   peer_recognition: Users,
   notion: FileText,
@@ -65,7 +65,7 @@ const sourceIcons: Record<string, typeof Zap> = {
 
 const sourceLabels: Record<string, string> = {
   tutorial: "Tutorial Completion",
-  assessment: "Assessment Pass",
+  assignment: "Assignment Pass",
   contribution: "Project Contribution",
   peer_recognition: "Peer Recognition",
   notion: "Notion Task",
@@ -383,7 +383,7 @@ export default function XpRulesPage() {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="tutorial">Tutorial Completion</SelectItem>
-                      <SelectItem value="assessment">Assessment Pass</SelectItem>
+                      <SelectItem value="assignment">Assignment Pass</SelectItem>
                       <SelectItem value="contribution">Project Contribution</SelectItem>
                       <SelectItem value="peer_recognition">Peer Recognition</SelectItem>
                       <SelectItem value="notion">Notion Task</SelectItem>

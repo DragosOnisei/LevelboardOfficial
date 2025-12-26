@@ -12,7 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/lib/auth-context";
 
-interface Assessment {
+interface Assignment {
   id: string;
   title: string;
   description: string;
@@ -26,9 +26,10 @@ interface Assessment {
   score?: number;
   completedAt?: Date;
   prerequisite?: string;
+  assignedBy?: string;
 }
 
-const assessments: Assessment[] = [
+const assignments: Assignment[] = [
   {
     id: "1",
     title: "Video Editing Fundamentals",
@@ -46,7 +47,7 @@ const assessments: Assessment[] = [
   {
     id: "2",
     title: "Color Grading Mastery",
-    description: "Advanced assessment on color theory and grading workflows",
+    description: "Advanced assignment on color theory and grading workflows",
     category: "Post-Production",
     difficulty: "advanced",
     duration: 30,
@@ -82,7 +83,7 @@ const assessments: Assessment[] = [
   {
     id: "5",
     title: "Advanced Compositing",
-    description: "Master-level assessment on VFX compositing techniques",
+    description: "Master-level assignment on VFX compositing techniques",
     category: "VFX",
     difficulty: "advanced",
     duration: 45,
@@ -114,31 +115,31 @@ const difficultyColors = {
   advanced: "bg-red-500/10 text-red-600",
 };
 
-export default function AssessmentsPage() {
+export default function AssignmentsPage() {
   const { toast } = useToast();
   const { user } = useAuth();
   const [selectedTab, setSelectedTab] = useState("available");
 
-  const completedAssessments = assessments.filter(a => a.status === "completed");
-  const availableAssessments = assessments.filter(a => a.status === "available" || a.status === "in-progress");
-  const lockedAssessments = assessments.filter(a => a.status === "locked");
+  const completedAssignments = assignments.filter(a => a.status === "completed");
+  const availableAssignments = assignments.filter(a => a.status === "available" || a.status === "in-progress");
+  const lockedAssignments = assignments.filter(a => a.status === "locked");
 
-  const totalXpEarned = completedAssessments.reduce((sum, a) => sum + a.xpReward, 0);
-  const avgScore = completedAssessments.length > 0
-    ? Math.round(completedAssessments.reduce((sum, a) => sum + (a.score || 0), 0) / completedAssessments.length)
+  const totalXpEarned = completedAssignments.reduce((sum, a) => sum + a.xpReward, 0);
+  const avgScore = completedAssignments.length > 0
+    ? Math.round(completedAssignments.reduce((sum, a) => sum + (a.score || 0), 0) / completedAssignments.length)
     : 0;
 
-  const handleStartAssessment = (assessment: Assessment) => {
+  const handleStartAssignment = (assignment: Assignment) => {
     toast({
-      title: "Assessment Starting",
-      description: `Starting "${assessment.title}". Good luck!`,
+      title: "Assignment Starting",
+      description: `Starting "${assignment.title}". Good luck!`,
     });
   };
 
-  const handleContinueAssessment = (assessment: Assessment) => {
+  const handleContinueAssignment = (assignment: Assignment) => {
     toast({
-      title: "Continuing Assessment",
-      description: `Resuming "${assessment.title}"`,
+      title: "Continuing Assignment",
+      description: `Resuming "${assignment.title}"`,
     });
   };
 
@@ -152,7 +153,7 @@ export default function AssessmentsPage() {
         <div>
           <h1 className="text-2xl font-bold flex items-center gap-2">
             <ClipboardCheck className="h-6 w-6 text-primary" />
-            Assessments
+            Assignments
           </h1>
           <p className="text-muted-foreground">Test your skills and earn XP rewards</p>
         </div>
@@ -166,7 +167,7 @@ export default function AssessmentsPage() {
                 <CheckCircle className="h-5 w-5 text-green-500" />
               </div>
               <div>
-                <p className="text-2xl font-bold">{completedAssessments.length}</p>
+                <p className="text-2xl font-bold">{completedAssignments.length}</p>
                 <p className="text-sm text-muted-foreground">Completed</p>
               </div>
             </div>
@@ -179,7 +180,7 @@ export default function AssessmentsPage() {
                 <ClipboardCheck className="h-5 w-5 text-blue-500" />
               </div>
               <div>
-                <p className="text-2xl font-bold">{availableAssessments.length}</p>
+                <p className="text-2xl font-bold">{availableAssignments.length}</p>
                 <p className="text-sm text-muted-foreground">Available</p>
               </div>
             </div>
@@ -216,34 +217,34 @@ export default function AssessmentsPage() {
       <Tabs value={selectedTab} onValueChange={setSelectedTab} className="space-y-6">
         <TabsList>
           <TabsTrigger value="available" data-testid="tab-available">
-            Available ({availableAssessments.length})
+            Available ({availableAssignments.length})
           </TabsTrigger>
           <TabsTrigger value="completed" data-testid="tab-completed">
-            Completed ({completedAssessments.length})
+            Completed ({completedAssignments.length})
           </TabsTrigger>
           <TabsTrigger value="locked" data-testid="tab-locked">
-            Locked ({lockedAssessments.length})
+            Locked ({lockedAssignments.length})
           </TabsTrigger>
         </TabsList>
 
         <TabsContent value="available" className="space-y-4">
-          {availableAssessments.map((assessment, index) => (
+          {availableAssignments.map((assignment, index) => (
             <motion.div
-              key={assessment.id}
+              key={assignment.id}
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: index * 0.1 }}
             >
-              <Card data-testid={`assessment-card-${assessment.id}`}>
+              <Card data-testid={`assignment-card-${assignment.id}`}>
                 <CardContent className="p-6">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="flex-1">
                       <div className="flex items-center gap-2 mb-2">
-                        <h3 className="font-semibold text-lg">{assessment.title}</h3>
-                        <Badge variant="secondary" className={difficultyColors[assessment.difficulty]}>
-                          {assessment.difficulty}
+                        <h3 className="font-semibold text-lg">{assignment.title}</h3>
+                        <Badge variant="secondary" className={difficultyColors[assignment.difficulty]}>
+                          {assignment.difficulty}
                         </Badge>
-                        {assessment.status === "in-progress" && (
+                        {assignment.status === "in-progress" && (
                           <Badge variant="outline" className="gap-1">
                             <Clock className="h-3 w-3" />
                             In Progress
@@ -251,30 +252,30 @@ export default function AssessmentsPage() {
                         )}
                       </div>
                       <p className="text-sm text-muted-foreground mb-3">
-                        {assessment.description}
+                        {assignment.description}
                       </p>
                       <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
                         <span className="flex items-center gap-1">
                           <Clock className="h-4 w-4" />
-                          {assessment.duration} min
+                          {assignment.duration} min
                         </span>
-                        <span>{assessment.questionsCount} questions</span>
-                        <span>Pass: {assessment.passingScore}%</span>
-                        <Badge variant="secondary">{assessment.category}</Badge>
+                        <span>{assignment.questionsCount} questions</span>
+                        <span>Pass: {assignment.passingScore}%</span>
+                        <Badge variant="secondary">{assignment.category}</Badge>
                       </div>
                     </div>
                     <div className="flex items-center gap-4">
                       <div className="text-right">
-                        <p className="text-lg font-bold text-primary">+{assessment.xpReward} XP</p>
+                        <p className="text-lg font-bold text-primary">+{assignment.xpReward} XP</p>
                         <p className="text-xs text-muted-foreground">reward</p>
                       </div>
-                      {assessment.status === "in-progress" ? (
-                        <Button onClick={() => handleContinueAssessment(assessment)} data-testid={`button-continue-${assessment.id}`}>
+                      {assignment.status === "in-progress" ? (
+                        <Button onClick={() => handleContinueAssignment(assignment)} data-testid={`button-continue-${assignment.id}`}>
                           Continue
                           <ChevronRight className="h-4 w-4 ml-1" />
                         </Button>
                       ) : (
-                        <Button onClick={() => handleStartAssessment(assessment)} data-testid={`button-start-${assessment.id}`}>
+                        <Button onClick={() => handleStartAssignment(assignment)} data-testid={`button-start-${assignment.id}`}>
                           <Play className="h-4 w-4 mr-2" />
                           Start
                         </Button>
@@ -288,45 +289,45 @@ export default function AssessmentsPage() {
         </TabsContent>
 
         <TabsContent value="completed" className="space-y-4">
-          {completedAssessments.map((assessment, index) => (
+          {completedAssignments.map((assignment, index) => (
             <motion.div
-              key={assessment.id}
+              key={assignment.id}
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: index * 0.1 }}
             >
-              <Card data-testid={`assessment-completed-${assessment.id}`}>
+              <Card data-testid={`assignment-completed-${assignment.id}`}>
                 <CardContent className="p-6">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="flex-1">
                       <div className="flex items-center gap-2 mb-2">
                         <CheckCircle className="h-5 w-5 text-green-500" />
-                        <h3 className="font-semibold text-lg">{assessment.title}</h3>
-                        <Badge variant="secondary" className={difficultyColors[assessment.difficulty]}>
-                          {assessment.difficulty}
+                        <h3 className="font-semibold text-lg">{assignment.title}</h3>
+                        <Badge variant="secondary" className={difficultyColors[assignment.difficulty]}>
+                          {assignment.difficulty}
                         </Badge>
                       </div>
                       <p className="text-sm text-muted-foreground mb-3">
-                        {assessment.description}
+                        {assignment.description}
                       </p>
                       <div className="flex items-center gap-4 text-sm text-muted-foreground">
                         <span className="flex items-center gap-1">
                           <Calendar className="h-4 w-4" />
-                          Completed {assessment.completedAt?.toLocaleDateString()}
+                          Completed {assignment.completedAt?.toLocaleDateString()}
                         </span>
-                        <Badge variant="secondary">{assessment.category}</Badge>
+                        <Badge variant="secondary">{assignment.category}</Badge>
                       </div>
                     </div>
                     <div className="flex items-center gap-6">
                       <div className="text-center">
-                        <p className="text-3xl font-bold text-green-500">{assessment.score}%</p>
+                        <p className="text-3xl font-bold text-green-500">{assignment.score}%</p>
                         <p className="text-xs text-muted-foreground">Score</p>
                       </div>
                       <div className="text-center">
-                        <p className="text-lg font-bold text-primary">+{assessment.xpReward}</p>
+                        <p className="text-lg font-bold text-primary">+{assignment.xpReward}</p>
                         <p className="text-xs text-muted-foreground">XP earned</p>
                       </div>
-                      <Button variant="outline" data-testid={`button-retake-${assessment.id}`}>
+                      <Button variant="outline" data-testid={`button-retake-${assignment.id}`}>
                         Retake
                       </Button>
                     </div>
@@ -338,48 +339,48 @@ export default function AssessmentsPage() {
         </TabsContent>
 
         <TabsContent value="locked" className="space-y-4">
-          {lockedAssessments.map((assessment, index) => (
+          {lockedAssignments.map((assignment, index) => (
             <motion.div
-              key={assessment.id}
+              key={assignment.id}
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: index * 0.1 }}
             >
-              <Card className="opacity-60" data-testid={`assessment-locked-${assessment.id}`}>
+              <Card className="opacity-60" data-testid={`assignment-locked-${assignment.id}`}>
                 <CardContent className="p-6">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="flex-1">
                       <div className="flex items-center gap-2 mb-2">
                         <Lock className="h-5 w-5 text-muted-foreground" />
-                        <h3 className="font-semibold text-lg">{assessment.title}</h3>
-                        <Badge variant="secondary" className={difficultyColors[assessment.difficulty]}>
-                          {assessment.difficulty}
+                        <h3 className="font-semibold text-lg">{assignment.title}</h3>
+                        <Badge variant="secondary" className={difficultyColors[assignment.difficulty]}>
+                          {assignment.difficulty}
                         </Badge>
                       </div>
                       <p className="text-sm text-muted-foreground mb-3">
-                        {assessment.description}
+                        {assignment.description}
                       </p>
                       <div className="flex items-center gap-4 text-sm text-muted-foreground">
                         <span className="flex items-center gap-1">
                           <Clock className="h-4 w-4" />
-                          {assessment.duration} min
+                          {assignment.duration} min
                         </span>
-                        <span>{assessment.questionsCount} questions</span>
-                        <Badge variant="secondary">{assessment.category}</Badge>
+                        <span>{assignment.questionsCount} questions</span>
+                        <Badge variant="secondary">{assignment.category}</Badge>
                       </div>
-                      {assessment.prerequisite && (
+                      {assignment.prerequisite && (
                         <p className="text-sm text-amber-600 mt-2 flex items-center gap-1">
                           <Lock className="h-3 w-3" />
-                          Requires: {assessment.prerequisite}
+                          Requires: {assignment.prerequisite}
                         </p>
                       )}
                     </div>
                     <div className="flex items-center gap-4">
                       <div className="text-right">
-                        <p className="text-lg font-bold text-muted-foreground">+{assessment.xpReward} XP</p>
+                        <p className="text-lg font-bold text-muted-foreground">+{assignment.xpReward} XP</p>
                         <p className="text-xs text-muted-foreground">reward</p>
                       </div>
-                      <Button disabled data-testid={`button-locked-${assessment.id}`}>
+                      <Button disabled data-testid={`button-locked-${assignment.id}`}>
                         <Lock className="h-4 w-4 mr-2" />
                         Locked
                       </Button>

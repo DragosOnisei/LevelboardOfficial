@@ -53,11 +53,11 @@ const rankDistribution = [
 ];
 
 const engagementData = [
-  { day: "Mon", active: 28, tutorials: 12, assessments: 5 },
-  { day: "Tue", active: 32, tutorials: 18, assessments: 8 },
-  { day: "Wed", active: 30, tutorials: 15, assessments: 6 },
-  { day: "Thu", active: 34, tutorials: 20, assessments: 10 },
-  { day: "Fri", active: 26, tutorials: 10, assessments: 4 },
+  { day: "Mon", active: 28, tutorials: 12, assignments: 5 },
+  { day: "Tue", active: 32, tutorials: 18, assignments: 8 },
+  { day: "Wed", active: 30, tutorials: 15, assignments: 6 },
+  { day: "Thu", active: 34, tutorials: 20, assignments: 10 },
+  { day: "Fri", active: 26, tutorials: 10, assignments: 4 },
 ];
 
 const topPerformers = [
@@ -353,7 +353,7 @@ export default function AnalyticsPage() {
                     <Tooltip />
                     <Bar dataKey="active" fill="#3b82f6" name="Active Users" radius={[4, 4, 0, 0]} />
                     <Bar dataKey="tutorials" fill="#22c55e" name="Tutorials" radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="assessments" fill="#a855f7" name="Assessments" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="assignments" fill="#a855f7" name="Assignments" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>

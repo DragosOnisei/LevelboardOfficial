@@ -33,17 +33,17 @@ import {
 import type { User } from "@shared/schema";
 
 const weeklyXpData = [
-  { week: "Week 1", xp: 2450, tutorials: 12, assessments: 3 },
-  { week: "Week 2", xp: 3200, tutorials: 18, assessments: 5 },
-  { week: "Week 3", xp: 2890, tutorials: 14, assessments: 4 },
-  { week: "Week 4", xp: 3650, tutorials: 22, assessments: 6 },
+  { week: "Week 1", xp: 2450, tutorials: 12, assignments: 3 },
+  { week: "Week 2", xp: 3200, tutorials: 18, assignments: 5 },
+  { week: "Week 3", xp: 2890, tutorials: 14, assignments: 4 },
+  { week: "Week 4", xp: 3650, tutorials: 22, assignments: 6 },
 ];
 
 const memberActivityData = [
-  { name: "Alex Chen", xpEarned: 850, tutorials: 5, assessments: 2, badges: 1 },
-  { name: "Jordan Lee", xpEarned: 720, tutorials: 4, assessments: 1, badges: 2 },
-  { name: "Casey Brown", xpEarned: 680, tutorials: 6, assessments: 2, badges: 0 },
-  { name: "Morgan Davis", xpEarned: 540, tutorials: 3, assessments: 1, badges: 1 },
+  { name: "Alex Chen", xpEarned: 850, tutorials: 5, assignments: 2, badges: 1 },
+  { name: "Jordan Lee", xpEarned: 720, tutorials: 4, assignments: 1, badges: 2 },
+  { name: "Casey Brown", xpEarned: 680, tutorials: 6, assignments: 2, badges: 0 },
+  { name: "Morgan Davis", xpEarned: 540, tutorials: 3, assignments: 1, badges: 1 },
 ];
 
 const dailyActivityData = [
@@ -240,7 +240,7 @@ export default function TeamAnalyticsPage() {
 
             <Card>
               <CardHeader>
-                <CardTitle>Assessments Passed</CardTitle>
+                <CardTitle>Assignments Passed</CardTitle>
               </CardHeader>
               <CardContent>
                 <div className="h-[200px]">
@@ -250,7 +250,7 @@ export default function TeamAnalyticsPage() {
                       <XAxis dataKey="week" className="text-xs" />
                       <YAxis className="text-xs" />
                       <Tooltip />
-                      <Bar dataKey="assessments" fill="#a855f7" radius={[4, 4, 0, 0]} name="Assessments" />
+                      <Bar dataKey="assignments" fill="#a855f7" radius={[4, 4, 0, 0]} name="Assignments" />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -281,7 +281,7 @@ export default function TeamAnalyticsPage() {
                       <div>
                         <p className="font-medium">{member.name}</p>
                         <p className="text-sm text-muted-foreground">
-                          {member.tutorials} tutorials, {member.assessments} assessments
+                          {member.tutorials} tutorials, {member.assignments} assignments
                         </p>
                       </div>
                     </div>
