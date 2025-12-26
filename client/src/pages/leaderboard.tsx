@@ -224,7 +224,7 @@ export default function LeaderboardPage() {
                           </div>
                         )}
                         <div className="text-right min-w-[100px]">
-                          <p className="font-bold text-lg">{entry.xp.toLocaleString()}</p>
+                          <p className="font-bold text-lg">{entry.xp.toLocaleString()} XP</p>
                           <div className={`flex items-center gap-1 text-xs justify-end ${
                             entry.change > 0 ? "text-green-600" :
                             entry.change < 0 ? "text-red-600" :
