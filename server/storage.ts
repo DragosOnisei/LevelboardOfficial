@@ -18,7 +18,9 @@ import {
   type HouseMember, type InsertHouseMember,
   type UserRole,
   RANKS, RANK_XP_THRESHOLDS, RANK_POINT_THRESHOLDS, type Rank,
-  users
+  users,
+  houses,
+  houseMembers
 } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db } from "./db";
@@ -1187,20 +1189,25 @@ export class MemStorage implements IStorage {
       .slice(0, limit);
   }
 
-  // Houses
+  // Houses - using database for persistence
   async getHouses(roleScope?: string): Promise<House[]> {
-    let houseList = Array.from(this.houses.values());
+    if (!db) return [];
+    let query = db.select().from(houses);
     if (roleScope) {
-      houseList = houseList.filter(h => h.roleScope === roleScope);
+      query = query.where(eq(houses.roleScope, roleScope)) as typeof query;
     }
-    return houseList.sort((a, b) => a.name.localeCompare(b.name));
+    const result = await query;
+    return result.sort((a, b) => a.name.localeCompare(b.name));
   }
 
   async getHouse(id: string): Promise<House | undefined> {
-    return this.houses.get(id);
+    if (!db) return undefined;
+    const result = await db.select().from(houses).where(eq(houses.id, id));
+    return result[0];
   }
 
   async createHouse(house: InsertHouse): Promise<House> {
+    if (!db) throw new Error("Database not available");
     const id = randomUUID();
     const newHouse: House = {
       id,
@@ -1212,51 +1219,62 @@ export class MemStorage implements IStorage {
       createdBy: house.createdBy,
       createdAt: new Date(),
     };
-    this.houses.set(id, newHouse);
+    await db.insert(houses).values(newHouse);
     return newHouse;
   }
 
   async updateHouse(id: string, updates: Partial<House>): Promise<House | undefined> {
-    const house = this.houses.get(id);
-    if (!house) return undefined;
-    const updated = { ...house, ...updates };
-    this.houses.set(id, updated);
-    return updated;
+    if (!db) return undefined;
+    const existing = await this.getHouse(id);
+    if (!existing) return undefined;
+    
+    const { id: _, ...updateFields } = updates;
+    await db.update(houses).set(updateFields).where(eq(houses.id, id));
+    
+    return { ...existing, ...updates };
   }
 
   async deleteHouse(id: string): Promise<boolean> {
+    if (!db) return false;
     // Also remove all house members
-    const members = Array.from(this.houseMembers.values()).filter(m => m.houseId === id);
-    members.forEach(m => this.houseMembers.delete(m.id));
-    return this.houses.delete(id);
+    await db.delete(houseMembers).where(eq(houseMembers.houseId, id));
+    await db.delete(houses).where(eq(houses.id, id));
+    return true;
   }
 
   async getHouseMembers(houseId: string): Promise<HouseMember[]> {
-    return Array.from(this.houseMembers.values()).filter(m => m.houseId === houseId);
+    if (!db) return [];
+    return await db.select().from(houseMembers).where(eq(houseMembers.houseId, houseId));
   }
 
   async getUserHouse(userId: string, roleScope: string): Promise<House | undefined> {
-    const membership = Array.from(this.houseMembers.values()).find(m => m.userId === userId);
-    if (!membership) return undefined;
-    const house = this.houses.get(membership.houseId);
-    if (house && house.roleScope === roleScope) {
-      return house;
+    if (!db) return undefined;
+    const memberships = await db.select().from(houseMembers).where(eq(houseMembers.userId, userId));
+    if (memberships.length === 0) return undefined;
+    
+    for (const membership of memberships) {
+      const house = await this.getHouse(membership.houseId);
+      if (house && house.roleScope === roleScope) {
+        return house;
+      }
     }
     return undefined;
   }
 
   async assignUserToHouse(houseId: string, userId: string, assignedBy: string): Promise<HouseMember> {
+    if (!db) throw new Error("Database not available");
     // Get the house to check its roleScope
-    const house = this.houses.get(houseId);
+    const house = await this.getHouse(houseId);
     if (!house) throw new Error("House not found");
     
     // Remove user from any existing house in the same roleScope
-    const existingMemberships = Array.from(this.houseMembers.values()).filter(m => {
-      if (m.userId !== userId) return false;
-      const memberHouse = this.houses.get(m.houseId);
-      return memberHouse && memberHouse.roleScope === house.roleScope;
-    });
-    existingMemberships.forEach(m => this.houseMembers.delete(m.id));
+    const userMemberships = await db.select().from(houseMembers).where(eq(houseMembers.userId, userId));
+    for (const membership of userMemberships) {
+      const memberHouse = await this.getHouse(membership.houseId);
+      if (memberHouse && memberHouse.roleScope === house.roleScope) {
+        await db.delete(houseMembers).where(eq(houseMembers.id, membership.id));
+      }
+    }
 
     // Add new membership
     const id = randomUUID();
@@ -1267,16 +1285,18 @@ export class MemStorage implements IStorage {
       assignedBy,
       assignedAt: new Date(),
     };
-    this.houseMembers.set(id, member);
+    await db.insert(houseMembers).values(member);
     return member;
   }
 
   async removeUserFromHouse(houseId: string, userId: string): Promise<boolean> {
-    const membership = Array.from(this.houseMembers.values()).find(
-      m => m.houseId === houseId && m.userId === userId
-    );
+    if (!db) return false;
+    const memberships = await db.select().from(houseMembers)
+      .where(eq(houseMembers.houseId, houseId));
+    const membership = memberships.find(m => m.userId === userId);
     if (membership) {
-      return this.houseMembers.delete(membership.id);
+      await db.delete(houseMembers).where(eq(houseMembers.id, membership.id));
+      return true;
     }
     return false;
   }
