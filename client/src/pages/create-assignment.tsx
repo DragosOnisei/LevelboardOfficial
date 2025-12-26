@@ -719,8 +719,8 @@ export default function CreateAssignmentPage() {
                   >
                     <Checkbox
                       checked={selectedAssignees.includes(employee.id)}
-                      onClick={(e) => e.stopPropagation()}
-                      onCheckedChange={() => toggleAssignee(employee.id)}
+                      tabIndex={-1}
+                      className="pointer-events-none"
                     />
                     <div className="flex-1">
                       <p className="font-medium text-sm">{employee.displayName}</p>
