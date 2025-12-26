@@ -151,7 +151,7 @@ export default function CareerOverviewPage() {
                   data-testid={`career-step-${rank.toLowerCase().replace(/\s+/g, "-")}`}
                 >
                   <Card 
-                    className={`${isCurrent ? `${rankColors.border} border-2` : ""} ${isLocked ? "opacity-60" : ""}`}
+                    className={`${rankColors.border} border-2 ${isLocked ? "opacity-60" : ""}`}
                   >
                     <CardContent className="p-4">
                       <div className="flex items-center gap-4">
@@ -159,15 +159,13 @@ export default function CareerOverviewPage() {
                           className={`relative z-10 h-14 w-14 rounded-lg flex items-center justify-center border ${
                             isCompleted 
                               ? "bg-green-500/20 border-green-500/30" 
-                              : isCurrent
-                                ? `${rankColors.bg} ${rankColors.border}` 
-                                : "bg-muted border-border"
+                              : `${rankColors.bg} ${rankColors.border}`
                           }`}
                         >
                           {isCompleted ? (
                             <Check className="h-6 w-6 text-green-500" />
                           ) : isLocked ? (
-                            <Lock className="h-5 w-5 text-muted-foreground" />
+                            <Lock className={`h-5 w-5 ${rankColors.text}`} />
                           ) : (
                             <span className={`text-xl font-bold ${rankColors.text}`}>
                               {rank[0]}
