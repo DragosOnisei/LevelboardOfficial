@@ -83,12 +83,6 @@ const auditLogEntries = [
   { id: "4", action: "New Manager Added", user: "James Founder", details: "Created manager account for Mike Ross", timestamp: new Date(Date.now() - 1000 * 60 * 60 * 5) },
 ];
 
-// Demo integration status
-const integrations = [
-  { name: "Notion", status: "connected", lastSync: "5 min ago", events: 156 },
-  { name: "Google SSO", status: "connected", lastSync: "Active", events: null },
-  { name: "Slack", status: "disconnected", lastSync: null, events: null },
-];
 
 function formatTimeAgo(date: Date): string {
   const now = new Date();
@@ -981,77 +975,6 @@ export default function OwnerDashboard() {
           </Card>
         </motion.div>
 
-        {/* Quick Actions + Integrations */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.4 }}
-          className="space-y-6"
-        >
-          {/* Quick Actions */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Settings className="h-5 w-5 text-muted-foreground" />
-                Quick Actions
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="grid grid-cols-2 gap-2">
-              <Button variant="outline" className="h-auto py-3 flex-col gap-1" data-testid="button-create-manager">
-                <Users className="h-4 w-4" />
-                <span className="text-xs">Create Manager</span>
-              </Button>
-              <Button variant="outline" className="h-auto py-3 flex-col gap-1" data-testid="button-configure-templates">
-                <Shield className="h-4 w-4" />
-                <span className="text-xs">Templates</span>
-              </Button>
-              <Button variant="outline" className="h-auto py-3 flex-col gap-1" data-testid="button-view-analytics">
-                <BarChart3 className="h-4 w-4" />
-                <span className="text-xs">Analytics</span>
-              </Button>
-              <Button variant="outline" className="h-auto py-3 flex-col gap-1" data-testid="button-integrations">
-                <Link2 className="h-4 w-4" />
-                <span className="text-xs">Integrations</span>
-              </Button>
-            </CardContent>
-          </Card>
-
-          {/* Integrations Status */}
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between gap-4">
-              <CardTitle className="flex items-center gap-2">
-                <Link2 className="h-5 w-5 text-blue-500" />
-                Integrations
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {integrations.map((integration) => (
-                <div
-                  key={integration.name}
-                  className="flex items-center justify-between p-3 rounded-lg border"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className={`h-2 w-2 rounded-full ${
-                      integration.status === "connected" ? "bg-green-500" : "bg-slate-400"
-                    }`} />
-                    <span className="text-sm font-medium">{integration.name}</span>
-                  </div>
-                  {integration.status === "connected" ? (
-                    <Badge variant="secondary" className="text-xs">
-                      <CheckCircle className="h-3 w-3 mr-1" />
-                      {integration.lastSync}
-                    </Badge>
-                  ) : (
-                    <Badge variant="outline" className="text-xs">
-                      <AlertTriangle className="h-3 w-3 mr-1" />
-                      Setup
-                    </Badge>
-                  )}
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-        </motion.div>
       </div>
 
       {/* Bottom Charts Row */}

@@ -217,6 +217,7 @@ export const teams = pgTable("teams", {
 export const departments = pgTable("departments", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: text("name").notNull(),
+  description: text("description"),
   tenantId: varchar("tenant_id").notNull(),
   createdAt: timestamp("created_at").defaultNow(),
 });
