@@ -22,14 +22,28 @@ import {
   type UserRole,
   RANKS, RANK_XP_THRESHOLDS, RANK_POINT_THRESHOLDS, type Rank,
   users,
+  notifications,
+  badges,
+  userBadges,
+  xpEvents,
+  pointEvents,
+  tutorials,
+  tutorialRequirements,
+  teams,
+  departments,
+  rewardRequests,
+  xpRules,
+  userSettings,
+  pointApprovals,
   houses,
   houseMembers,
-  badges,
-  userBadges
+  assignments,
+  assignmentQuestions,
+  assignmentAssignees
 } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db } from "./db";
-import { eq, and } from "drizzle-orm";
+import { eq, and, desc, sql, gte, lte, or, isNull } from "drizzle-orm";
 
 export interface IStorage {
   // Users
@@ -140,6 +154,871 @@ export interface IStorage {
   getUserAssignments(userId: string): Promise<AssignmentAssignee[]>;
   getAssignmentAssignee(assignmentId: string, userId: string): Promise<AssignmentAssignee | undefined>;
   updateAssignmentProgress(id: string, updates: { status?: string; score?: number; startedAt?: Date; completedAt?: Date }): Promise<AssignmentAssignee | undefined>;
+}
+
+export class DatabaseStorage implements IStorage {
+  private initialized = false;
+
+  constructor() {
+    if (!db) {
+      throw new Error("Database not available. DATABASE_URL must be set.");
+    }
+    // Start initialization in background
+    this.initialize();
+  }
+
+  private async initialize() {
+    if (this.initialized) return;
+    this.initialized = true;
+    
+    // Check if database has users
+    const existingUsers = await db!.select({ id: users.id }).from(users).limit(1);
+    if (existingUsers.length === 0) {
+      await this.seedDatabase();
+    }
+  }
+
+  private async seedDatabase() {
+    // Seed departments
+    await db!.insert(departments).values({
+      id: "dept-1",
+      name: "Post-Production",
+      tenantId: "tenant-1",
+    }).onConflictDoNothing();
+
+    // Seed teams
+    await db!.insert(teams).values([
+      { id: "team-1", name: "Video Editors", departmentId: "dept-1", managerId: "mgr-1" },
+      { id: "team-2", name: "Motion Graphics", departmentId: "dept-1", managerId: "mgr-1" },
+    ]).onConflictDoNothing();
+
+    // Seed badges
+    const seedBadges = [
+      { name: "Quick Learner", description: "Completed 5 tutorials in one week", icon: "zap", category: "achievement", rarity: "rare" },
+      { name: "Speed Demon", description: "Delivered 10 projects ahead of deadline", icon: "clock", category: "achievement", rarity: "rare" },
+      { name: "First Steps", description: "Completed your first tutorial", icon: "book", category: "achievement", rarity: "normal" },
+      { name: "Color Master", description: "Unlocked all nodes in the Colorist skill tree", icon: "sparkles", category: "specialization", rarity: "legendary" },
+      { name: "Team Player", description: "Helped 5 colleagues with their projects", icon: "heart", category: "achievement", rarity: "rare" },
+      { name: "Perfectionist", description: "Achieved 100% on 3 quiz attempts", icon: "target", category: "achievement", rarity: "rare" },
+      { name: "Early Bird", description: "Completed 5 projects before noon", icon: "star", category: "achievement", rarity: "normal" },
+      { name: "Motion Specialist", description: "Completed all Motion Graphics tutorials", icon: "flame", category: "specialization", rarity: "rare" },
+      { name: "Sound Wizard", description: "Mastered the Sound skill tree", icon: "award", category: "specialization", rarity: "legendary" },
+      { name: "Workflow Pro", description: "Optimized team workflow 10 times", icon: "trophy", category: "achievement", rarity: "legendary" },
+    ];
+    
+    for (const badge of seedBadges) {
+      await db!.insert(badges).values({
+        id: randomUUID(),
+        ...badge,
+        isSystemBadge: true,
+        createdBy: null,
+      }).onConflictDoNothing();
+    }
+
+    // Seed users
+    const seedUsersList = [
+      { id: "emp-1", username: "alex.chen", password: "hashed", email: "alex@company.com", displayName: "Alex Chen", role: "employee", teamId: "team-1", departmentId: "dept-1", currentRank: "Junior", currentLevel: 3, currentPoints: 650, totalXpLifetime: 4350, lifetimePoints: 3850, titleLabel: "Video Editor" },
+      { id: "emp-2", username: "jordan.lee", password: "hashed", email: "jordan@company.com", displayName: "Jordan Lee", role: "employee", teamId: "team-1", departmentId: "dept-1", currentRank: "Junior", currentLevel: 2, currentPoints: 420, totalXpLifetime: 3200, lifetimePoints: 2800, titleLabel: "Video Editor" },
+      { id: "emp-3", username: "sam.taylor", password: "hashed", email: "sam@company.com", displayName: "Sam Taylor", role: "employee", teamId: "team-1", departmentId: "dept-1", currentRank: "Junior", currentLevel: 2, currentPoints: 280, totalXpLifetime: 2900, lifetimePoints: 2400, titleLabel: "Video Editor" },
+      { id: "emp-4", username: "morgan.kim", password: "hashed", email: "morgan@company.com", displayName: "Morgan Kim", role: "employee", teamId: "team-1", departmentId: "dept-1", currentRank: "Junior", currentLevel: 1, currentPoints: 450, totalXpLifetime: 1250, lifetimePoints: 1250, titleLabel: "Video Editor" },
+      { id: "emp-5", username: "casey.brown", password: "hashed", email: "casey@company.com", displayName: "Casey Brown", role: "employee", teamId: "team-1", departmentId: "dept-1", currentRank: "Entry", currentLevel: 5, currentPoints: 780, totalXpLifetime: 980, lifetimePoints: 3500, titleLabel: "Video Editor" },
+      { id: "mgr-1", username: "sarah.wilson", password: "hashed", email: "sarah@company.com", displayName: "Sarah Wilson", role: "manager", teamId: "team-1", departmentId: "dept-1", currentRank: "Manager", currentLevel: 3, currentPoints: 1200, totalXpLifetime: 45000, lifetimePoints: 28000, titleLabel: "Department Manager" },
+      { id: "own-1", username: "james.founder", password: "hashed", email: "james@company.com", displayName: "James Founder", role: "owner", teamId: null, departmentId: null, currentRank: "Supervisor", currentLevel: 5, currentPoints: 2800, totalXpLifetime: 250000, lifetimePoints: 95000, titleLabel: "CEO" },
+      { id: "emp-6", username: "emma.davis", password: "hashed", email: "emma@company.com", displayName: "Emma Davis", role: "employee", teamId: "team-2", departmentId: "dept-1", currentRank: "Senior", currentLevel: 2, currentPoints: 950, totalXpLifetime: 8200, lifetimePoints: 12500, titleLabel: "Motion Designer" },
+      { id: "emp-7", username: "liam.martinez", password: "hashed", email: "liam@company.com", displayName: "Liam Martinez", role: "employee", teamId: "team-2", departmentId: "dept-1", currentRank: "Junior", currentLevel: 4, currentPoints: 820, totalXpLifetime: 5100, lifetimePoints: 5600, titleLabel: "Motion Designer" },
+      { id: "emp-8", username: "olivia.garcia", password: "hashed", email: "olivia@company.com", displayName: "Olivia Garcia", role: "employee", teamId: "team-2", departmentId: "dept-1", currentRank: "Junior", currentLevel: 3, currentPoints: 580, totalXpLifetime: 4200, lifetimePoints: 4100, titleLabel: "Motion Designer" },
+      { id: "emp-9", username: "noah.johnson", password: "hashed", email: "noah@company.com", displayName: "Noah Johnson", role: "employee", teamId: "team-2", departmentId: "dept-1", currentRank: "Entry", currentLevel: 5, currentPoints: 690, totalXpLifetime: 890, lifetimePoints: 3200, titleLabel: "Motion Designer" },
+    ];
+    
+    for (const user of seedUsersList) {
+      await db!.insert(users).values(user).onConflictDoNothing();
+    }
+
+    // Award badges to Alex
+    const allBadges = await db!.select().from(badges).limit(5);
+    for (const badge of allBadges) {
+      await db!.insert(userBadges).values({
+        id: randomUUID(),
+        userId: "emp-1",
+        badgeId: badge.id,
+        awardedBy: null,
+        reason: null,
+      }).onConflictDoNothing();
+    }
+
+    // Seed notifications
+    const seedNotifications = [
+      { userId: "emp-1", type: "xp_gain", title: "XP Earned!", message: "You earned 50 XP for completing the Color Grading Basics tutorial.", data: { amount: 50 }, read: false },
+      { userId: "emp-1", type: "level_up", title: "Level Up!", message: "Congratulations! You've reached Level 3 in Junior rank!", data: { newLevel: 3, rank: "Junior" }, read: false },
+      { userId: "mgr-1", type: "approval_request", title: "Reward Approval Needed", message: "Alex Chen has requested a level-up reward.", data: { requestId: "req-1" }, read: false },
+    ];
+    
+    for (const notif of seedNotifications) {
+      await db!.insert(notifications).values({
+        id: randomUUID(),
+        ...notif,
+      }).onConflictDoNothing();
+    }
+
+    console.log("[DatabaseStorage] Seeded database with demo data");
+  }
+
+  // Users
+  async getUser(id: string): Promise<User | undefined> {
+    const result = await db!.select().from(users).where(eq(users.id, id));
+    return result[0];
+  }
+
+  async getUserByUsername(username: string): Promise<User | undefined> {
+    const result = await db!.select().from(users).where(eq(users.username, username));
+    return result[0];
+  }
+
+  async getUsersByRole(role: UserRole): Promise<User[]> {
+    return await db!.select().from(users).where(eq(users.role, role));
+  }
+
+  async getUsersByTeam(teamId: string): Promise<User[]> {
+    return await db!.select().from(users).where(eq(users.teamId, teamId));
+  }
+
+  async getAllUsers(): Promise<User[]> {
+    return await db!.select().from(users);
+  }
+
+  async createUser(user: InsertUser): Promise<User> {
+    const id = randomUUID();
+    const newUser: User = {
+      id,
+      username: user.username,
+      password: user.password,
+      email: user.email,
+      displayName: user.displayName,
+      bio: user.bio || null,
+      avatar: user.avatar || null,
+      role: user.role || "employee",
+      teamId: user.teamId || null,
+      departmentId: user.departmentId || null,
+      currentRank: user.currentRank || "Entry",
+      currentLevel: user.currentLevel || 1,
+      currentPoints: user.currentPoints || 0,
+      totalXpLifetime: user.totalXpLifetime || 0,
+      lifetimePoints: user.lifetimePoints || 0,
+      titleLabel: user.titleLabel || "Team Member",
+      createdAt: new Date(),
+    };
+    await db!.insert(users).values(newUser);
+    return newUser;
+  }
+
+  async updateUser(id: string, updates: Partial<User>): Promise<User | undefined> {
+    const existing = await this.getUser(id);
+    if (!existing) return undefined;
+    const { id: _, ...updateFields } = updates;
+    await db!.update(users).set(updateFields).where(eq(users.id, id));
+    return { ...existing, ...updates };
+  }
+
+  // Notifications
+  async getNotifications(userId: string): Promise<Notification[]> {
+    return await db!.select().from(notifications)
+      .where(eq(notifications.userId, userId))
+      .orderBy(desc(notifications.createdAt));
+  }
+
+  async createNotification(notification: InsertNotification): Promise<Notification> {
+    const id = randomUUID();
+    const newNotification: Notification = {
+      id,
+      userId: notification.userId,
+      type: notification.type,
+      title: notification.title,
+      message: notification.message,
+      data: notification.data ?? null,
+      read: notification.read ?? false,
+      createdAt: new Date(),
+    };
+    await db!.insert(notifications).values(newNotification);
+    return newNotification;
+  }
+
+  async markNotificationRead(id: string): Promise<Notification | undefined> {
+    const existing = await db!.select().from(notifications).where(eq(notifications.id, id));
+    if (existing.length === 0) return undefined;
+    await db!.update(notifications).set({ read: true }).where(eq(notifications.id, id));
+    return { ...existing[0], read: true };
+  }
+
+  async markAllNotificationsRead(userId: string): Promise<void> {
+    await db!.update(notifications).set({ read: true }).where(eq(notifications.userId, userId));
+  }
+
+  async deleteNotification(id: string): Promise<boolean> {
+    const result = await db!.delete(notifications).where(eq(notifications.id, id));
+    return true;
+  }
+
+  // Badges
+  async getAllBadges(): Promise<Badge[]> {
+    return await db!.select().from(badges);
+  }
+
+  async getAwardableBadges(): Promise<Badge[]> {
+    return await db!.select().from(badges).where(eq(badges.rarity, "special"));
+  }
+
+  async getBadge(id: string): Promise<Badge | undefined> {
+    const result = await db!.select().from(badges).where(eq(badges.id, id));
+    return result[0];
+  }
+
+  async createBadge(badge: InsertBadge): Promise<Badge> {
+    const id = randomUUID();
+    const newBadge: Badge = {
+      id,
+      name: badge.name,
+      description: badge.description,
+      icon: badge.icon,
+      category: badge.category,
+      rarity: badge.rarity || "normal",
+      isSystemBadge: badge.isSystemBadge ?? true,
+      createdBy: badge.createdBy || null,
+      createdAt: new Date(),
+    };
+    await db!.insert(badges).values(newBadge);
+    return newBadge;
+  }
+
+  async getUserBadges(userId: string): Promise<(UserBadge & { badge: Badge })[]> {
+    const userBadgesList = await db!.select().from(userBadges).where(eq(userBadges.userId, userId));
+    const results: (UserBadge & { badge: Badge })[] = [];
+    for (const ub of userBadgesList) {
+      const badge = await this.getBadge(ub.badgeId);
+      if (badge) {
+        results.push({ ...ub, badge });
+      }
+    }
+    return results;
+  }
+
+  async awardBadge(userId: string, badgeId: string, awardedBy?: string, reason?: string): Promise<UserBadge> {
+    const id = randomUUID();
+    const newUserBadge: UserBadge = {
+      id,
+      userId,
+      badgeId,
+      awardedBy: awardedBy || null,
+      reason: reason || null,
+      earnedAt: new Date(),
+    };
+    await db!.insert(userBadges).values(newUserBadge);
+    return newUserBadge;
+  }
+
+  async hasUserBadge(userId: string, badgeId: string): Promise<boolean> {
+    const result = await db!.select().from(userBadges)
+      .where(and(eq(userBadges.userId, userId), eq(userBadges.badgeId, badgeId)));
+    return result.length > 0;
+  }
+
+  // XP Events
+  async getXpEvents(userId: string, limit = 50): Promise<XpEvent[]> {
+    return await db!.select().from(xpEvents)
+      .where(eq(xpEvents.userId, userId))
+      .orderBy(desc(xpEvents.createdAt))
+      .limit(limit);
+  }
+
+  async createXpEvent(event: InsertXpEvent): Promise<XpEvent> {
+    const id = randomUUID();
+    const xpEvent: XpEvent = {
+      id,
+      userId: event.userId,
+      amount: event.amount,
+      source: event.source,
+      reason: event.reason,
+      metadata: event.metadata ?? null,
+      createdAt: new Date(),
+    };
+    await db!.insert(xpEvents).values(xpEvent);
+    return xpEvent;
+  }
+
+  async getTeamXpStats(teamId: string): Promise<{ totalXp: number; avgXp: number }> {
+    const teamUsers = await this.getUsersByTeam(teamId);
+    const totalXp = teamUsers.reduce((sum, u) => sum + (u.totalXpLifetime || 0), 0);
+    const avgXp = teamUsers.length > 0 ? Math.round(totalXp / teamUsers.length) : 0;
+    return { totalXp, avgXp };
+  }
+
+  // Point Events
+  async getPointEvents(userId: string, limit = 50): Promise<PointEvent[]> {
+    return await db!.select().from(pointEvents)
+      .where(eq(pointEvents.userId, userId))
+      .orderBy(desc(pointEvents.createdAt))
+      .limit(limit);
+  }
+
+  async createPointEvent(event: InsertPointEvent): Promise<PointEvent> {
+    const id = randomUUID();
+    const pointEvent: PointEvent = {
+      id,
+      userId: event.userId,
+      managerId: event.managerId,
+      amount: event.amount,
+      reason: event.reason,
+      metadata: event.metadata ?? null,
+      createdAt: new Date(),
+    };
+    await db!.insert(pointEvents).values(pointEvent);
+    return pointEvent;
+  }
+
+  async awardPoints(userId: string, managerId: string, amount: number, reason: string): Promise<{ user: User; event: PointEvent; leveledUp: boolean }> {
+    const user = await this.getUser(userId);
+    if (!user) {
+      throw new Error(`User ${userId} not found`);
+    }
+
+    const event = await this.createPointEvent({
+      userId,
+      managerId,
+      amount,
+      reason,
+    });
+
+    let currentPoints = (user.currentPoints || 0) + amount;
+    let lifetimePoints = (user.lifetimePoints || 0) + amount;
+    let currentLevel = user.currentLevel || 1;
+    let currentRank = user.currentRank as Rank || "Entry";
+    let leveledUp = false;
+
+    const rankIndex = RANKS.indexOf(currentRank);
+    const thresholds = RANK_POINT_THRESHOLDS[currentRank];
+    const levelThreshold = thresholds[currentLevel - 1];
+
+    if (currentPoints >= levelThreshold) {
+      leveledUp = true;
+      currentPoints = currentPoints - levelThreshold;
+
+      if (currentLevel < 5) {
+        currentLevel += 1;
+      } else {
+        if (rankIndex < RANKS.length - 1) {
+          currentRank = RANKS[rankIndex + 1];
+          currentLevel = 1;
+        }
+      }
+    }
+
+    const updatedUser = await this.updateUser(userId, {
+      currentPoints,
+      lifetimePoints,
+      currentLevel,
+      currentRank,
+    });
+
+    return {
+      user: updatedUser!,
+      event,
+      leveledUp,
+    };
+  }
+
+  // Tutorials
+  async getAllTutorials(): Promise<Tutorial[]> {
+    return await db!.select().from(tutorials);
+  }
+
+  async getTutorial(id: string): Promise<Tutorial | undefined> {
+    const result = await db!.select().from(tutorials).where(eq(tutorials.id, id));
+    return result[0];
+  }
+
+  async createTutorial(tutorial: InsertTutorial): Promise<Tutorial> {
+    const id = randomUUID();
+    const newTutorial: Tutorial = {
+      id,
+      title: tutorial.title,
+      description: tutorial.description,
+      youtubeUrl: tutorial.youtubeUrl || null,
+      xpReward: tutorial.xpReward || 50,
+      category: tutorial.category || "general",
+      skillTreeId: tutorial.skillTreeId || null,
+      createdBy: tutorial.createdBy,
+      createdAt: new Date(),
+    };
+    await db!.insert(tutorials).values(newTutorial);
+    return newTutorial;
+  }
+
+  // Tutorial Requirements
+  async getTutorialRequirements(teamId?: string): Promise<TutorialRequirement[]> {
+    if (teamId) {
+      return await db!.select().from(tutorialRequirements)
+        .where(or(eq(tutorialRequirements.teamId, teamId), isNull(tutorialRequirements.teamId)));
+    }
+    return await db!.select().from(tutorialRequirements);
+  }
+
+  async createTutorialRequirement(req: InsertTutorialRequirement): Promise<TutorialRequirement> {
+    const id = randomUUID();
+    const requirement: TutorialRequirement = {
+      id,
+      tutorialId: req.tutorialId,
+      teamId: req.teamId || null,
+      isMandatory: req.isMandatory || false,
+      requiredRank: req.requiredRank || null,
+      requiredLevel: req.requiredLevel ?? null,
+      assignedBy: req.assignedBy,
+      createdAt: new Date(),
+    };
+    await db!.insert(tutorialRequirements).values(requirement);
+    return requirement;
+  }
+
+  async updateTutorialRequirement(id: string, updates: Partial<TutorialRequirement>): Promise<TutorialRequirement | undefined> {
+    const existing = await db!.select().from(tutorialRequirements).where(eq(tutorialRequirements.id, id));
+    if (existing.length === 0) return undefined;
+    const { id: _, ...updateFields } = updates;
+    await db!.update(tutorialRequirements).set(updateFields).where(eq(tutorialRequirements.id, id));
+    return { ...existing[0], ...updates };
+  }
+
+  async deleteTutorialRequirement(id: string): Promise<boolean> {
+    await db!.delete(tutorialRequirements).where(eq(tutorialRequirements.id, id));
+    return true;
+  }
+
+  // Teams & Departments
+  async getAllTeams(): Promise<Team[]> {
+    return await db!.select().from(teams);
+  }
+
+  async getTeam(id: string): Promise<Team | undefined> {
+    const result = await db!.select().from(teams).where(eq(teams.id, id));
+    return result[0];
+  }
+
+  async getAllDepartments(): Promise<Department[]> {
+    return await db!.select().from(departments);
+  }
+
+  async getDepartment(id: string): Promise<Department | undefined> {
+    const result = await db!.select().from(departments).where(eq(departments.id, id));
+    return result[0];
+  }
+
+  // Reward Requests
+  async getRewardRequests(status?: string): Promise<RewardRequest[]> {
+    if (status) {
+      return await db!.select().from(rewardRequests)
+        .where(eq(rewardRequests.status, status))
+        .orderBy(desc(rewardRequests.createdAt));
+    }
+    return await db!.select().from(rewardRequests).orderBy(desc(rewardRequests.createdAt));
+  }
+
+  async getTeamRewardRequests(teamId: string, status?: string): Promise<RewardRequest[]> {
+    const teamUsers = await this.getUsersByTeam(teamId);
+    const userIds = teamUsers.map(u => u.id);
+    
+    let allRequests = await db!.select().from(rewardRequests);
+    allRequests = allRequests.filter(r => userIds.includes(r.userId));
+    
+    if (status) {
+      allRequests = allRequests.filter(r => r.status === status);
+    }
+    return allRequests;
+  }
+
+  async updateRewardRequest(id: string, updates: Partial<RewardRequest>): Promise<RewardRequest | undefined> {
+    const existing = await db!.select().from(rewardRequests).where(eq(rewardRequests.id, id));
+    if (existing.length === 0) return undefined;
+    
+    const updateData: Partial<RewardRequest> = { ...updates };
+    if (updates.status === "approved" || updates.status === "denied") {
+      updateData.resolvedAt = new Date();
+    }
+    
+    const { id: _, ...updateFields } = updateData;
+    await db!.update(rewardRequests).set(updateFields).where(eq(rewardRequests.id, id));
+    return { ...existing[0], ...updateData };
+  }
+
+  // XP Rules
+  async getAllXpRules(): Promise<XpRule[]> {
+    return await db!.select().from(xpRules);
+  }
+
+  async getXpRule(id: string): Promise<XpRule | undefined> {
+    const result = await db!.select().from(xpRules).where(eq(xpRules.id, id));
+    return result[0];
+  }
+
+  async createXpRule(rule: InsertXpRule): Promise<XpRule> {
+    const id = randomUUID();
+    const newRule: XpRule = {
+      id,
+      name: rule.name,
+      description: rule.description,
+      xpAmount: rule.xpAmount,
+      source: rule.source,
+      teamId: rule.teamId || null,
+      createdBy: rule.createdBy,
+      createdAt: new Date(),
+    };
+    await db!.insert(xpRules).values(newRule);
+    return newRule;
+  }
+
+  async updateXpRule(id: string, updates: Partial<XpRule>): Promise<XpRule | undefined> {
+    const existing = await db!.select().from(xpRules).where(eq(xpRules.id, id));
+    if (existing.length === 0) return undefined;
+    const { id: _, ...updateFields } = updates;
+    await db!.update(xpRules).set(updateFields).where(eq(xpRules.id, id));
+    return { ...existing[0], ...updates };
+  }
+
+  async deleteXpRule(id: string): Promise<boolean> {
+    await db!.delete(xpRules).where(eq(xpRules.id, id));
+    return true;
+  }
+
+  // User Settings
+  async getUserSettings(userId: string): Promise<UserSettings | undefined> {
+    const result = await db!.select().from(userSettings).where(eq(userSettings.userId, userId));
+    return result[0];
+  }
+
+  async updateUserSettings(userId: string, settings: Partial<InsertUserSettings>): Promise<UserSettings> {
+    const existing = await this.getUserSettings(userId);
+    
+    if (existing) {
+      const { userId: _, ...updateFields } = settings;
+      await db!.update(userSettings).set(updateFields).where(eq(userSettings.userId, userId));
+      return { ...existing, ...settings } as UserSettings;
+    } else {
+      const id = randomUUID();
+      const newSettings: UserSettings = {
+        id,
+        userId,
+        theme: settings.theme || "light",
+        emailNotifications: settings.emailNotifications ?? true,
+        pushNotifications: settings.pushNotifications ?? true,
+        showXpInLeaderboard: settings.showXpInLeaderboard ?? true,
+        dailyGoalXp: settings.dailyGoalXp ?? 100,
+        teamNotifications: settings.teamNotifications ?? true,
+        approvalNotifications: settings.approvalNotifications ?? true,
+        auditLogNotifications: settings.auditLogNotifications ?? true,
+        integrationAlerts: settings.integrationAlerts ?? true,
+      };
+      await db!.insert(userSettings).values(newSettings);
+      return newSettings;
+    }
+  }
+
+  // Point Approvals
+  async getPointApprovals(status?: string): Promise<PointApproval[]> {
+    if (status) {
+      return await db!.select().from(pointApprovals)
+        .where(eq(pointApprovals.status, status))
+        .orderBy(desc(pointApprovals.createdAt));
+    }
+    return await db!.select().from(pointApprovals).orderBy(desc(pointApprovals.createdAt));
+  }
+
+  async createPointApproval(approval: InsertPointApproval): Promise<PointApproval> {
+    const id = randomUUID();
+    const pointApproval: PointApproval = {
+      id,
+      userId: approval.userId,
+      managerId: approval.managerId,
+      amount: approval.amount,
+      reason: approval.reason,
+      status: approval.status || "pending",
+      approvedBy: null,
+      createdAt: new Date(),
+      resolvedAt: null,
+    };
+    await db!.insert(pointApprovals).values(pointApproval);
+    return pointApproval;
+  }
+
+  async updatePointApproval(id: string, updates: Partial<PointApproval>): Promise<PointApproval | undefined> {
+    const existing = await db!.select().from(pointApprovals).where(eq(pointApprovals.id, id));
+    if (existing.length === 0) return undefined;
+    const { id: _, ...updateFields } = updates;
+    await db!.update(pointApprovals).set(updateFields).where(eq(pointApprovals.id, id));
+    return { ...existing[0], ...updates };
+  }
+
+  async getManagerDailyPointsGiven(managerId: string, date: Date, type?: 'award' | 'deduct'): Promise<number> {
+    const startOfDay = new Date(date);
+    startOfDay.setHours(0, 0, 0, 0);
+    const endOfDay = new Date(date);
+    endOfDay.setHours(23, 59, 59, 999);
+
+    const events = await db!.select().from(pointEvents)
+      .where(and(
+        eq(pointEvents.managerId, managerId),
+        gte(pointEvents.createdAt, startOfDay),
+        lte(pointEvents.createdAt, endOfDay)
+      ));
+
+    const filteredEvents = events.filter(e => {
+      if (type === 'award') return e.amount > 0;
+      if (type === 'deduct') return e.amount < 0;
+      return true;
+    });
+
+    return filteredEvents.reduce((sum, e) => sum + Math.abs(e.amount), 0);
+  }
+
+  // Leaderboard
+  async getLeaderboard(teamId?: string, limit = 10): Promise<User[]> {
+    let allUsers: User[];
+    if (teamId) {
+      allUsers = await db!.select().from(users)
+        .where(and(eq(users.role, "employee"), eq(users.teamId, teamId)))
+        .orderBy(desc(users.lifetimePoints))
+        .limit(limit);
+    } else {
+      allUsers = await db!.select().from(users)
+        .where(eq(users.role, "employee"))
+        .orderBy(desc(users.lifetimePoints))
+        .limit(limit);
+    }
+    return allUsers;
+  }
+
+  // Houses
+  async getHouses(roleScope?: string): Promise<House[]> {
+    let result: House[];
+    if (roleScope) {
+      result = await db!.select().from(houses).where(eq(houses.roleScope, roleScope));
+    } else {
+      result = await db!.select().from(houses);
+    }
+    return result.sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  async getHouse(id: string): Promise<House | undefined> {
+    const result = await db!.select().from(houses).where(eq(houses.id, id));
+    return result[0];
+  }
+
+  async createHouse(house: InsertHouse): Promise<House> {
+    const id = randomUUID();
+    const newHouse: House = {
+      id,
+      name: house.name,
+      roleScope: house.roleScope,
+      description: house.description || null,
+      color: house.color || "blue",
+      icon: house.icon || "users",
+      createdBy: house.createdBy,
+      createdAt: new Date(),
+    };
+    await db!.insert(houses).values(newHouse);
+    return newHouse;
+  }
+
+  async updateHouse(id: string, updates: Partial<House>): Promise<House | undefined> {
+    const existing = await this.getHouse(id);
+    if (!existing) return undefined;
+    const { id: _, ...updateFields } = updates;
+    await db!.update(houses).set(updateFields).where(eq(houses.id, id));
+    return { ...existing, ...updates };
+  }
+
+  async deleteHouse(id: string): Promise<boolean> {
+    await db!.delete(houseMembers).where(eq(houseMembers.houseId, id));
+    await db!.delete(houses).where(eq(houses.id, id));
+    return true;
+  }
+
+  async getHouseMembers(houseId: string): Promise<HouseMember[]> {
+    return await db!.select().from(houseMembers).where(eq(houseMembers.houseId, houseId));
+  }
+
+  async getUserHouse(userId: string, roleScope: string): Promise<House | undefined> {
+    const memberships = await db!.select().from(houseMembers).where(eq(houseMembers.userId, userId));
+    for (const membership of memberships) {
+      const house = await this.getHouse(membership.houseId);
+      if (house && house.roleScope === roleScope) {
+        return house;
+      }
+    }
+    return undefined;
+  }
+
+  async assignUserToHouse(houseId: string, userId: string, assignedBy: string): Promise<HouseMember> {
+    const house = await this.getHouse(houseId);
+    if (!house) throw new Error("House not found");
+
+    const userMemberships = await db!.select().from(houseMembers).where(eq(houseMembers.userId, userId));
+    for (const membership of userMemberships) {
+      const memberHouse = await this.getHouse(membership.houseId);
+      if (memberHouse && memberHouse.roleScope === house.roleScope) {
+        await db!.delete(houseMembers).where(eq(houseMembers.id, membership.id));
+      }
+    }
+
+    const id = randomUUID();
+    const member: HouseMember = {
+      id,
+      houseId,
+      userId,
+      assignedBy,
+      assignedAt: new Date(),
+    };
+    await db!.insert(houseMembers).values(member);
+    return member;
+  }
+
+  async removeUserFromHouse(houseId: string, userId: string): Promise<boolean> {
+    const memberships = await db!.select().from(houseMembers)
+      .where(and(eq(houseMembers.houseId, houseId), eq(houseMembers.userId, userId)));
+    if (memberships.length > 0) {
+      await db!.delete(houseMembers).where(eq(houseMembers.id, memberships[0].id));
+      return true;
+    }
+    return false;
+  }
+
+  // Assignments
+  async createAssignment(assignment: InsertAssignment): Promise<Assignment> {
+    const id = randomUUID();
+    const newAssignment: Assignment = {
+      id,
+      title: assignment.title,
+      description: assignment.description,
+      category: assignment.category,
+      difficulty: assignment.difficulty || "beginner",
+      duration: assignment.duration || 30,
+      xpReward: assignment.xpReward || 100,
+      passingScore: assignment.passingScore || 70,
+      linkedTutorialId: assignment.linkedTutorialId || null,
+      status: assignment.status || "draft",
+      createdBy: assignment.createdBy,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    await db!.insert(assignments).values(newAssignment);
+    return newAssignment;
+  }
+
+  async getAssignment(id: string): Promise<Assignment | undefined> {
+    const result = await db!.select().from(assignments).where(eq(assignments.id, id));
+    return result[0];
+  }
+
+  async getAssignments(): Promise<Assignment[]> {
+    return await db!.select().from(assignments).orderBy(desc(assignments.createdAt));
+  }
+
+  async getAssignmentsByCreator(creatorId: string): Promise<Assignment[]> {
+    return await db!.select().from(assignments)
+      .where(eq(assignments.createdBy, creatorId))
+      .orderBy(desc(assignments.createdAt));
+  }
+
+  async updateAssignment(id: string, updates: Partial<InsertAssignment>): Promise<Assignment | undefined> {
+    const existing = await this.getAssignment(id);
+    if (!existing) return undefined;
+    const updateData = { ...updates, updatedAt: new Date() };
+    await db!.update(assignments).set(updateData).where(eq(assignments.id, id));
+    return { ...existing, ...updateData } as Assignment;
+  }
+
+  async deleteAssignment(id: string): Promise<boolean> {
+    await db!.delete(assignmentQuestions).where(eq(assignmentQuestions.assignmentId, id));
+    await db!.delete(assignmentAssignees).where(eq(assignmentAssignees.assignmentId, id));
+    await db!.delete(assignments).where(eq(assignments.id, id));
+    return true;
+  }
+
+  // Assignment Questions
+  async createAssignmentQuestion(question: InsertAssignmentQuestion): Promise<AssignmentQuestion> {
+    const id = randomUUID();
+    const newQuestion: AssignmentQuestion = {
+      id,
+      assignmentId: question.assignmentId,
+      questionText: question.questionText,
+      questionType: question.questionType || "multiple_choice",
+      options: question.options || null,
+      correctAnswer: question.correctAnswer,
+      orderIndex: question.orderIndex || 0,
+      createdAt: new Date(),
+    };
+    await db!.insert(assignmentQuestions).values(newQuestion);
+    return newQuestion;
+  }
+
+  async getAssignmentQuestions(assignmentId: string): Promise<AssignmentQuestion[]> {
+    const questions = await db!.select().from(assignmentQuestions)
+      .where(eq(assignmentQuestions.assignmentId, assignmentId));
+    return questions.sort((a, b) => (a.orderIndex || 0) - (b.orderIndex || 0));
+  }
+
+  async updateAssignmentQuestion(id: string, updates: Partial<InsertAssignmentQuestion>): Promise<AssignmentQuestion | undefined> {
+    const existing = await db!.select().from(assignmentQuestions).where(eq(assignmentQuestions.id, id));
+    if (existing.length === 0) return undefined;
+    const { id: _, ...updateFields } = updates as any;
+    await db!.update(assignmentQuestions).set(updateFields).where(eq(assignmentQuestions.id, id));
+    return { ...existing[0], ...updates } as AssignmentQuestion;
+  }
+
+  async deleteAssignmentQuestion(id: string): Promise<boolean> {
+    await db!.delete(assignmentQuestions).where(eq(assignmentQuestions.id, id));
+    return true;
+  }
+
+  // Assignment Assignees
+  async assignUserToAssignment(assignee: InsertAssignmentAssignee): Promise<AssignmentAssignee> {
+    const id = randomUUID();
+    const newAssignee: AssignmentAssignee = {
+      id,
+      assignmentId: assignee.assignmentId,
+      userId: assignee.userId,
+      status: assignee.status || "pending",
+      score: assignee.score ?? null,
+      startedAt: assignee.startedAt || null,
+      completedAt: assignee.completedAt || null,
+      assignedBy: assignee.assignedBy,
+      assignedAt: new Date(),
+    };
+    await db!.insert(assignmentAssignees).values(newAssignee);
+    return newAssignee;
+  }
+
+  async getAssignmentAssignees(assignmentId: string): Promise<AssignmentAssignee[]> {
+    return await db!.select().from(assignmentAssignees)
+      .where(eq(assignmentAssignees.assignmentId, assignmentId));
+  }
+
+  async getUserAssignments(userId: string): Promise<AssignmentAssignee[]> {
+    return await db!.select().from(assignmentAssignees)
+      .where(eq(assignmentAssignees.userId, userId))
+      .orderBy(desc(assignmentAssignees.assignedAt));
+  }
+
+  async getAssignmentAssignee(assignmentId: string, userId: string): Promise<AssignmentAssignee | undefined> {
+    const result = await db!.select().from(assignmentAssignees)
+      .where(and(
+        eq(assignmentAssignees.assignmentId, assignmentId),
+        eq(assignmentAssignees.userId, userId)
+      ));
+    return result[0];
+  }
+
+  async updateAssignmentProgress(id: string, updates: { status?: string; score?: number; startedAt?: Date; completedAt?: Date }): Promise<AssignmentAssignee | undefined> {
+    const existing = await db!.select().from(assignmentAssignees).where(eq(assignmentAssignees.id, id));
+    if (existing.length === 0) return undefined;
+    await db!.update(assignmentAssignees).set(updates).where(eq(assignmentAssignees.id, id));
+    return { ...existing[0], ...updates } as AssignmentAssignee;
+  }
 }
 
 export class MemStorage implements IStorage {
@@ -1546,4 +2425,4 @@ export class MemStorage implements IStorage {
   }
 }
 
-export const storage = new MemStorage();
+export const storage = process.env.DATABASE_URL ? new DatabaseStorage() : new MemStorage();
