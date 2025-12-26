@@ -19,7 +19,10 @@ import {
 import { useAuth } from "@/lib/auth-context";
 import { RankBadge } from "@/components/game/rank-badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useTheme } from "@/lib/theme-provider";
 import type { UserRole, Rank } from "@shared/schema";
+import logoLight from "@assets/LevelBoard_logo_-_BlackText_1766765178684.png";
+import logoDark from "@assets/LevelBoard_logo_-_WhiteText_1766765178683.png";
 
 interface NavItem {
   title: string;
@@ -74,6 +77,7 @@ const navItemsByRole: Record<UserRole, NavItem[]> = {
 export function AppSidebar() {
   const [location] = useLocation();
   const { user } = useAuth();
+  const { theme } = useTheme();
 
   if (!user) return null;
 
@@ -85,13 +89,17 @@ export function AppSidebar() {
     .toUpperCase()
     .slice(0, 2);
 
+  const currentLogo = theme === "dark" ? logoDark : logoLight;
+
   return (
     <Sidebar>
       <SidebarHeader className="p-4 border-b border-sidebar-border">
         <div className="flex items-center gap-3">
-          <div className="flex items-center justify-center h-9 w-9 rounded-lg bg-primary text-primary-foreground font-bold text-lg">
-            L
-          </div>
+          <img 
+            src={currentLogo} 
+            alt="Levelboard" 
+            className="h-9 w-9 object-contain"
+          />
           <div className="flex flex-col">
             <span className="font-semibold text-sm">Levelboard</span>
             <span className="text-xs text-muted-foreground capitalize">{user.role} Portal</span>
