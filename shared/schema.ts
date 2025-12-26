@@ -39,6 +39,10 @@ export const notifications = pgTable("notifications", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Badge rarity types
+export const BADGE_RARITIES = ["normal", "rare", "unique", "special", "legendary"] as const;
+export type BadgeRarity = typeof BADGE_RARITIES[number];
+
 // Badges table
 export const badges = pgTable("badges", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -46,7 +50,10 @@ export const badges = pgTable("badges", {
   description: text("description").notNull(),
   icon: text("icon").notNull(),
   category: text("category").notNull(), // achievement, specialization, award
-  rarity: text("rarity").notNull().default("common"), // common, rare, epic, legendary
+  rarity: text("rarity").notNull().default("normal"), // normal, rare, unique, special, legendary
+  isSystemBadge: boolean("is_system_badge").notNull().default(true), // true for system-awarded, false for manager-created special badges
+  createdBy: varchar("created_by"), // manager ID for special badges (null for system badges)
+  createdAt: timestamp("created_at").defaultNow(),
 });
 
 // User badges junction
@@ -54,6 +61,8 @@ export const userBadges = pgTable("user_badges", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").notNull(),
   badgeId: varchar("badge_id").notNull(),
+  awardedBy: varchar("awarded_by"), // manager ID if manually awarded, null if system-awarded
+  reason: text("reason"), // optional reason for awarding the badge
   earnedAt: timestamp("earned_at").defaultNow(),
 });
 
@@ -210,7 +219,7 @@ export const userSettings = pgTable("user_settings", {
 // Insert schemas
 export const insertUserSchema = createInsertSchema(users).omit({ id: true, createdAt: true });
 export const insertNotificationSchema = createInsertSchema(notifications).omit({ id: true, createdAt: true });
-export const insertBadgeSchema = createInsertSchema(badges).omit({ id: true });
+export const insertBadgeSchema = createInsertSchema(badges).omit({ id: true, createdAt: true });
 export const insertUserBadgeSchema = createInsertSchema(userBadges).omit({ id: true, earnedAt: true });
 export const insertXpEventSchema = createInsertSchema(xpEvents).omit({ id: true, createdAt: true });
 export const insertPointEventSchema = createInsertSchema(pointEvents).omit({ id: true, createdAt: true });
@@ -234,6 +243,7 @@ export type Notification = typeof notifications.$inferSelect;
 export type Badge = typeof badges.$inferSelect;
 export type InsertBadge = z.infer<typeof insertBadgeSchema>;
 export type UserBadge = typeof userBadges.$inferSelect;
+export type InsertUserBadge = z.infer<typeof insertUserBadgeSchema>;
 export type XpEvent = typeof xpEvents.$inferSelect;
 export type InsertXpEvent = z.infer<typeof insertXpEventSchema>;
 export type PointEvent = typeof pointEvents.$inferSelect;
