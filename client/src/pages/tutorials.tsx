@@ -124,7 +124,7 @@ export default function TutorialsPage() {
     description: "",
     youtubeUrl: "",
     xpReward: 50,
-    skillPointsReward: 2,
+    skillPointsReward: 100,
     requiredRank: "Entry" as Rank,
     requiredLevel: 1,
     isMandatory: false,
@@ -151,7 +151,7 @@ export default function TutorialsPage() {
         description: "",
         youtubeUrl: "",
         xpReward: 50,
-        skillPointsReward: 2,
+        skillPointsReward: 100,
         requiredRank: "Entry",
         requiredLevel: 1,
         isMandatory: false,
@@ -273,6 +273,7 @@ export default function TutorialsPage() {
                       value={newTutorial.xpReward}
                       onChange={(e) => setNewTutorial({ ...newTutorial, xpReward: parseInt(e.target.value) || 0 })}
                       data-testid="input-tutorial-xp"
+                      className="[appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                     />
                   </div>
                   <div className="space-y-2">
@@ -284,6 +285,7 @@ export default function TutorialsPage() {
                       value={newTutorial.skillPointsReward}
                       onChange={(e) => setNewTutorial({ ...newTutorial, skillPointsReward: parseInt(e.target.value) || 0 })}
                       data-testid="input-tutorial-sp"
+                      className="[appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                     />
                   </div>
                 </div>
