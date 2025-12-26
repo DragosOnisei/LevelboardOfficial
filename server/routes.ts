@@ -1502,13 +1502,24 @@ export async function registerRoutes(
   // Schedule company deletion (requires Owner Level 2+)
   app.post("/api/company/schedule-deletion", async (req, res) => {
     try {
-      const { tenantId, scheduledBy, userLevel } = req.body;
+      const { tenantId, scheduledBy } = req.body;
 
       if (!tenantId || !scheduledBy) {
         return res.status(400).json({ error: "tenantId and scheduledBy are required" });
       }
 
-      if (userLevel === undefined || userLevel < 2) {
+      // Server-side authorization: look up user's actual role and level from database
+      const user = await storage.getUser(scheduledBy);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      // Verify user is an Owner with Level 2 or higher
+      const isOwnerRole = user.role === "owner";
+      const isOwnerRank = user.currentRank === "Owner" || user.currentRank === "Board Member" || user.currentRank === "Chairman";
+      const hasLevel2OrHigher = (user.currentLevel || 1) >= 2;
+
+      if (!((isOwnerRole || isOwnerRank) && hasLevel2OrHigher)) {
         return res.status(403).json({ error: "Only Owner Level 2 or higher can schedule company deletion" });
       }
 

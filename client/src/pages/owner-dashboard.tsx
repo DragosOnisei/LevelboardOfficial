@@ -118,6 +118,188 @@ function formatTimeAgo(date: Date): string {
   return `${hours}h ago`;
 }
 
+interface CompanyDeletionSchedule {
+  id: string;
+  tenantId: string;
+  scheduledBy: string;
+  scheduledAt: string;
+  deletionDate: string;
+  status: string;
+  cancelledAt: string | null;
+  cancelledBy: string | null;
+}
+
+function DeletionScheduleSection({ userId, tenantId }: { userId: string; tenantId: string }) {
+  const { toast } = useToast();
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [confirmText, setConfirmText] = useState("");
+
+  const { data: deletionSchedule, refetch } = useQuery<CompanyDeletionSchedule | null>({
+    queryKey: ["/api/company/deletion-schedule", tenantId],
+    queryFn: async () => {
+      const res = await fetch(`/api/company/deletion-schedule?tenantId=${tenantId}`);
+      const data = await res.json();
+      return data.schedule || null;
+    },
+  });
+
+  const scheduleMutation = useMutation({
+    mutationFn: async () => {
+      return apiRequest("/api/company/schedule-deletion", {
+        method: "POST",
+        body: JSON.stringify({
+          tenantId,
+          scheduledBy: userId,
+        }),
+      });
+    },
+    onSuccess: () => {
+      toast({
+        title: "Company Deletion Scheduled",
+        description: "Your company will be permanently deleted in 30 days unless cancelled.",
+      });
+      refetch();
+      setConfirmDeleteOpen(false);
+      setConfirmText("");
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to schedule deletion",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const cancelMutation = useMutation({
+    mutationFn: async (scheduleId: string) => {
+      return apiRequest("/api/company/cancel-deletion", {
+        method: "POST",
+        body: JSON.stringify({
+          scheduleId,
+          cancelledBy: userId,
+        }),
+      });
+    },
+    onSuccess: () => {
+      toast({
+        title: "Deletion Cancelled",
+        description: "Company deletion has been cancelled.",
+      });
+      refetch();
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to cancel deletion",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const getDaysRemaining = (deletionDate: string) => {
+    const now = new Date();
+    const deletion = new Date(deletionDate);
+    const diff = deletion.getTime() - now.getTime();
+    return Math.ceil(diff / (1000 * 60 * 60 * 24));
+  };
+
+  if (deletionSchedule && deletionSchedule.status === "pending") {
+    const daysRemaining = getDaysRemaining(deletionSchedule.deletionDate);
+    return (
+      <div className="space-y-4">
+        <div className="p-4 bg-destructive/10 border border-destructive/30 rounded-md">
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="h-5 w-5 text-destructive mt-0.5" />
+            <div className="flex-1">
+              <p className="font-medium text-destructive">Deletion Scheduled</p>
+              <p className="text-sm text-muted-foreground mt-1">
+                Your company and all its data will be permanently deleted in{" "}
+                <span className="font-bold text-destructive">{daysRemaining} days</span>{" "}
+                ({new Date(deletionSchedule.deletionDate).toLocaleDateString()}).
+              </p>
+              <p className="text-sm text-muted-foreground mt-2">
+                This action cannot be undone once the 30-day period expires.
+              </p>
+            </div>
+          </div>
+        </div>
+        <Button
+          variant="outline"
+          onClick={() => cancelMutation.mutate(deletionSchedule.id)}
+          disabled={cancelMutation.isPending}
+          data-testid="button-cancel-deletion"
+        >
+          {cancelMutation.isPending ? "Cancelling..." : "Cancel Deletion"}
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <p className="text-sm text-muted-foreground">
+          Delete this company and all associated data including employees, departments, teams, 
+          badges, and progression data. This action has a 30-day cooldown period before permanent deletion.
+        </p>
+      </div>
+      <Dialog open={confirmDeleteOpen} onOpenChange={setConfirmDeleteOpen}>
+        <Button
+          variant="destructive"
+          onClick={() => setConfirmDeleteOpen(true)}
+          data-testid="button-delete-company"
+        >
+          Delete Company
+        </Button>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="text-destructive">Delete Company</DialogTitle>
+            <DialogDescription>
+              This will schedule your company for permanent deletion. All data will be 
+              permanently removed after a 30-day cooldown period. You can cancel the deletion 
+              at any time during this period.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="p-3 bg-destructive/10 border border-destructive/20 rounded-md text-sm">
+              <p className="font-medium text-destructive">Warning:</p>
+              <ul className="list-disc list-inside mt-2 space-y-1 text-muted-foreground">
+                <li>All employees will lose access</li>
+                <li>All progression data will be deleted</li>
+                <li>All badges and XP history will be removed</li>
+                <li>This cannot be undone after 30 days</li>
+              </ul>
+            </div>
+            <div className="space-y-2">
+              <Label>Type "DELETE" to confirm</Label>
+              <Input
+                value={confirmText}
+                onChange={(e) => setConfirmText(e.target.value)}
+                placeholder="DELETE"
+                data-testid="input-confirm-delete"
+              />
+            </div>
+          </div>
+          <div className="flex justify-end gap-3">
+            <Button variant="outline" onClick={() => setConfirmDeleteOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => scheduleMutation.mutate()}
+              disabled={confirmText !== "DELETE" || scheduleMutation.isPending}
+              data-testid="button-confirm-delete-company"
+            >
+              {scheduleMutation.isPending ? "Scheduling..." : "Schedule Deletion"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
 export default function OwnerDashboard() {
   const { user } = useAuth();
   const { toast } = useToast();
@@ -1394,6 +1576,27 @@ export default function OwnerDashboard() {
           roleScope="manager"
           assignedBy={user?.id || ""}
         />
+      )}
+
+      {/* Danger Zone - Only visible for Owner Level 2 */}
+      {user?.currentRank === "Owner" && user?.currentLevel >= 2 && (
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.6 }}
+        >
+          <Card className="border-destructive/50">
+            <CardHeader>
+              <CardTitle className="text-destructive flex items-center gap-2">
+                <AlertTriangle className="h-5 w-5" />
+                Danger Zone
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <DeletionScheduleSection userId={user?.id || ""} tenantId="default-tenant" />
+            </CardContent>
+          </Card>
+        </motion.div>
       )}
     </div>
   );
