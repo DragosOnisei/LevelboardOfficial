@@ -341,7 +341,7 @@ export default function OwnerDashboard() {
           setSelectedLevel(1);
         }
       }}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Promote Employee</DialogTitle>
             <DialogDescription>

@@ -29,11 +29,12 @@ export const CORPORATE_TITLES = {
     { key: "head_customer_success", label: "Head of Customer Success", minPoints: 60000 },
   ],
   management: [
-    { key: "vp", label: "VP / Director", minPoints: 40000 },
-    { key: "director", label: "Director", minPoints: 30000 },
+    { key: "team_lead", label: "Team Lead", minPoints: 10000 },
     { key: "manager", label: "Manager", minPoints: 15000 },
     { key: "senior_manager", label: "Senior Manager", minPoints: 20000 },
-    { key: "supervisor", label: "Supervisor / Team Lead", minPoints: 10000 },
+    { key: "director", label: "Director", minPoints: 30000 },
+    { key: "senior_director", label: "Senior Director", minPoints: 35000 },
+    { key: "vp", label: "VP", minPoints: 40000 },
   ],
   staff: [
     { key: "lead", label: "Lead", minPoints: 18750 },
