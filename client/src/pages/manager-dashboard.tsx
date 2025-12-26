@@ -404,15 +404,12 @@ export default function ManagerDashboard() {
         transition={{ delay: 0.4 }}
       >
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between gap-4">
+          <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <AlertCircle className="h-5 w-5 text-amber-500" />
               Pending Approvals
               <Badge variant="secondary">{pendingApprovals.length}</Badge>
             </CardTitle>
-            <Button variant="ghost" size="sm" className="gap-1">
-              View All <ChevronRight className="h-4 w-4" />
-            </Button>
           </CardHeader>
           <CardContent>
             <div className="space-y-3">
