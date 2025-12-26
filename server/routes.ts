@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertNotificationSchema, insertXpEventSchema, insertUserSettingsSchema, insertTutorialSchema, insertXpRuleSchema, insertPointEventSchema, insertTutorialRequirementSchema, insertAssignmentSchema, insertAssignmentQuestionSchema, RANK_THRESHOLDS } from "@shared/schema";
+import { insertNotificationSchema, insertXpEventSchema, insertUserSettingsSchema, insertTutorialSchema, insertXpRuleSchema, insertPointEventSchema, insertTutorialRequirementSchema, insertAssignmentSchema, insertAssignmentQuestionSchema, insertDepartmentSchema, RANK_THRESHOLDS } from "@shared/schema";
 import { z } from "zod";
 
 export async function registerRoutes(
@@ -651,6 +651,42 @@ export async function registerRoutes(
   app.get("/api/departments", async (req, res) => {
     const departments = await storage.getAllDepartments();
     res.json(departments);
+  });
+
+  // Create department
+  app.post("/api/departments", async (req, res) => {
+    try {
+      const data = insertDepartmentSchema.parse(req.body);
+      const department = await storage.createDepartment(data);
+      res.status(201).json(department);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create department" });
+    }
+  });
+
+  // Update department
+  app.patch("/api/departments/:id", async (req, res) => {
+    try {
+      const department = await storage.updateDepartment(req.params.id, req.body);
+      if (!department) {
+        return res.status(404).json({ error: "Department not found" });
+      }
+      res.json(department);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update department" });
+    }
+  });
+
+  // Delete department
+  app.delete("/api/departments/:id", async (req, res) => {
+    const deleted = await storage.deleteDepartment(req.params.id);
+    if (!deleted) {
+      return res.status(404).json({ error: "Department not found" });
+    }
+    res.json({ success: true });
   });
 
   // ============ REWARD REQUEST ROUTES ============

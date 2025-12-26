@@ -9,7 +9,7 @@ import {
   type TutorialRequirement, type InsertTutorialRequirement,
   type TutorialCompletion,
   type Team,
-  type Department,
+  type Department, type InsertDepartment,
   type RewardRequest,
   type XpRule, type InsertXpRule,
   type UserSettings, type InsertUserSettings,
@@ -97,6 +97,9 @@ export interface IStorage {
   getTeam(id: string): Promise<Team | undefined>;
   getAllDepartments(): Promise<Department[]>;
   getDepartment(id: string): Promise<Department | undefined>;
+  createDepartment(dept: InsertDepartment): Promise<Department>;
+  updateDepartment(id: string, data: Partial<InsertDepartment>): Promise<Department | undefined>;
+  deleteDepartment(id: string): Promise<boolean>;
 
   // Reward Requests
   getRewardRequests(status?: string): Promise<RewardRequest[]>;
@@ -609,6 +612,31 @@ export class DatabaseStorage implements IStorage {
   async getDepartment(id: string): Promise<Department | undefined> {
     const result = await db!.select().from(departments).where(eq(departments.id, id));
     return result[0];
+  }
+
+  async createDepartment(dept: InsertDepartment): Promise<Department> {
+    const id = randomUUID();
+    const newDepartment: Department = {
+      id,
+      name: dept.name,
+      tenantId: dept.tenantId,
+      createdAt: new Date(),
+    };
+    await db!.insert(departments).values(newDepartment);
+    return newDepartment;
+  }
+
+  async updateDepartment(id: string, data: Partial<InsertDepartment>): Promise<Department | undefined> {
+    const existing = await db!.select().from(departments).where(eq(departments.id, id));
+    if (existing.length === 0) return undefined;
+    const { ...updateFields } = data;
+    await db!.update(departments).set(updateFields).where(eq(departments.id, id));
+    return { ...existing[0], ...data };
+  }
+
+  async deleteDepartment(id: string): Promise<boolean> {
+    await db!.delete(departments).where(eq(departments.id, id));
+    return true;
   }
 
   // Reward Requests
@@ -2042,6 +2070,30 @@ export class MemStorage implements IStorage {
 
   async getDepartment(id: string): Promise<Department | undefined> {
     return this.departments.get(id);
+  }
+
+  async createDepartment(dept: InsertDepartment): Promise<Department> {
+    const id = randomUUID();
+    const newDepartment: Department = {
+      id,
+      name: dept.name,
+      tenantId: dept.tenantId,
+      createdAt: new Date(),
+    };
+    this.departments.set(id, newDepartment);
+    return newDepartment;
+  }
+
+  async updateDepartment(id: string, data: Partial<InsertDepartment>): Promise<Department | undefined> {
+    const department = this.departments.get(id);
+    if (!department) return undefined;
+    const updated = { ...department, ...data };
+    this.departments.set(id, updated);
+    return updated;
+  }
+
+  async deleteDepartment(id: string): Promise<boolean> {
+    return this.departments.delete(id);
   }
 
   // Reward Requests
