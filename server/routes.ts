@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertNotificationSchema, insertXpEventSchema, insertUserSettingsSchema, insertTutorialSchema, insertXpRuleSchema, insertPointEventSchema, insertTutorialRequirementSchema } from "@shared/schema";
+import { insertNotificationSchema, insertXpEventSchema, insertUserSettingsSchema, insertTutorialSchema, insertXpRuleSchema, insertPointEventSchema, insertTutorialRequirementSchema, insertAssignmentSchema, insertAssignmentQuestionSchema } from "@shared/schema";
 import { z } from "zod";
 
 export async function registerRoutes(
@@ -854,6 +854,371 @@ export async function registerRoutes(
         systemHealth: "healthy",
       });
     }
+  });
+
+  // ============ ASSIGNMENT ROUTES ============
+
+  // Create a new assignment (with optional questions and assignees)
+  app.post("/api/assignments", async (req, res) => {
+    try {
+      const { questions, assignees, ...assignmentData } = req.body;
+      const data = insertAssignmentSchema.parse(assignmentData);
+      const assignment = await storage.createAssignment(data);
+
+      // Create questions if provided
+      if (questions && Array.isArray(questions)) {
+        for (let i = 0; i < questions.length; i++) {
+          const questionData = insertAssignmentQuestionSchema.parse({
+            ...questions[i],
+            assignmentId: assignment.id,
+            orderIndex: questions[i].orderIndex ?? i,
+          });
+          await storage.createAssignmentQuestion(questionData);
+        }
+      }
+
+      // Assign users if provided
+      if (assignees && Array.isArray(assignees)) {
+        for (const userId of assignees) {
+          await storage.assignUserToAssignment({
+            assignmentId: assignment.id,
+            userId,
+            status: "pending",
+            assignedBy: data.createdBy,
+          });
+          
+          // Create notification for assigned user
+          await storage.createNotification({
+            userId,
+            type: "assignment",
+            title: "New Assignment",
+            message: `You've been assigned: ${assignment.title}`,
+            data: { assignmentId: assignment.id, assignmentTitle: assignment.title },
+          });
+        }
+      }
+
+      res.status(201).json(assignment);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      console.error("Create assignment error:", error);
+      res.status(500).json({ error: "Failed to create assignment" });
+    }
+  });
+
+  // Get all assignments (for managers)
+  app.get("/api/assignments", async (req, res) => {
+    const creatorId = req.query.creatorId as string | undefined;
+    let assignments;
+    if (creatorId) {
+      assignments = await storage.getAssignmentsByCreator(creatorId);
+    } else {
+      assignments = await storage.getAssignments();
+    }
+    res.json(assignments);
+  });
+
+  // Get a specific assignment with its questions
+  app.get("/api/assignments/:id", async (req, res) => {
+    const assignment = await storage.getAssignment(req.params.id);
+    if (!assignment) {
+      return res.status(404).json({ error: "Assignment not found" });
+    }
+    const questions = await storage.getAssignmentQuestions(req.params.id);
+    res.json({ ...assignment, questions });
+  });
+
+  // Update an assignment
+  app.put("/api/assignments/:id", async (req, res) => {
+    try {
+      const assignment = await storage.getAssignment(req.params.id);
+      if (!assignment) {
+        return res.status(404).json({ error: "Assignment not found" });
+      }
+      
+      const updates = insertAssignmentSchema.partial().parse(req.body);
+      const updated = await storage.updateAssignment(req.params.id, updates);
+      res.json(updated);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to update assignment" });
+    }
+  });
+
+  // Delete an assignment
+  app.delete("/api/assignments/:id", async (req, res) => {
+    const deleted = await storage.deleteAssignment(req.params.id);
+    if (!deleted) {
+      return res.status(404).json({ error: "Assignment not found" });
+    }
+    res.json({ success: true });
+  });
+
+  // Publish an assignment (change status from draft to published)
+  app.post("/api/assignments/:id/publish", async (req, res) => {
+    const assignment = await storage.getAssignment(req.params.id);
+    if (!assignment) {
+      return res.status(404).json({ error: "Assignment not found" });
+    }
+    if (assignment.status !== "draft") {
+      return res.status(400).json({ error: "Only draft assignments can be published" });
+    }
+    const updated = await storage.updateAssignment(req.params.id, { status: "published" });
+    res.json(updated);
+  });
+
+  // ============ ASSIGNMENT QUESTIONS ROUTES ============
+
+  // Add a question to an assignment
+  app.post("/api/assignments/:id/questions", async (req, res) => {
+    try {
+      const assignment = await storage.getAssignment(req.params.id);
+      if (!assignment) {
+        return res.status(404).json({ error: "Assignment not found" });
+      }
+      
+      const questionData = insertAssignmentQuestionSchema.parse({
+        ...req.body,
+        assignmentId: req.params.id,
+      });
+      const question = await storage.createAssignmentQuestion(questionData);
+      res.status(201).json(question);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create question" });
+    }
+  });
+
+  // Update a question
+  app.put("/api/assignments/:id/questions/:questionId", async (req, res) => {
+    try {
+      const questions = await storage.getAssignmentQuestions(req.params.id);
+      const question = questions.find(q => q.id === req.params.questionId);
+      if (!question) {
+        return res.status(404).json({ error: "Question not found" });
+      }
+      
+      const updates = insertAssignmentQuestionSchema.partial().parse(req.body);
+      const updated = await storage.updateAssignmentQuestion(req.params.questionId, updates);
+      res.json(updated);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to update question" });
+    }
+  });
+
+  // Delete a question
+  app.delete("/api/assignments/:id/questions/:questionId", async (req, res) => {
+    const deleted = await storage.deleteAssignmentQuestion(req.params.questionId);
+    if (!deleted) {
+      return res.status(404).json({ error: "Question not found" });
+    }
+    res.json({ success: true });
+  });
+
+  // ============ USER ASSIGNMENT ROUTES ============
+
+  // Get assignments for a specific user
+  app.get("/api/users/:userId/assignments", async (req, res) => {
+    const userAssignments = await storage.getUserAssignments(req.params.userId);
+    
+    // Include assignment details with each assignee record
+    const assignmentsWithDetails = await Promise.all(
+      userAssignments.map(async (ua) => {
+        const assignment = await storage.getAssignment(ua.assignmentId);
+        return { ...ua, assignment };
+      })
+    );
+    
+    res.json(assignmentsWithDetails);
+  });
+
+  // Start an assignment
+  app.post("/api/users/:userId/assignments/:assignmentId/start", async (req, res) => {
+    const userAssignments = await storage.getUserAssignments(req.params.userId);
+    const userAssignment = userAssignments.find(ua => ua.assignmentId === req.params.assignmentId);
+    
+    if (!userAssignment) {
+      return res.status(404).json({ error: "Assignment not found for this user" });
+    }
+    
+    if (userAssignment.status !== "pending") {
+      return res.status(400).json({ error: "Assignment already started or completed" });
+    }
+    
+    const updated = await storage.updateAssignmentProgress(userAssignment.id, {
+      status: "in_progress",
+      startedAt: new Date(),
+    });
+    
+    res.json(updated);
+  });
+
+  // Submit an assignment (with answers)
+  app.post("/api/users/:userId/assignments/:assignmentId/submit", async (req, res) => {
+    try {
+      const { answers } = req.body;
+      if (!answers || !Array.isArray(answers)) {
+        return res.status(400).json({ error: "answers array is required" });
+      }
+      
+      const userAssignments = await storage.getUserAssignments(req.params.userId);
+      const userAssignment = userAssignments.find(ua => ua.assignmentId === req.params.assignmentId);
+      
+      if (!userAssignment) {
+        return res.status(404).json({ error: "Assignment not found for this user" });
+      }
+      
+      if (userAssignment.status === "completed" || userAssignment.status === "failed") {
+        return res.status(400).json({ error: "Assignment already submitted" });
+      }
+      
+      const assignment = await storage.getAssignment(req.params.assignmentId);
+      if (!assignment) {
+        return res.status(404).json({ error: "Assignment not found" });
+      }
+      
+      const questions = await storage.getAssignmentQuestions(req.params.assignmentId);
+      
+      // Calculate score
+      let correctCount = 0;
+      for (const answer of answers) {
+        const question = questions.find(q => q.id === answer.questionId);
+        if (question && question.correctAnswer === answer.answer) {
+          correctCount++;
+        }
+      }
+      
+      const score = questions.length > 0 ? Math.round((correctCount / questions.length) * 100) : 0;
+      const passed = score >= (assignment.passingScore || 70);
+      
+      const updated = await storage.updateAssignmentProgress(userAssignment.id, {
+        status: passed ? "completed" : "failed",
+        score,
+        completedAt: new Date(),
+      });
+      
+      // Award XP if passed
+      if (passed && assignment.xpReward) {
+        await storage.createXpEvent({
+          userId: req.params.userId,
+          amount: assignment.xpReward,
+          source: "assignment",
+          reason: `Completed assignment: ${assignment.title}`,
+        });
+        
+        // Update user's lifetime XP
+        const user = await storage.getUser(req.params.userId);
+        if (user) {
+          await storage.updateUser(req.params.userId, {
+            totalXpLifetime: (user.totalXpLifetime || 0) + assignment.xpReward,
+          });
+        }
+        
+        // Create notification for XP gain
+        await storage.createNotification({
+          userId: req.params.userId,
+          type: "xp_gain",
+          title: "Assignment Completed!",
+          message: `You earned ${assignment.xpReward} XP for completing "${assignment.title}"!`,
+          data: { assignmentId: assignment.id, xpEarned: assignment.xpReward, score },
+        });
+      } else if (!passed) {
+        // Notification for failed attempt
+        await storage.createNotification({
+          userId: req.params.userId,
+          type: "system",
+          title: "Assignment Not Passed",
+          message: `You scored ${score}% on "${assignment.title}". You need ${assignment.passingScore}% to pass.`,
+          data: { assignmentId: assignment.id, score },
+        });
+      }
+      
+      res.json({ ...updated, score, passed });
+    } catch (error) {
+      console.error("Submit assignment error:", error);
+      res.status(500).json({ error: "Failed to submit assignment" });
+    }
+  });
+
+  // ============ ASSIGNMENT ASSIGNEES ROUTES ============
+
+  // Assign users to an assignment
+  app.post("/api/assignments/:id/assign", async (req, res) => {
+    try {
+      const { userIds, assignedBy } = req.body;
+      
+      if (!userIds || !Array.isArray(userIds)) {
+        return res.status(400).json({ error: "userIds array is required" });
+      }
+      if (!assignedBy) {
+        return res.status(400).json({ error: "assignedBy is required" });
+      }
+      
+      const assignment = await storage.getAssignment(req.params.id);
+      if (!assignment) {
+        return res.status(404).json({ error: "Assignment not found" });
+      }
+      
+      const assignees: any[] = [];
+      for (const userId of userIds) {
+        // Check if user is already assigned
+        const existingAssignees = await storage.getAssignmentAssignees(req.params.id);
+        if (existingAssignees.some(a => a.userId === userId)) {
+          continue; // Skip already assigned users
+        }
+        
+        const assignee = await storage.assignUserToAssignment({
+          assignmentId: req.params.id,
+          userId,
+          status: "pending",
+          assignedBy,
+        });
+        assignees.push(assignee);
+        
+        // Create notification for assigned user
+        await storage.createNotification({
+          userId,
+          type: "assignment",
+          title: "New Assignment",
+          message: `You've been assigned: ${assignment.title}`,
+          data: { assignmentId: assignment.id, assignmentTitle: assignment.title },
+        });
+      }
+      
+      res.status(201).json(assignees);
+    } catch (error) {
+      console.error("Assign users error:", error);
+      res.status(500).json({ error: "Failed to assign users" });
+    }
+  });
+
+  // Get all assignees for an assignment
+  app.get("/api/assignments/:id/assignees", async (req, res) => {
+    const assignment = await storage.getAssignment(req.params.id);
+    if (!assignment) {
+      return res.status(404).json({ error: "Assignment not found" });
+    }
+    
+    const assignees = await storage.getAssignmentAssignees(req.params.id);
+    
+    // Include user details with each assignee
+    const assigneesWithUsers = await Promise.all(
+      assignees.map(async (assignee) => {
+        const user = await storage.getUser(assignee.userId);
+        return { ...assignee, user };
+      })
+    );
+    
+    res.json(assigneesWithUsers);
   });
 
   return httpServer;

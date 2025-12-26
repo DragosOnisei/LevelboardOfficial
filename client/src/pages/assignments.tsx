@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
+import { Link } from "wouter";
 import { 
   ClipboardCheck, Clock, CheckCircle, XCircle, Play,
   Award, TrendingUp, Calendar, ChevronRight, Star, Lock, Plus
@@ -9,29 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/lib/auth-context";
-import { useQuery } from "@tanstack/react-query";
-import type { User } from "@shared/schema";
 
 interface Assignment {
   id: string;
@@ -140,24 +120,6 @@ export default function AssignmentsPage() {
   const { toast } = useToast();
   const { user } = useAuth();
   const [selectedTab, setSelectedTab] = useState("available");
-  const [createDialogOpen, setCreateDialogOpen] = useState(false);
-  const [newAssignment, setNewAssignment] = useState({
-    title: "",
-    description: "",
-    category: "",
-    difficulty: "beginner" as "beginner" | "intermediate" | "advanced",
-    duration: 30,
-    xpReward: 100,
-    questionsCount: 10,
-    passingScore: 70,
-    assignedTo: "",
-  });
-
-  const { data: employees = [] } = useQuery<User[]>({
-    queryKey: ["/api/users"],
-    select: (users) => users.filter(u => u.role === "employee"),
-    enabled: user?.role === "manager" || user?.role === "owner",
-  });
 
   const isManagerOrOwner = user?.role === "manager" || user?.role === "owner";
 
@@ -184,39 +146,6 @@ export default function AssignmentsPage() {
     });
   };
 
-  const handleCreateAssignment = () => {
-    if (!newAssignment.title || !newAssignment.description || !newAssignment.category) {
-      toast({
-        title: "Missing Fields",
-        description: "Please fill in all required fields",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    const assignedEmployee = employees.find(e => e.id === newAssignment.assignedTo);
-    
-    toast({
-      title: "Assignment Created",
-      description: assignedEmployee 
-        ? `"${newAssignment.title}" has been assigned to ${assignedEmployee.displayName}`
-        : `"${newAssignment.title}" has been created`,
-    });
-    
-    setCreateDialogOpen(false);
-    setNewAssignment({
-      title: "",
-      description: "",
-      category: "",
-      difficulty: "beginner",
-      duration: 30,
-      xpReward: 100,
-      questionsCount: 10,
-      passingScore: 70,
-      assignedTo: "",
-    });
-  };
-
   return (
     <div className="p-6 space-y-6 max-w-6xl mx-auto">
       <motion.div
@@ -233,149 +162,12 @@ export default function AssignmentsPage() {
         </div>
         
         {isManagerOrOwner && (
-          <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
-            <DialogTrigger asChild>
-              <Button data-testid="button-create-assignment">
-                <Plus className="h-4 w-4 mr-2" />
-                Create Assignment
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="max-w-lg">
-              <DialogHeader>
-                <DialogTitle>Create New Assignment</DialogTitle>
-                <DialogDescription>
-                  Create a new assignment and optionally assign it to an employee
-                </DialogDescription>
-              </DialogHeader>
-              <div className="space-y-4 py-4">
-                <div className="space-y-2">
-                  <Label htmlFor="title">Title *</Label>
-                  <Input
-                    id="title"
-                    placeholder="Assignment title"
-                    value={newAssignment.title}
-                    onChange={(e) => setNewAssignment({ ...newAssignment, title: e.target.value })}
-                    data-testid="input-assignment-title"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="description">Description *</Label>
-                  <Textarea
-                    id="description"
-                    placeholder="Describe the assignment..."
-                    value={newAssignment.description}
-                    onChange={(e) => setNewAssignment({ ...newAssignment, description: e.target.value })}
-                    data-testid="input-assignment-description"
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="category">Category *</Label>
-                    <Input
-                      id="category"
-                      placeholder="e.g., Video Production"
-                      value={newAssignment.category}
-                      onChange={(e) => setNewAssignment({ ...newAssignment, category: e.target.value })}
-                      data-testid="input-assignment-category"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Difficulty</Label>
-                    <Select
-                      value={newAssignment.difficulty}
-                      onValueChange={(v) => setNewAssignment({ ...newAssignment, difficulty: v as "beginner" | "intermediate" | "advanced" })}
-                    >
-                      <SelectTrigger data-testid="select-assignment-difficulty">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="beginner">Beginner</SelectItem>
-                        <SelectItem value="intermediate">Intermediate</SelectItem>
-                        <SelectItem value="advanced">Advanced</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="duration">Duration (minutes)</Label>
-                    <Input
-                      id="duration"
-                      type="number"
-                      min={5}
-                      value={newAssignment.duration}
-                      onChange={(e) => setNewAssignment({ ...newAssignment, duration: parseInt(e.target.value) || 30 })}
-                      data-testid="input-assignment-duration"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="xpReward">XP Reward</Label>
-                    <Input
-                      id="xpReward"
-                      type="number"
-                      min={10}
-                      value={newAssignment.xpReward}
-                      onChange={(e) => setNewAssignment({ ...newAssignment, xpReward: parseInt(e.target.value) || 100 })}
-                      data-testid="input-assignment-xp"
-                    />
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="questionsCount">Questions</Label>
-                    <Input
-                      id="questionsCount"
-                      type="number"
-                      min={1}
-                      value={newAssignment.questionsCount}
-                      onChange={(e) => setNewAssignment({ ...newAssignment, questionsCount: parseInt(e.target.value) || 10 })}
-                      data-testid="input-assignment-questions"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="passingScore">Passing Score (%)</Label>
-                    <Input
-                      id="passingScore"
-                      type="number"
-                      min={1}
-                      max={100}
-                      value={newAssignment.passingScore}
-                      onChange={(e) => setNewAssignment({ ...newAssignment, passingScore: parseInt(e.target.value) || 70 })}
-                      data-testid="input-assignment-passing-score"
-                    />
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <Label>Assign To (Optional)</Label>
-                  <Select
-                    value={newAssignment.assignedTo}
-                    onValueChange={(v) => setNewAssignment({ ...newAssignment, assignedTo: v })}
-                  >
-                    <SelectTrigger data-testid="select-assignment-employee">
-                      <SelectValue placeholder="Select an employee" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">All Team Members</SelectItem>
-                      {employees.map((emp) => (
-                        <SelectItem key={emp.id} value={emp.id}>
-                          {emp.displayName}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-              <DialogFooter>
-                <Button variant="outline" onClick={() => setCreateDialogOpen(false)}>
-                  Cancel
-                </Button>
-                <Button onClick={handleCreateAssignment} data-testid="button-submit-assignment">
-                  <Plus className="h-4 w-4 mr-2" />
-                  Create Assignment
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
+          <Link href="/assignments/create">
+            <Button data-testid="button-create-assignment">
+              <Plus className="h-4 w-4 mr-2" />
+              Create Assignment
+            </Button>
+          </Link>
         )}
       </motion.div>
 
