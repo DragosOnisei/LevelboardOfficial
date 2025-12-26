@@ -61,6 +61,12 @@ app.use((req, res, next) => {
 });
 
 (async () => {
+  // Wait for storage initialization (database seeding) before starting server
+  const { storage } = await import("./storage");
+  if ('ready' in storage) {
+    await (storage as any).ready;
+  }
+  
   await registerRoutes(httpServer, app);
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {

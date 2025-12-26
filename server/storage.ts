@@ -157,24 +157,26 @@ export interface IStorage {
 }
 
 export class DatabaseStorage implements IStorage {
-  private initialized = false;
+  public ready: Promise<void>;
 
   constructor() {
     if (!db) {
       throw new Error("Database not available. DATABASE_URL must be set.");
     }
-    // Start initialization in background
-    this.initialize();
+    // Start initialization
+    this.ready = this.initialize();
   }
 
-  private async initialize() {
-    if (this.initialized) return;
-    this.initialized = true;
-    
-    // Check if database has users
-    const existingUsers = await db!.select({ id: users.id }).from(users).limit(1);
-    if (existingUsers.length === 0) {
-      await this.seedDatabase();
+  private async initialize(): Promise<void> {
+    try {
+      // Check if database has users
+      const existingUsers = await db!.select({ id: users.id }).from(users).limit(1);
+      if (existingUsers.length === 0) {
+        await this.seedDatabase();
+      }
+    } catch (error) {
+      console.error("[DatabaseStorage] Failed to initialize:", error);
+      throw error;
     }
   }
 
