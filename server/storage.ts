@@ -43,7 +43,7 @@ import {
 } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db } from "./db";
-import { eq, and, desc, sql, gte, lte, or, isNull } from "drizzle-orm";
+import { eq, and, desc, sql, gte, lte, or, isNull, inArray } from "drizzle-orm";
 
 export interface IStorage {
   // Users
@@ -1633,15 +1633,40 @@ export class MemStorage implements IStorage {
   }
 
   async getUsersByRole(role: UserRole): Promise<User[]> {
-    return Array.from(this.usersMap.values()).filter(u => u.role === role);
+    const memUsers = Array.from(this.usersMap.values()).filter(u => u.role === role);
+    await this.syncAvatarsFromDb(memUsers);
+    return memUsers;
   }
 
   async getUsersByTeam(teamId: string): Promise<User[]> {
-    return Array.from(this.usersMap.values()).filter(u => u.teamId === teamId);
+    const memUsers = Array.from(this.usersMap.values()).filter(u => u.teamId === teamId);
+    await this.syncAvatarsFromDb(memUsers);
+    return memUsers;
   }
 
   async getAllUsers(): Promise<User[]> {
-    return Array.from(this.usersMap.values());
+    const memUsers = Array.from(this.usersMap.values());
+    await this.syncAvatarsFromDb(memUsers);
+    return memUsers;
+  }
+  
+  private async syncAvatarsFromDb(memUsers: User[]): Promise<void> {
+    if (!db || memUsers.length === 0) return;
+    
+    try {
+      const userIds = memUsers.map(u => u.id);
+      const dbUsers = await db.select({ id: users.id, avatar: users.avatar }).from(users).where(inArray(users.id, userIds));
+      const avatarMap = new Map(dbUsers.map(u => [u.id, u.avatar]));
+      
+      for (const memUser of memUsers) {
+        const dbAvatar = avatarMap.get(memUser.id);
+        if (dbAvatar) {
+          memUser.avatar = dbAvatar;
+          this.usersMap.set(memUser.id, memUser);
+        }
+      }
+    } catch {
+    }
   }
 
   async createUser(insertUser: InsertUser): Promise<User> {
