@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { 
   ClipboardCheck, Clock, CheckCircle, XCircle, Play,
@@ -102,6 +102,7 @@ function transformManagerAssignment(assignment: SchemaAssignment): UIAssignment 
 export default function AssignmentsPage() {
   const { toast } = useToast();
   const { user } = useAuth();
+  const [, navigate] = useLocation();
   const [selectedTab, setSelectedTab] = useState("available");
 
   const isManagerOrOwner = user?.role === "manager" || user?.role === "owner";
@@ -122,12 +123,9 @@ export default function AssignmentsPage() {
       const response = await apiRequest("POST", `/api/users/${userId}/assignments/${assignmentId}/start`);
       return response.json();
     },
-    onSuccess: () => {
+    onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['/api/users', user?.id, 'assignments'] });
-      toast({
-        title: "Assignment Started",
-        description: "Good luck! You can now begin working on this assignment.",
-      });
+      navigate(`/assignments/${variables.assignmentId}/take`);
     },
     onError: (error: Error) => {
       toast({
@@ -169,10 +167,7 @@ export default function AssignmentsPage() {
   };
 
   const handleContinueAssignment = (assignment: UIAssignment) => {
-    toast({
-      title: "Continuing Assignment",
-      description: `Resuming "${assignment.title}"`,
-    });
+    navigate(`/assignments/${assignment.assignmentId}/take`);
   };
 
   if (isLoading) {
