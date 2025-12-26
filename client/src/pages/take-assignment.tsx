@@ -47,10 +47,17 @@ export default function TakeAssignmentPage() {
 
   const submitMutation = useMutation({
     mutationFn: async (submissionData: { answers: Record<number, string> }) => {
+      // Transform answers from index-based to questionId-based format
+      const questions = assignment?.questions || [];
+      const answersArray = Object.entries(submissionData.answers).map(([index, answer]) => ({
+        questionId: questions[parseInt(index)]?.id,
+        answer,
+      })).filter(a => a.questionId);
+
       const response = await apiRequest(
         "POST",
         `/api/users/${user?.id}/assignments/${assignmentId}/submit`,
-        submissionData
+        { answers: answersArray }
       );
       return response.json();
     },
