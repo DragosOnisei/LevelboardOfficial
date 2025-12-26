@@ -2,7 +2,7 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import { 
   Users, Search, UserPlus, Filter, Calendar, Plus, Minus, Star, AlertCircle, Home, Settings2, Award, Check,
-  Trophy, Medal, Zap, Target, Heart, Flame, Crown, Shield, Sparkles, Gift
+  Trophy, Medal, Zap, Target, Heart, Flame, Crown, Shield, Sparkles, Gift, Clock, BookOpen
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -56,7 +56,7 @@ function MemberBadges({ userId }: { userId: string }) {
     name: ub.badge.name,
     description: ub.badge.description,
     icon: ub.badge.icon,
-    rarity: ub.badge.rarity as "common" | "rare" | "epic" | "legendary",
+    rarity: ub.badge.rarity as "normal" | "rare" | "legendary" | "special",
     earnedAt: ub.earnedAt ? new Date(ub.earnedAt) : undefined,
   }));
 
@@ -728,31 +728,54 @@ export default function TeamMembersPage() {
                       </Button>
                     </div>
                     <div className="grid gap-2 max-h-48 overflow-y-auto">
-                        {awardableBadges.map((badge) => (
-                          <div
-                            key={badge.id}
-                            onClick={() => setSelectedBadgeId(badge.id)}
-                            className={`flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
-                              selectedBadgeId === badge.id 
-                                ? "border-primary bg-primary/5" 
-                                : "border-border hover-elevate"
-                            }`}
-                            data-testid={`badge-option-${badge.id}`}
-                          >
-                            <div className="flex-1">
-                              <div className="flex items-center gap-2">
-                                <span className="font-medium">{badge.name}</span>
-                                <Badge variant="secondary" className="text-xs">
-                                  {badge.rarity}
-                                </Badge>
+                        {awardableBadges.map((badge) => {
+                          const iconMap: Record<string, typeof Zap> = {
+                            zap: Zap, target: Target, clock: Clock, award: Award, star: Star,
+                            flame: Flame, sparkles: Sparkles, trophy: Trophy, heart: Heart, book: BookOpen,
+                            gift: Gift, crown: Crown, shield: Shield, medal: Medal,
+                          };
+                          const BadgeIcon = iconMap[badge.icon] || Award;
+                          const rarityColors: Record<string, string> = {
+                            normal: "text-slate-500 dark:text-slate-400",
+                            rare: "text-blue-500 dark:text-blue-400",
+                            legendary: "text-amber-500 dark:text-amber-400",
+                            special: "text-emerald-500 dark:text-emerald-400",
+                          };
+                          const rarityBadgeColors: Record<string, string> = {
+                            normal: "",
+                            rare: "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/30",
+                            legendary: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30",
+                            special: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30",
+                          };
+                          return (
+                            <div
+                              key={badge.id}
+                              onClick={() => setSelectedBadgeId(badge.id)}
+                              className={`flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
+                                selectedBadgeId === badge.id 
+                                  ? "border-primary bg-primary/5" 
+                                  : "border-border hover-elevate"
+                              }`}
+                              data-testid={`badge-option-${badge.id}`}
+                            >
+                              <div className={`p-2 rounded-lg bg-muted/50 ${rarityColors[badge.rarity] || ""}`}>
+                                <BadgeIcon className="h-5 w-5" />
                               </div>
-                              <p className="text-sm text-muted-foreground">{badge.description}</p>
+                              <div className="flex-1">
+                                <div className="flex items-center gap-2">
+                                  <span className="font-medium">{badge.name}</span>
+                                  <Badge variant="outline" className={`text-xs ${rarityBadgeColors[badge.rarity] || ""}`}>
+                                    {badge.rarity}
+                                  </Badge>
+                                </div>
+                                <p className="text-sm text-muted-foreground">{badge.description}</p>
+                              </div>
+                              {selectedBadgeId === badge.id && (
+                                <Check className="h-5 w-5 text-primary" />
+                              )}
                             </div>
-                            {selectedBadgeId === badge.id && (
-                              <Check className="h-5 w-5 text-primary" />
-                            )}
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
 
                     <div className="space-y-2">
