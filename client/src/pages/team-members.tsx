@@ -348,7 +348,8 @@ export default function TeamMembersPage() {
             >
               <Card className="hover-elevate" data-testid={`member-card-${member.id}`}>
                 <CardContent className="p-6">
-                  <div className="flex items-center gap-3 mb-4">
+                  <div className="mb-4">
+                    <div className="flex items-center gap-3">
                       <Avatar className="h-12 w-12">
                         <AvatarFallback className="bg-primary/10 text-primary">
                           {initials}
@@ -357,9 +358,12 @@ export default function TeamMembersPage() {
                       <div className="flex-1 min-w-0">
                         <h3 className="font-medium">{member.displayName}</h3>
                       </div>
-                      {memberHouses[member.id] && (
+                    </div>
+                    {memberHouses[member.id] && (
+                      <div className="mt-2">
                         <HouseBadge house={memberHouses[member.id]} size="sm" />
-                      )}
+                      </div>
+                    )}
                   </div>
 
                   <div className="space-y-4">
