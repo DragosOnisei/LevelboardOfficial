@@ -3,7 +3,8 @@ import { useLocation } from "wouter";
 import { motion } from "framer-motion";
 import { 
   Workflow, Lock, CheckCircle, Star, Zap,
-  ChevronRight, Award, TrendingUp, Info, Building2
+  ChevronRight, Award, TrendingUp, Info, Building2,
+  ExternalLink, Pencil, BookOpen
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -22,8 +23,21 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/lib/auth-context";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import type { SkillTutorial } from "@shared/schema";
 
 interface SkillNode {
   id: string;
@@ -522,6 +536,70 @@ export default function SkillTreePage() {
   const [selectedPath, setSelectedPath] = useState(userDepartment.paths[0]?.id || "");
   const [selectedNode, setSelectedNode] = useState<SkillNode | null>(null);
   
+  // Tutorial editing state
+  const [editingSkillId, setEditingSkillId] = useState<string | null>(null);
+  const [tutorialUrl, setTutorialUrl] = useState("");
+  const [tutorialTitle, setTutorialTitle] = useState("");
+  
+  // Check if user is a manager or owner
+  const canEditTutorials = user?.role === "manager" || user?.role === "owner";
+  
+  // Fetch all skill tutorials
+  const { data: skillTutorials = [] } = useQuery<SkillTutorial[]>({
+    queryKey: ["/api/skill-tutorials"],
+  });
+  
+  // Get tutorial for a specific skill
+  const getSkillTutorial = (departmentId: string, pathId: string, nodeId: string) => {
+    const skillId = `${departmentId}-${pathId}-${nodeId}`;
+    return skillTutorials.find(t => t.skillId === skillId);
+  };
+  
+  // Mutation to update skill tutorial
+  const updateTutorialMutation = useMutation({
+    mutationFn: async ({ skillId, tutorialUrl, tutorialTitle }: { skillId: string; tutorialUrl: string; tutorialTitle: string }) => {
+      return apiRequest("PUT", `/api/skill-tutorials/${skillId}`, {
+        tutorialUrl,
+        tutorialTitle,
+        updatedBy: user?.id,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/skill-tutorials"] });
+      toast({
+        title: "Tutorial Updated",
+        description: "The tutorial link has been saved successfully.",
+      });
+      setEditingSkillId(null);
+      setTutorialUrl("");
+      setTutorialTitle("");
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to update tutorial link.",
+        variant: "destructive",
+      });
+    },
+  });
+  
+  const openEditDialog = (departmentId: string, pathId: string, nodeId: string, nodeName: string) => {
+    const skillId = `${departmentId}-${pathId}-${nodeId}`;
+    const existing = getSkillTutorial(departmentId, pathId, nodeId);
+    setEditingSkillId(skillId);
+    setTutorialUrl(existing?.tutorialUrl || "");
+    setTutorialTitle(existing?.tutorialTitle || nodeName + " Tutorial");
+  };
+  
+  const handleSaveTutorial = () => {
+    if (!editingSkillId) return;
+    updateTutorialMutation.mutate({
+      skillId: editingSkillId,
+      tutorialUrl,
+      tutorialTitle,
+    });
+  };
+  
   useEffect(() => {
     setSelectedDeptId(userDepartment.id);
     if (userDepartment.paths.length > 0) {
@@ -692,6 +770,51 @@ export default function SkillTreePage() {
                                 Completed
                               </div>
                             )}
+                            
+                            {/* Tutorial Link Section */}
+                            {(() => {
+                              const tutorial = getSkillTutorial(currentDepartment.id, path.id, node.id);
+                              return (
+                                <div className="mt-3 pt-3 border-t border-border/50">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground min-w-0">
+                                      <BookOpen className="h-3 w-3 flex-shrink-0" />
+                                      {tutorial?.tutorialUrl ? (
+                                        <a 
+                                          href={tutorial.tutorialUrl}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          onClick={(e) => e.stopPropagation()}
+                                          className="truncate hover:text-primary hover:underline"
+                                          data-testid={`tutorial-link-${node.id}`}
+                                        >
+                                          {tutorial.tutorialTitle || "View Tutorial"}
+                                          <ExternalLink className="h-2.5 w-2.5 inline ml-1" />
+                                        </a>
+                                      ) : (
+                                        <span className="text-muted-foreground/60 italic">
+                                          No tutorial added
+                                        </span>
+                                      )}
+                                    </div>
+                                    {canEditTutorials && (
+                                      <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        className="h-6 w-6 flex-shrink-0"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          openEditDialog(currentDepartment.id, path.id, node.id, node.name);
+                                        }}
+                                        data-testid={`button-edit-tutorial-${node.id}`}
+                                      >
+                                        <Pencil className="h-3 w-3" />
+                                      </Button>
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            })()}
                           </CardContent>
                         </Card>
                       </motion.div>
@@ -758,6 +881,59 @@ export default function SkillTreePage() {
           </Card>
         </motion.div>
       )}
+
+      {/* Edit Tutorial Dialog */}
+      <Dialog open={!!editingSkillId} onOpenChange={(open) => !open && setEditingSkillId(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit Tutorial Link</DialogTitle>
+            <DialogDescription>
+              Add a link to a tutorial or training resource for this skill. This will be visible to all employees.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="tutorialTitle">Tutorial Title</Label>
+              <Input
+                id="tutorialTitle"
+                placeholder="e.g., Introduction to SEO Basics"
+                value={tutorialTitle}
+                onChange={(e) => setTutorialTitle(e.target.value)}
+                data-testid="input-tutorial-title"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="tutorialUrl">Tutorial URL</Label>
+              <Input
+                id="tutorialUrl"
+                placeholder="https://example.com/tutorial"
+                value={tutorialUrl}
+                onChange={(e) => setTutorialUrl(e.target.value)}
+                data-testid="input-tutorial-url"
+              />
+              <p className="text-xs text-muted-foreground">
+                Paste a link to a YouTube video, online course, or training document.
+              </p>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setEditingSkillId(null)}
+              data-testid="button-cancel-tutorial"
+            >
+              Cancel
+            </Button>
+            <Button 
+              onClick={handleSaveTutorial}
+              disabled={updateTutorialMutation.isPending}
+              data-testid="button-save-tutorial"
+            >
+              {updateTutorialMutation.isPending ? "Saving..." : "Save Tutorial"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
