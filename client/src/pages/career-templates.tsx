@@ -90,6 +90,7 @@ export default function CareerTemplatesPage() {
   const { currentUser } = useAuth();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [selectedTemplate, setSelectedTemplate] = useState<CareerTemplate | null>(null);
+  const [editingTemplateId, setEditingTemplateId] = useState<string | null>(null);
   
   const [wizardStep, setWizardStep] = useState(1);
   const [newTemplateName, setNewTemplateName] = useState("");
@@ -154,10 +155,26 @@ export default function CareerTemplatesPage() {
     },
   });
 
+  const updateTemplateMutation = useMutation({
+    mutationFn: async (data: { id: string; name: string; description: string | null; ranks: RankConfig[]; status: string }) => {
+      return apiRequest("PATCH", `/api/career-templates/${data.id}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/career-templates"] });
+      toast({ title: "Template Updated", description: "Your career template has been updated." });
+      resetWizard();
+      setIsCreateOpen(false);
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update template.", variant: "destructive" });
+    },
+  });
+
   const resetWizard = () => {
     setWizardStep(1);
     setNewTemplateName("");
     setNewTemplateDesc("");
+    setEditingTemplateId(null);
     setNewTemplateRanks([
       { name: "Entry", levels: 5, xpPerLevel: 500, xpToRankUp: 2500, levelUpBonus: "Recognition badge", salaryRaisePercent: 3, color: "#94a3b8" },
       { name: "Junior", levels: 5, xpPerLevel: 750, xpToRankUp: 3750, levelUpBonus: "Skill certificate", salaryRaisePercent: 5, color: "#22c55e" },
@@ -165,6 +182,40 @@ export default function CareerTemplatesPage() {
       { name: "Senior", levels: 5, xpPerLevel: 1500, xpToRankUp: 7500, levelUpBonus: "Mentorship role", salaryRaisePercent: 12, color: "#a855f7" },
       { name: "Lead", levels: 5, xpPerLevel: 2000, xpToRankUp: 0, levelUpBonus: "Executive training", salaryRaisePercent: 15, color: "#f59e0b" },
     ]);
+  };
+
+  const handleEditTemplate = (template: CareerTemplate) => {
+    setEditingTemplateId(template.id);
+    setNewTemplateName(template.name);
+    setNewTemplateDesc(template.description || "");
+    const ranks = Array.isArray(template.ranks) ? template.ranks as RankConfig[] : [];
+    setNewTemplateRanks(ranks.length > 0 ? ranks : [
+      { name: "Entry", levels: 5, xpPerLevel: 500, xpToRankUp: 2500, levelUpBonus: "Recognition badge", salaryRaisePercent: 3, color: "#94a3b8" },
+    ]);
+    setWizardStep(1);
+    setIsCreateOpen(true);
+  };
+
+  const handleSaveTemplate = () => {
+    if (!newTemplateName.trim() || newTemplateRanks.length === 0) return;
+    
+    if (editingTemplateId) {
+      updateTemplateMutation.mutate({
+        id: editingTemplateId,
+        name: newTemplateName,
+        description: newTemplateDesc || null,
+        ranks: newTemplateRanks,
+        status: "draft",
+      });
+    } else {
+      createTemplateMutation.mutate({
+        name: newTemplateName,
+        description: newTemplateDesc || null,
+        ranks: newTemplateRanks,
+        status: "draft",
+        createdBy: currentUser?.id || "own-1",
+      });
+    }
   };
 
   const handleCreateTemplate = () => {
@@ -247,9 +298,9 @@ export default function CareerTemplatesPage() {
           </DialogTrigger>
           <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-hidden flex flex-col" aria-describedby="create-template-description">
             <DialogHeader>
-              <DialogTitle>Create Career Template</DialogTitle>
+              <DialogTitle>{editingTemplateId ? "Edit Career Template" : "Create Career Template"}</DialogTitle>
               <DialogDescription id="create-template-description">
-                Design a complete career progression path with ranks, levels, and rewards.
+                {editingTemplateId ? "Update the career progression path with ranks, levels, and rewards." : "Design a complete career progression path with ranks, levels, and rewards."}
               </DialogDescription>
             </DialogHeader>
 
@@ -527,11 +578,11 @@ export default function CareerTemplatesPage() {
                   </Button>
                 ) : (
                   <Button 
-                    onClick={handleCreateTemplate}
-                    disabled={!canFinish}
+                    onClick={handleSaveTemplate}
+                    disabled={!canFinish || createTemplateMutation.isPending || updateTemplateMutation.isPending}
                     data-testid="button-confirm-create-template"
                   >
-                    Create Template
+                    {(createTemplateMutation.isPending || updateTemplateMutation.isPending) ? "Saving..." : editingTemplateId ? "Update Template" : "Create Template"}
                   </Button>
                 )}
               </div>
@@ -614,7 +665,7 @@ export default function CareerTemplatesPage() {
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
-                    <DropdownMenuItem onClick={() => setSelectedTemplate(template)}>
+                    <DropdownMenuItem onClick={() => handleEditTemplate(template)}>
                       <Pencil className="h-4 w-4 mr-2" />
                       Edit Template
                     </DropdownMenuItem>
