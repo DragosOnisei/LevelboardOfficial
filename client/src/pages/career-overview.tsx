@@ -130,9 +130,10 @@ export default function CareerOverviewPage() {
                   initial={{ opacity: 0, x: -20 }}
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: index * 0.1 }}
+                  className="relative z-10"
                   data-testid={`career-step-${rank.toLowerCase().replace(" ", "-")}`}
                 >
-                  <Card className={`relative ${isCurrent ? `${stepColors.border} border-2` : ""} ${isLocked ? "opacity-60" : ""}`}>
+                  <Card className={`${isCurrent ? `${stepColors.border} border-2` : ""} ${isLocked ? "opacity-60" : ""}`}>
                     <CardContent className="p-4">
                       <div className="flex items-center gap-4">
                         <div className={`relative z-10 h-14 w-14 rounded-lg flex items-center justify-center border ${
