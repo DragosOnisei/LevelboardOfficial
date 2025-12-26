@@ -3,7 +3,10 @@ import { motion, AnimatePresence } from "framer-motion";
 import { 
   Award, Plus, ChevronRight, Pencil, Trash2, Copy,
   MoreVertical, ArrowUp, Target, Zap,
-  Check, ChevronLeft, Loader2
+  Check, ChevronLeft, Loader2,
+  Film, ClipboardList, Camera, Megaphone, Server,
+  Calculator, Users, TrendingUp, Headphones, Settings,
+  Scale, Sparkles
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -90,10 +93,538 @@ const defaultRank: RankConfig = {
   color: "#94a3b8",
 };
 
+interface PreBuiltTemplate {
+  name: string;
+  description: string;
+  ranks: RankConfig[];
+}
+
+interface DepartmentCategory {
+  name: string;
+  icon: string;
+  description: string;
+  templates: PreBuiltTemplate[];
+}
+
+const PRE_BUILT_TEMPLATES: DepartmentCategory[] = [
+  {
+    name: "Post-Production",
+    icon: "film",
+    description: "Video editing, color grading, VFX, and audio post",
+    templates: [
+      {
+        name: "Video Editor",
+        description: "Core video editing career path from assistant to lead editor",
+        ranks: [
+          { name: "Assistant Editor", levels: 5, xpPerLevel: 400, xpToRankUp: 2000, levelUpBonus: "Software certification", salaryRaisePercent: 3, color: "#94a3b8" },
+          { name: "Junior Editor", levels: 5, xpPerLevel: 600, xpToRankUp: 3000, levelUpBonus: "Project lead opportunity", salaryRaisePercent: 5, color: "#22c55e" },
+          { name: "Editor", levels: 5, xpPerLevel: 900, xpToRankUp: 4500, levelUpBonus: "Client direct access", salaryRaisePercent: 8, color: "#3b82f6" },
+          { name: "Senior Editor", levels: 5, xpPerLevel: 1200, xpToRankUp: 6000, levelUpBonus: "Mentorship role", salaryRaisePercent: 12, color: "#a855f7" },
+          { name: "Lead Editor", levels: 5, xpPerLevel: 1800, xpToRankUp: 0, levelUpBonus: "Creative director track", salaryRaisePercent: 15, color: "#f59e0b" },
+        ],
+      },
+      {
+        name: "Colorist",
+        description: "Color grading and correction specialist progression",
+        ranks: [
+          { name: "Color Assistant", levels: 5, xpPerLevel: 450, xpToRankUp: 2250, levelUpBonus: "DaVinci certification", salaryRaisePercent: 3, color: "#94a3b8" },
+          { name: "Junior Colorist", levels: 5, xpPerLevel: 700, xpToRankUp: 3500, levelUpBonus: "Look development", salaryRaisePercent: 6, color: "#22c55e" },
+          { name: "Colorist", levels: 5, xpPerLevel: 1000, xpToRankUp: 5000, levelUpBonus: "Feature film access", salaryRaisePercent: 10, color: "#3b82f6" },
+          { name: "Senior Colorist", levels: 5, xpPerLevel: 1400, xpToRankUp: 7000, levelUpBonus: "Suite ownership", salaryRaisePercent: 14, color: "#a855f7" },
+          { name: "Lead Colorist", levels: 5, xpPerLevel: 2000, xpToRankUp: 0, levelUpBonus: "Department head track", salaryRaisePercent: 18, color: "#f59e0b" },
+        ],
+      },
+      {
+        name: "VFX Artist",
+        description: "Visual effects compositing and animation path",
+        ranks: [
+          { name: "VFX Trainee", levels: 5, xpPerLevel: 500, xpToRankUp: 2500, levelUpBonus: "Software training", salaryRaisePercent: 3, color: "#94a3b8" },
+          { name: "Junior VFX Artist", levels: 5, xpPerLevel: 750, xpToRankUp: 3750, levelUpBonus: "Specialty focus", salaryRaisePercent: 5, color: "#22c55e" },
+          { name: "VFX Artist", levels: 5, xpPerLevel: 1100, xpToRankUp: 5500, levelUpBonus: "Hero shot work", salaryRaisePercent: 9, color: "#3b82f6" },
+          { name: "Senior VFX Artist", levels: 5, xpPerLevel: 1500, xpToRankUp: 7500, levelUpBonus: "Sequence supervision", salaryRaisePercent: 13, color: "#a855f7" },
+          { name: "VFX Supervisor", levels: 5, xpPerLevel: 2200, xpToRankUp: 0, levelUpBonus: "Department leadership", salaryRaisePercent: 18, color: "#f59e0b" },
+        ],
+      },
+      {
+        name: "Sound Designer",
+        description: "Audio post-production and sound design career path",
+        ranks: [
+          { name: "Audio Assistant", levels: 5, xpPerLevel: 400, xpToRankUp: 2000, levelUpBonus: "Pro Tools certification", salaryRaisePercent: 3, color: "#94a3b8" },
+          { name: "Sound Editor", levels: 5, xpPerLevel: 650, xpToRankUp: 3250, levelUpBonus: "Dialogue specialty", salaryRaisePercent: 5, color: "#22c55e" },
+          { name: "Sound Designer", levels: 5, xpPerLevel: 950, xpToRankUp: 4750, levelUpBonus: "Feature projects", salaryRaisePercent: 8, color: "#3b82f6" },
+          { name: "Senior Sound Designer", levels: 5, xpPerLevel: 1300, xpToRankUp: 6500, levelUpBonus: "Mixing credits", salaryRaisePercent: 12, color: "#a855f7" },
+          { name: "Supervising Sound Editor", levels: 5, xpPerLevel: 1900, xpToRankUp: 0, levelUpBonus: "Post supervisor track", salaryRaisePercent: 16, color: "#f59e0b" },
+        ],
+      },
+      {
+        name: "Motion Graphics Artist",
+        description: "Animation and motion graphics progression",
+        ranks: [
+          { name: "Graphics Assistant", levels: 5, xpPerLevel: 450, xpToRankUp: 2250, levelUpBonus: "After Effects mastery", salaryRaisePercent: 3, color: "#94a3b8" },
+          { name: "Junior Motion Designer", levels: 5, xpPerLevel: 700, xpToRankUp: 3500, levelUpBonus: "Template creation", salaryRaisePercent: 5, color: "#22c55e" },
+          { name: "Motion Graphics Artist", levels: 5, xpPerLevel: 1000, xpToRankUp: 5000, levelUpBonus: "Brand packages", salaryRaisePercent: 8, color: "#3b82f6" },
+          { name: "Senior Motion Designer", levels: 5, xpPerLevel: 1400, xpToRankUp: 7000, levelUpBonus: "Creative lead role", salaryRaisePercent: 12, color: "#a855f7" },
+          { name: "Motion Graphics Lead", levels: 5, xpPerLevel: 2000, xpToRankUp: 0, levelUpBonus: "Art direction", salaryRaisePercent: 16, color: "#f59e0b" },
+        ],
+      },
+    ],
+  },
+  {
+    name: "Pre-Production",
+    icon: "clipboard",
+    description: "Script development, planning, and creative design",
+    templates: [
+      {
+        name: "Screenwriter",
+        description: "Script development and story writing progression",
+        ranks: [
+          { name: "Script Reader", levels: 5, xpPerLevel: 400, xpToRankUp: 2000, levelUpBonus: "Coverage training", salaryRaisePercent: 3, color: "#94a3b8" },
+          { name: "Story Assistant", levels: 5, xpPerLevel: 600, xpToRankUp: 3000, levelUpBonus: "Writers room access", salaryRaisePercent: 5, color: "#22c55e" },
+          { name: "Staff Writer", levels: 5, xpPerLevel: 900, xpToRankUp: 4500, levelUpBonus: "Episode credit", salaryRaisePercent: 10, color: "#3b82f6" },
+          { name: "Story Editor", levels: 5, xpPerLevel: 1300, xpToRankUp: 6500, levelUpBonus: "Co-producer credit", salaryRaisePercent: 15, color: "#a855f7" },
+          { name: "Showrunner Track", levels: 5, xpPerLevel: 2000, xpToRankUp: 0, levelUpBonus: "Executive producer", salaryRaisePercent: 20, color: "#f59e0b" },
+        ],
+      },
+      {
+        name: "Storyboard Artist",
+        description: "Visual planning and storyboard creation path",
+        ranks: [
+          { name: "Storyboard Intern", levels: 5, xpPerLevel: 400, xpToRankUp: 2000, levelUpBonus: "Digital tools training", salaryRaisePercent: 3, color: "#94a3b8" },
+          { name: "Junior Storyboard Artist", levels: 5, xpPerLevel: 600, xpToRankUp: 3000, levelUpBonus: "Sequence assignments", salaryRaisePercent: 5, color: "#22c55e" },
+          { name: "Storyboard Artist", levels: 5, xpPerLevel: 900, xpToRankUp: 4500, levelUpBonus: "Action sequences", salaryRaisePercent: 8, color: "#3b82f6" },
+          { name: "Senior Storyboard Artist", levels: 5, xpPerLevel: 1300, xpToRankUp: 6500, levelUpBonus: "Director collaboration", salaryRaisePercent: 12, color: "#a855f7" },
+          { name: "Storyboard Supervisor", levels: 5, xpPerLevel: 1800, xpToRankUp: 0, levelUpBonus: "Visual development lead", salaryRaisePercent: 16, color: "#f59e0b" },
+        ],
+      },
+      {
+        name: "Concept Artist",
+        description: "Visual development and concept design progression",
+        ranks: [
+          { name: "Art Intern", levels: 5, xpPerLevel: 450, xpToRankUp: 2250, levelUpBonus: "Prop designs", salaryRaisePercent: 3, color: "#94a3b8" },
+          { name: "Junior Concept Artist", levels: 5, xpPerLevel: 700, xpToRankUp: 3500, levelUpBonus: "Character work", salaryRaisePercent: 5, color: "#22c55e" },
+          { name: "Concept Artist", levels: 5, xpPerLevel: 1000, xpToRankUp: 5000, levelUpBonus: "Environment lead", salaryRaisePercent: 9, color: "#3b82f6" },
+          { name: "Senior Concept Artist", levels: 5, xpPerLevel: 1400, xpToRankUp: 7000, levelUpBonus: "Key frame artist", salaryRaisePercent: 13, color: "#a855f7" },
+          { name: "Art Director", levels: 5, xpPerLevel: 2000, xpToRankUp: 0, levelUpBonus: "Production design", salaryRaisePercent: 18, color: "#f59e0b" },
+        ],
+      },
+      {
+        name: "Casting Director",
+        description: "Talent acquisition and casting progression",
+        ranks: [
+          { name: "Casting Assistant", levels: 5, xpPerLevel: 400, xpToRankUp: 2000, levelUpBonus: "Session coordination", salaryRaisePercent: 3, color: "#94a3b8" },
+          { name: "Casting Associate", levels: 5, xpPerLevel: 650, xpToRankUp: 3250, levelUpBonus: "Background casting", salaryRaisePercent: 5, color: "#22c55e" },
+          { name: "Casting Director", levels: 5, xpPerLevel: 1000, xpToRankUp: 5000, levelUpBonus: "Principal casting", salaryRaisePercent: 10, color: "#3b82f6" },
+          { name: "Senior Casting Director", levels: 5, xpPerLevel: 1500, xpToRankUp: 7500, levelUpBonus: "Star negotiations", salaryRaisePercent: 15, color: "#a855f7" },
+          { name: "Head of Casting", levels: 5, xpPerLevel: 2200, xpToRankUp: 0, levelUpBonus: "Studio-wide oversight", salaryRaisePercent: 20, color: "#f59e0b" },
+        ],
+      },
+    ],
+  },
+  {
+    name: "Production",
+    icon: "camera",
+    description: "On-set production, directing, and cinematography",
+    templates: [
+      {
+        name: "Director",
+        description: "Creative leadership and directing career path",
+        ranks: [
+          { name: "Director Trainee", levels: 5, xpPerLevel: 500, xpToRankUp: 2500, levelUpBonus: "Set observation", salaryRaisePercent: 3, color: "#94a3b8" },
+          { name: "2nd Unit Director", levels: 5, xpPerLevel: 800, xpToRankUp: 4000, levelUpBonus: "B-roll direction", salaryRaisePercent: 7, color: "#22c55e" },
+          { name: "1st Unit Director", levels: 5, xpPerLevel: 1200, xpToRankUp: 6000, levelUpBonus: "Episode credits", salaryRaisePercent: 12, color: "#3b82f6" },
+          { name: "Series Director", levels: 5, xpPerLevel: 1800, xpToRankUp: 9000, levelUpBonus: "Pilot direction", salaryRaisePercent: 18, color: "#a855f7" },
+          { name: "Showrunner/Director", levels: 5, xpPerLevel: 2500, xpToRankUp: 0, levelUpBonus: "Executive producer", salaryRaisePercent: 25, color: "#f59e0b" },
+        ],
+      },
+      {
+        name: "Cinematographer",
+        description: "Camera and lighting progression path",
+        ranks: [
+          { name: "Camera PA", levels: 5, xpPerLevel: 400, xpToRankUp: 2000, levelUpBonus: "Equipment training", salaryRaisePercent: 3, color: "#94a3b8" },
+          { name: "Camera Assistant", levels: 5, xpPerLevel: 650, xpToRankUp: 3250, levelUpBonus: "Focus puller", salaryRaisePercent: 5, color: "#22c55e" },
+          { name: "Camera Operator", levels: 5, xpPerLevel: 1000, xpToRankUp: 5000, levelUpBonus: "Steadicam cert", salaryRaisePercent: 9, color: "#3b82f6" },
+          { name: "Cinematographer", levels: 5, xpPerLevel: 1500, xpToRankUp: 7500, levelUpBonus: "Feature work", salaryRaisePercent: 14, color: "#a855f7" },
+          { name: "Director of Photography", levels: 5, xpPerLevel: 2200, xpToRankUp: 0, levelUpBonus: "ASC membership", salaryRaisePercent: 20, color: "#f59e0b" },
+        ],
+      },
+      {
+        name: "Production Manager",
+        description: "Production management and logistics progression",
+        ranks: [
+          { name: "Production Assistant", levels: 5, xpPerLevel: 350, xpToRankUp: 1750, levelUpBonus: "Department exposure", salaryRaisePercent: 3, color: "#94a3b8" },
+          { name: "Production Coordinator", levels: 5, xpPerLevel: 550, xpToRankUp: 2750, levelUpBonus: "Scheduling tools", salaryRaisePercent: 5, color: "#22c55e" },
+          { name: "Production Supervisor", levels: 5, xpPerLevel: 850, xpToRankUp: 4250, levelUpBonus: "Budget management", salaryRaisePercent: 8, color: "#3b82f6" },
+          { name: "Unit Production Manager", levels: 5, xpPerLevel: 1200, xpToRankUp: 6000, levelUpBonus: "DGA eligibility", salaryRaisePercent: 12, color: "#a855f7" },
+          { name: "Line Producer", levels: 5, xpPerLevel: 1800, xpToRankUp: 0, levelUpBonus: "Producer credit", salaryRaisePercent: 18, color: "#f59e0b" },
+        ],
+      },
+      {
+        name: "Gaffer",
+        description: "Electrical and lighting department progression",
+        ranks: [
+          { name: "Lighting Technician", levels: 5, xpPerLevel: 400, xpToRankUp: 2000, levelUpBonus: "Safety certification", salaryRaisePercent: 3, color: "#94a3b8" },
+          { name: "Best Boy Electric", levels: 5, xpPerLevel: 600, xpToRankUp: 3000, levelUpBonus: "Crew management", salaryRaisePercent: 5, color: "#22c55e" },
+          { name: "Gaffer", levels: 5, xpPerLevel: 900, xpToRankUp: 4500, levelUpBonus: "Lighting design", salaryRaisePercent: 9, color: "#3b82f6" },
+          { name: "Chief Lighting Technician", levels: 5, xpPerLevel: 1300, xpToRankUp: 6500, levelUpBonus: "Large scale sets", salaryRaisePercent: 13, color: "#a855f7" },
+          { name: "Head of Lighting", levels: 5, xpPerLevel: 1800, xpToRankUp: 0, levelUpBonus: "Department head", salaryRaisePercent: 17, color: "#f59e0b" },
+        ],
+      },
+      {
+        name: "Set Designer",
+        description: "Production design and set construction path",
+        ranks: [
+          { name: "Art Department PA", levels: 5, xpPerLevel: 400, xpToRankUp: 2000, levelUpBonus: "Drafting training", salaryRaisePercent: 3, color: "#94a3b8" },
+          { name: "Set Dresser", levels: 5, xpPerLevel: 600, xpToRankUp: 3000, levelUpBonus: "Prop coordination", salaryRaisePercent: 5, color: "#22c55e" },
+          { name: "Set Designer", levels: 5, xpPerLevel: 900, xpToRankUp: 4500, levelUpBonus: "CAD certification", salaryRaisePercent: 8, color: "#3b82f6" },
+          { name: "Art Director", levels: 5, xpPerLevel: 1300, xpToRankUp: 6500, levelUpBonus: "Build supervision", salaryRaisePercent: 12, color: "#a855f7" },
+          { name: "Production Designer", levels: 5, xpPerLevel: 1900, xpToRankUp: 0, levelUpBonus: "Department head", salaryRaisePercent: 18, color: "#f59e0b" },
+        ],
+      },
+    ],
+  },
+  {
+    name: "Marketing",
+    icon: "megaphone",
+    description: "Marketing, advertising, and brand management",
+    templates: [
+      {
+        name: "Marketing Specialist",
+        description: "General marketing and campaign management path",
+        ranks: [
+          { name: "Marketing Intern", levels: 5, xpPerLevel: 400, xpToRankUp: 2000, levelUpBonus: "Analytics training", salaryRaisePercent: 3, color: "#94a3b8" },
+          { name: "Marketing Coordinator", levels: 5, xpPerLevel: 600, xpToRankUp: 3000, levelUpBonus: "Campaign support", salaryRaisePercent: 5, color: "#22c55e" },
+          { name: "Marketing Specialist", levels: 5, xpPerLevel: 900, xpToRankUp: 4500, levelUpBonus: "Campaign lead", salaryRaisePercent: 8, color: "#3b82f6" },
+          { name: "Senior Marketing Specialist", levels: 5, xpPerLevel: 1300, xpToRankUp: 6500, levelUpBonus: "Strategy development", salaryRaisePercent: 12, color: "#a855f7" },
+          { name: "Marketing Manager", levels: 5, xpPerLevel: 1800, xpToRankUp: 0, levelUpBonus: "Department lead", salaryRaisePercent: 16, color: "#f59e0b" },
+        ],
+      },
+      {
+        name: "Content Creator",
+        description: "Content creation and social media progression",
+        ranks: [
+          { name: "Content Intern", levels: 5, xpPerLevel: 350, xpToRankUp: 1750, levelUpBonus: "Platform training", salaryRaisePercent: 3, color: "#94a3b8" },
+          { name: "Content Coordinator", levels: 5, xpPerLevel: 550, xpToRankUp: 2750, levelUpBonus: "Content calendar", salaryRaisePercent: 5, color: "#22c55e" },
+          { name: "Content Creator", levels: 5, xpPerLevel: 800, xpToRankUp: 4000, levelUpBonus: "Brand voice", salaryRaisePercent: 7, color: "#3b82f6" },
+          { name: "Senior Content Creator", levels: 5, xpPerLevel: 1100, xpToRankUp: 5500, levelUpBonus: "Video content", salaryRaisePercent: 10, color: "#a855f7" },
+          { name: "Content Lead", levels: 5, xpPerLevel: 1600, xpToRankUp: 0, levelUpBonus: "Editorial direction", salaryRaisePercent: 14, color: "#f59e0b" },
+        ],
+      },
+      {
+        name: "Brand Manager",
+        description: "Brand strategy and management progression",
+        ranks: [
+          { name: "Brand Coordinator", levels: 5, xpPerLevel: 450, xpToRankUp: 2250, levelUpBonus: "Guidelines mastery", salaryRaisePercent: 3, color: "#94a3b8" },
+          { name: "Brand Specialist", levels: 5, xpPerLevel: 700, xpToRankUp: 3500, levelUpBonus: "Collateral ownership", salaryRaisePercent: 5, color: "#22c55e" },
+          { name: "Brand Manager", levels: 5, xpPerLevel: 1000, xpToRankUp: 5000, levelUpBonus: "Brand campaigns", salaryRaisePercent: 9, color: "#3b82f6" },
+          { name: "Senior Brand Manager", levels: 5, xpPerLevel: 1400, xpToRankUp: 7000, levelUpBonus: "Multi-brand", salaryRaisePercent: 13, color: "#a855f7" },
+          { name: "Brand Director", levels: 5, xpPerLevel: 2000, xpToRankUp: 0, levelUpBonus: "Portfolio management", salaryRaisePercent: 18, color: "#f59e0b" },
+        ],
+      },
+      {
+        name: "SEO Specialist",
+        description: "Search optimization and analytics path",
+        ranks: [
+          { name: "SEO Analyst", levels: 5, xpPerLevel: 400, xpToRankUp: 2000, levelUpBonus: "Tool certifications", salaryRaisePercent: 3, color: "#94a3b8" },
+          { name: "SEO Specialist", levels: 5, xpPerLevel: 650, xpToRankUp: 3250, levelUpBonus: "Technical SEO", salaryRaisePercent: 5, color: "#22c55e" },
+          { name: "Senior SEO Specialist", levels: 5, xpPerLevel: 950, xpToRankUp: 4750, levelUpBonus: "Strategy ownership", salaryRaisePercent: 8, color: "#3b82f6" },
+          { name: "SEO Manager", levels: 5, xpPerLevel: 1300, xpToRankUp: 6500, levelUpBonus: "Team leadership", salaryRaisePercent: 12, color: "#a855f7" },
+          { name: "SEO Director", levels: 5, xpPerLevel: 1800, xpToRankUp: 0, levelUpBonus: "Department head", salaryRaisePercent: 16, color: "#f59e0b" },
+        ],
+      },
+      {
+        name: "Public Relations",
+        description: "PR and communications progression",
+        ranks: [
+          { name: "PR Coordinator", levels: 5, xpPerLevel: 400, xpToRankUp: 2000, levelUpBonus: "Media training", salaryRaisePercent: 3, color: "#94a3b8" },
+          { name: "PR Specialist", levels: 5, xpPerLevel: 650, xpToRankUp: 3250, levelUpBonus: "Press releases", salaryRaisePercent: 5, color: "#22c55e" },
+          { name: "PR Manager", levels: 5, xpPerLevel: 950, xpToRankUp: 4750, levelUpBonus: "Media relationships", salaryRaisePercent: 9, color: "#3b82f6" },
+          { name: "Senior PR Manager", levels: 5, xpPerLevel: 1300, xpToRankUp: 6500, levelUpBonus: "Crisis management", salaryRaisePercent: 13, color: "#a855f7" },
+          { name: "PR Director", levels: 5, xpPerLevel: 1800, xpToRankUp: 0, levelUpBonus: "Executive comms", salaryRaisePercent: 17, color: "#f59e0b" },
+        ],
+      },
+    ],
+  },
+  {
+    name: "Information Technology",
+    icon: "server",
+    description: "Software development, infrastructure, and IT support",
+    templates: [
+      {
+        name: "Software Developer",
+        description: "Full-stack software development career path",
+        ranks: [
+          { name: "Junior Developer", levels: 5, xpPerLevel: 500, xpToRankUp: 2500, levelUpBonus: "Tech stack cert", salaryRaisePercent: 4, color: "#94a3b8" },
+          { name: "Developer", levels: 5, xpPerLevel: 800, xpToRankUp: 4000, levelUpBonus: "Feature ownership", salaryRaisePercent: 7, color: "#22c55e" },
+          { name: "Senior Developer", levels: 5, xpPerLevel: 1200, xpToRankUp: 6000, levelUpBonus: "Architecture role", salaryRaisePercent: 11, color: "#3b82f6" },
+          { name: "Staff Engineer", levels: 5, xpPerLevel: 1700, xpToRankUp: 8500, levelUpBonus: "Tech lead", salaryRaisePercent: 15, color: "#a855f7" },
+          { name: "Principal Engineer", levels: 5, xpPerLevel: 2500, xpToRankUp: 0, levelUpBonus: "CTO track", salaryRaisePercent: 20, color: "#f59e0b" },
+        ],
+      },
+      {
+        name: "DevOps Engineer",
+        description: "Infrastructure and operations progression",
+        ranks: [
+          { name: "DevOps Associate", levels: 5, xpPerLevel: 500, xpToRankUp: 2500, levelUpBonus: "Cloud certs", salaryRaisePercent: 4, color: "#94a3b8" },
+          { name: "DevOps Engineer", levels: 5, xpPerLevel: 800, xpToRankUp: 4000, levelUpBonus: "CI/CD ownership", salaryRaisePercent: 7, color: "#22c55e" },
+          { name: "Senior DevOps Engineer", levels: 5, xpPerLevel: 1200, xpToRankUp: 6000, levelUpBonus: "Platform design", salaryRaisePercent: 11, color: "#3b82f6" },
+          { name: "DevOps Lead", levels: 5, xpPerLevel: 1700, xpToRankUp: 8500, levelUpBonus: "Team leadership", salaryRaisePercent: 15, color: "#a855f7" },
+          { name: "Infrastructure Architect", levels: 5, xpPerLevel: 2400, xpToRankUp: 0, levelUpBonus: "Platform strategy", salaryRaisePercent: 20, color: "#f59e0b" },
+        ],
+      },
+      {
+        name: "Data Analyst",
+        description: "Data analysis and business intelligence path",
+        ranks: [
+          { name: "Data Analyst Intern", levels: 5, xpPerLevel: 400, xpToRankUp: 2000, levelUpBonus: "SQL mastery", salaryRaisePercent: 3, color: "#94a3b8" },
+          { name: "Data Analyst", levels: 5, xpPerLevel: 650, xpToRankUp: 3250, levelUpBonus: "Visualization tools", salaryRaisePercent: 5, color: "#22c55e" },
+          { name: "Senior Data Analyst", levels: 5, xpPerLevel: 950, xpToRankUp: 4750, levelUpBonus: "Model development", salaryRaisePercent: 9, color: "#3b82f6" },
+          { name: "Data Scientist", levels: 5, xpPerLevel: 1400, xpToRankUp: 7000, levelUpBonus: "ML expertise", salaryRaisePercent: 14, color: "#a855f7" },
+          { name: "Principal Data Scientist", levels: 5, xpPerLevel: 2000, xpToRankUp: 0, levelUpBonus: "AI strategy", salaryRaisePercent: 20, color: "#f59e0b" },
+        ],
+      },
+      {
+        name: "IT Support",
+        description: "Technical support and helpdesk progression",
+        ranks: [
+          { name: "IT Support Technician", levels: 5, xpPerLevel: 350, xpToRankUp: 1750, levelUpBonus: "CompTIA A+", salaryRaisePercent: 3, color: "#94a3b8" },
+          { name: "IT Support Specialist", levels: 5, xpPerLevel: 550, xpToRankUp: 2750, levelUpBonus: "Network+", salaryRaisePercent: 5, color: "#22c55e" },
+          { name: "Senior IT Specialist", levels: 5, xpPerLevel: 800, xpToRankUp: 4000, levelUpBonus: "Security+", salaryRaisePercent: 7, color: "#3b82f6" },
+          { name: "IT Team Lead", levels: 5, xpPerLevel: 1100, xpToRankUp: 5500, levelUpBonus: "Team management", salaryRaisePercent: 10, color: "#a855f7" },
+          { name: "IT Manager", levels: 5, xpPerLevel: 1600, xpToRankUp: 0, levelUpBonus: "Department head", salaryRaisePercent: 14, color: "#f59e0b" },
+        ],
+      },
+      {
+        name: "Cybersecurity",
+        description: "Information security and compliance path",
+        ranks: [
+          { name: "Security Analyst", levels: 5, xpPerLevel: 500, xpToRankUp: 2500, levelUpBonus: "Security+", salaryRaisePercent: 4, color: "#94a3b8" },
+          { name: "Security Engineer", levels: 5, xpPerLevel: 800, xpToRankUp: 4000, levelUpBonus: "CISSP track", salaryRaisePercent: 7, color: "#22c55e" },
+          { name: "Senior Security Engineer", levels: 5, xpPerLevel: 1200, xpToRankUp: 6000, levelUpBonus: "Pen testing", salaryRaisePercent: 12, color: "#3b82f6" },
+          { name: "Security Architect", levels: 5, xpPerLevel: 1700, xpToRankUp: 8500, levelUpBonus: "Zero trust design", salaryRaisePercent: 16, color: "#a855f7" },
+          { name: "CISO Track", levels: 5, xpPerLevel: 2400, xpToRankUp: 0, levelUpBonus: "Executive leadership", salaryRaisePercent: 22, color: "#f59e0b" },
+        ],
+      },
+    ],
+  },
+  {
+    name: "Finance & Accounting",
+    icon: "calculator",
+    description: "Financial management, accounting, and analysis",
+    templates: [
+      {
+        name: "Accountant",
+        description: "Accounting and financial reporting progression",
+        ranks: [
+          { name: "Accounting Clerk", levels: 5, xpPerLevel: 400, xpToRankUp: 2000, levelUpBonus: "Software training", salaryRaisePercent: 3, color: "#94a3b8" },
+          { name: "Staff Accountant", levels: 5, xpPerLevel: 650, xpToRankUp: 3250, levelUpBonus: "CPA track", salaryRaisePercent: 5, color: "#22c55e" },
+          { name: "Senior Accountant", levels: 5, xpPerLevel: 950, xpToRankUp: 4750, levelUpBonus: "GL ownership", salaryRaisePercent: 8, color: "#3b82f6" },
+          { name: "Accounting Manager", levels: 5, xpPerLevel: 1400, xpToRankUp: 7000, levelUpBonus: "Close process", salaryRaisePercent: 13, color: "#a855f7" },
+          { name: "Controller", levels: 5, xpPerLevel: 2000, xpToRankUp: 0, levelUpBonus: "CFO track", salaryRaisePercent: 18, color: "#f59e0b" },
+        ],
+      },
+      {
+        name: "Financial Analyst",
+        description: "Financial analysis and planning path",
+        ranks: [
+          { name: "Financial Analyst I", levels: 5, xpPerLevel: 450, xpToRankUp: 2250, levelUpBonus: "Modeling skills", salaryRaisePercent: 4, color: "#94a3b8" },
+          { name: "Financial Analyst II", levels: 5, xpPerLevel: 700, xpToRankUp: 3500, levelUpBonus: "Forecasting", salaryRaisePercent: 6, color: "#22c55e" },
+          { name: "Senior Financial Analyst", levels: 5, xpPerLevel: 1000, xpToRankUp: 5000, levelUpBonus: "Board presentations", salaryRaisePercent: 10, color: "#3b82f6" },
+          { name: "FP&A Manager", levels: 5, xpPerLevel: 1500, xpToRankUp: 7500, levelUpBonus: "Budget ownership", salaryRaisePercent: 14, color: "#a855f7" },
+          { name: "FP&A Director", levels: 5, xpPerLevel: 2200, xpToRankUp: 0, levelUpBonus: "Strategic planning", salaryRaisePercent: 19, color: "#f59e0b" },
+        ],
+      },
+      {
+        name: "Payroll Specialist",
+        description: "Payroll administration and compliance",
+        ranks: [
+          { name: "Payroll Clerk", levels: 5, xpPerLevel: 350, xpToRankUp: 1750, levelUpBonus: "System training", salaryRaisePercent: 3, color: "#94a3b8" },
+          { name: "Payroll Specialist", levels: 5, xpPerLevel: 550, xpToRankUp: 2750, levelUpBonus: "Multi-state", salaryRaisePercent: 5, color: "#22c55e" },
+          { name: "Senior Payroll Specialist", levels: 5, xpPerLevel: 800, xpToRankUp: 4000, levelUpBonus: "Compliance lead", salaryRaisePercent: 7, color: "#3b82f6" },
+          { name: "Payroll Supervisor", levels: 5, xpPerLevel: 1100, xpToRankUp: 5500, levelUpBonus: "Team management", salaryRaisePercent: 10, color: "#a855f7" },
+          { name: "Payroll Manager", levels: 5, xpPerLevel: 1600, xpToRankUp: 0, levelUpBonus: "Department head", salaryRaisePercent: 14, color: "#f59e0b" },
+        ],
+      },
+    ],
+  },
+  {
+    name: "Human Resources",
+    icon: "users",
+    description: "HR operations, recruiting, and talent management",
+    templates: [
+      {
+        name: "HR Generalist",
+        description: "General HR operations and support progression",
+        ranks: [
+          { name: "HR Coordinator", levels: 5, xpPerLevel: 400, xpToRankUp: 2000, levelUpBonus: "HRIS training", salaryRaisePercent: 3, color: "#94a3b8" },
+          { name: "HR Generalist", levels: 5, xpPerLevel: 650, xpToRankUp: 3250, levelUpBonus: "Policy development", salaryRaisePercent: 5, color: "#22c55e" },
+          { name: "Senior HR Generalist", levels: 5, xpPerLevel: 950, xpToRankUp: 4750, levelUpBonus: "Employee relations", salaryRaisePercent: 8, color: "#3b82f6" },
+          { name: "HR Manager", levels: 5, xpPerLevel: 1400, xpToRankUp: 7000, levelUpBonus: "Strategic HR", salaryRaisePercent: 13, color: "#a855f7" },
+          { name: "HR Director", levels: 5, xpPerLevel: 2000, xpToRankUp: 0, levelUpBonus: "CHRO track", salaryRaisePercent: 18, color: "#f59e0b" },
+        ],
+      },
+      {
+        name: "Recruiter",
+        description: "Talent acquisition and recruiting path",
+        ranks: [
+          { name: "Recruiting Coordinator", levels: 5, xpPerLevel: 400, xpToRankUp: 2000, levelUpBonus: "ATS mastery", salaryRaisePercent: 3, color: "#94a3b8" },
+          { name: "Recruiter", levels: 5, xpPerLevel: 650, xpToRankUp: 3250, levelUpBonus: "Full-cycle recruiting", salaryRaisePercent: 6, color: "#22c55e" },
+          { name: "Senior Recruiter", levels: 5, xpPerLevel: 950, xpToRankUp: 4750, levelUpBonus: "Executive search", salaryRaisePercent: 10, color: "#3b82f6" },
+          { name: "Recruiting Manager", levels: 5, xpPerLevel: 1400, xpToRankUp: 7000, levelUpBonus: "Team leadership", salaryRaisePercent: 14, color: "#a855f7" },
+          { name: "Head of Talent", levels: 5, xpPerLevel: 2000, xpToRankUp: 0, levelUpBonus: "TA strategy", salaryRaisePercent: 18, color: "#f59e0b" },
+        ],
+      },
+      {
+        name: "Training Specialist",
+        description: "Learning and development progression",
+        ranks: [
+          { name: "Training Coordinator", levels: 5, xpPerLevel: 400, xpToRankUp: 2000, levelUpBonus: "LMS management", salaryRaisePercent: 3, color: "#94a3b8" },
+          { name: "Training Specialist", levels: 5, xpPerLevel: 650, xpToRankUp: 3250, levelUpBonus: "Course development", salaryRaisePercent: 5, color: "#22c55e" },
+          { name: "Senior Training Specialist", levels: 5, xpPerLevel: 950, xpToRankUp: 4750, levelUpBonus: "Program design", salaryRaisePercent: 8, color: "#3b82f6" },
+          { name: "L&D Manager", levels: 5, xpPerLevel: 1400, xpToRankUp: 7000, levelUpBonus: "Strategy development", salaryRaisePercent: 12, color: "#a855f7" },
+          { name: "Chief Learning Officer", levels: 5, xpPerLevel: 2000, xpToRankUp: 0, levelUpBonus: "Executive leadership", salaryRaisePercent: 17, color: "#f59e0b" },
+        ],
+      },
+    ],
+  },
+  {
+    name: "Sales",
+    icon: "trending-up",
+    description: "Sales development and account management",
+    templates: [
+      {
+        name: "Sales Representative",
+        description: "Sales development and closing progression",
+        ranks: [
+          { name: "Sales Development Rep", levels: 5, xpPerLevel: 400, xpToRankUp: 2000, levelUpBonus: "Pipeline quota", salaryRaisePercent: 4, color: "#94a3b8" },
+          { name: "Inside Sales Rep", levels: 5, xpPerLevel: 700, xpToRankUp: 3500, levelUpBonus: "Closing skills", salaryRaisePercent: 8, color: "#22c55e" },
+          { name: "Account Executive", levels: 5, xpPerLevel: 1100, xpToRankUp: 5500, levelUpBonus: "Enterprise accounts", salaryRaisePercent: 15, color: "#3b82f6" },
+          { name: "Senior Account Executive", levels: 5, xpPerLevel: 1600, xpToRankUp: 8000, levelUpBonus: "Key accounts", salaryRaisePercent: 20, color: "#a855f7" },
+          { name: "Sales Director", levels: 5, xpPerLevel: 2400, xpToRankUp: 0, levelUpBonus: "VP Sales track", salaryRaisePercent: 28, color: "#f59e0b" },
+        ],
+      },
+      {
+        name: "Account Manager",
+        description: "Account management and customer success",
+        ranks: [
+          { name: "Account Coordinator", levels: 5, xpPerLevel: 400, xpToRankUp: 2000, levelUpBonus: "CRM mastery", salaryRaisePercent: 3, color: "#94a3b8" },
+          { name: "Account Manager", levels: 5, xpPerLevel: 650, xpToRankUp: 3250, levelUpBonus: "Upselling", salaryRaisePercent: 6, color: "#22c55e" },
+          { name: "Senior Account Manager", levels: 5, xpPerLevel: 1000, xpToRankUp: 5000, levelUpBonus: "Strategic accounts", salaryRaisePercent: 10, color: "#3b82f6" },
+          { name: "Key Account Manager", levels: 5, xpPerLevel: 1500, xpToRankUp: 7500, levelUpBonus: "Enterprise level", salaryRaisePercent: 15, color: "#a855f7" },
+          { name: "VP of Accounts", levels: 5, xpPerLevel: 2200, xpToRankUp: 0, levelUpBonus: "C-suite relationships", salaryRaisePercent: 22, color: "#f59e0b" },
+        ],
+      },
+    ],
+  },
+  {
+    name: "Customer Support",
+    icon: "headphones",
+    description: "Customer service and support operations",
+    templates: [
+      {
+        name: "Customer Support Rep",
+        description: "Customer service and support progression",
+        ranks: [
+          { name: "Support Agent", levels: 5, xpPerLevel: 350, xpToRankUp: 1750, levelUpBonus: "Product training", salaryRaisePercent: 3, color: "#94a3b8" },
+          { name: "Support Specialist", levels: 5, xpPerLevel: 550, xpToRankUp: 2750, levelUpBonus: "Technical skills", salaryRaisePercent: 5, color: "#22c55e" },
+          { name: "Senior Support Specialist", levels: 5, xpPerLevel: 800, xpToRankUp: 4000, levelUpBonus: "Escalation handling", salaryRaisePercent: 7, color: "#3b82f6" },
+          { name: "Support Team Lead", levels: 5, xpPerLevel: 1100, xpToRankUp: 5500, levelUpBonus: "Team coaching", salaryRaisePercent: 10, color: "#a855f7" },
+          { name: "Support Manager", levels: 5, xpPerLevel: 1600, xpToRankUp: 0, levelUpBonus: "Operations lead", salaryRaisePercent: 14, color: "#f59e0b" },
+        ],
+      },
+      {
+        name: "Customer Success Manager",
+        description: "Customer success and retention path",
+        ranks: [
+          { name: "Customer Success Associate", levels: 5, xpPerLevel: 400, xpToRankUp: 2000, levelUpBonus: "Onboarding", salaryRaisePercent: 3, color: "#94a3b8" },
+          { name: "Customer Success Manager", levels: 5, xpPerLevel: 700, xpToRankUp: 3500, levelUpBonus: "Renewal ownership", salaryRaisePercent: 7, color: "#22c55e" },
+          { name: "Senior CSM", levels: 5, xpPerLevel: 1000, xpToRankUp: 5000, levelUpBonus: "Strategic accounts", salaryRaisePercent: 11, color: "#3b82f6" },
+          { name: "CS Team Lead", levels: 5, xpPerLevel: 1400, xpToRankUp: 7000, levelUpBonus: "Team management", salaryRaisePercent: 14, color: "#a855f7" },
+          { name: "VP Customer Success", levels: 5, xpPerLevel: 2000, xpToRankUp: 0, levelUpBonus: "Department strategy", salaryRaisePercent: 20, color: "#f59e0b" },
+        ],
+      },
+    ],
+  },
+  {
+    name: "Operations",
+    icon: "settings",
+    description: "Business operations and project management",
+    templates: [
+      {
+        name: "Operations Specialist",
+        description: "Business operations and process management",
+        ranks: [
+          { name: "Operations Coordinator", levels: 5, xpPerLevel: 400, xpToRankUp: 2000, levelUpBonus: "Process docs", salaryRaisePercent: 3, color: "#94a3b8" },
+          { name: "Operations Specialist", levels: 5, xpPerLevel: 650, xpToRankUp: 3250, levelUpBonus: "Process improvement", salaryRaisePercent: 5, color: "#22c55e" },
+          { name: "Senior Operations Specialist", levels: 5, xpPerLevel: 950, xpToRankUp: 4750, levelUpBonus: "Cross-functional", salaryRaisePercent: 8, color: "#3b82f6" },
+          { name: "Operations Manager", levels: 5, xpPerLevel: 1400, xpToRankUp: 7000, levelUpBonus: "Department operations", salaryRaisePercent: 12, color: "#a855f7" },
+          { name: "Director of Operations", levels: 5, xpPerLevel: 2000, xpToRankUp: 0, levelUpBonus: "COO track", salaryRaisePercent: 17, color: "#f59e0b" },
+        ],
+      },
+      {
+        name: "Project Manager",
+        description: "Project management and delivery path",
+        ranks: [
+          { name: "Project Coordinator", levels: 5, xpPerLevel: 400, xpToRankUp: 2000, levelUpBonus: "PM tools training", salaryRaisePercent: 3, color: "#94a3b8" },
+          { name: "Project Manager", levels: 5, xpPerLevel: 700, xpToRankUp: 3500, levelUpBonus: "PMP track", salaryRaisePercent: 7, color: "#22c55e" },
+          { name: "Senior Project Manager", levels: 5, xpPerLevel: 1000, xpToRankUp: 5000, levelUpBonus: "Complex projects", salaryRaisePercent: 11, color: "#3b82f6" },
+          { name: "Program Manager", levels: 5, xpPerLevel: 1500, xpToRankUp: 7500, levelUpBonus: "Multi-project", salaryRaisePercent: 15, color: "#a855f7" },
+          { name: "PMO Director", levels: 5, xpPerLevel: 2200, xpToRankUp: 0, levelUpBonus: "Portfolio management", salaryRaisePercent: 20, color: "#f59e0b" },
+        ],
+      },
+    ],
+  },
+  {
+    name: "Legal",
+    icon: "scale",
+    description: "Legal services and compliance",
+    templates: [
+      {
+        name: "Legal Counsel",
+        description: "Legal advisory and counsel progression",
+        ranks: [
+          { name: "Legal Assistant", levels: 5, xpPerLevel: 450, xpToRankUp: 2250, levelUpBonus: "Research skills", salaryRaisePercent: 3, color: "#94a3b8" },
+          { name: "Junior Counsel", levels: 5, xpPerLevel: 750, xpToRankUp: 3750, levelUpBonus: "Contract drafting", salaryRaisePercent: 7, color: "#22c55e" },
+          { name: "Legal Counsel", levels: 5, xpPerLevel: 1100, xpToRankUp: 5500, levelUpBonus: "Negotiations", salaryRaisePercent: 12, color: "#3b82f6" },
+          { name: "Senior Legal Counsel", levels: 5, xpPerLevel: 1600, xpToRankUp: 8000, levelUpBonus: "Corporate governance", salaryRaisePercent: 17, color: "#a855f7" },
+          { name: "General Counsel", levels: 5, xpPerLevel: 2400, xpToRankUp: 0, levelUpBonus: "Executive leadership", salaryRaisePercent: 25, color: "#f59e0b" },
+        ],
+      },
+      {
+        name: "Compliance Officer",
+        description: "Regulatory compliance and risk management",
+        ranks: [
+          { name: "Compliance Analyst", levels: 5, xpPerLevel: 450, xpToRankUp: 2250, levelUpBonus: "Audit support", salaryRaisePercent: 3, color: "#94a3b8" },
+          { name: "Compliance Specialist", levels: 5, xpPerLevel: 700, xpToRankUp: 3500, levelUpBonus: "Policy writing", salaryRaisePercent: 6, color: "#22c55e" },
+          { name: "Compliance Officer", levels: 5, xpPerLevel: 1000, xpToRankUp: 5000, levelUpBonus: "Regulatory liaison", salaryRaisePercent: 10, color: "#3b82f6" },
+          { name: "Senior Compliance Officer", levels: 5, xpPerLevel: 1500, xpToRankUp: 7500, levelUpBonus: "Risk assessment", salaryRaisePercent: 14, color: "#a855f7" },
+          { name: "Chief Compliance Officer", levels: 5, xpPerLevel: 2200, xpToRankUp: 0, levelUpBonus: "Executive leadership", salaryRaisePercent: 20, color: "#f59e0b" },
+        ],
+      },
+    ],
+  },
+];
+
 const WIZARD_STEPS = [
   { id: 1, title: "Basic Info", description: "Name and description" },
   { id: 2, title: "Career Path", description: "Define ranks and progression" },
 ];
+
+const getDepartmentIcon = (iconName: string) => {
+  const iconMap: Record<string, typeof Film> = {
+    film: Film,
+    clipboard: ClipboardList,
+    camera: Camera,
+    megaphone: Megaphone,
+    server: Server,
+    calculator: Calculator,
+    users: Users,
+    "trending-up": TrendingUp,
+    headphones: Headphones,
+    settings: Settings,
+    scale: Scale,
+  };
+  return iconMap[iconName] || Award;
+};
 
 export default function CareerTemplatesPage() {
   const { toast } = useToast();
@@ -254,6 +785,25 @@ export default function CareerTemplatesPage() {
 
   const handleDuplicateTemplate = (template: CareerTemplate) => {
     duplicateTemplateMutation.mutate(template);
+  };
+
+  const handleActivatePrebuilt = (template: PreBuiltTemplate) => {
+    createTemplateMutation.mutate({
+      name: template.name,
+      description: template.description,
+      ranks: template.ranks,
+      status: "active",
+      createdBy: currentUser?.id || "own-1",
+    });
+  };
+
+  const handleEditPrebuilt = (template: PreBuiltTemplate) => {
+    setNewTemplateName(template.name);
+    setNewTemplateDesc(template.description);
+    setNewTemplateRanks([...template.ranks]);
+    setEditingTemplateId(null);
+    setWizardStep(1);
+    setIsCreateOpen(true);
   };
 
   const getRanksArray = (ranks: unknown): RankConfig[] => {
@@ -656,6 +1206,133 @@ export default function CareerTemplatesPage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Pre-Built Templates Section */}
+      <div className="space-y-4">
+        <div className="flex items-center gap-2">
+          <Sparkles className="h-5 w-5 text-amber-500" />
+          <h2 className="text-lg font-semibold">Pre-Built Career Templates</h2>
+          <Badge variant="secondary" className="ml-2">
+            {PRE_BUILT_TEMPLATES.reduce((sum, cat) => sum + cat.templates.length, 0)} available
+          </Badge>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          Activate ready-made career paths for your team, or customize them to fit your needs.
+        </p>
+        <Accordion type="multiple" className="space-y-2">
+          {PRE_BUILT_TEMPLATES.map((category) => {
+            const IconComponent = getDepartmentIcon(category.icon);
+            const activatedNames = templates.map(t => t.name);
+            return (
+              <AccordionItem 
+                key={category.name} 
+                value={category.name}
+                className="border rounded-lg px-4"
+              >
+                <AccordionTrigger className="hover:no-underline py-4">
+                  <div className="flex items-center gap-3 flex-1">
+                    <div className="p-2 rounded-lg bg-muted">
+                      <IconComponent className="h-5 w-5" />
+                    </div>
+                    <div className="flex-1 text-left">
+                      <span className="font-medium">{category.name}</span>
+                      <p className="text-xs text-muted-foreground font-normal">
+                        {category.description}
+                      </p>
+                    </div>
+                    <Badge variant="secondary" className="mr-2">
+                      {category.templates.length} templates
+                    </Badge>
+                  </div>
+                </AccordionTrigger>
+                <AccordionContent className="pb-4">
+                  <div className="grid gap-3">
+                    {category.templates.map((template) => {
+                      const isActivated = activatedNames.includes(template.name);
+                      return (
+                        <Card key={template.name} className={isActivated ? "opacity-60" : ""}>
+                          <CardContent className="p-4">
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                              <div className="flex-1">
+                                <div className="flex items-center gap-2 mb-1">
+                                  <h4 className="font-medium">{template.name}</h4>
+                                  {isActivated && (
+                                    <Badge variant="outline" className="text-green-600 border-green-600">
+                                      <Check className="h-3 w-3 mr-1" />
+                                      Activated
+                                    </Badge>
+                                  )}
+                                </div>
+                                <p className="text-sm text-muted-foreground mb-3">
+                                  {template.description}
+                                </p>
+                                <div className="flex flex-wrap gap-1.5">
+                                  {template.ranks.map((rank, i) => (
+                                    <div
+                                      key={rank.name}
+                                      className="flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-xs"
+                                      style={{ borderColor: rank.color }}
+                                    >
+                                      <div 
+                                        className="w-1.5 h-1.5 rounded-full"
+                                        style={{ backgroundColor: rank.color }}
+                                      />
+                                      <span>{rank.name}</span>
+                                      {i < template.ranks.length - 1 && (
+                                        <ArrowUp className="h-2.5 w-2.5 text-muted-foreground" />
+                                      )}
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                              <div className="flex gap-2 sm:flex-col">
+                                <Button
+                                  size="sm"
+                                  onClick={() => handleActivatePrebuilt(template)}
+                                  disabled={isActivated || createTemplateMutation.isPending}
+                                  data-testid={`button-activate-${template.name.toLowerCase().replace(/\s+/g, "-")}`}
+                                >
+                                  {createTemplateMutation.isPending ? (
+                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                  ) : (
+                                    <>
+                                      <Plus className="h-4 w-4 mr-1" />
+                                      Activate
+                                    </>
+                                  )}
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => handleEditPrebuilt(template)}
+                                  data-testid={`button-edit-${template.name.toLowerCase().replace(/\s+/g, "-")}`}
+                                >
+                                  <Pencil className="h-4 w-4 mr-1" />
+                                  Customize
+                                </Button>
+                              </div>
+                            </div>
+                          </CardContent>
+                        </Card>
+                      );
+                    })}
+                  </div>
+                </AccordionContent>
+              </AccordionItem>
+            );
+          })}
+        </Accordion>
+      </div>
+
+      {/* Active Templates Section */}
+      {templates.length > 0 && (
+        <div className="space-y-4">
+          <h2 className="text-lg font-semibold flex items-center gap-2">
+            <Award className="h-5 w-5 text-primary" />
+            Your Active Templates
+          </h2>
+        </div>
+      )}
 
       <div className="grid gap-4">
         {templates.map((template, index) => (
