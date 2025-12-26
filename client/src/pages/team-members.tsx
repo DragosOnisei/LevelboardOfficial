@@ -356,7 +356,6 @@ export default function TeamMembersPage() {
                       </Avatar>
                       <div className="flex-1 min-w-0">
                         <h3 className="font-medium">{member.displayName}</h3>
-                        <p className="text-sm text-muted-foreground truncate">{member.email}</p>
                       </div>
                       {memberHouses[member.id] && (
                         <HouseBadge house={memberHouses[member.id]} size="sm" />
