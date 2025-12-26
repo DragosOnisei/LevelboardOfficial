@@ -317,6 +317,7 @@ export default function TutorialsPage() {
                       value={newTutorial.requiredLevel}
                       onChange={(e) => setNewTutorial({ ...newTutorial, requiredLevel: parseInt(e.target.value) || 1 })}
                       data-testid="input-tutorial-level"
+                      className="[appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                     />
                   </div>
                 </div>
