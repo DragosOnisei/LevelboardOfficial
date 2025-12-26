@@ -33,6 +33,16 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -91,6 +101,7 @@ export default function CareerTemplatesPage() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [selectedTemplate, setSelectedTemplate] = useState<CareerTemplate | null>(null);
   const [editingTemplateId, setEditingTemplateId] = useState<string | null>(null);
+  const [templateToDelete, setTemplateToDelete] = useState<CareerTemplate | null>(null);
   
   const [wizardStep, setWizardStep] = useState(1);
   const [newTemplateName, setNewTemplateName] = useState("");
@@ -230,8 +241,15 @@ export default function CareerTemplatesPage() {
     });
   };
 
-  const handleDeleteTemplate = (id: string) => {
-    deleteTemplateMutation.mutate(id);
+  const handleDeleteTemplate = (template: CareerTemplate) => {
+    setTemplateToDelete(template);
+  };
+
+  const confirmDeleteTemplate = () => {
+    if (templateToDelete) {
+      deleteTemplateMutation.mutate(templateToDelete.id);
+      setTemplateToDelete(null);
+    }
   };
 
   const handleDuplicateTemplate = (template: CareerTemplate) => {
@@ -675,7 +693,7 @@ export default function CareerTemplatesPage() {
                     </DropdownMenuItem>
                     <DropdownMenuItem 
                       className="text-destructive"
-                      onClick={() => handleDeleteTemplate(template.id)}
+                      onClick={() => handleDeleteTemplate(template)}
                     >
                       <Trash2 className="h-4 w-4 mr-2" />
                       Delete
@@ -749,6 +767,27 @@ export default function CareerTemplatesPage() {
       )}
       </>
       )}
+
+      <AlertDialog open={!!templateToDelete} onOpenChange={(open) => !open && setTemplateToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Career Template</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete "{templateToDelete?.name}"? This action cannot be undone. 
+              {templateToDelete?.status === "active" && " This template is currently active and may be in use."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={confirmDeleteTemplate}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
