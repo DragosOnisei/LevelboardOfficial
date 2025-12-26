@@ -423,7 +423,7 @@ export default function OwnerDashboard() {
 
             {selectedEmployeeToPromote && (
               <>
-                <div className={`grid ${selectedTier === "staff" ? "grid-cols-3" : "grid-cols-2"} gap-3`}>
+                <div className={`grid ${selectedTier === "staff" || selectedTier === "management" ? "grid-cols-3" : "grid-cols-2"} gap-3`}>
                   <div className="space-y-2">
                     <Label htmlFor="promote-tier">Tier</Label>
                     <Select 
@@ -462,7 +462,7 @@ export default function OwnerDashboard() {
                       </SelectContent>
                     </Select>
                   </div>
-                  {selectedTier === "staff" && (
+                  {(selectedTier === "staff" || selectedTier === "management") && (
                     <div className="space-y-2">
                       <Label htmlFor="promote-level">Level</Label>
                       <Select value={String(selectedLevel)} onValueChange={(v) => setSelectedLevel(Number(v))}>
@@ -488,7 +488,7 @@ export default function OwnerDashboard() {
                     will be promoted to{" "}
                     <span className="font-medium text-foreground">
                       {CORPORATE_TITLES[selectedTier].find(t => t.key === selectedTitleKey)?.label || selectedTitleKey}
-                      {selectedTier === "staff" ? ` Level ${selectedLevel}` : ""}
+                      {(selectedTier === "staff" || selectedTier === "management") ? ` Level ${selectedLevel}` : ""}
                     </span>
                     {(selectedTier === "management" || selectedTier === "executive" || selectedTier === "governance") && " with elevated privileges"}.
                   </p>
