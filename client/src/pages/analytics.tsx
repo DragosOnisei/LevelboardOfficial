@@ -2,7 +2,7 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import { 
   BarChart3, TrendingUp, Users, Award, Download,
-  Calendar, Filter, ArrowUp, ArrowDown, Minus
+  Filter, ArrowUp, ArrowDown, Minus
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -73,7 +73,6 @@ const topPerformers = [
 ];
 
 export default function AnalyticsPage() {
-  const [timeRange, setTimeRange] = useState("30d");
   const [selectedDept, setSelectedDept] = useState("all");
 
   const { data: departments = [], isLoading: depsLoading } = useQuery<Department[]>({
@@ -121,18 +120,6 @@ export default function AnalyticsPage() {
           <p className="text-muted-foreground">Insights across all departments and teams</p>
         </div>
         <div className="flex items-center gap-3">
-          <Select value={timeRange} onValueChange={setTimeRange}>
-            <SelectTrigger className="w-[140px]" data-testid="select-time-range">
-              <Calendar className="h-4 w-4 mr-2" />
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="7d">Last 7 days</SelectItem>
-              <SelectItem value="30d">Last 30 days</SelectItem>
-              <SelectItem value="90d">Last 90 days</SelectItem>
-              <SelectItem value="1y">This year</SelectItem>
-            </SelectContent>
-          </Select>
           <Select value={selectedDept} onValueChange={setSelectedDept}>
             <SelectTrigger className="w-[180px]" data-testid="select-department">
               <Filter className="h-4 w-4 mr-2" />
