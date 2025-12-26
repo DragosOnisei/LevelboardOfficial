@@ -102,6 +102,7 @@ export interface IStorage {
   getTeam(id: string): Promise<Team | undefined>;
   getAllDepartments(): Promise<Department[]>;
   getDepartment(id: string): Promise<Department | undefined>;
+  getDepartmentByName(name: string, tenantId: string): Promise<Department | undefined>;
   createDepartment(dept: InsertDepartment): Promise<Department>;
   updateDepartment(id: string, data: Partial<InsertDepartment>): Promise<Department | undefined>;
   deleteDepartment(id: string): Promise<boolean>;
@@ -633,6 +634,12 @@ export class DatabaseStorage implements IStorage {
 
   async getDepartment(id: string): Promise<Department | undefined> {
     const result = await db!.select().from(departments).where(eq(departments.id, id));
+    return result[0];
+  }
+
+  async getDepartmentByName(name: string, tenantId: string): Promise<Department | undefined> {
+    const result = await db!.select().from(departments)
+      .where(and(eq(departments.name, name), eq(departments.tenantId, tenantId)));
     return result[0];
   }
 
@@ -2183,6 +2190,11 @@ export class MemStorage implements IStorage {
 
   async getDepartment(id: string): Promise<Department | undefined> {
     return this.departments.get(id);
+  }
+
+  async getDepartmentByName(name: string, tenantId: string): Promise<Department | undefined> {
+    return Array.from(this.departments.values())
+      .find(d => d.name === name && d.tenantId === tenantId);
   }
 
   async createDepartment(dept: InsertDepartment): Promise<Department> {

@@ -1458,6 +1458,20 @@ export async function registerRoutes(
         createdBy,
       });
       
+      // If the template is being activated, create a corresponding department
+      if (status === "active") {
+        const tenantId = "tenant-1"; // Default tenant
+        const existingDept = await storage.getDepartmentByName(name, tenantId);
+        if (!existingDept) {
+          await storage.createDepartment({
+            name,
+            description: description || `${name} department`,
+            tenantId,
+          });
+          console.log(`Created department "${name}" for activated career template`);
+        }
+      }
+      
       res.status(201).json(template);
     } catch (error) {
       console.error("Create career template error:", error);
@@ -1480,6 +1494,22 @@ export async function registerRoutes(
       if (!template) {
         return res.status(404).json({ error: "Career template not found" });
       }
+      
+      // If the template is being activated, create a corresponding department
+      if (status === "active") {
+        const tenantId = "tenant-1"; // Default tenant
+        const templateName = name || template.name;
+        const existingDept = await storage.getDepartmentByName(templateName, tenantId);
+        if (!existingDept) {
+          await storage.createDepartment({
+            name: templateName,
+            description: description || template.description || `${templateName} department`,
+            tenantId,
+          });
+          console.log(`Created department "${templateName}" for activated career template`);
+        }
+      }
+      
       res.json(template);
     } catch (error) {
       console.error("Update career template error:", error);
