@@ -251,6 +251,13 @@ export async function registerRoutes(
     res.json({ success: true });
   });
 
+  // Delete all notifications for a user
+  app.post("/api/notifications/delete-all", async (req, res) => {
+    const userId = req.body.userId || "emp-1";
+    await storage.deleteAllNotifications(userId);
+    res.json({ success: true });
+  });
+
   // Delete notification
   app.delete("/api/notifications/:id", async (req, res) => {
     const deleted = await storage.deleteNotification(req.params.id);

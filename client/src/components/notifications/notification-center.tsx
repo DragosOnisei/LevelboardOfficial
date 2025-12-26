@@ -151,6 +151,15 @@ export function NotificationCenter() {
     },
   });
 
+  const deleteAllMutation = useMutation({
+    mutationFn: async () => {
+      await apiRequest("POST", "/api/notifications/delete-all", { userId: user?.id });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/notifications?userId=${user?.id}`] });
+    },
+  });
+
   const unreadCount = notifications.filter(n => !n.read).length;
 
   const markAsRead = (id: string) => {
@@ -159,6 +168,10 @@ export function NotificationCenter() {
 
   const markAllAsRead = () => {
     markAllReadMutation.mutate();
+  };
+
+  const deleteAll = () => {
+    deleteAllMutation.mutate();
   };
 
   const dismissNotification = (id: string) => {
@@ -192,19 +205,32 @@ export function NotificationCenter() {
       </SheetTrigger>
       <SheetContent className="w-full sm:max-w-md p-0">
         <SheetHeader className="p-6 pb-4 border-b">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <SheetTitle className="text-lg font-semibold">Notifications</SheetTitle>
-            {unreadCount > 0 && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={markAllAsRead}
-                disabled={markAllReadMutation.isPending}
-                data-testid="button-mark-all-read"
-              >
-                Mark all as read
-              </Button>
-            )}
+            <div className="flex items-center gap-2">
+              {unreadCount > 0 && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={markAllAsRead}
+                  disabled={markAllReadMutation.isPending}
+                  data-testid="button-mark-all-read"
+                >
+                  Mark all as read
+                </Button>
+              )}
+              {notifications.length > 0 && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={deleteAll}
+                  disabled={deleteAllMutation.isPending}
+                  data-testid="button-delete-all"
+                >
+                  Delete all
+                </Button>
+              )}
+            </div>
           </div>
         </SheetHeader>
         <ScrollArea className="h-[calc(100vh-100px)]">

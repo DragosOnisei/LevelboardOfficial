@@ -65,6 +65,7 @@ export interface IStorage {
   markNotificationRead(id: string): Promise<Notification | undefined>;
   markAllNotificationsRead(userId: string): Promise<void>;
   deleteNotification(id: string): Promise<boolean>;
+  deleteAllNotifications(userId: string): Promise<void>;
 
   // Badges
   getAllBadges(): Promise<Badge[]>;
@@ -378,6 +379,10 @@ export class DatabaseStorage implements IStorage {
   async deleteNotification(id: string): Promise<boolean> {
     const result = await db!.delete(notifications).where(eq(notifications.id, id));
     return true;
+  }
+
+  async deleteAllNotifications(userId: string): Promise<void> {
+    await db!.delete(notifications).where(eq(notifications.userId, userId));
   }
 
   // Badges
@@ -1885,6 +1890,16 @@ export class MemStorage implements IStorage {
 
   async deleteNotification(id: string): Promise<boolean> {
     return this.notifications.delete(id);
+  }
+
+  async deleteAllNotifications(userId: string): Promise<void> {
+    const idsToDelete: string[] = [];
+    this.notifications.forEach((notification, id) => {
+      if (notification.userId === userId) {
+        idsToDelete.push(id);
+      }
+    });
+    idsToDelete.forEach(id => this.notifications.delete(id));
   }
 
   // Badges - Persisted to PostgreSQL database
