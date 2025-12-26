@@ -42,11 +42,13 @@ const MANAGER_RANK_DESCRIPTIONS: Record<ManagerRank, string> = {
   "VP": "C-suite leadership. Shape company vision and long-term strategy.",
 };
 
-const CURRENT_COLORS = {
-  bg: "bg-cyan-500/10",
-  border: "border-cyan-500/30",
-  text: "text-cyan-500",
-};
+const RANK_COLOR_PROGRESSION = [
+  { bg: "bg-slate-500/10", border: "border-slate-500/30", text: "text-slate-400", badgeBg: "bg-slate-500/10", badgeText: "text-slate-400" },
+  { bg: "bg-green-500/10", border: "border-green-500/30", text: "text-green-500", badgeBg: "bg-green-500/10", badgeText: "text-green-500" },
+  { bg: "bg-blue-500/10", border: "border-blue-500/30", text: "text-blue-500", badgeBg: "bg-blue-500/10", badgeText: "text-blue-500" },
+  { bg: "bg-purple-500/10", border: "border-purple-500/30", text: "text-purple-500", badgeBg: "bg-purple-500/10", badgeText: "text-purple-500" },
+  { bg: "bg-amber-500/10", border: "border-amber-500/30", text: "text-amber-500", badgeBg: "bg-amber-500/10", badgeText: "text-amber-500" },
+];
 
 export default function CareerOverviewPage() {
   const { user } = useAuth();
@@ -137,6 +139,7 @@ export default function CareerOverviewPage() {
               const isLocked = index > currentRankIndex;
               const thresholds = getPointThresholds(rank);
               const stepDescription = getDescriptionForRank(rank, index);
+              const rankColors = RANK_COLOR_PROGRESSION[index % RANK_COLOR_PROGRESSION.length];
 
               return (
                 <motion.div
@@ -148,7 +151,7 @@ export default function CareerOverviewPage() {
                   data-testid={`career-step-${rank.toLowerCase().replace(/\s+/g, "-")}`}
                 >
                   <Card 
-                    className={`${isCurrent ? `${CURRENT_COLORS.border} border-2` : ""} ${isLocked ? "opacity-60" : ""}`}
+                    className={`${isCurrent ? `${rankColors.border} border-2` : ""} ${isLocked ? "opacity-60" : ""}`}
                   >
                     <CardContent className="p-4">
                       <div className="flex items-center gap-4">
@@ -157,7 +160,7 @@ export default function CareerOverviewPage() {
                             isCompleted 
                               ? "bg-green-500/20 border-green-500/30" 
                               : isCurrent
-                                ? `${CURRENT_COLORS.bg} ${CURRENT_COLORS.border}` 
+                                ? `${rankColors.bg} ${rankColors.border}` 
                                 : "bg-muted border-border"
                           }`}
                         >
@@ -166,7 +169,7 @@ export default function CareerOverviewPage() {
                           ) : isLocked ? (
                             <Lock className="h-5 w-5 text-muted-foreground" />
                           ) : (
-                            <span className={`text-xl font-bold ${CURRENT_COLORS.text}`}>
+                            <span className={`text-xl font-bold ${rankColors.text}`}>
                               {rank[0]}
                             </span>
                           )}
@@ -183,7 +186,7 @@ export default function CareerOverviewPage() {
                               </Badge>
                             )}
                             {isCurrent && (
-                              <Badge className="bg-cyan-500/10 text-cyan-500 border-cyan-500/20">
+                              <Badge className={`${rankColors.badgeBg} ${rankColors.badgeText} border-current`}>
                                 Current
                               </Badge>
                             )}
@@ -217,7 +220,7 @@ export default function CareerOverviewPage() {
                               <div 
                                 key={level}
                                 className={`flex items-center gap-3 p-2 rounded-md ${
-                                  levelCurrent ? `${CURRENT_COLORS.bg} ${CURRENT_COLORS.border} border` : ""
+                                  levelCurrent ? `${rankColors.bg} ${rankColors.border} border` : ""
                                 } ${levelLocked ? "opacity-50" : ""}`}
                                 data-testid={`level-${rank.toLowerCase().replace(/\s+/g, "-")}-${level}`}
                               >
@@ -226,7 +229,7 @@ export default function CareerOverviewPage() {
                                     levelCompleted 
                                       ? "bg-green-500/20 text-green-500" 
                                       : levelCurrent
-                                        ? `${CURRENT_COLORS.bg} ${CURRENT_COLORS.text}` 
+                                        ? `${rankColors.bg} ${rankColors.text}` 
                                         : "bg-muted text-muted-foreground"
                                   }`}
                                 >
