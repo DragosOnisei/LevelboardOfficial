@@ -363,6 +363,22 @@ export default function OwnerDashboard() {
     staff: "Staff",
   };
 
+  // Calculate rank distribution from all users (must be before early returns)
+  const rankDistribution = useMemo(() => {
+    const rankCounts: Record<string, number> = {};
+    
+    allUsers.forEach(u => {
+      const rank = u.currentRank || "Unknown";
+      rankCounts[rank] = (rankCounts[rank] || 0) + 1;
+    });
+
+    return Object.entries(rankCounts).map(([name, value]) => ({
+      name,
+      value,
+      color: TIER_COLORS[name] || "#64748b",
+    }));
+  }, [allUsers]);
+
   if (!user) return null;
 
   if (isLoading) {
@@ -383,22 +399,6 @@ export default function OwnerDashboard() {
       </div>
     );
   }
-
-  // Calculate rank distribution from all users
-  const rankDistribution = useMemo(() => {
-    const rankCounts: Record<string, number> = {};
-    
-    allUsers.forEach(user => {
-      const rank = user.currentRank || "Unknown";
-      rankCounts[rank] = (rankCounts[rank] || 0) + 1;
-    });
-
-    return Object.entries(rankCounts).map(([name, value]) => ({
-      name,
-      value,
-      color: TIER_COLORS[name] || "#64748b",
-    }));
-  }, [allUsers]);
 
   return (
     <div className="p-6 space-y-6 max-w-7xl mx-auto">
