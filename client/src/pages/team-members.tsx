@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { 
-  Users, Search, UserPlus, Filter, Calendar, Plus, Minus, Star, AlertCircle, Home, Settings2
+  Users, Search, UserPlus, Filter, Calendar, Plus, Minus, Star, AlertCircle, Home, Settings2, Award, Check,
+  Trophy, Medal, Zap, Target, Heart, Flame, Crown, Shield, Sparkles, Gift
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Progress } from "@/components/ui/progress";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Badge } from "@/components/ui/badge";
 import {
   Select,
   SelectContent,
@@ -78,6 +81,13 @@ export default function TeamMembersPage() {
   const [isDeducting, setIsDeducting] = useState(false);
   const [assignHouseDialogOpen, setAssignHouseDialogOpen] = useState(false);
   const [memberForHouse, setMemberForHouse] = useState<User | null>(null);
+  const [awardTab, setAwardTab] = useState<"points" | "badges">("points");
+  const [selectedBadgeId, setSelectedBadgeId] = useState<string | null>(null);
+  const [badgeReason, setBadgeReason] = useState("");
+  const [createBadgeDialogOpen, setCreateBadgeDialogOpen] = useState(false);
+  const [newBadgeName, setNewBadgeName] = useState("");
+  const [newBadgeDescription, setNewBadgeDescription] = useState("");
+  const [newBadgeIcon, setNewBadgeIcon] = useState("award");
 
   const { data: users = [], isLoading } = useQuery<User[]>({
     queryKey: ["/api/users"],
@@ -117,6 +127,11 @@ export default function TeamMembersPage() {
     enabled: !!user?.id && (user?.role === "manager" || user?.role === "owner"),
   });
 
+  const { data: awardableBadges = [] } = useQuery<BadgeType[]>({
+    queryKey: ["/api/badges/awardable"],
+    enabled: !!user?.id && (user?.role === "manager" || user?.role === "owner"),
+  });
+
   const awardPointsMutation = useMutation({
     mutationFn: async ({ userId, amount, reason }: { userId: string; amount: number; reason: string }) => {
       const res = await apiRequest("POST", `/api/users/${userId}/award-points`, {
@@ -148,6 +163,87 @@ export default function TeamMembersPage() {
     },
     onError: (error: any) => {
       let errorMessage = "Failed to process points. Please try again.";
+      try {
+        if (error?.message) {
+          const parsed = JSON.parse(error.message);
+          errorMessage = parsed.error || errorMessage;
+        }
+      } catch {
+        if (typeof error?.message === 'string') {
+          errorMessage = error.message;
+        }
+      }
+      toast({
+        title: "Error",
+        description: errorMessage,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const awardBadgeMutation = useMutation({
+    mutationFn: async ({ userId, badgeId, reason }: { userId: string; badgeId: string; reason: string }) => {
+      const res = await apiRequest("POST", `/api/users/${userId}/badges`, {
+        badgeId,
+        awardedBy: user?.id,
+        reason,
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/users", selectedMember?.id, "badges"] });
+      setPointsDialogOpen(false);
+      setSelectedBadgeId(null);
+      setBadgeReason("");
+      toast({
+        title: "Badge Awarded",
+        description: `Successfully awarded badge to ${selectedMember?.displayName}`,
+      });
+    },
+    onError: (error: any) => {
+      let errorMessage = "Failed to award badge. Please try again.";
+      try {
+        if (error?.message) {
+          const parsed = JSON.parse(error.message);
+          errorMessage = parsed.error || errorMessage;
+        }
+      } catch {
+        if (typeof error?.message === 'string') {
+          errorMessage = error.message;
+        }
+      }
+      toast({
+        title: "Error",
+        description: errorMessage,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const createBadgeMutation = useMutation({
+    mutationFn: async ({ name, description, icon }: { name: string; description: string; icon: string }) => {
+      const res = await apiRequest("POST", "/api/badges", {
+        name,
+        description,
+        icon,
+        createdBy: user?.id,
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/badges/awardable"] });
+      setCreateBadgeDialogOpen(false);
+      setNewBadgeName("");
+      setNewBadgeDescription("");
+      setNewBadgeIcon("award");
+      toast({
+        title: "Badge Created",
+        description: "Your special badge has been created and is ready to award",
+      });
+    },
+    onError: (error: any) => {
+      let errorMessage = "Failed to create badge. Please try again.";
       try {
         if (error?.message) {
           const parsed = JSON.parse(error.message);
@@ -493,101 +589,280 @@ export default function TeamMembersPage() {
       )}
 
       <Dialog open={pointsDialogOpen} onOpenChange={setPointsDialogOpen}>
-        <DialogContent>
+        <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               {isDeducting ? (
                 <Minus className="h-5 w-5 text-destructive" />
               ) : (
-                <Plus className="h-5 w-5 text-primary" />
+                <Award className="h-5 w-5 text-primary" />
               )}
-              {isDeducting ? "Deduct Points" : "Award Points"}
+              {isDeducting ? "Deduct Points" : `Award ${selectedMember?.displayName}`}
             </DialogTitle>
             <DialogDescription>
               {isDeducting 
                 ? `Deduct points from ${selectedMember?.displayName}`
-                : `Award points to ${selectedMember?.displayName}`
+                : "Award points or badges to recognize achievements"
               }
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-4 py-4">
-            {dailyLimit && (
-              <div className="flex items-center gap-2 p-3 rounded-lg bg-muted/50">
-                <Star className="h-4 w-4 text-amber-500" />
-                <div className="text-sm">
-                  <span className="font-medium">{dailyLimit.remainingLimit}</span>
-                  <span className="text-muted-foreground"> of {dailyLimit.dailyLimit} points remaining today</span>
+          {!isDeducting && (
+            <Tabs value={awardTab} onValueChange={(v) => setAwardTab(v as "points" | "badges")}>
+              <TabsList className="grid w-full grid-cols-2">
+                <TabsTrigger value="points" data-testid="tab-points">
+                  <Star className="h-4 w-4 mr-2" />
+                  Points
+                </TabsTrigger>
+                <TabsTrigger value="badges" data-testid="tab-badges">
+                  <Award className="h-4 w-4 mr-2" />
+                  Badges
+                </TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="points" className="space-y-4 py-4">
+                {dailyLimit && (
+                  <div className="flex items-center gap-2 p-3 rounded-lg bg-muted/50">
+                    <Star className="h-4 w-4 text-amber-500" />
+                    <div className="text-sm">
+                      <span className="font-medium">{dailyLimit.remainingLimit}</span>
+                      <span className="text-muted-foreground"> of {dailyLimit.dailyLimit} points remaining today</span>
+                    </div>
+                  </div>
+                )}
+
+                <div className="space-y-2">
+                  <Label htmlFor="amount">Points Amount</Label>
+                  <Input
+                    id="amount"
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    value={pointAmount}
+                    onChange={(e) => {
+                      const val = e.target.value.replace(/[^0-9]/g, '');
+                      setPointAmount(Math.max(1, parseInt(val) || 1));
+                    }}
+                    data-testid="input-points-amount"
+                  />
+                  {pointAmount > 100 && (
+                    <div className="flex items-center gap-2 text-xs text-amber-600 dark:text-amber-400">
+                      <AlertCircle className="h-3 w-3" />
+                      Amounts over 100 require owner approval
+                    </div>
+                  )}
+                  {dailyLimit && pointAmount > dailyLimit.remainingLimit && pointAmount <= 100 && (
+                    <div className="flex items-center gap-2 text-xs text-amber-600 dark:text-amber-400">
+                      <AlertCircle className="h-3 w-3" />
+                      Exceeds daily limit - requires owner approval
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="reason">Reason</Label>
+                  <Textarea
+                    id="reason"
+                    placeholder="Why is this employee being awarded points?"
+                    value={pointReason}
+                    onChange={(e) => setPointReason(e.target.value)}
+                    data-testid="input-points-reason"
+                  />
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <Button variant="outline" onClick={() => setPointsDialogOpen(false)}>
+                    Cancel
+                  </Button>
+                  <Button 
+                    onClick={handleSubmitPoints}
+                    disabled={awardPointsMutation.isPending || !pointReason.trim()}
+                    className={(pointAmount > 100 || (dailyLimit && pointAmount > dailyLimit.remainingLimit)) 
+                      ? "bg-amber-500 hover:bg-amber-600 text-white border-amber-600" 
+                      : ""}
+                    data-testid="button-submit-points"
+                  >
+                    {awardPointsMutation.isPending 
+                      ? "Processing..." 
+                      : (pointAmount > 100 || (dailyLimit && pointAmount > dailyLimit.remainingLimit)
+                          ? `Request ${pointAmount} Points`
+                          : `Award ${pointAmount} Points`)
+                    }
+                  </Button>
+                </div>
+              </TabsContent>
+
+              <TabsContent value="badges" className="space-y-4 py-4">
+                {awardableBadges.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    <Award className="h-12 w-12 mx-auto mb-3 opacity-50" />
+                    <p>No special badges available</p>
+                    <p className="text-sm mb-4">Create a special badge first to award it</p>
+                    <Button 
+                      variant="outline" 
+                      onClick={() => {
+                        setPointsDialogOpen(false);
+                        setCreateBadgeDialogOpen(true);
+                      }}
+                      data-testid="button-create-badge-empty"
+                    >
+                      <Plus className="h-4 w-4 mr-2" />
+                      Create Badge
+                    </Button>
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex items-center justify-between">
+                      <Label>Select Badge</Label>
+                      <Button 
+                        variant="ghost" 
+                        size="sm"
+                        onClick={() => {
+                          setPointsDialogOpen(false);
+                          setCreateBadgeDialogOpen(true);
+                        }}
+                        data-testid="button-create-new-badge"
+                      >
+                        <Plus className="h-3 w-3 mr-1" />
+                        New
+                      </Button>
+                    </div>
+                    <div className="grid gap-2 max-h-48 overflow-y-auto">
+                        {awardableBadges.map((badge) => (
+                          <div
+                            key={badge.id}
+                            onClick={() => setSelectedBadgeId(badge.id)}
+                            className={`flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
+                              selectedBadgeId === badge.id 
+                                ? "border-primary bg-primary/5" 
+                                : "border-border hover-elevate"
+                            }`}
+                            data-testid={`badge-option-${badge.id}`}
+                          >
+                            <div className="flex-1">
+                              <div className="flex items-center gap-2">
+                                <span className="font-medium">{badge.name}</span>
+                                <Badge variant="secondary" className="text-xs">
+                                  {badge.rarity}
+                                </Badge>
+                              </div>
+                              <p className="text-sm text-muted-foreground">{badge.description}</p>
+                            </div>
+                            {selectedBadgeId === badge.id && (
+                              <Check className="h-5 w-5 text-primary" />
+                            )}
+                          </div>
+                        ))}
+                      </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="badge-reason">Reason (optional)</Label>
+                      <Textarea
+                        id="badge-reason"
+                        placeholder="Why are they receiving this badge?"
+                        value={badgeReason}
+                        onChange={(e) => setBadgeReason(e.target.value)}
+                        data-testid="input-badge-reason"
+                      />
+                    </div>
+
+                    <div className="flex justify-end gap-2 pt-2">
+                      <Button variant="outline" onClick={() => setPointsDialogOpen(false)}>
+                        Cancel
+                      </Button>
+                      <Button 
+                        onClick={() => {
+                          if (selectedMember && selectedBadgeId) {
+                            awardBadgeMutation.mutate({
+                              userId: selectedMember.id,
+                              badgeId: selectedBadgeId,
+                              reason: badgeReason,
+                            });
+                          }
+                        }}
+                        disabled={awardBadgeMutation.isPending || !selectedBadgeId}
+                        data-testid="button-submit-badge"
+                      >
+                        {awardBadgeMutation.isPending ? "Awarding..." : "Award Badge"}
+                      </Button>
+                    </div>
+                  </>
+                )}
+              </TabsContent>
+            </Tabs>
+          )}
+
+          {isDeducting && (
+            <>
+              <div className="space-y-4 py-4">
+                {dailyLimit && (
+                  <div className="flex items-center gap-2 p-3 rounded-lg bg-muted/50">
+                    <Star className="h-4 w-4 text-amber-500" />
+                    <div className="text-sm">
+                      <span className="font-medium">{dailyLimit.remainingLimit}</span>
+                      <span className="text-muted-foreground"> of {dailyLimit.dailyLimit} points remaining today</span>
+                    </div>
+                  </div>
+                )}
+
+                <div className="space-y-2">
+                  <Label htmlFor="amount">Points Amount</Label>
+                  <Input
+                    id="amount"
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    value={pointAmount}
+                    onChange={(e) => {
+                      const val = e.target.value.replace(/[^0-9]/g, '');
+                      setPointAmount(Math.max(1, parseInt(val) || 1));
+                    }}
+                    data-testid="input-points-amount"
+                  />
+                  {pointAmount > 100 && (
+                    <div className="flex items-center gap-2 text-xs text-amber-600 dark:text-amber-400">
+                      <AlertCircle className="h-3 w-3" />
+                      Amounts over 100 require owner approval
+                    </div>
+                  )}
+                  {dailyLimit && pointAmount > dailyLimit.remainingLimit && pointAmount <= 100 && (
+                    <div className="flex items-center gap-2 text-xs text-amber-600 dark:text-amber-400">
+                      <AlertCircle className="h-3 w-3" />
+                      Exceeds daily limit - requires owner approval
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="reason">Reason</Label>
+                  <Textarea
+                    id="reason"
+                    placeholder="Why are points being deducted?"
+                    value={pointReason}
+                    onChange={(e) => setPointReason(e.target.value)}
+                    data-testid="input-points-reason"
+                  />
                 </div>
               </div>
-            )}
 
-            <div className="space-y-2">
-              <Label htmlFor="amount">Points Amount</Label>
-              <Input
-                id="amount"
-                type="text"
-                inputMode="numeric"
-                pattern="[0-9]*"
-                value={pointAmount}
-                onChange={(e) => {
-                  const val = e.target.value.replace(/[^0-9]/g, '');
-                  setPointAmount(Math.max(1, parseInt(val) || 1));
-                }}
-                data-testid="input-points-amount"
-              />
-              {pointAmount > 100 && (
-                <div className="flex items-center gap-2 text-xs text-amber-600 dark:text-amber-400">
-                  <AlertCircle className="h-3 w-3" />
-                  Amounts over 100 require owner approval
-                </div>
-              )}
-              {!isDeducting && dailyLimit && pointAmount > dailyLimit.remainingLimit && pointAmount <= 100 && (
-                <div className="flex items-center gap-2 text-xs text-amber-600 dark:text-amber-400">
-                  <AlertCircle className="h-3 w-3" />
-                  Exceeds daily limit - requires owner approval
-                </div>
-              )}
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="reason">Reason</Label>
-              <Textarea
-                id="reason"
-                placeholder={isDeducting 
-                  ? "Why are points being deducted?"
-                  : "Why is this employee being awarded points?"
-                }
-                value={pointReason}
-                onChange={(e) => setPointReason(e.target.value)}
-                data-testid="input-points-reason"
-              />
-            </div>
-          </div>
-
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setPointsDialogOpen(false)}>
-              Cancel
-            </Button>
-            <Button 
-              onClick={handleSubmitPoints}
-              disabled={awardPointsMutation.isPending || !pointReason.trim()}
-              variant={isDeducting ? "destructive" : "default"}
-              className={!isDeducting && (pointAmount > 100 || (dailyLimit && pointAmount > dailyLimit.remainingLimit)) 
-                ? "bg-amber-500 hover:bg-amber-600 text-white border-amber-600" 
-                : ""}
-              data-testid="button-submit-points"
-            >
-              {awardPointsMutation.isPending 
-                ? "Processing..." 
-                : (isDeducting 
-                    ? `Deduct ${pointAmount} Points` 
-                    : (pointAmount > 100 || (dailyLimit && pointAmount > dailyLimit.remainingLimit)
-                        ? `Request ${pointAmount} Points`
-                        : `Award ${pointAmount} Points`))
-              }
-            </Button>
-          </DialogFooter>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setPointsDialogOpen(false)}>
+                  Cancel
+                </Button>
+                <Button 
+                  onClick={handleSubmitPoints}
+                  disabled={awardPointsMutation.isPending || !pointReason.trim()}
+                  variant="destructive"
+                  data-testid="button-submit-points"
+                >
+                  {awardPointsMutation.isPending 
+                    ? "Processing..." 
+                    : `Deduct ${pointAmount} Points`
+                  }
+                </Button>
+              </DialogFooter>
+            </>
+          )}
         </DialogContent>
       </Dialog>
 
@@ -603,6 +878,113 @@ export default function TeamMembersPage() {
           assignedBy={user?.id || ""}
         />
       )}
+
+      <Dialog open={createBadgeDialogOpen} onOpenChange={setCreateBadgeDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Sparkles className="h-5 w-5 text-primary" />
+              Create Special Badge
+            </DialogTitle>
+            <DialogDescription>
+              Create a custom badge to recognize special achievements
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="badge-name">Badge Name</Label>
+              <Input
+                id="badge-name"
+                placeholder="e.g., Team Champion"
+                value={newBadgeName}
+                onChange={(e) => setNewBadgeName(e.target.value)}
+                data-testid="input-badge-name"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="badge-description">Description</Label>
+              <Textarea
+                id="badge-description"
+                placeholder="What is this badge awarded for?"
+                value={newBadgeDescription}
+                onChange={(e) => setNewBadgeDescription(e.target.value)}
+                data-testid="input-badge-description"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label>Icon</Label>
+              <div className="grid grid-cols-5 gap-2">
+                {[
+                  { name: "award", icon: Award },
+                  { name: "trophy", icon: Trophy },
+                  { name: "medal", icon: Medal },
+                  { name: "star", icon: Star },
+                  { name: "zap", icon: Zap },
+                  { name: "target", icon: Target },
+                  { name: "heart", icon: Heart },
+                  { name: "flame", icon: Flame },
+                  { name: "crown", icon: Crown },
+                  { name: "shield", icon: Shield },
+                ].map(({ name, icon: Icon }) => (
+                  <Button
+                    key={name}
+                    type="button"
+                    size="icon"
+                    variant={newBadgeIcon === name ? "default" : "outline"}
+                    onClick={() => setNewBadgeIcon(name)}
+                    data-testid={`icon-${name}`}
+                  >
+                    <Icon className="h-4 w-4" />
+                  </Button>
+                ))}
+              </div>
+            </div>
+
+            <div className="p-4 rounded-lg bg-muted/50 border border-dashed">
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-lg bg-gradient-to-br from-purple-500 to-pink-500 text-white">
+                  {(() => {
+                    const icons: Record<string, typeof Award> = {
+                      award: Award, trophy: Trophy, medal: Medal, star: Star,
+                      zap: Zap, target: Target, heart: Heart, flame: Flame,
+                      crown: Crown, shield: Shield,
+                    };
+                    const Icon = icons[newBadgeIcon] || Award;
+                    return <Icon className="h-5 w-5" />;
+                  })()}
+                </div>
+                <div>
+                  <p className="font-medium">{newBadgeName || "Badge Name"}</p>
+                  <p className="text-sm text-muted-foreground">{newBadgeDescription || "Badge description"}</p>
+                  <Badge variant="secondary" className="mt-1 text-xs">special</Badge>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCreateBadgeDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button 
+              onClick={() => {
+                createBadgeMutation.mutate({
+                  name: newBadgeName,
+                  description: newBadgeDescription,
+                  icon: newBadgeIcon,
+                });
+              }}
+              disabled={createBadgeMutation.isPending || !newBadgeName.trim() || !newBadgeDescription.trim()}
+              data-testid="button-create-badge"
+            >
+              {createBadgeMutation.isPending ? "Creating..." : "Create Badge"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
