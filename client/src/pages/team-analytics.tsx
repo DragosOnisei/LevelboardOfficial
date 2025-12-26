@@ -32,38 +32,84 @@ import {
 } from "recharts";
 import type { User } from "@shared/schema";
 
-const weeklyXpData = [
-  { week: "Week 1", xp: 2450, tutorials: 12, assignments: 3 },
-  { week: "Week 2", xp: 3200, tutorials: 18, assignments: 5 },
-  { week: "Week 3", xp: 2890, tutorials: 14, assignments: 4 },
-  { week: "Week 4", xp: 3650, tutorials: 22, assignments: 6 },
-];
-
-const memberActivityData = [
-  { name: "Alex Chen", xpEarned: 850, tutorials: 5, assignments: 2, badges: 1 },
-  { name: "Jordan Lee", xpEarned: 720, tutorials: 4, assignments: 1, badges: 2 },
-  { name: "Casey Brown", xpEarned: 680, tutorials: 6, assignments: 2, badges: 0 },
-  { name: "Morgan Davis", xpEarned: 540, tutorials: 3, assignments: 1, badges: 1 },
-];
-
-const dailyActivityData = [
-  { day: "Mon", active: 4, xp: 320 },
-  { day: "Tue", active: 5, xp: 480 },
-  { day: "Wed", active: 4, xp: 390 },
-  { day: "Thu", active: 6, xp: 560 },
-  { day: "Fri", active: 3, xp: 280 },
-];
+const dataByTimeRange = {
+  "7d": {
+    weeklyXp: [
+      { week: "Day 1-2", xp: 850, tutorials: 4, assignments: 1 },
+      { week: "Day 3-4", xp: 1100, tutorials: 6, assignments: 2 },
+      { week: "Day 5-7", xp: 950, tutorials: 5, assignments: 1 },
+    ],
+    memberActivity: [
+      { name: "Alex Chen", xpEarned: 320, tutorials: 2, assignments: 1, badges: 0 },
+      { name: "Jordan Lee", xpEarned: 280, tutorials: 2, assignments: 0, badges: 1 },
+      { name: "Casey Brown", xpEarned: 240, tutorials: 2, assignments: 1, badges: 0 },
+      { name: "Morgan Davis", xpEarned: 180, tutorials: 1, assignments: 0, badges: 0 },
+    ],
+    dailyActivity: [
+      { day: "Mon", active: 3, xp: 280 },
+      { day: "Tue", active: 4, xp: 350 },
+      { day: "Wed", active: 3, xp: 290 },
+      { day: "Thu", active: 5, xp: 420 },
+      { day: "Fri", active: 2, xp: 180 },
+    ],
+    stats: { totalXp: 2900, badgesThisMonth: 3, growth: 12 },
+  },
+  "30d": {
+    weeklyXp: [
+      { week: "Week 1", xp: 2450, tutorials: 12, assignments: 3 },
+      { week: "Week 2", xp: 3200, tutorials: 18, assignments: 5 },
+      { week: "Week 3", xp: 2890, tutorials: 14, assignments: 4 },
+      { week: "Week 4", xp: 3650, tutorials: 22, assignments: 6 },
+    ],
+    memberActivity: [
+      { name: "Alex Chen", xpEarned: 850, tutorials: 5, assignments: 2, badges: 1 },
+      { name: "Jordan Lee", xpEarned: 720, tutorials: 4, assignments: 1, badges: 2 },
+      { name: "Casey Brown", xpEarned: 680, tutorials: 6, assignments: 2, badges: 0 },
+      { name: "Morgan Davis", xpEarned: 540, tutorials: 3, assignments: 1, badges: 1 },
+    ],
+    dailyActivity: [
+      { day: "Mon", active: 4, xp: 320 },
+      { day: "Tue", active: 5, xp: 480 },
+      { day: "Wed", active: 4, xp: 390 },
+      { day: "Thu", active: 6, xp: 560 },
+      { day: "Fri", active: 3, xp: 280 },
+    ],
+    stats: { totalXp: 12190, badgesThisMonth: 8, growth: 18 },
+  },
+  "90d": {
+    weeklyXp: [
+      { week: "Month 1", xp: 8500, tutorials: 45, assignments: 12 },
+      { week: "Month 2", xp: 9800, tutorials: 52, assignments: 15 },
+      { week: "Month 3", xp: 11200, tutorials: 58, assignments: 18 },
+    ],
+    memberActivity: [
+      { name: "Alex Chen", xpEarned: 2850, tutorials: 18, assignments: 8, badges: 4 },
+      { name: "Jordan Lee", xpEarned: 2420, tutorials: 15, assignments: 6, badges: 3 },
+      { name: "Casey Brown", xpEarned: 2180, tutorials: 20, assignments: 7, badges: 2 },
+      { name: "Morgan Davis", xpEarned: 1940, tutorials: 12, assignments: 5, badges: 3 },
+    ],
+    dailyActivity: [
+      { day: "Mon", active: 4, xp: 1280 },
+      { day: "Tue", active: 5, xp: 1650 },
+      { day: "Wed", active: 4, xp: 1420 },
+      { day: "Thu", active: 5, xp: 1780 },
+      { day: "Fri", active: 3, xp: 980 },
+    ],
+    stats: { totalXp: 29500, badgesThisMonth: 12, growth: 24 },
+  },
+};
 
 export default function TeamAnalyticsPage() {
   const { user } = useAuth();
-  const [timeRange, setTimeRange] = useState("30d");
+  const [timeRange, setTimeRange] = useState<"7d" | "30d" | "90d">("30d");
 
   const { data: users = [], isLoading } = useQuery<User[]>({
     queryKey: ["/api/users"],
   });
 
   const teamMembers = users.filter(u => u.teamId === user?.teamId && u.role === "employee");
-  const totalTeamXp = teamMembers.reduce((sum, m) => sum + (m.currentXp || 0), 0);
+  const currentData = dataByTimeRange[timeRange];
+  const totalTeamXp = currentData.stats.totalXp;
   const avgXp = teamMembers.length > 0 ? Math.round(totalTeamXp / teamMembers.length) : 0;
 
   if (isLoading) {
@@ -92,8 +138,8 @@ export default function TeamAnalyticsPage() {
           </h1>
           <p className="text-muted-foreground">Performance insights for your team</p>
         </div>
-        <Select value={timeRange} onValueChange={setTimeRange}>
-          <SelectTrigger className="w-[140px]" data-testid="select-time-range">
+        <Select value={timeRange} onValueChange={(val) => setTimeRange(val as "7d" | "30d" | "90d")}>
+          <SelectTrigger className="w-[180px]" data-testid="select-time-range">
             <Calendar className="h-4 w-4 mr-2" />
             <SelectValue />
           </SelectTrigger>
@@ -136,7 +182,7 @@ export default function TeamAnalyticsPage() {
               </div>
               <div className="flex items-center gap-1 mt-2 text-sm text-green-600">
                 <ArrowUp className="h-4 w-4" />
-                <span>18% from last month</span>
+                <span>{currentData.stats.growth}% from previous period</span>
               </div>
             </CardContent>
           </Card>
@@ -163,16 +209,12 @@ export default function TeamAnalyticsPage() {
             <CardContent className="pt-6">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm text-muted-foreground">Badges This Month</p>
-                  <p className="text-2xl font-bold">12</p>
+                  <p className="text-sm text-muted-foreground">Badges This Period</p>
+                  <p className="text-2xl font-bold">{currentData.stats.badgesThisMonth}</p>
                 </div>
                 <div className="p-3 rounded-lg bg-amber-500/10">
                   <Award className="h-5 w-5 text-amber-500" />
                 </div>
-              </div>
-              <div className="flex items-center gap-1 mt-2 text-sm text-green-600">
-                <ArrowUp className="h-4 w-4" />
-                <span>4 more than last month</span>
               </div>
             </CardContent>
           </Card>
@@ -189,12 +231,12 @@ export default function TeamAnalyticsPage() {
         <TabsContent value="overview" className="space-y-6">
           <Card>
             <CardHeader>
-              <CardTitle>Weekly XP Trend</CardTitle>
+              <CardTitle>{timeRange === "7d" ? "Daily" : timeRange === "30d" ? "Weekly" : "Monthly"} XP Trend</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="h-[300px]">
                 <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={weeklyXpData}>
+                  <AreaChart data={currentData.weeklyXp}>
                     <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
                     <XAxis dataKey="week" className="text-xs" />
                     <YAxis className="text-xs" />
@@ -226,7 +268,7 @@ export default function TeamAnalyticsPage() {
               <CardContent>
                 <div className="h-[200px]">
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={weeklyXpData}>
+                    <BarChart data={currentData.weeklyXp}>
                       <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
                       <XAxis dataKey="week" className="text-xs" />
                       <YAxis className="text-xs" />
@@ -245,7 +287,7 @@ export default function TeamAnalyticsPage() {
               <CardContent>
                 <div className="h-[200px]">
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={weeklyXpData}>
+                    <BarChart data={currentData.weeklyXp}>
                       <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
                       <XAxis dataKey="week" className="text-xs" />
                       <YAxis className="text-xs" />
@@ -266,7 +308,7 @@ export default function TeamAnalyticsPage() {
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
-                {memberActivityData.map((member, index) => (
+                {currentData.memberActivity.map((member, index) => (
                   <div 
                     key={member.name}
                     className="flex items-center justify-between p-4 rounded-lg border"
@@ -312,7 +354,7 @@ export default function TeamAnalyticsPage() {
             <CardContent>
               <div className="h-[300px]">
                 <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={dailyActivityData}>
+                  <LineChart data={currentData.dailyActivity}>
                     <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
                     <XAxis dataKey="day" className="text-xs" />
                     <YAxis yAxisId="left" className="text-xs" />
