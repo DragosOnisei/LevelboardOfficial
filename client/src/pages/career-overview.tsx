@@ -130,8 +130,6 @@ export default function CareerOverviewPage() {
 
       <div>
         <div className="relative">
-          <div className="absolute left-7 top-8 bottom-8 w-0.5 bg-border -z-10" />
-          
           <div className="space-y-4">
             {ranks.map((rank, index) => {
               const isCompleted = index < currentRankIndex;
