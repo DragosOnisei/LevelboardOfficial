@@ -364,19 +364,30 @@ export default function OwnerDashboard() {
     staff: "Staff",
   };
 
-  // Calculate rank distribution from all users (must be before early returns)
-  const rankDistribution = useMemo(() => {
-    const rankCounts: Record<string, number> = {};
+  // Calculate role distribution from all users by job title (must be before early returns)
+  const roleDistribution = useMemo(() => {
+    const roleCounts: Record<string, number> = {};
     
     allUsers.forEach(u => {
-      const rank = u.currentRank || "Unknown";
-      rankCounts[rank] = (rankCounts[rank] || 0) + 1;
+      // Use titleLabel if available, otherwise fall back to role
+      const title = u.titleLabel || u.role || "Unknown";
+      roleCounts[title] = (roleCounts[title] || 0) + 1;
     });
 
-    return Object.entries(rankCounts).map(([name, value]) => ({
+    // Sort by count descending
+    const sorted = Object.entries(roleCounts).sort((a, b) => b[1] - a[1]);
+    
+    // Modern color palette for roles
+    const roleColors = [
+      "#06b6d4", "#8b5cf6", "#f472b6", "#34d399", "#fbbf24", 
+      "#fb923c", "#a78bfa", "#22d3ee", "#f43f5e", "#4ade80",
+      "#818cf8", "#2dd4bf", "#e879f9", "#facc15", "#fb7185"
+    ];
+
+    return sorted.map(([name, value], index) => ({
       name,
       value,
-      color: TIER_COLORS[name] || "#64748b",
+      color: roleColors[index % roleColors.length],
     }));
   }, [allUsers]);
 
@@ -1005,7 +1016,7 @@ export default function OwnerDashboard() {
 
       </div>
 
-      {/* Company-Wide Rank Distribution */}
+      {/* Company Role Distribution */}
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -1015,10 +1026,10 @@ export default function OwnerDashboard() {
           <CardHeader className="pb-2">
             <CardTitle className="flex items-center gap-2">
               <PieChart className="h-5 w-5 text-cyan-500" />
-              Company-Wide Rank Distribution
+              Company Role Distribution
             </CardTitle>
             <p className="text-sm text-muted-foreground">
-              All employees across staff, management, and executive tiers ({allUsers.length} total)
+              Team composition by job title ({allUsers.length} total employees)
             </p>
           </CardHeader>
           <CardContent>
@@ -1026,7 +1037,7 @@ export default function OwnerDashboard() {
               <ResponsiveContainer width="100%" height="100%" className="lg:max-w-[320px]">
                 <RechartsPie>
                   <Pie
-                    data={rankDistribution}
+                    data={roleDistribution}
                     dataKey="value"
                     nameKey="name"
                     cx="50%"
@@ -1036,7 +1047,7 @@ export default function OwnerDashboard() {
                     paddingAngle={2}
                     cornerRadius={4}
                   >
-                    {rankDistribution.map((entry, index) => (
+                    {roleDistribution.map((entry, index) => (
                       <Cell 
                         key={`cell-${index}`} 
                         fill={entry.color}
@@ -1052,23 +1063,23 @@ export default function OwnerDashboard() {
                       boxShadow: "0 4px 12px rgba(0,0,0,0.15)",
                       padding: "12px 16px"
                     }}
-                    formatter={(value: number, name: string) => [`${value} users`, name]}
+                    formatter={(value: number, name: string) => [`${value}`, name]}
                   />
                 </RechartsPie>
               </ResponsiveContainer>
               <div className="flex-1 grid grid-cols-2 sm:grid-cols-3 gap-3 w-full">
-                {rankDistribution.map((rank) => (
+                {roleDistribution.map((role) => (
                   <div 
-                    key={rank.name} 
+                    key={role.name} 
                     className="flex items-center gap-3 p-3 rounded-lg bg-muted/30 hover-elevate"
                   >
                     <div
                       className="h-4 w-4 rounded-full shrink-0"
-                      style={{ backgroundColor: rank.color, boxShadow: `0 0 8px ${rank.color}40` }}
+                      style={{ backgroundColor: role.color, boxShadow: `0 0 8px ${role.color}40` }}
                     />
                     <div className="min-w-0">
-                      <p className="text-sm font-medium truncate">{rank.name}</p>
-                      <p className="text-xs text-muted-foreground">{rank.value} {rank.value === 1 ? 'user' : 'users'}</p>
+                      <p className="text-sm font-medium truncate">{role.name}</p>
+                      <p className="text-xs text-muted-foreground">{role.value} {role.value === 1 ? 'person' : 'people'}</p>
                     </div>
                   </div>
                 ))}
