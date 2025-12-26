@@ -131,7 +131,7 @@ export default function CreateAssignmentPage() {
         duration: data.duration,
         xpReward: data.xpReward,
         passingScore: data.passingScore,
-        linkedTutorialId: data.linkedTutorialId || null,
+        linkedTutorialId: data.linkedTutorialId && data.linkedTutorialId !== "none" ? data.linkedTutorialId : null,
         status: "published",
         createdBy: user?.id,
         questions: data.questions.map((q, i) => ({
@@ -503,7 +503,7 @@ export default function CreateAssignmentPage() {
                 </SelectTrigger>
               </FormControl>
               <SelectContent>
-                <SelectItem value="">No linked tutorial</SelectItem>
+                <SelectItem value="none">No linked tutorial</SelectItem>
                 {tutorials.map(tutorial => (
                   <SelectItem key={tutorial.id} value={tutorial.id}>
                     {tutorial.title}
@@ -629,7 +629,9 @@ export default function CreateAssignmentPage() {
 
   const renderStep4 = () => {
     const values = form.getValues();
-    const linkedTutorial = tutorials.find(t => t.id === values.linkedTutorialId);
+    const linkedTutorial = values.linkedTutorialId && values.linkedTutorialId !== "none" 
+      ? tutorials.find(t => t.id === values.linkedTutorialId) 
+      : null;
     const validQuestions = questions.filter(
       q => q.questionText.trim() && q.options.every(o => o.trim()) && q.correctAnswer
     );
@@ -652,7 +654,7 @@ export default function CreateAssignmentPage() {
               </div>
               <div>
                 <span className="text-sm text-muted-foreground">Difficulty</span>
-                <Badge className={difficultyColors[values.difficulty]} size="sm">
+                <Badge className={difficultyColors[values.difficulty]}>
                   {values.difficulty}
                 </Badge>
               </div>
@@ -724,7 +726,7 @@ export default function CreateAssignmentPage() {
                       <p className="text-xs text-muted-foreground">{employee.titleLabel}</p>
                     </div>
                     {employee.currentRank && (
-                      <Badge variant="outline" size="sm">{employee.currentRank}</Badge>
+                      <Badge variant="outline">{employee.currentRank}</Badge>
                     )}
                   </div>
                 ))}
