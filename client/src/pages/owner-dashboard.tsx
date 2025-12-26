@@ -3,7 +3,7 @@ import { motion } from "framer-motion";
 import { 
   Building2, Users, TrendingUp, Activity, ChevronRight,
   Shield, Link2, FileText, CheckCircle, AlertTriangle,
-  BarChart3, PieChart, Settings, Home
+  BarChart3, PieChart, Settings, Home, Search
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -110,6 +110,7 @@ export default function OwnerDashboard() {
   const [managerTeam, setManagerTeam] = useState("");
   const [managerDialogTab, setManagerDialogTab] = useState<"new" | "promote">("new");
   const [selectedEmployeeToPromote, setSelectedEmployeeToPromote] = useState("");
+  const [employeeSearchQuery, setEmployeeSearchQuery] = useState("");
 
   const { data: stats, isLoading } = useQuery<OwnerDashboardStats>({
     queryKey: [`/api/dashboard/stats?role=owner`],
@@ -307,6 +308,7 @@ export default function OwnerDashboard() {
         if (!open) {
           setManagerDialogTab("new");
           setSelectedEmployeeToPromote("");
+          setEmployeeSearchQuery("");
         }
       }}>
         <DialogContent className="sm:max-w-md">
@@ -377,27 +379,83 @@ export default function OwnerDashboard() {
             </TabsContent>
             <TabsContent value="promote" className="space-y-4 py-4">
               <div className="space-y-2">
-                <Label htmlFor="promote-employee">Select Employee to Promote</Label>
-                <Select value={selectedEmployeeToPromote} onValueChange={setSelectedEmployeeToPromote}>
-                  <SelectTrigger id="promote-employee" data-testid="select-promote-employee">
-                    <SelectValue placeholder="Select an employee" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {employees.map((emp) => (
-                      <SelectItem key={emp.id} value={emp.id}>
-                        <div className="flex items-center gap-2">
-                          <span>{emp.displayName}</span>
-                          <span className="text-muted-foreground text-xs">({emp.email})</span>
+                <Label htmlFor="promote-employee-search">Search Employee</Label>
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    id="promote-employee-search"
+                    placeholder="Type to search employees..."
+                    value={employeeSearchQuery}
+                    onChange={(e) => {
+                      setEmployeeSearchQuery(e.target.value);
+                      setSelectedEmployeeToPromote("");
+                    }}
+                    className="pl-9"
+                    data-testid="input-promote-employee-search"
+                  />
+                </div>
+              </div>
+              <div className="max-h-48 overflow-y-auto border rounded-md">
+                {employees
+                  .filter((emp) => {
+                    if (!employeeSearchQuery) return true;
+                    const query = employeeSearchQuery.toLowerCase();
+                    return (
+                      emp.displayName.toLowerCase().includes(query) ||
+                      emp.email.toLowerCase().includes(query) ||
+                      (emp.currentRank?.toLowerCase().includes(query) ?? false)
+                    );
+                  })
+                  .map((emp) => {
+                    const dept = departments.find(d => d.id === emp.departmentId);
+                    const isSelected = selectedEmployeeToPromote === emp.id;
+                    return (
+                      <div
+                        key={emp.id}
+                        onClick={() => setSelectedEmployeeToPromote(emp.id)}
+                        className={`p-3 cursor-pointer border-b last:border-b-0 hover-elevate ${
+                          isSelected ? "bg-primary/10" : ""
+                        }`}
+                        data-testid={`employee-option-${emp.id}`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div>
+                            <p className="font-medium">{emp.displayName}</p>
+                            <p className="text-xs text-muted-foreground">{emp.email}</p>
+                          </div>
+                          <div className="text-right">
+                            <Badge variant="outline" className="text-xs">
+                              {emp.currentRank || "Entry"}
+                            </Badge>
+                            {dept && (
+                              <p className="text-xs text-muted-foreground mt-1">{dept.name}</p>
+                            )}
+                          </div>
                         </div>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                      </div>
+                    );
+                  })}
+                {employees.filter((emp) => {
+                  if (!employeeSearchQuery) return true;
+                  const query = employeeSearchQuery.toLowerCase();
+                  return (
+                    emp.displayName.toLowerCase().includes(query) ||
+                    emp.email.toLowerCase().includes(query) ||
+                    (emp.currentRank?.toLowerCase().includes(query) ?? false)
+                  );
+                }).length === 0 && (
+                  <div className="p-4 text-center text-muted-foreground text-sm">
+                    No employees found
+                  </div>
+                )}
               </div>
               {selectedEmployeeToPromote && (
                 <div className="bg-muted/50 rounded-md p-3 text-sm">
                   <p className="text-muted-foreground">
-                    This employee will be promoted to manager role and can manage team members.
+                    <span className="font-medium text-foreground">
+                      {employees.find(e => e.id === selectedEmployeeToPromote)?.displayName}
+                    </span>{" "}
+                    will be promoted to manager role and can manage team members.
                   </p>
                 </div>
               )}
