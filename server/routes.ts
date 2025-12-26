@@ -1534,6 +1534,54 @@ export async function registerRoutes(
     }
   });
 
+  // ============ SKILL TUTORIAL ROUTES ============
+
+  // Get all skill tutorials
+  app.get("/api/skill-tutorials", async (req, res) => {
+    try {
+      const tutorials = await storage.getAllSkillTutorials();
+      res.json(tutorials);
+    } catch (error) {
+      console.error("Get skill tutorials error:", error);
+      res.status(500).json({ error: "Failed to get skill tutorials" });
+    }
+  });
+
+  // Get skill tutorial by skill ID
+  app.get("/api/skill-tutorials/:skillId", async (req, res) => {
+    try {
+      const tutorial = await storage.getSkillTutorial(req.params.skillId);
+      res.json(tutorial || null);
+    } catch (error) {
+      console.error("Get skill tutorial error:", error);
+      res.status(500).json({ error: "Failed to get skill tutorial" });
+    }
+  });
+
+  // Create or update skill tutorial (managers only)
+  app.put("/api/skill-tutorials/:skillId", async (req, res) => {
+    try {
+      const { tutorialUrl, tutorialTitle, updatedBy } = req.body;
+      const skillId = req.params.skillId;
+
+      if (!skillId) {
+        return res.status(400).json({ error: "skillId is required" });
+      }
+
+      const tutorial = await storage.upsertSkillTutorial({
+        skillId,
+        tutorialUrl: tutorialUrl || null,
+        tutorialTitle: tutorialTitle || null,
+        updatedBy: updatedBy || null,
+      });
+
+      res.json(tutorial);
+    } catch (error) {
+      console.error("Upsert skill tutorial error:", error);
+      res.status(500).json({ error: "Failed to update skill tutorial" });
+    }
+  });
+
   // ============ COMPANY DELETION SCHEDULE ROUTES ============
 
   // Get current deletion schedule (if any)
