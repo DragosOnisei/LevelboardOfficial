@@ -1,19 +1,29 @@
 import { motion } from "framer-motion";
-import { Check, Lock, ChevronRight, Star, TrendingUp, Target, Award, Sparkles } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Check, Lock, TrendingUp, Loader2 } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Progress } from "@/components/ui/progress";
 import { useAuth } from "@/lib/auth-context";
+import { useQuery } from "@tanstack/react-query";
 import { 
   RANKS, 
   RANK_POINT_THRESHOLDS, 
   MANAGER_RANKS, 
   MANAGER_RANK_POINT_THRESHOLDS,
   type Rank,
-  type ManagerRank 
+  type ManagerRank,
+  type CareerTemplate
 } from "@shared/schema";
 
-// Employee rank descriptions
+interface CareerRank {
+  name: string;
+  color: string;
+  levels: number;
+  xpPerLevel: number;
+  xpToRankUp: number;
+  levelUpBonus: string;
+  salaryRaisePercent: number;
+}
+
 const RANK_DESCRIPTIONS: Record<Rank, string> = {
   Entry: "Starting your journey. Learn the fundamentals and build your foundation.",
   Junior: "Growing your skills. Take on more responsibilities and expand your expertise.",
@@ -23,7 +33,6 @@ const RANK_DESCRIPTIONS: Record<Rank, string> = {
   Supervisor: "Executive level. Strategic oversight and company-wide impact.",
 };
 
-// Manager rank descriptions
 const MANAGER_RANK_DESCRIPTIONS: Record<ManagerRank, string> = {
   "Team Lead": "Leading a team. Coordinate projects and support team growth.",
   "Manager": "Department management. Drive team performance and develop talent.",
@@ -33,7 +42,6 @@ const MANAGER_RANK_DESCRIPTIONS: Record<ManagerRank, string> = {
   "VP": "C-suite leadership. Shape company vision and long-term strategy.",
 };
 
-// Employee rank colors
 const RANK_COLORS: Record<Rank, { bg: string; border: string; text: string }> = {
   Entry: { bg: "bg-slate-500/10", border: "border-slate-500/30", text: "text-slate-500" },
   Junior: { bg: "bg-green-500/10", border: "border-green-500/30", text: "text-green-500" },
@@ -43,7 +51,6 @@ const RANK_COLORS: Record<Rank, { bg: string; border: string; text: string }> = 
   Supervisor: { bg: "bg-red-500/10", border: "border-red-500/30", text: "text-red-500" },
 };
 
-// Manager rank colors
 const MANAGER_RANK_COLORS: Record<ManagerRank, { bg: string; border: string; text: string }> = {
   "Team Lead": { bg: "bg-teal-500/10", border: "border-teal-500/30", text: "text-teal-500" },
   "Manager": { bg: "bg-cyan-500/10", border: "border-cyan-500/30", text: "text-cyan-500" },
@@ -53,50 +60,100 @@ const MANAGER_RANK_COLORS: Record<ManagerRank, { bg: string; border: string; tex
   "VP": { bg: "bg-rose-500/10", border: "border-rose-500/30", text: "text-rose-500" },
 };
 
+function hexToTailwind(hex: string): { bg: string; border: string; text: string } {
+  return {
+    bg: `bg-[${hex}]/10`,
+    border: `border-[${hex}]/30`,
+    text: `text-[${hex}]`,
+  };
+}
+
 export default function CareerOverviewPage() {
   const { user } = useAuth();
+
+  const { data: careerTemplate, isLoading: isLoadingCareer } = useQuery<CareerTemplate>({
+    queryKey: ['/api/career-templates', user?.careerPathId],
+    enabled: !!user?.careerPathId,
+  });
 
   if (!user) return null;
 
   const isManager = user.role === "manager";
   const currentLevel = user.currentLevel;
   const currentPoints = user.currentPoints || 0;
-  const lifetimePoints = user.lifetimePoints || 0;
-  const totalXpLifetime = user.totalXpLifetime || 0;
 
-  // Use manager-specific ranks and thresholds for managers
-  const ranks = isManager ? MANAGER_RANKS : RANKS;
-  const pointThresholds = isManager ? MANAGER_RANK_POINT_THRESHOLDS : RANK_POINT_THRESHOLDS;
+  const hasCustomCareer = !!careerTemplate && careerTemplate.ranks && Array.isArray(careerTemplate.ranks) && careerTemplate.ranks.length > 0;
+  
+  const customRanks: CareerRank[] = hasCustomCareer ? (careerTemplate.ranks as CareerRank[]) : [];
+  const customRankNames = customRanks.map(r => r.name);
+
+  const ranks: string[] = hasCustomCareer ? customRankNames : (isManager ? [...MANAGER_RANKS] : [...RANKS]);
   const rankDescriptions = isManager ? MANAGER_RANK_DESCRIPTIONS : RANK_DESCRIPTIONS;
   const rankColors = isManager ? MANAGER_RANK_COLORS : RANK_COLORS;
 
-  // For managers, map their stored rank to manager rank (default to "Team Lead" if not set)
-  const currentRank = isManager 
-    ? (user.currentRank as ManagerRank) || "Team Lead"
-    : (user.currentRank as Rank);
-  
-  const currentRankIndex = (ranks as readonly string[]).indexOf(currentRank as string);
+  const currentRank = user.currentRank || (hasCustomCareer ? customRankNames[0] : (isManager ? "Team Lead" : "Entry"));
+  const currentRankIndex = ranks.indexOf(currentRank);
 
-  const getCurrentLevelProgress = () => {
-    const thresholds = (pointThresholds as Record<string, number[]>)[currentRank as string];
-    const pointsNeeded = thresholds?.[currentLevel - 1] || thresholds?.[0] || 1000;
-    const progressPercent = Math.min((currentPoints / pointsNeeded) * 100, 100);
-    
-    return {
-      current: currentPoints,
-      needed: pointsNeeded,
-      progress: progressPercent,
-    };
+  const getPointThresholds = (rankName: string): number[] => {
+    if (hasCustomCareer) {
+      const rank = customRanks.find(r => r.name === rankName);
+      if (rank) {
+        return Array.from({ length: rank.levels }, (_, i) => rank.xpPerLevel * (i + 1));
+      }
+    }
+    if (isManager) {
+      return MANAGER_RANK_POINT_THRESHOLDS[rankName as ManagerRank] || [1000, 1200, 1400, 1600, 2000];
+    }
+    return RANK_POINT_THRESHOLDS[rankName as Rank] || [500, 800, 1000, 1200, 1600];
   };
 
-  const levelProgress = getCurrentLevelProgress();
-  const isMaxLevel = currentLevel >= 5;
-  const isMaxRank = currentRankIndex >= ranks.length - 1;
-  const nextRank = !isMaxRank ? ranks[currentRankIndex + 1] : null;
+  const getColorForRank = (rankName: string, index: number): { bg: string; border: string; text: string } => {
+    if (hasCustomCareer) {
+      const rank = customRanks.find(r => r.name === rankName);
+      if (rank?.color) {
+        return hexToTailwind(rank.color);
+      }
+    }
+    if (isManager && (rankColors as Record<string, any>)[rankName]) {
+      return (rankColors as Record<string, any>)[rankName];
+    }
+    if (!isManager && (RANK_COLORS as Record<string, any>)[rankName]) {
+      return (RANK_COLORS as Record<string, any>)[rankName];
+    }
+    const defaultColors = [
+      { bg: "bg-slate-500/10", border: "border-slate-500/30", text: "text-slate-500" },
+      { bg: "bg-green-500/10", border: "border-green-500/30", text: "text-green-500" },
+      { bg: "bg-blue-500/10", border: "border-blue-500/30", text: "text-blue-500" },
+      { bg: "bg-purple-500/10", border: "border-purple-500/30", text: "text-purple-500" },
+      { bg: "bg-amber-500/10", border: "border-amber-500/30", text: "text-amber-500" },
+      { bg: "bg-red-500/10", border: "border-red-500/30", text: "text-red-500" },
+    ];
+    return defaultColors[index % defaultColors.length];
+  };
 
-  const colors = (rankColors as Record<string, { bg: string; border: string; text: string }>)[currentRank as string] || 
-    { bg: "bg-slate-500/10", border: "border-slate-500/30", text: "text-slate-500" };
-  const description = (rankDescriptions as Record<string, string>)[currentRank as string] || "";
+  const getDescriptionForRank = (rankName: string, index: number): string => {
+    if (hasCustomCareer) {
+      const rank = customRanks[index];
+      if (rank?.levelUpBonus) {
+        return rank.levelUpBonus;
+      }
+      if (index === 0) return "Starting your journey in this career path.";
+      if (index === customRanks.length - 1) return "Top level of this career path.";
+      return "Growing your expertise and taking on more responsibility.";
+    }
+    return (rankDescriptions as Record<string, string>)[rankName] || "Progress through this rank.";
+  };
+
+  if (isLoadingCareer && user.careerPathId) {
+    return (
+      <div className="p-6 flex items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  const firstRank = ranks[0];
+  const lastRank = ranks[ranks.length - 1];
 
   return (
     <div className="p-6 space-y-8 max-w-4xl mx-auto">
@@ -106,8 +163,13 @@ export default function CareerOverviewPage() {
           Career Overview
         </h1>
         <p className="text-muted-foreground mt-1">
-          Your journey from {ranks[0]} to {ranks[ranks.length - 1]}
+          Your journey from {firstRank} to {lastRank}
         </p>
+        {hasCustomCareer && careerTemplate && (
+          <p className="text-sm text-muted-foreground mt-1">
+            Career Path: {careerTemplate.name}
+          </p>
+        )}
       </div>
 
       <div>
@@ -119,10 +181,9 @@ export default function CareerOverviewPage() {
               const isCompleted = index < currentRankIndex;
               const isCurrent = index === currentRankIndex;
               const isLocked = index > currentRankIndex;
-              const stepColors = (rankColors as Record<string, { bg: string; border: string; text: string }>)[rank] || 
-                { bg: "bg-slate-500/10", border: "border-slate-500/30", text: "text-slate-500" };
-              const thresholds = (pointThresholds as Record<string, number[]>)[rank] || [1000, 1200, 1400, 1600, 2000];
-              const stepDescription = (rankDescriptions as Record<string, string>)[rank] || "";
+              const stepColors = getColorForRank(rank, index);
+              const thresholds = getPointThresholds(rank);
+              const stepDescription = getDescriptionForRank(rank, index);
 
               return (
                 <motion.div
@@ -131,24 +192,33 @@ export default function CareerOverviewPage() {
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: index * 0.1 }}
                   className="relative z-10"
-                  data-testid={`career-step-${rank.toLowerCase().replace(" ", "-")}`}
+                  data-testid={`career-step-${rank.toLowerCase().replace(/\s+/g, "-")}`}
                 >
                   <Card className={`${isCurrent ? `${stepColors.border} border-2` : ""} ${isLocked ? "opacity-60" : ""}`}>
                     <CardContent className="p-4">
                       <div className="flex items-center gap-4">
-                        <div className={`relative z-10 h-14 w-14 rounded-lg flex items-center justify-center border ${
-                          isCompleted 
-                            ? "bg-green-500/20 border-green-500/30" 
-                            : isCurrent 
-                              ? `${stepColors.bg} ${stepColors.border}` 
-                              : "bg-muted border-border"
-                        }`}>
+                        <div 
+                          className={`relative z-10 h-14 w-14 rounded-lg flex items-center justify-center border ${
+                            isCompleted 
+                              ? "bg-green-500/20 border-green-500/30" 
+                              : isCurrent 
+                                ? `${stepColors.bg} ${stepColors.border}` 
+                                : "bg-muted border-border"
+                          }`}
+                          style={hasCustomCareer && customRanks[index]?.color && isCurrent ? {
+                            backgroundColor: `${customRanks[index].color}20`,
+                            borderColor: `${customRanks[index].color}50`,
+                          } : undefined}
+                        >
                           {isCompleted ? (
                             <Check className="h-6 w-6 text-green-500" />
                           ) : isLocked ? (
                             <Lock className="h-5 w-5 text-muted-foreground" />
                           ) : (
-                            <span className={`text-xl font-bold ${stepColors.text}`}>
+                            <span 
+                              className={`text-xl font-bold ${hasCustomCareer ? "" : stepColors.text}`}
+                              style={hasCustomCareer && customRanks[index]?.color ? { color: customRanks[index].color } : undefined}
+                            >
                               {rank[0]}
                             </span>
                           )}
@@ -180,8 +250,8 @@ export default function CareerOverviewPage() {
                           </p>
                           {!isCurrent && (
                             <div className="flex items-center gap-4 mt-2 text-xs text-muted-foreground">
-                              <span>5 Levels</span>
-                              <span>Points per level: {thresholds[0].toLocaleString()} - {thresholds[4].toLocaleString()}</span>
+                              <span>{thresholds.length} Levels</span>
+                              <span>Points per level: {thresholds[0]?.toLocaleString()} - {thresholds[thresholds.length - 1]?.toLocaleString()}</span>
                             </div>
                           )}
                         </div>
@@ -189,11 +259,11 @@ export default function CareerOverviewPage() {
 
                       {isCurrent && (
                         <div className="mt-4 ml-[4.5rem] space-y-2">
-                          {[1, 2, 3, 4, 5].map((level) => {
+                          {thresholds.map((pointsNeeded, levelIndex) => {
+                            const level = levelIndex + 1;
                             const levelCompleted = level < currentLevel;
                             const levelCurrent = level === currentLevel;
                             const levelLocked = level > currentLevel;
-                            const pointsNeeded = thresholds[level - 1];
 
                             return (
                               <div 
@@ -201,15 +271,25 @@ export default function CareerOverviewPage() {
                                 className={`flex items-center gap-3 p-2 rounded-md ${
                                   levelCurrent ? `${stepColors.bg} ${stepColors.border} border` : ""
                                 } ${levelLocked ? "opacity-50" : ""}`}
-                                data-testid={`level-${rank.toLowerCase().replace(" ", "-")}-${level}`}
+                                style={hasCustomCareer && customRanks[index]?.color && levelCurrent ? {
+                                  backgroundColor: `${customRanks[index].color}15`,
+                                  borderColor: `${customRanks[index].color}40`,
+                                } : undefined}
+                                data-testid={`level-${rank.toLowerCase().replace(/\s+/g, "-")}-${level}`}
                               >
-                                <div className={`h-8 w-8 rounded-md flex items-center justify-center text-sm font-medium ${
-                                  levelCompleted 
-                                    ? "bg-green-500/20 text-green-500" 
-                                    : levelCurrent 
-                                      ? `${stepColors.bg} ${stepColors.text}` 
-                                      : "bg-muted text-muted-foreground"
-                                }`}>
+                                <div 
+                                  className={`h-8 w-8 rounded-md flex items-center justify-center text-sm font-medium ${
+                                    levelCompleted 
+                                      ? "bg-green-500/20 text-green-500" 
+                                      : levelCurrent 
+                                        ? `${stepColors.bg} ${stepColors.text}` 
+                                        : "bg-muted text-muted-foreground"
+                                  }`}
+                                  style={hasCustomCareer && customRanks[index]?.color && levelCurrent ? {
+                                    backgroundColor: `${customRanks[index].color}20`,
+                                    color: customRanks[index].color,
+                                  } : undefined}
+                                >
                                   {levelCompleted ? (
                                     <Check className="h-4 w-4" />
                                   ) : (
