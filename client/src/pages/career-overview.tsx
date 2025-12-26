@@ -42,30 +42,11 @@ const MANAGER_RANK_DESCRIPTIONS: Record<ManagerRank, string> = {
   "VP": "C-suite leadership. Shape company vision and long-term strategy.",
 };
 
-const RANK_COLORS: Record<Rank, { bg: string; border: string; text: string }> = {
-  Entry: { bg: "bg-slate-500/10", border: "border-slate-500/30", text: "text-slate-500" },
-  Junior: { bg: "bg-green-500/10", border: "border-green-500/30", text: "text-green-500" },
-  Mid: { bg: "bg-blue-500/10", border: "border-blue-500/30", text: "text-blue-500" },
-  Senior: { bg: "bg-purple-500/10", border: "border-purple-500/30", text: "text-purple-500" },
-  Lead: { bg: "bg-amber-500/10", border: "border-amber-500/30", text: "text-amber-500" },
-  Supervisor: { bg: "bg-red-500/10", border: "border-red-500/30", text: "text-red-500" },
+const CURRENT_COLORS = {
+  bg: "bg-cyan-500/10",
+  border: "border-cyan-500/30",
+  text: "text-cyan-500",
 };
-
-const MANAGER_RANK_COLORS: Record<ManagerRank, { bg: string; border: string; text: string }> = {
-  "Team Lead": { bg: "bg-teal-500/10", border: "border-teal-500/30", text: "text-teal-500" },
-  "Manager": { bg: "bg-cyan-500/10", border: "border-cyan-500/30", text: "text-cyan-500" },
-  "Senior Manager": { bg: "bg-indigo-500/10", border: "border-indigo-500/30", text: "text-indigo-500" },
-  "Director": { bg: "bg-violet-500/10", border: "border-violet-500/30", text: "text-violet-500" },
-  "Senior Director": { bg: "bg-fuchsia-500/10", border: "border-fuchsia-500/30", text: "text-fuchsia-500" },
-  "VP": { bg: "bg-rose-500/10", border: "border-rose-500/30", text: "text-rose-500" },
-};
-
-function hexToRgba(hex: string, alpha: number): string {
-  const r = parseInt(hex.slice(1, 3), 16);
-  const g = parseInt(hex.slice(3, 5), 16);
-  const b = parseInt(hex.slice(5, 7), 16);
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-}
 
 export default function CareerOverviewPage() {
   const { user } = useAuth();
@@ -79,7 +60,6 @@ export default function CareerOverviewPage() {
 
   const isManager = user.role === "manager";
   const currentLevel = user.currentLevel;
-  const currentPoints = user.currentPoints || 0;
 
   const hasCustomCareer = !!careerTemplate && careerTemplate.ranks && Array.isArray(careerTemplate.ranks) && careerTemplate.ranks.length > 0;
   
@@ -88,7 +68,6 @@ export default function CareerOverviewPage() {
 
   const ranks: string[] = hasCustomCareer ? customRankNames : (isManager ? [...MANAGER_RANKS] : [...RANKS]);
   const rankDescriptions = isManager ? MANAGER_RANK_DESCRIPTIONS : RANK_DESCRIPTIONS;
-  const rankColors = isManager ? MANAGER_RANK_COLORS : RANK_COLORS;
 
   const currentRank = user.currentRank || (hasCustomCareer ? customRankNames[0] : (isManager ? "Team Lead" : "Entry"));
   const currentRankIndex = ranks.indexOf(currentRank);
@@ -104,25 +83,6 @@ export default function CareerOverviewPage() {
       return MANAGER_RANK_POINT_THRESHOLDS[rankName as ManagerRank] || [1000, 1200, 1400, 1600, 2000];
     }
     return RANK_POINT_THRESHOLDS[rankName as Rank] || [500, 800, 1000, 1200, 1600];
-  };
-
-  const defaultColors = [
-    { bg: "bg-slate-500/10", border: "border-slate-500/30", text: "text-slate-500" },
-    { bg: "bg-green-500/10", border: "border-green-500/30", text: "text-green-500" },
-    { bg: "bg-blue-500/10", border: "border-blue-500/30", text: "text-blue-500" },
-    { bg: "bg-purple-500/10", border: "border-purple-500/30", text: "text-purple-500" },
-    { bg: "bg-amber-500/10", border: "border-amber-500/30", text: "text-amber-500" },
-    { bg: "bg-red-500/10", border: "border-red-500/30", text: "text-red-500" },
-  ];
-
-  const getColorForRank = (rankName: string, index: number): { bg: string; border: string; text: string } => {
-    if (isManager && (rankColors as Record<string, any>)[rankName]) {
-      return (rankColors as Record<string, any>)[rankName];
-    }
-    if (!isManager && (RANK_COLORS as Record<string, any>)[rankName]) {
-      return (RANK_COLORS as Record<string, any>)[rankName];
-    }
-    return defaultColors[index % defaultColors.length];
   };
 
   const getDescriptionForRank = (rankName: string, index: number): string => {
@@ -175,10 +135,8 @@ export default function CareerOverviewPage() {
               const isCompleted = index < currentRankIndex;
               const isCurrent = index === currentRankIndex;
               const isLocked = index > currentRankIndex;
-              const stepColors = getColorForRank(rank, index);
               const thresholds = getPointThresholds(rank);
               const stepDescription = getDescriptionForRank(rank, index);
-              const customColor = hasCustomCareer ? customRanks[index]?.color : null;
 
               return (
                 <motion.div
@@ -190,8 +148,7 @@ export default function CareerOverviewPage() {
                   data-testid={`career-step-${rank.toLowerCase().replace(/\s+/g, "-")}`}
                 >
                   <Card 
-                    className={`${isCurrent && !customColor ? `${stepColors.border} border-2` : ""} ${isCurrent && customColor ? "border-2" : ""} ${isLocked ? "opacity-60" : ""}`}
-                    style={isCurrent && customColor ? { borderColor: hexToRgba(customColor, 0.5) } : undefined}
+                    className={`${isCurrent ? `${CURRENT_COLORS.border} border-2` : ""} ${isLocked ? "opacity-60" : ""}`}
                   >
                     <CardContent className="p-4">
                       <div className="flex items-center gap-4">
@@ -199,24 +156,17 @@ export default function CareerOverviewPage() {
                           className={`relative z-10 h-14 w-14 rounded-lg flex items-center justify-center border ${
                             isCompleted 
                               ? "bg-green-500/20 border-green-500/30" 
-                              : isCurrent && !customColor
-                                ? `${stepColors.bg} ${stepColors.border}` 
-                                : !isCurrent ? "bg-muted border-border" : ""
+                              : isCurrent
+                                ? `${CURRENT_COLORS.bg} ${CURRENT_COLORS.border}` 
+                                : "bg-muted border-border"
                           }`}
-                          style={isCurrent && customColor ? {
-                            backgroundColor: hexToRgba(customColor, 0.15),
-                            borderColor: hexToRgba(customColor, 0.4),
-                          } : undefined}
                         >
                           {isCompleted ? (
                             <Check className="h-6 w-6 text-green-500" />
                           ) : isLocked ? (
                             <Lock className="h-5 w-5 text-muted-foreground" />
                           ) : (
-                            <span 
-                              className={`text-xl font-bold ${!customColor ? stepColors.text : ""}`}
-                              style={customColor ? { color: customColor } : undefined}
-                            >
+                            <span className={`text-xl font-bold ${CURRENT_COLORS.text}`}>
                               {rank[0]}
                             </span>
                           )}
@@ -233,7 +183,7 @@ export default function CareerOverviewPage() {
                               </Badge>
                             )}
                             {isCurrent && (
-                              <Badge className="bg-primary/10 text-primary border-primary/20">
+                              <Badge className="bg-cyan-500/10 text-cyan-500 border-cyan-500/20">
                                 Current
                               </Badge>
                             )}
@@ -267,26 +217,18 @@ export default function CareerOverviewPage() {
                               <div 
                                 key={level}
                                 className={`flex items-center gap-3 p-2 rounded-md ${
-                                  levelCurrent && !customColor ? `${stepColors.bg} ${stepColors.border} border` : ""
-                                } ${levelCurrent && customColor ? "border" : ""} ${levelLocked ? "opacity-50" : ""}`}
-                                style={customColor && levelCurrent ? {
-                                  backgroundColor: hexToRgba(customColor, 0.1),
-                                  borderColor: hexToRgba(customColor, 0.3),
-                                } : undefined}
+                                  levelCurrent ? `${CURRENT_COLORS.bg} ${CURRENT_COLORS.border} border` : ""
+                                } ${levelLocked ? "opacity-50" : ""}`}
                                 data-testid={`level-${rank.toLowerCase().replace(/\s+/g, "-")}-${level}`}
                               >
                                 <div 
                                   className={`h-8 w-8 rounded-md flex items-center justify-center text-sm font-medium ${
                                     levelCompleted 
                                       ? "bg-green-500/20 text-green-500" 
-                                      : levelCurrent && !customColor
-                                        ? `${stepColors.bg} ${stepColors.text}` 
-                                        : !levelCurrent ? "bg-muted text-muted-foreground" : ""
+                                      : levelCurrent
+                                        ? `${CURRENT_COLORS.bg} ${CURRENT_COLORS.text}` 
+                                        : "bg-muted text-muted-foreground"
                                   }`}
-                                  style={customColor && levelCurrent ? {
-                                    backgroundColor: hexToRgba(customColor, 0.15),
-                                    color: customColor,
-                                  } : undefined}
                                 >
                                   {levelCompleted ? (
                                     <Check className="h-4 w-4" />
