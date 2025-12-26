@@ -199,6 +199,48 @@ export const houseMembers = pgTable("house_members", {
   assignedAt: timestamp("assigned_at").defaultNow(),
 });
 
+// Assignments (tasks created by managers for employees)
+export const assignments = pgTable("assignments", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  category: text("category").notNull(),
+  difficulty: text("difficulty").notNull().default("beginner"), // beginner, intermediate, advanced
+  duration: integer("duration").notNull().default(30), // minutes
+  xpReward: integer("xp_reward").notNull().default(100),
+  passingScore: integer("passing_score").notNull().default(70), // percentage
+  linkedTutorialId: varchar("linked_tutorial_id"), // optional link to a tutorial
+  status: text("status").notNull().default("draft"), // draft, published, archived
+  createdBy: varchar("created_by").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Assignment Questions
+export const assignmentQuestions = pgTable("assignment_questions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  assignmentId: varchar("assignment_id").notNull(),
+  questionText: text("question_text").notNull(),
+  questionType: text("question_type").notNull().default("multiple_choice"), // multiple_choice, text
+  options: jsonb("options"), // array of options for multiple choice
+  correctAnswer: text("correct_answer").notNull(),
+  orderIndex: integer("order_index").notNull().default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Assignment Assignees (tracks who is assigned and their progress)
+export const assignmentAssignees = pgTable("assignment_assignees", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  assignmentId: varchar("assignment_id").notNull(),
+  userId: varchar("user_id").notNull(),
+  status: text("status").notNull().default("pending"), // pending, in_progress, completed, failed
+  score: integer("score"), // percentage score when completed
+  startedAt: timestamp("started_at"),
+  completedAt: timestamp("completed_at"),
+  assignedBy: varchar("assigned_by").notNull(),
+  assignedAt: timestamp("assigned_at").defaultNow(),
+});
+
 // Settings (per user role-specific settings)
 export const userSettings = pgTable("user_settings", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -234,6 +276,9 @@ export const insertUserSettingsSchema = createInsertSchema(userSettings).omit({ 
 export const insertPointApprovalSchema = createInsertSchema(pointApprovals).omit({ id: true, createdAt: true, resolvedAt: true });
 export const insertHouseSchema = createInsertSchema(houses).omit({ id: true, createdAt: true });
 export const insertHouseMemberSchema = createInsertSchema(houseMembers).omit({ id: true, assignedAt: true });
+export const insertAssignmentSchema = createInsertSchema(assignments).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertAssignmentQuestionSchema = createInsertSchema(assignmentQuestions).omit({ id: true, createdAt: true });
+export const insertAssignmentAssigneeSchema = createInsertSchema(assignmentAssignees).omit({ id: true, assignedAt: true });
 
 // Types
 export type InsertUser = z.infer<typeof insertUserSchema>;
@@ -266,6 +311,12 @@ export type House = typeof houses.$inferSelect;
 export type InsertHouse = z.infer<typeof insertHouseSchema>;
 export type HouseMember = typeof houseMembers.$inferSelect;
 export type InsertHouseMember = z.infer<typeof insertHouseMemberSchema>;
+export type Assignment = typeof assignments.$inferSelect;
+export type InsertAssignment = z.infer<typeof insertAssignmentSchema>;
+export type AssignmentQuestion = typeof assignmentQuestions.$inferSelect;
+export type InsertAssignmentQuestion = z.infer<typeof insertAssignmentQuestionSchema>;
+export type AssignmentAssignee = typeof assignmentAssignees.$inferSelect;
+export type InsertAssignmentAssignee = z.infer<typeof insertAssignmentAssigneeSchema>;
 
 // Employee Rank configuration
 export const RANKS = ["Entry", "Junior", "Mid", "Senior", "Lead", "Supervisor"] as const;
