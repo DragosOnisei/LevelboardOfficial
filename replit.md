@@ -50,6 +50,13 @@ shared/
 - Theme toggle (dark/light mode)
 - Persisted to backend via API
 
+### Career Path Preservation (Owner Feature)
+- Owners (Level 1 or 2) can change employee career paths to different departments
+- All progress (XP, points, badges, skills) is preserved per department
+- When employee returns to a previous department, their saved progress is restored
+- Career history shows all departments worked and their preserved states
+- Transition logs track all career changes with timestamps and reasons
+
 ## API Endpoints
 
 ### Users
@@ -79,6 +86,13 @@ shared/
 ### Settings
 - `GET /api/users/:userId/settings` - Get user settings
 - `PATCH /api/users/:userId/settings` - Update user settings
+
+### Career Path Management (Owner L1/L2 only)
+- `GET /api/users/:userId/career-states` - Get all career states for a user
+- `GET /api/users/:userId/career-transitions` - Get career transition history
+- `POST /api/users/:userId/career-change` - Change employee career path (preserves progress)
+- `GET /api/career-states/:stateId/badges` - Get badges for a career state
+- `GET /api/career-states/:stateId/skills` - Get skills for a career state
 
 ## Demo Mode
 The application includes a role switcher in the sidebar that allows easy switching between Employee, Manager, and Owner views for demonstration purposes. Each role shows a completely different dashboard experience.
