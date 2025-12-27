@@ -549,8 +549,12 @@ export default function SkillTreePage() {
     queryKey: ["/api/skill-tutorials"],
   });
   
-  // Get tutorial for a specific skill
+  // Get tutorial for a specific skill - uses just the nodeId since it's unique
   const getSkillTutorial = (departmentId: string, pathId: string, nodeId: string) => {
+    // First try just the nodeId (simpler format used by placeholder tutorials)
+    const byNodeId = skillTutorials.find(t => t.skillId === nodeId);
+    if (byNodeId) return byNodeId;
+    // Fallback to full format for backward compatibility
     const skillId = `${departmentId}-${pathId}-${nodeId}`;
     return skillTutorials.find(t => t.skillId === skillId);
   };
@@ -750,20 +754,36 @@ export default function SkillTreePage() {
                                 Requires {node.xpRequired} XP
                               </p>
                             )}
-                            {node.status === "available" && (
-                              <Button
-                                size="sm"
-                                className="w-full mt-3"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleUnlockSkill(node);
-                                }}
-                                data-testid={`button-unlock-${node.id}`}
-                              >
-                                Start Learning
-                                <ChevronRight className="h-4 w-4 ml-1" />
-                              </Button>
-                            )}
+                            {node.status === "available" && (() => {
+                              const tutorial = getSkillTutorial(currentDepartment.id, path.id, node.id);
+                              return tutorial?.tutorialUrl ? (
+                                <Button
+                                  size="sm"
+                                  className="w-full mt-3"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    window.open(tutorial.tutorialUrl, "_blank");
+                                  }}
+                                  data-testid={`button-unlock-${node.id}`}
+                                >
+                                  Start Learning
+                                  <ExternalLink className="h-4 w-4 ml-1" />
+                                </Button>
+                              ) : (
+                                <Button
+                                  size="sm"
+                                  className="w-full mt-3"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleUnlockSkill(node);
+                                  }}
+                                  data-testid={`button-unlock-${node.id}`}
+                                >
+                                  Start Learning
+                                  <ChevronRight className="h-4 w-4 ml-1" />
+                                </Button>
+                              );
+                            })()}
                             {node.status === "completed" && (
                               <div className="flex items-center gap-1 text-xs text-green-600 mt-3">
                                 <CheckCircle className="h-3 w-3" />
