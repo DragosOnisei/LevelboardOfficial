@@ -21,6 +21,9 @@ import {
   type AssignmentAssignee, type InsertAssignmentAssignee,
   type CareerTemplate, type InsertCareerTemplate,
   type SkillTutorial, type InsertSkillTutorial,
+  type SkillQuizQuestion, type InsertSkillQuizQuestion,
+  type SkillQuizAnswer, type InsertSkillQuizAnswer,
+  type SkillCompletion, type InsertSkillCompletion,
   type CompanyDeletionSchedule, type InsertCompanyDeletionSchedule,
   type UserRole,
   RANKS, RANK_XP_THRESHOLDS, RANK_POINT_THRESHOLDS, type Rank,
@@ -45,7 +48,10 @@ import {
   assignmentAssignees,
   careerTemplates,
   companyDeletionSchedule,
-  skillTutorials
+  skillTutorials,
+  skillQuizQuestions,
+  skillQuizAnswers,
+  skillCompletions
 } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db } from "./db";
@@ -178,6 +184,19 @@ export interface IStorage {
   getAllSkillTutorials(): Promise<SkillTutorial[]>;
   getSkillTutorial(skillId: string): Promise<SkillTutorial | undefined>;
   upsertSkillTutorial(data: InsertSkillTutorial): Promise<SkillTutorial>;
+  updateSkillTutorialVideo(skillId: string, videoUrl: string): Promise<SkillTutorial | undefined>;
+
+  // Skill Quiz Questions
+  getSkillQuizQuestions(skillId: string): Promise<(SkillQuizQuestion & { answers: SkillQuizAnswer[] })[]>;
+  upsertSkillQuizQuestion(question: InsertSkillQuizQuestion): Promise<SkillQuizQuestion>;
+  deleteSkillQuizQuestion(questionId: string): Promise<boolean>;
+  getSkillQuizAnswers(questionId: string): Promise<SkillQuizAnswer[]>;
+  upsertSkillQuizAnswer(answer: InsertSkillQuizAnswer): Promise<SkillQuizAnswer>;
+  deleteSkillQuizAnswer(answerId: string): Promise<boolean>;
+
+  // Skill Completions
+  getSkillCompletion(userId: string, skillId: string): Promise<SkillCompletion | undefined>;
+  createSkillCompletion(completion: InsertSkillCompletion): Promise<SkillCompletion>;
 
   // Company Deletion Schedule
   getCompanyDeletionSchedule(tenantId: string): Promise<CompanyDeletionSchedule | undefined>;
@@ -660,6 +679,7 @@ export class DatabaseStorage implements IStorage {
     const newDepartment: Department = {
       id,
       name: dept.name,
+      description: dept.description || null,
       tenantId: dept.tenantId,
       createdAt: new Date(),
     };
@@ -1152,12 +1172,85 @@ export class DatabaseStorage implements IStorage {
         skillId: data.skillId,
         tutorialUrl: data.tutorialUrl || null,
         tutorialTitle: data.tutorialTitle || null,
+        videoUrl: data.videoUrl || null,
         updatedBy: data.updatedBy || null,
         updatedAt: new Date(),
       };
       await db!.insert(skillTutorials).values(newTutorial);
       return newTutorial;
     }
+  }
+
+  async updateSkillTutorialVideo(skillId: string, videoUrl: string): Promise<SkillTutorial | undefined> {
+    const [result] = await db!.update(skillTutorials)
+      .set({ videoUrl, updatedAt: new Date() })
+      .where(eq(skillTutorials.skillId, skillId))
+      .returning();
+    return result;
+  }
+
+  async getSkillQuizQuestions(skillId: string): Promise<(SkillQuizQuestion & { answers: SkillQuizAnswer[] })[]> {
+    const questions = await db!.select().from(skillQuizQuestions)
+      .where(eq(skillQuizQuestions.skillId, skillId))
+      .orderBy(skillQuizQuestions.orderIndex);
+    
+    const result = await Promise.all(questions.map(async (q) => {
+      const answers = await db!.select().from(skillQuizAnswers)
+        .where(eq(skillQuizAnswers.questionId, q.id))
+        .orderBy(skillQuizAnswers.orderIndex);
+      return { ...q, answers };
+    }));
+    return result;
+  }
+
+  async upsertSkillQuizQuestion(question: InsertSkillQuizQuestion): Promise<SkillQuizQuestion> {
+    const [result] = await db!.insert(skillQuizQuestions).values({
+      id: randomUUID(),
+      ...question
+    }).returning();
+    return result;
+  }
+
+  async deleteSkillQuizQuestion(questionId: string): Promise<boolean> {
+    await db!.delete(skillQuizAnswers).where(eq(skillQuizAnswers.questionId, questionId));
+    await db!.delete(skillQuizQuestions).where(eq(skillQuizQuestions.id, questionId));
+    return true;
+  }
+
+  async getSkillQuizAnswers(questionId: string): Promise<SkillQuizAnswer[]> {
+    return db!.select().from(skillQuizAnswers)
+      .where(eq(skillQuizAnswers.questionId, questionId))
+      .orderBy(skillQuizAnswers.orderIndex);
+  }
+
+  async upsertSkillQuizAnswer(answer: InsertSkillQuizAnswer): Promise<SkillQuizAnswer> {
+    const [result] = await db!.insert(skillQuizAnswers).values({
+      id: randomUUID(),
+      ...answer
+    }).returning();
+    return result;
+  }
+
+  async deleteSkillQuizAnswer(answerId: string): Promise<boolean> {
+    await db!.delete(skillQuizAnswers).where(eq(skillQuizAnswers.id, answerId));
+    return true;
+  }
+
+  async getSkillCompletion(userId: string, skillId: string): Promise<SkillCompletion | undefined> {
+    const [result] = await db!.select().from(skillCompletions)
+      .where(and(
+        eq(skillCompletions.userId, userId),
+        eq(skillCompletions.skillId, skillId)
+      ));
+    return result;
+  }
+
+  async createSkillCompletion(completion: InsertSkillCompletion): Promise<SkillCompletion> {
+    const [result] = await db!.insert(skillCompletions).values({
+      id: randomUUID(),
+      ...completion
+    }).returning();
+    return result;
   }
 
   // Company Deletion Schedule
@@ -1255,6 +1348,7 @@ export class MemStorage implements IStorage {
     const dept1: Department = {
       id: "dept-1",
       name: "Post-Production",
+      description: null,
       tenantId: "tenant-1",
       createdAt: new Date(),
     };
@@ -1501,6 +1595,7 @@ export class MemStorage implements IStorage {
         totalXpLifetime: user.totalXpLifetime || 0,
         lifetimePoints: user.lifetimePoints || 0,
         titleLabel: user.titleLabel || "Team Member",
+        careerPathId: null,
         createdAt: new Date(),
       });
     });
@@ -2251,6 +2346,7 @@ export class MemStorage implements IStorage {
     const newDepartment: Department = {
       id,
       name: dept.name,
+      description: dept.description || null,
       tenantId: dept.tenantId,
       createdAt: new Date(),
     };
@@ -2739,12 +2835,105 @@ export class MemStorage implements IStorage {
         skillId: data.skillId,
         tutorialUrl: data.tutorialUrl || null,
         tutorialTitle: data.tutorialTitle || null,
+        videoUrl: data.videoUrl || null,
         updatedBy: data.updatedBy || null,
         updatedAt: new Date(),
       };
       this.skillTutorialsMap.set(id, newTutorial);
       return newTutorial;
     }
+  }
+
+  async updateSkillTutorialVideo(skillId: string, videoUrl: string): Promise<SkillTutorial | undefined> {
+    const existing = await this.getSkillTutorial(skillId);
+    if (!existing) return undefined;
+    const updated: SkillTutorial = { ...existing, videoUrl, updatedAt: new Date() };
+    this.skillTutorialsMap.set(existing.id, updated);
+    return updated;
+  }
+
+  // Skill Quiz Questions (MemStorage stub)
+  private skillQuizQuestionsMap: Map<string, SkillQuizQuestion> = new Map();
+  private skillQuizAnswersMap: Map<string, SkillQuizAnswer> = new Map();
+  private skillCompletionsMap: Map<string, SkillCompletion> = new Map();
+
+  async getSkillQuizQuestions(skillId: string): Promise<(SkillQuizQuestion & { answers: SkillQuizAnswer[] })[]> {
+    const questions = Array.from(this.skillQuizQuestionsMap.values())
+      .filter(q => q.skillId === skillId)
+      .sort((a, b) => (a.orderIndex || 0) - (b.orderIndex || 0));
+    
+    return questions.map(q => {
+      const answers = Array.from(this.skillQuizAnswersMap.values())
+        .filter(a => a.questionId === q.id)
+        .sort((a, b) => (a.orderIndex || 0) - (b.orderIndex || 0));
+      return { ...q, answers };
+    });
+  }
+
+  async upsertSkillQuizQuestion(question: InsertSkillQuizQuestion): Promise<SkillQuizQuestion> {
+    const id = randomUUID();
+    const newQuestion: SkillQuizQuestion = {
+      id,
+      skillId: question.skillId,
+      questionText: question.questionText,
+      orderIndex: question.orderIndex || 0,
+      createdAt: new Date(),
+    };
+    this.skillQuizQuestionsMap.set(id, newQuestion);
+    return newQuestion;
+  }
+
+  async deleteSkillQuizQuestion(questionId: string): Promise<boolean> {
+    // Delete associated answers first
+    Array.from(this.skillQuizAnswersMap.entries()).forEach(([id, answer]) => {
+      if (answer.questionId === questionId) {
+        this.skillQuizAnswersMap.delete(id);
+      }
+    });
+    return this.skillQuizQuestionsMap.delete(questionId);
+  }
+
+  async getSkillQuizAnswers(questionId: string): Promise<SkillQuizAnswer[]> {
+    return Array.from(this.skillQuizAnswersMap.values())
+      .filter(a => a.questionId === questionId)
+      .sort((a, b) => (a.orderIndex || 0) - (b.orderIndex || 0));
+  }
+
+  async upsertSkillQuizAnswer(answer: InsertSkillQuizAnswer): Promise<SkillQuizAnswer> {
+    const id = randomUUID();
+    const newAnswer: SkillQuizAnswer = {
+      id,
+      questionId: answer.questionId,
+      answerText: answer.answerText,
+      isCorrect: answer.isCorrect || false,
+      orderIndex: answer.orderIndex || 0,
+    };
+    this.skillQuizAnswersMap.set(id, newAnswer);
+    return newAnswer;
+  }
+
+  async deleteSkillQuizAnswer(answerId: string): Promise<boolean> {
+    return this.skillQuizAnswersMap.delete(answerId);
+  }
+
+  async getSkillCompletion(userId: string, skillId: string): Promise<SkillCompletion | undefined> {
+    return Array.from(this.skillCompletionsMap.values())
+      .find(c => c.userId === userId && c.skillId === skillId);
+  }
+
+  async createSkillCompletion(completion: InsertSkillCompletion): Promise<SkillCompletion> {
+    const id = randomUUID();
+    const newCompletion: SkillCompletion = {
+      id,
+      userId: completion.userId,
+      skillId: completion.skillId,
+      quizScore: completion.quizScore ?? null,
+      passed: completion.passed ?? false,
+      xpAwarded: completion.xpAwarded ?? null,
+      completedAt: new Date(),
+    };
+    this.skillCompletionsMap.set(id, newCompletion);
+    return newCompletion;
   }
 
   // Company Deletion Schedule (MemStorage stub - not persisted)
