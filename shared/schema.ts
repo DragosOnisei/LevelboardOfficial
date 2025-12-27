@@ -341,14 +341,44 @@ export const userSettings = pgTable("user_settings", {
   integrationAlerts: boolean("integration_alerts").default(true),
 });
 
-// Skill Tutorials (links skills in skill trees to tutorials)
+// Skill Tutorials (links skills in skill trees to tutorials with video and quiz)
 export const skillTutorials = pgTable("skill_tutorials", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  skillId: text("skill_id").notNull().unique(), // Format: "departmentId-pathId-skillId" e.g. "marketing-digital-dm1"
-  tutorialUrl: text("tutorial_url"),
+  skillId: text("skill_id").notNull().unique(), // Format: nodeId e.g. "e1", "dm1"
+  tutorialUrl: text("tutorial_url"), // Legacy external URL (optional)
   tutorialTitle: text("tutorial_title"),
+  videoUrl: text("video_url"), // YouTube/Vimeo embed URL
   updatedBy: varchar("updated_by"),
   updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Quiz Questions for skill tutorials
+export const skillQuizQuestions = pgTable("skill_quiz_questions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  skillId: text("skill_id").notNull(), // References skillTutorials.skillId
+  questionText: text("question_text").notNull(),
+  orderIndex: integer("order_index").notNull().default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Quiz Answer Options
+export const skillQuizAnswers = pgTable("skill_quiz_answers", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  questionId: varchar("question_id").notNull(),
+  answerText: text("answer_text").notNull(),
+  isCorrect: boolean("is_correct").notNull().default(false),
+  orderIndex: integer("order_index").notNull().default(0),
+});
+
+// Track user skill completions (quiz passed)
+export const skillCompletions = pgTable("skill_completions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  skillId: text("skill_id").notNull(), // References skillTutorials.skillId
+  quizScore: integer("quiz_score"), // Percentage
+  passed: boolean("passed").notNull().default(false),
+  xpAwarded: integer("xp_awarded").default(0),
+  completedAt: timestamp("completed_at").defaultNow(),
 });
 
 // Career Templates (owner-created progression paths for teams)
@@ -386,6 +416,9 @@ export const insertAssignmentQuestionSchema = createInsertSchema(assignmentQuest
 export const insertAssignmentAssigneeSchema = createInsertSchema(assignmentAssignees).omit({ id: true, assignedAt: true });
 export const insertCareerTemplateSchema = createInsertSchema(careerTemplates).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertSkillTutorialSchema = createInsertSchema(skillTutorials).omit({ id: true, updatedAt: true });
+export const insertSkillQuizQuestionSchema = createInsertSchema(skillQuizQuestions).omit({ id: true, createdAt: true });
+export const insertSkillQuizAnswerSchema = createInsertSchema(skillQuizAnswers).omit({ id: true });
+export const insertSkillCompletionSchema = createInsertSchema(skillCompletions).omit({ id: true, completedAt: true });
 
 // Types
 export type InsertUser = z.infer<typeof insertUserSchema>;
@@ -430,6 +463,12 @@ export type CareerTemplate = typeof careerTemplates.$inferSelect;
 export type InsertCareerTemplate = z.infer<typeof insertCareerTemplateSchema>;
 export type SkillTutorial = typeof skillTutorials.$inferSelect;
 export type InsertSkillTutorial = z.infer<typeof insertSkillTutorialSchema>;
+export type SkillQuizQuestion = typeof skillQuizQuestions.$inferSelect;
+export type InsertSkillQuizQuestion = z.infer<typeof insertSkillQuizQuestionSchema>;
+export type SkillQuizAnswer = typeof skillQuizAnswers.$inferSelect;
+export type InsertSkillQuizAnswer = z.infer<typeof insertSkillQuizAnswerSchema>;
+export type SkillCompletion = typeof skillCompletions.$inferSelect;
+export type InsertSkillCompletion = z.infer<typeof insertSkillCompletionSchema>;
 
 // Employee Rank configuration
 export const RANKS = ["Entry", "Junior", "Mid", "Senior", "Lead", "Supervisor"] as const;
