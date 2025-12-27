@@ -3,7 +3,7 @@ import { motion } from "framer-motion";
 import { 
   User, Bell, Palette, Shield, Key, Mail,
   Moon, Sun, Volume2, Target, Users, FileText,
-  Building2, Link2
+  Building2, Link2, AlertTriangle, Trash2
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -398,6 +398,82 @@ export default function SettingsPage() {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  
+  const [deleteCompanyDialogOpen, setDeleteCompanyDialogOpen] = useState(false);
+  const [deleteStep, setDeleteStep] = useState(1);
+  const [deleteConfirmName, setDeleteConfirmName] = useState("");
+  const [deletePassword, setDeletePassword] = useState("");
+  const [isDeleting, setIsDeleting] = useState(false);
+  
+  const COMPANY_NAME = "Levelboard";
+  const REQUIRED_CONFIRMATION_TEXT = "DELETE MY COMPANY";
+  
+  const resetDeleteDialog = () => {
+    setDeleteStep(1);
+    setDeleteConfirmName("");
+    setDeletePassword("");
+    setIsDeleting(false);
+    setDeleteCompanyDialogOpen(false);
+  };
+  
+  const handleDeleteCompany = async () => {
+    if (deleteStep === 1) {
+      setDeleteStep(2);
+      return;
+    }
+    
+    if (deleteStep === 2) {
+      if (deleteConfirmName !== REQUIRED_CONFIRMATION_TEXT) {
+        toast({
+          title: "Confirmation text doesn't match",
+          description: `Please type "${REQUIRED_CONFIRMATION_TEXT}" exactly to continue.`,
+          variant: "destructive",
+        });
+        return;
+      }
+      setDeleteStep(3);
+      return;
+    }
+    
+    if (deleteStep === 3) {
+      if (deletePassword.length < 6) {
+        toast({
+          title: "Password required",
+          description: "Please enter your password to confirm this action.",
+          variant: "destructive",
+        });
+        return;
+      }
+      
+      setIsDeleting(true);
+      
+      try {
+        const res = await apiRequest("POST", "/api/company/schedule-deletion", {
+          userId: user?.id,
+          password: deletePassword,
+          confirmationText: deleteConfirmName,
+        });
+        
+        if (!res.ok) {
+          const data = await res.json();
+          throw new Error(data.error || "Failed to schedule deletion");
+        }
+        
+        toast({
+          title: "Company deletion scheduled",
+          description: "Your company will be deleted in 30 days. Log back in to cancel.",
+        });
+        resetDeleteDialog();
+      } catch (error: any) {
+        toast({
+          title: "Error",
+          description: error.message || "Failed to schedule deletion. Please try again.",
+          variant: "destructive",
+        });
+        setIsDeleting(false);
+      }
+    }
+  };
 
   const { data: settings, isLoading } = useQuery<UserSettings>({
     queryKey: [`/api/users/${user?.id}/settings`],
@@ -606,6 +682,43 @@ export default function SettingsPage() {
                 </p>
               </CardContent>
             </Card>
+
+            {/* Danger Zone - Owner Only */}
+            {role === "owner" && (
+              <Card className="border-destructive/50">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-destructive">
+                    <AlertTriangle className="h-5 w-5" />
+                    Danger Zone
+                  </CardTitle>
+                  <CardDescription>
+                    Irreversible and destructive actions
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="rounded-md border border-destructive/30 p-4 bg-destructive/5">
+                    <div className="flex flex-col gap-3">
+                      <div>
+                        <h4 className="font-medium text-destructive">Delete Company</h4>
+                        <p className="text-sm text-muted-foreground mt-1">
+                          Permanently delete your company and all associated data. This action is irreversible 
+                          after the 30-day grace period.
+                        </p>
+                      </div>
+                      <Button 
+                        variant="destructive"
+                        onClick={() => setDeleteCompanyDialogOpen(true)}
+                        data-testid="button-delete-company"
+                        className="w-fit"
+                      >
+                        <Trash2 className="h-4 w-4 mr-2" />
+                        Delete Company
+                      </Button>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
           </TabsContent>
         </Tabs>
       </motion.div>
@@ -693,6 +806,134 @@ export default function SettingsPage() {
               data-testid="button-confirm-password-change"
             >
               Update Password
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Company Dialog - Multi-step Security Confirmation */}
+      <Dialog open={deleteCompanyDialogOpen} onOpenChange={(open) => {
+        if (!open) resetDeleteDialog();
+        else setDeleteCompanyDialogOpen(true);
+      }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-destructive">
+              <AlertTriangle className="h-5 w-5" />
+              {deleteStep === 1 && "Delete Company"}
+              {deleteStep === 2 && "Confirm Deletion"}
+              {deleteStep === 3 && "Final Verification"}
+            </DialogTitle>
+            <DialogDescription>
+              {deleteStep === 1 && "This action will permanently delete your company."}
+              {deleteStep === 2 && "Type the confirmation text to proceed."}
+              {deleteStep === 3 && "Enter your password to complete the deletion request."}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="py-4">
+            {/* Step 1: Warning */}
+            {deleteStep === 1 && (
+              <div className="space-y-4">
+                <div className="rounded-md border border-amber-500/50 bg-amber-500/10 p-4">
+                  <div className="flex items-start gap-3">
+                    <AlertTriangle className="h-5 w-5 text-amber-500 mt-0.5 shrink-0" />
+                    <div className="space-y-2">
+                      <p className="font-medium text-amber-600 dark:text-amber-400">
+                        30-Day Grace Period
+                      </p>
+                      <p className="text-sm text-muted-foreground">
+                        After you confirm, you will have <strong>30 days</strong> to log back in and cancel the deletion. 
+                        After this grace period, all data will be permanently and irreversibly deleted.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+                <div className="space-y-2 text-sm text-muted-foreground">
+                  <p className="font-medium text-foreground">This will permanently delete:</p>
+                  <ul className="list-disc pl-5 space-y-1">
+                    <li>All employee accounts and their data</li>
+                    <li>All XP, badges, and progression history</li>
+                    <li>All departments, teams, and career paths</li>
+                    <li>All integrations and settings</li>
+                    <li>All audit logs and records</li>
+                  </ul>
+                </div>
+              </div>
+            )}
+
+            {/* Step 2: Type Confirmation */}
+            {deleteStep === 2 && (
+              <div className="space-y-4">
+                <p className="text-sm text-muted-foreground">
+                  To confirm you want to delete <strong>{COMPANY_NAME}</strong>, please type:
+                </p>
+                <div className="rounded-md bg-muted p-2 text-center font-mono text-sm font-bold">
+                  {REQUIRED_CONFIRMATION_TEXT}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="delete-confirm">Type the confirmation text exactly</Label>
+                  <Input
+                    id="delete-confirm"
+                    value={deleteConfirmName}
+                    onChange={(e) => setDeleteConfirmName(e.target.value)}
+                    placeholder="Type confirmation text here"
+                    className="font-mono"
+                    data-testid="input-delete-confirm"
+                    autoComplete="off"
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Step 3: Password Verification */}
+            {deleteStep === 3 && (
+              <div className="space-y-4">
+                <div className="rounded-md border border-destructive/50 bg-destructive/10 p-4">
+                  <p className="text-sm text-destructive font-medium">
+                    This is your final step. Enter your password to schedule the deletion.
+                  </p>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="delete-password">Your Password</Label>
+                  <Input
+                    id="delete-password"
+                    type="password"
+                    value={deletePassword}
+                    onChange={(e) => setDeletePassword(e.target.value)}
+                    placeholder="Enter your password"
+                    data-testid="input-delete-password"
+                    autoComplete="current-password"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button 
+              variant="outline" 
+              onClick={resetDeleteDialog}
+              disabled={isDeleting}
+            >
+              Cancel
+            </Button>
+            {deleteStep > 1 && (
+              <Button 
+                variant="ghost" 
+                onClick={() => setDeleteStep(deleteStep - 1)}
+                disabled={isDeleting}
+              >
+                Back
+              </Button>
+            )}
+            <Button 
+              variant="destructive"
+              onClick={handleDeleteCompany}
+              disabled={isDeleting || (deleteStep === 2 && deleteConfirmName !== REQUIRED_CONFIRMATION_TEXT)}
+              data-testid="button-confirm-delete-company"
+            >
+              {isDeleting ? "Processing..." : deleteStep === 3 ? "Schedule Deletion" : "Continue"}
             </Button>
           </DialogFooter>
         </DialogContent>
