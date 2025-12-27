@@ -87,16 +87,10 @@ function TutorialCard({ tutorial, onComplete }: TutorialCardProps) {
           </p>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              {tutorial.requiredRank && (
+              {tutorial.category && tutorial.category !== "general" && (
                 <Badge variant="outline" className="text-xs">
-                  {tutorial.requiredRank} L{tutorial.requiredLevel || 1}+
+                  {tutorial.category}
                 </Badge>
-              )}
-              {tutorial.skillPointsReward && tutorial.skillPointsReward > 0 && (
-                <span className="flex items-center gap-1">
-                  <Star className="h-3 w-3" />
-                  {tutorial.skillPointsReward} SP
-                </span>
               )}
             </div>
             <Button 
