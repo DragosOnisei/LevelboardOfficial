@@ -488,10 +488,9 @@ export default function SettingsPage() {
     }
     
     if (deleteStep === 3) {
-      if (deletePassword.length < 6) {
+      if (!deletePassword) {
         toast({
           title: "Password required",
-          description: "Please enter your password to confirm this action.",
           variant: "destructive",
         });
         return;
