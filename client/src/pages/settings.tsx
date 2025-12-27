@@ -519,8 +519,7 @@ export default function SettingsPage() {
         resetDeleteDialog();
       } catch (error: any) {
         toast({
-          title: "Error",
-          description: error.message || "Failed to schedule deletion. Please try again.",
+          title: error.message || "Failed to schedule deletion",
           variant: "destructive",
         });
         setIsDeleting(false);
