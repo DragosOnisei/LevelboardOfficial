@@ -1741,9 +1741,9 @@ export async function registerRoutes(
           // Create XP event
           await storage.createXpEvent({
             userId,
-            eventType: "skill_completed",
-            xpAmount: xpToAward,
-            description: `Completed skill tutorial quiz`,
+            source: "skill_completed",
+            amount: xpToAward,
+            reason: `Completed skill tutorial quiz`,
           });
         }
       }
@@ -1840,6 +1840,110 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Cancel deletion error:", error);
       res.status(500).json({ error: "Failed to cancel deletion" });
+    }
+  });
+
+  // ============ CAREER PATH MANAGEMENT ROUTES ============
+
+  // Get all career path states for a user
+  app.get("/api/users/:userId/career-states", async (req, res) => {
+    try {
+      const states = await storage.getCareerPathStates(req.params.userId);
+      res.json(states);
+    } catch (error) {
+      console.error("Get career states error:", error);
+      res.status(500).json({ error: "Failed to get career states" });
+    }
+  });
+
+  // Get career path transitions history for a user
+  app.get("/api/users/:userId/career-transitions", async (req, res) => {
+    try {
+      const transitions = await storage.getCareerPathTransitions(req.params.userId);
+      res.json(transitions);
+    } catch (error) {
+      console.error("Get career transitions error:", error);
+      res.status(500).json({ error: "Failed to get career transitions" });
+    }
+  });
+
+  // Change employee career path (Owner Level 1 or 2 only)
+  app.post("/api/users/:userId/career-change", async (req, res) => {
+    try {
+      const { toDepartmentId, performedBy, reason } = req.body;
+
+      if (!toDepartmentId || !performedBy) {
+        return res.status(400).json({ error: "toDepartmentId and performedBy are required" });
+      }
+
+      // Verify the performer is an Owner Level 1 or 2
+      const performer = await storage.getUser(performedBy);
+      if (!performer) {
+        return res.status(404).json({ error: "Performer not found" });
+      }
+
+      const isOwnerRole = performer.role === "owner";
+      const isOwnerRank = performer.currentRank === "Owner" || performer.currentRank === "Board Member";
+      const level = performer.currentLevel || 1;
+
+      // Only Owner Level 1 and Level 2 can change careers
+      if (!((isOwnerRole || isOwnerRank) && (level === 1 || level === 2))) {
+        return res.status(403).json({ 
+          error: "Only Owner Level 1 or Level 2 can change employee career paths" 
+        });
+      }
+
+      // Verify the target user exists
+      const targetUser = await storage.getUser(req.params.userId);
+      if (!targetUser) {
+        return res.status(404).json({ error: "Target user not found" });
+      }
+
+      // Verify the target department exists
+      const department = await storage.getDepartment(toDepartmentId);
+      if (!department) {
+        return res.status(404).json({ error: "Target department not found" });
+      }
+
+      // Perform the career change
+      const result = await storage.changeEmployeeCareer(
+        req.params.userId,
+        toDepartmentId,
+        performedBy,
+        reason
+      );
+
+      res.json({
+        success: true,
+        newState: result.newState,
+        transition: result.transition,
+        message: `Career path changed successfully to ${department.name}`,
+      });
+    } catch (error) {
+      console.error("Career change error:", error);
+      res.status(500).json({ error: "Failed to change career path" });
+    }
+  });
+
+  // Get career state badges
+  app.get("/api/career-states/:stateId/badges", async (req, res) => {
+    try {
+      const badges = await storage.getCareerPathStateBadges(req.params.stateId);
+      res.json(badges);
+    } catch (error) {
+      console.error("Get career state badges error:", error);
+      res.status(500).json({ error: "Failed to get career state badges" });
+    }
+  });
+
+  // Get career state skills
+  app.get("/api/career-states/:stateId/skills", async (req, res) => {
+    try {
+      const skills = await storage.getCareerPathStateSkills(req.params.stateId);
+      res.json(skills);
+    } catch (error) {
+      console.error("Get career state skills error:", error);
+      res.status(500).json({ error: "Failed to get career state skills" });
     }
   });
 

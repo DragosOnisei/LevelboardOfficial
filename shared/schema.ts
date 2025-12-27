@@ -381,6 +381,55 @@ export const skillCompletions = pgTable("skill_completions", {
   completedAt: timestamp("completed_at").defaultNow(),
 });
 
+// Career Path States - stores progress snapshots per user/department
+export const careerPathStates = pgTable("career_path_states", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  departmentId: varchar("department_id").notNull(), // The department this state belongs to
+  isActive: boolean("is_active").notNull().default(false), // Only one active per user
+  currentRank: text("current_rank").notNull().default("Entry"),
+  currentLevel: integer("current_level").notNull().default(1),
+  currentPoints: integer("current_points").notNull().default(0),
+  totalXpLifetime: integer("total_xp_lifetime").notNull().default(0),
+  lifetimePoints: integer("lifetime_points").notNull().default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Career Path State Badges - badges earned in this career state
+export const careerPathStateBadges = pgTable("career_path_state_badges", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  careerStateId: varchar("career_state_id").notNull(),
+  badgeId: varchar("badge_id").notNull(),
+  awardedBy: varchar("awarded_by"),
+  reason: text("reason"),
+  earnedAt: timestamp("earned_at").defaultNow(),
+});
+
+// Career Path State Skills - skill completions in this career state
+export const careerPathStateSkills = pgTable("career_path_state_skills", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  careerStateId: varchar("career_state_id").notNull(),
+  skillId: text("skill_id").notNull(),
+  quizScore: integer("quiz_score"),
+  passed: boolean("passed").notNull().default(false),
+  xpAwarded: integer("xp_awarded").default(0),
+  completedAt: timestamp("completed_at").defaultNow(),
+});
+
+// Career Path Transitions - audit log of career changes
+export const careerPathTransitions = pgTable("career_path_transitions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  fromDepartmentId: varchar("from_department_id"),
+  toDepartmentId: varchar("to_department_id").notNull(),
+  fromCareerStateId: varchar("from_career_state_id"),
+  toCareerStateId: varchar("to_career_state_id").notNull(),
+  performedBy: varchar("performed_by").notNull(), // Owner who made the change
+  reason: text("reason"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // Career Templates (owner-created progression paths for teams)
 export const careerTemplates = pgTable("career_templates", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -419,6 +468,10 @@ export const insertSkillTutorialSchema = createInsertSchema(skillTutorials).omit
 export const insertSkillQuizQuestionSchema = createInsertSchema(skillQuizQuestions).omit({ id: true, createdAt: true });
 export const insertSkillQuizAnswerSchema = createInsertSchema(skillQuizAnswers).omit({ id: true });
 export const insertSkillCompletionSchema = createInsertSchema(skillCompletions).omit({ id: true, completedAt: true });
+export const insertCareerPathStateSchema = createInsertSchema(careerPathStates).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertCareerPathStateBadgeSchema = createInsertSchema(careerPathStateBadges).omit({ id: true, earnedAt: true });
+export const insertCareerPathStateSkillSchema = createInsertSchema(careerPathStateSkills).omit({ id: true, completedAt: true });
+export const insertCareerPathTransitionSchema = createInsertSchema(careerPathTransitions).omit({ id: true, createdAt: true });
 
 // Types
 export type InsertUser = z.infer<typeof insertUserSchema>;
@@ -469,6 +522,14 @@ export type SkillQuizAnswer = typeof skillQuizAnswers.$inferSelect;
 export type InsertSkillQuizAnswer = z.infer<typeof insertSkillQuizAnswerSchema>;
 export type SkillCompletion = typeof skillCompletions.$inferSelect;
 export type InsertSkillCompletion = z.infer<typeof insertSkillCompletionSchema>;
+export type CareerPathState = typeof careerPathStates.$inferSelect;
+export type InsertCareerPathState = z.infer<typeof insertCareerPathStateSchema>;
+export type CareerPathStateBadge = typeof careerPathStateBadges.$inferSelect;
+export type InsertCareerPathStateBadge = z.infer<typeof insertCareerPathStateBadgeSchema>;
+export type CareerPathStateSkill = typeof careerPathStateSkills.$inferSelect;
+export type InsertCareerPathStateSkill = z.infer<typeof insertCareerPathStateSkillSchema>;
+export type CareerPathTransition = typeof careerPathTransitions.$inferSelect;
+export type InsertCareerPathTransition = z.infer<typeof insertCareerPathTransitionSchema>;
 
 // Employee Rank configuration
 export const RANKS = ["Entry", "Junior", "Mid", "Senior", "Lead", "Supervisor"] as const;

@@ -24,6 +24,10 @@ import {
   type SkillQuizQuestion, type InsertSkillQuizQuestion,
   type SkillQuizAnswer, type InsertSkillQuizAnswer,
   type SkillCompletion, type InsertSkillCompletion,
+  type CareerPathState, type InsertCareerPathState,
+  type CareerPathStateBadge, type InsertCareerPathStateBadge,
+  type CareerPathStateSkill, type InsertCareerPathStateSkill,
+  type CareerPathTransition, type InsertCareerPathTransition,
   type CompanyDeletionSchedule, type InsertCompanyDeletionSchedule,
   type UserRole,
   RANKS, RANK_XP_THRESHOLDS, RANK_POINT_THRESHOLDS, type Rank,
@@ -51,7 +55,11 @@ import {
   skillTutorials,
   skillQuizQuestions,
   skillQuizAnswers,
-  skillCompletions
+  skillCompletions,
+  careerPathStates,
+  careerPathStateBadges,
+  careerPathStateSkills,
+  careerPathTransitions
 } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db } from "./db";
@@ -197,6 +205,34 @@ export interface IStorage {
   // Skill Completions
   getSkillCompletion(userId: string, skillId: string): Promise<SkillCompletion | undefined>;
   createSkillCompletion(completion: InsertSkillCompletion): Promise<SkillCompletion>;
+
+  // Career Path States
+  getCareerPathStates(userId: string): Promise<CareerPathState[]>;
+  getActiveCareerPathState(userId: string): Promise<CareerPathState | undefined>;
+  getCareerPathState(userId: string, departmentId: string): Promise<CareerPathState | undefined>;
+  createCareerPathState(state: InsertCareerPathState): Promise<CareerPathState>;
+  updateCareerPathState(id: string, updates: Partial<CareerPathState>): Promise<CareerPathState | undefined>;
+  setActiveCareerPathState(userId: string, stateId: string): Promise<void>;
+  
+  // Career Path State Badges
+  getCareerPathStateBadges(careerStateId: string): Promise<CareerPathStateBadge[]>;
+  addCareerPathStateBadge(data: InsertCareerPathStateBadge): Promise<CareerPathStateBadge>;
+  
+  // Career Path State Skills
+  getCareerPathStateSkills(careerStateId: string): Promise<CareerPathStateSkill[]>;
+  addCareerPathStateSkill(data: InsertCareerPathStateSkill): Promise<CareerPathStateSkill>;
+  
+  // Career Path Transitions
+  getCareerPathTransitions(userId: string): Promise<CareerPathTransition[]>;
+  createCareerPathTransition(transition: InsertCareerPathTransition): Promise<CareerPathTransition>;
+  
+  // Career Change (owner-only operation)
+  changeEmployeeCareer(
+    userId: string, 
+    toDepartmentId: string, 
+    performedBy: string, 
+    reason?: string
+  ): Promise<{ newState: CareerPathState; transition: CareerPathTransition }>;
 
   // Company Deletion Schedule
   getCompanyDeletionSchedule(tenantId: string): Promise<CompanyDeletionSchedule | undefined>;
@@ -1291,6 +1327,258 @@ export class DatabaseStorage implements IStorage {
     };
     await db!.update(companyDeletionSchedule).set(updates).where(eq(companyDeletionSchedule.id, id));
     return { ...existing[0], ...updates } as CompanyDeletionSchedule;
+  }
+
+  // Career Path States
+  async getCareerPathStates(userId: string): Promise<CareerPathState[]> {
+    return await db!.select().from(careerPathStates)
+      .where(eq(careerPathStates.userId, userId))
+      .orderBy(desc(careerPathStates.updatedAt));
+  }
+
+  async getActiveCareerPathState(userId: string): Promise<CareerPathState | undefined> {
+    const result = await db!.select().from(careerPathStates)
+      .where(and(
+        eq(careerPathStates.userId, userId),
+        eq(careerPathStates.isActive, true)
+      ))
+      .limit(1);
+    return result[0];
+  }
+
+  async getCareerPathState(userId: string, departmentId: string): Promise<CareerPathState | undefined> {
+    const result = await db!.select().from(careerPathStates)
+      .where(and(
+        eq(careerPathStates.userId, userId),
+        eq(careerPathStates.departmentId, departmentId)
+      ))
+      .limit(1);
+    return result[0];
+  }
+
+  async createCareerPathState(state: InsertCareerPathState): Promise<CareerPathState> {
+    const id = randomUUID();
+    const now = new Date();
+    const newState: CareerPathState = {
+      id,
+      userId: state.userId,
+      departmentId: state.departmentId,
+      isActive: state.isActive ?? false,
+      currentRank: state.currentRank ?? "Entry",
+      currentLevel: state.currentLevel ?? 1,
+      currentPoints: state.currentPoints ?? 0,
+      totalXpLifetime: state.totalXpLifetime ?? 0,
+      lifetimePoints: state.lifetimePoints ?? 0,
+      createdAt: now,
+      updatedAt: now,
+    };
+    await db!.insert(careerPathStates).values(newState);
+    return newState;
+  }
+
+  async updateCareerPathState(id: string, updates: Partial<CareerPathState>): Promise<CareerPathState | undefined> {
+    const existing = await db!.select().from(careerPathStates).where(eq(careerPathStates.id, id));
+    if (existing.length === 0) return undefined;
+    const updatedData = { ...updates, updatedAt: new Date() };
+    await db!.update(careerPathStates).set(updatedData).where(eq(careerPathStates.id, id));
+    return { ...existing[0], ...updatedData } as CareerPathState;
+  }
+
+  async setActiveCareerPathState(userId: string, stateId: string): Promise<void> {
+    // Deactivate all other states for this user
+    await db!.update(careerPathStates)
+      .set({ isActive: false, updatedAt: new Date() })
+      .where(eq(careerPathStates.userId, userId));
+    // Activate the target state
+    await db!.update(careerPathStates)
+      .set({ isActive: true, updatedAt: new Date() })
+      .where(eq(careerPathStates.id, stateId));
+  }
+
+  // Career Path State Badges
+  async getCareerPathStateBadges(careerStateId: string): Promise<CareerPathStateBadge[]> {
+    return await db!.select().from(careerPathStateBadges)
+      .where(eq(careerPathStateBadges.careerStateId, careerStateId));
+  }
+
+  async addCareerPathStateBadge(data: InsertCareerPathStateBadge): Promise<CareerPathStateBadge> {
+    const id = randomUUID();
+    const newBadge: CareerPathStateBadge = {
+      id,
+      careerStateId: data.careerStateId,
+      badgeId: data.badgeId,
+      awardedBy: data.awardedBy ?? null,
+      reason: data.reason ?? null,
+      earnedAt: new Date(),
+    };
+    await db!.insert(careerPathStateBadges).values(newBadge);
+    return newBadge;
+  }
+
+  // Career Path State Skills
+  async getCareerPathStateSkills(careerStateId: string): Promise<CareerPathStateSkill[]> {
+    return await db!.select().from(careerPathStateSkills)
+      .where(eq(careerPathStateSkills.careerStateId, careerStateId));
+  }
+
+  async addCareerPathStateSkill(data: InsertCareerPathStateSkill): Promise<CareerPathStateSkill> {
+    const id = randomUUID();
+    const newSkill: CareerPathStateSkill = {
+      id,
+      careerStateId: data.careerStateId,
+      skillId: data.skillId,
+      quizScore: data.quizScore ?? null,
+      passed: data.passed ?? false,
+      xpAwarded: data.xpAwarded ?? 0,
+      completedAt: new Date(),
+    };
+    await db!.insert(careerPathStateSkills).values(newSkill);
+    return newSkill;
+  }
+
+  // Career Path Transitions
+  async getCareerPathTransitions(userId: string): Promise<CareerPathTransition[]> {
+    return await db!.select().from(careerPathTransitions)
+      .where(eq(careerPathTransitions.userId, userId))
+      .orderBy(desc(careerPathTransitions.createdAt));
+  }
+
+  async createCareerPathTransition(transition: InsertCareerPathTransition): Promise<CareerPathTransition> {
+    const id = randomUUID();
+    const newTransition: CareerPathTransition = {
+      id,
+      userId: transition.userId,
+      fromDepartmentId: transition.fromDepartmentId ?? null,
+      toDepartmentId: transition.toDepartmentId,
+      fromCareerStateId: transition.fromCareerStateId ?? null,
+      toCareerStateId: transition.toCareerStateId,
+      performedBy: transition.performedBy,
+      reason: transition.reason ?? null,
+      createdAt: new Date(),
+    };
+    await db!.insert(careerPathTransitions).values(newTransition);
+    return newTransition;
+  }
+
+  // Career Change - the main operation for changing an employee's career path
+  async changeEmployeeCareer(
+    userId: string,
+    toDepartmentId: string,
+    performedBy: string,
+    reason?: string
+  ): Promise<{ newState: CareerPathState; transition: CareerPathTransition }> {
+    // Get user to sync their current stats to the old career state
+    const user = await this.getUser(userId);
+    if (!user) throw new Error("User not found");
+
+    // Get current active state (if any) and sync user's current progress to it
+    const currentState = await this.getActiveCareerPathState(userId);
+    let fromDepartmentId: string | null = null;
+    let fromCareerStateId: string | null = null;
+
+    if (currentState) {
+      fromDepartmentId = currentState.departmentId;
+      fromCareerStateId = currentState.id;
+      
+      // Save user's current progress to the current state before switching
+      await this.updateCareerPathState(currentState.id, {
+        currentRank: user.currentRank,
+        currentLevel: user.currentLevel,
+        currentPoints: user.currentPoints,
+        totalXpLifetime: user.totalXpLifetime,
+        lifetimePoints: user.lifetimePoints,
+        isActive: false,
+      });
+
+      // Copy current userBadges to careerPathStateBadges for preservation
+      const userBadgesData = await this.getUserBadges(userId);
+      for (const ub of userBadgesData) {
+        // Check if this badge is already in the career state
+        const existingStateBadges = await this.getCareerPathStateBadges(currentState.id);
+        const alreadyHas = existingStateBadges.some(sb => sb.badgeId === ub.badgeId);
+        if (!alreadyHas) {
+          await this.addCareerPathStateBadge({
+            careerStateId: currentState.id,
+            badgeId: ub.badgeId,
+            awardedBy: ub.awardedBy ?? undefined,
+            reason: ub.reason ?? undefined,
+          });
+        }
+      }
+    }
+
+    // Check if user already has a state for the target department
+    let newState = await this.getCareerPathState(userId, toDepartmentId);
+    
+    if (newState) {
+      // Restore the existing state for this department
+      await this.setActiveCareerPathState(userId, newState.id);
+      
+      // Restore user's stats from the saved state
+      await this.updateUser(userId, {
+        currentRank: newState.currentRank,
+        currentLevel: newState.currentLevel,
+        currentPoints: newState.currentPoints,
+        totalXpLifetime: newState.totalXpLifetime,
+        lifetimePoints: newState.lifetimePoints,
+        departmentId: toDepartmentId,
+      });
+
+      // Clear current userBadges and restore from career state
+      // Note: We need to handle badge restoration by clearing existing and adding from state
+      // For simplicity, we'll leave badge management to the UI for now
+      
+    } else {
+      // Create a fresh state for the new department (starting from 0)
+      newState = await this.createCareerPathState({
+        userId,
+        departmentId: toDepartmentId,
+        isActive: true,
+        currentRank: "Entry",
+        currentLevel: 1,
+        currentPoints: 0,
+        totalXpLifetime: 0,
+        lifetimePoints: 0,
+      });
+
+      // Update user to reset stats for the new department
+      await this.updateUser(userId, {
+        currentRank: "Entry",
+        currentLevel: 1,
+        currentPoints: 0,
+        totalXpLifetime: 0,
+        lifetimePoints: 0,
+        departmentId: toDepartmentId,
+      });
+    }
+
+    // Create the transition record
+    const transition = await this.createCareerPathTransition({
+      userId,
+      fromDepartmentId,
+      toDepartmentId,
+      fromCareerStateId,
+      toCareerStateId: newState.id,
+      performedBy,
+      reason,
+    });
+
+    // Send notification to user
+    await this.createNotification({
+      userId,
+      type: "career_change",
+      title: "Career Path Changed",
+      message: reason 
+        ? `Your career path has been changed. Reason: ${reason}`
+        : "Your career path has been changed by management.",
+      data: { 
+        fromDepartmentId, 
+        toDepartmentId, 
+        transitionId: transition.id 
+      },
+    });
+
+    return { newState, transition };
   }
 }
 
@@ -2972,6 +3260,248 @@ export class MemStorage implements IStorage {
     };
     this.companyDeletionSchedules.set(id, updated);
     return updated;
+  }
+
+  // Career Path States
+  private careerPathStatesMap: Map<string, CareerPathState> = new Map();
+  private careerPathStateBadgesMap: Map<string, CareerPathStateBadge> = new Map();
+  private careerPathStateSkillsMap: Map<string, CareerPathStateSkill> = new Map();
+  private careerPathTransitionsMap: Map<string, CareerPathTransition> = new Map();
+
+  async getCareerPathStates(userId: string): Promise<CareerPathState[]> {
+    return Array.from(this.careerPathStatesMap.values())
+      .filter(s => s.userId === userId)
+      .sort((a, b) => (b.updatedAt?.getTime() || 0) - (a.updatedAt?.getTime() || 0));
+  }
+
+  async getActiveCareerPathState(userId: string): Promise<CareerPathState | undefined> {
+    return Array.from(this.careerPathStatesMap.values())
+      .find(s => s.userId === userId && s.isActive === true);
+  }
+
+  async getCareerPathState(userId: string, departmentId: string): Promise<CareerPathState | undefined> {
+    return Array.from(this.careerPathStatesMap.values())
+      .find(s => s.userId === userId && s.departmentId === departmentId);
+  }
+
+  async createCareerPathState(state: InsertCareerPathState): Promise<CareerPathState> {
+    const id = randomUUID();
+    const now = new Date();
+    const newState: CareerPathState = {
+      id,
+      userId: state.userId,
+      departmentId: state.departmentId,
+      isActive: state.isActive ?? false,
+      currentRank: state.currentRank ?? "Entry",
+      currentLevel: state.currentLevel ?? 1,
+      currentPoints: state.currentPoints ?? 0,
+      totalXpLifetime: state.totalXpLifetime ?? 0,
+      lifetimePoints: state.lifetimePoints ?? 0,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.careerPathStatesMap.set(id, newState);
+    return newState;
+  }
+
+  async updateCareerPathState(id: string, updates: Partial<CareerPathState>): Promise<CareerPathState | undefined> {
+    const existing = this.careerPathStatesMap.get(id);
+    if (!existing) return undefined;
+    const updated: CareerPathState = { ...existing, ...updates, updatedAt: new Date() };
+    this.careerPathStatesMap.set(id, updated);
+    return updated;
+  }
+
+  async setActiveCareerPathState(userId: string, stateId: string): Promise<void> {
+    // Deactivate all other states for this user
+    const entries = Array.from(this.careerPathStatesMap.entries());
+    for (const [id, state] of entries) {
+      if (state.userId === userId) {
+        this.careerPathStatesMap.set(id, { ...state, isActive: false, updatedAt: new Date() });
+      }
+    }
+    // Activate the target state
+    const targetState = this.careerPathStatesMap.get(stateId);
+    if (targetState) {
+      this.careerPathStatesMap.set(stateId, { ...targetState, isActive: true, updatedAt: new Date() });
+    }
+  }
+
+  async getCareerPathStateBadges(careerStateId: string): Promise<CareerPathStateBadge[]> {
+    return Array.from(this.careerPathStateBadgesMap.values())
+      .filter(b => b.careerStateId === careerStateId);
+  }
+
+  async addCareerPathStateBadge(data: InsertCareerPathStateBadge): Promise<CareerPathStateBadge> {
+    const id = randomUUID();
+    const newBadge: CareerPathStateBadge = {
+      id,
+      careerStateId: data.careerStateId,
+      badgeId: data.badgeId,
+      awardedBy: data.awardedBy ?? null,
+      reason: data.reason ?? null,
+      earnedAt: new Date(),
+    };
+    this.careerPathStateBadgesMap.set(id, newBadge);
+    return newBadge;
+  }
+
+  async getCareerPathStateSkills(careerStateId: string): Promise<CareerPathStateSkill[]> {
+    return Array.from(this.careerPathStateSkillsMap.values())
+      .filter(s => s.careerStateId === careerStateId);
+  }
+
+  async addCareerPathStateSkill(data: InsertCareerPathStateSkill): Promise<CareerPathStateSkill> {
+    const id = randomUUID();
+    const newSkill: CareerPathStateSkill = {
+      id,
+      careerStateId: data.careerStateId,
+      skillId: data.skillId,
+      quizScore: data.quizScore ?? null,
+      passed: data.passed ?? false,
+      xpAwarded: data.xpAwarded ?? 0,
+      completedAt: new Date(),
+    };
+    this.careerPathStateSkillsMap.set(id, newSkill);
+    return newSkill;
+  }
+
+  async getCareerPathTransitions(userId: string): Promise<CareerPathTransition[]> {
+    return Array.from(this.careerPathTransitionsMap.values())
+      .filter(t => t.userId === userId)
+      .sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
+  }
+
+  async createCareerPathTransition(transition: InsertCareerPathTransition): Promise<CareerPathTransition> {
+    const id = randomUUID();
+    const newTransition: CareerPathTransition = {
+      id,
+      userId: transition.userId,
+      fromDepartmentId: transition.fromDepartmentId ?? null,
+      toDepartmentId: transition.toDepartmentId,
+      fromCareerStateId: transition.fromCareerStateId ?? null,
+      toCareerStateId: transition.toCareerStateId,
+      performedBy: transition.performedBy,
+      reason: transition.reason ?? null,
+      createdAt: new Date(),
+    };
+    this.careerPathTransitionsMap.set(id, newTransition);
+    return newTransition;
+  }
+
+  async changeEmployeeCareer(
+    userId: string,
+    toDepartmentId: string,
+    performedBy: string,
+    reason?: string
+  ): Promise<{ newState: CareerPathState; transition: CareerPathTransition }> {
+    // Get user to sync their current stats to the old career state
+    const user = await this.getUser(userId);
+    if (!user) throw new Error("User not found");
+
+    // Get current active state (if any) and sync user's current progress to it
+    const currentState = await this.getActiveCareerPathState(userId);
+    let fromDepartmentId: string | null = null;
+    let fromCareerStateId: string | null = null;
+
+    if (currentState) {
+      fromDepartmentId = currentState.departmentId;
+      fromCareerStateId = currentState.id;
+      
+      // Save user's current progress to the current state before switching
+      await this.updateCareerPathState(currentState.id, {
+        currentRank: user.currentRank,
+        currentLevel: user.currentLevel,
+        currentPoints: user.currentPoints,
+        totalXpLifetime: user.totalXpLifetime,
+        lifetimePoints: user.lifetimePoints,
+        isActive: false,
+      });
+
+      // Copy current userBadges to careerPathStateBadges for preservation
+      const userBadgesData = await this.getUserBadges(userId);
+      for (const ub of userBadgesData) {
+        // Check if this badge is already in the career state
+        const existingStateBadges = await this.getCareerPathStateBadges(currentState.id);
+        const alreadyHas = existingStateBadges.some(sb => sb.badgeId === ub.badgeId);
+        if (!alreadyHas) {
+          await this.addCareerPathStateBadge({
+            careerStateId: currentState.id,
+            badgeId: ub.badgeId,
+            awardedBy: ub.awardedBy ?? undefined,
+            reason: ub.reason ?? undefined,
+          });
+        }
+      }
+    }
+
+    // Check if user already has a state for the target department
+    let newState = await this.getCareerPathState(userId, toDepartmentId);
+    
+    if (newState) {
+      // Restore the existing state for this department
+      await this.setActiveCareerPathState(userId, newState.id);
+      
+      // Restore user's stats from the saved state
+      await this.updateUser(userId, {
+        currentRank: newState.currentRank,
+        currentLevel: newState.currentLevel,
+        currentPoints: newState.currentPoints,
+        totalXpLifetime: newState.totalXpLifetime,
+        lifetimePoints: newState.lifetimePoints,
+        departmentId: toDepartmentId,
+      });
+    } else {
+      // Create a fresh state for the new department (starting from 0)
+      newState = await this.createCareerPathState({
+        userId,
+        departmentId: toDepartmentId,
+        isActive: true,
+        currentRank: "Entry",
+        currentLevel: 1,
+        currentPoints: 0,
+        totalXpLifetime: 0,
+        lifetimePoints: 0,
+      });
+
+      // Update user to reset stats for the new department
+      await this.updateUser(userId, {
+        currentRank: "Entry",
+        currentLevel: 1,
+        currentPoints: 0,
+        totalXpLifetime: 0,
+        lifetimePoints: 0,
+        departmentId: toDepartmentId,
+      });
+    }
+
+    // Create the transition record
+    const transition = await this.createCareerPathTransition({
+      userId,
+      fromDepartmentId,
+      toDepartmentId,
+      fromCareerStateId,
+      toCareerStateId: newState.id,
+      performedBy,
+      reason,
+    });
+
+    // Send notification to user
+    await this.createNotification({
+      userId,
+      type: "career_change",
+      title: "Career Path Changed",
+      message: reason 
+        ? `Your career path has been changed. Reason: ${reason}`
+        : "Your career path has been changed by management.",
+      data: { 
+        fromDepartmentId, 
+        toDepartmentId, 
+        transitionId: transition.id 
+      },
+    });
+
+    return { newState, transition };
   }
 }
 
