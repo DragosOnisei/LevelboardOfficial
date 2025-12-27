@@ -1582,6 +1582,186 @@ export async function registerRoutes(
     }
   });
 
+  // Update skill tutorial video URL (managers only)
+  app.put("/api/skill-tutorials/:skillId/video", async (req, res) => {
+    try {
+      const { videoUrl } = req.body;
+      const skillId = req.params.skillId;
+
+      const tutorial = await storage.updateSkillTutorialVideo(skillId, videoUrl || "");
+      if (!tutorial) {
+        // Create a new tutorial entry if one doesn't exist
+        const newTutorial = await storage.upsertSkillTutorial({
+          skillId,
+          tutorialUrl: null,
+          tutorialTitle: null,
+          updatedBy: null,
+        });
+        const updated = await storage.updateSkillTutorialVideo(skillId, videoUrl || "");
+        return res.json(updated || newTutorial);
+      }
+      res.json(tutorial);
+    } catch (error) {
+      console.error("Update skill tutorial video error:", error);
+      res.status(500).json({ error: "Failed to update video URL" });
+    }
+  });
+
+  // Get quiz questions for a skill
+  app.get("/api/skill-tutorials/:skillId/quiz", async (req, res) => {
+    try {
+      const questions = await storage.getSkillQuizQuestions(req.params.skillId);
+      res.json(questions);
+    } catch (error) {
+      console.error("Get quiz questions error:", error);
+      res.status(500).json({ error: "Failed to get quiz questions" });
+    }
+  });
+
+  // Save quiz questions for a skill (managers only)
+  app.put("/api/skill-tutorials/:skillId/quiz", async (req, res) => {
+    try {
+      const { questions } = req.body;
+      const skillId = req.params.skillId;
+
+      if (!Array.isArray(questions)) {
+        return res.status(400).json({ error: "questions must be an array" });
+      }
+
+      // Delete existing questions for this skill
+      const existingQuestions = await storage.getSkillQuizQuestions(skillId);
+      for (const q of existingQuestions) {
+        await storage.deleteSkillQuizQuestion(q.id);
+      }
+
+      // Create new questions and answers
+      const createdQuestions = [];
+      for (let i = 0; i < questions.length; i++) {
+        const q = questions[i];
+        const question = await storage.upsertSkillQuizQuestion({
+          skillId,
+          questionText: q.questionText,
+          orderIndex: i,
+        });
+
+        // Create answers for this question
+        const answers = [];
+        for (let j = 0; j < (q.answers || []).length; j++) {
+          const a = q.answers[j];
+          const answer = await storage.upsertSkillQuizAnswer({
+            questionId: question.id,
+            answerText: a.answerText,
+            isCorrect: a.isCorrect || false,
+            orderIndex: j,
+          });
+          answers.push(answer);
+        }
+        createdQuestions.push({ ...question, answers });
+      }
+
+      res.json(createdQuestions);
+    } catch (error) {
+      console.error("Save quiz questions error:", error);
+      res.status(500).json({ error: "Failed to save quiz questions" });
+    }
+  });
+
+  // Get skill completion status for a user
+  app.get("/api/skill-tutorials/:skillId/completion", async (req, res) => {
+    try {
+      const userId = req.query.userId as string;
+      if (!userId) {
+        return res.status(400).json({ error: "userId is required" });
+      }
+      const completion = await storage.getSkillCompletion(userId, req.params.skillId);
+      res.json(completion || null);
+    } catch (error) {
+      console.error("Get skill completion error:", error);
+      res.status(500).json({ error: "Failed to get skill completion" });
+    }
+  });
+
+  // Submit quiz answers and grade
+  app.post("/api/skill-tutorials/:skillId/submit", async (req, res) => {
+    try {
+      const { userId, answers } = req.body;
+      const skillId = req.params.skillId;
+
+      if (!userId || !answers) {
+        return res.status(400).json({ error: "userId and answers are required" });
+      }
+
+      // Check if already completed
+      const existingCompletion = await storage.getSkillCompletion(userId, skillId);
+      if (existingCompletion && existingCompletion.passed) {
+        return res.status(400).json({ 
+          error: "Already completed",
+          completion: existingCompletion 
+        });
+      }
+
+      // Get quiz questions to grade
+      const questions = await storage.getSkillQuizQuestions(skillId);
+      if (questions.length === 0) {
+        return res.status(400).json({ error: "No quiz questions for this skill" });
+      }
+
+      // Grade the quiz
+      let correct = 0;
+      for (const question of questions) {
+        const userAnswer = answers[question.id];
+        const correctAnswer = question.answers.find(a => a.isCorrect);
+        if (correctAnswer && userAnswer === correctAnswer.id) {
+          correct++;
+        }
+      }
+
+      const score = Math.round((correct / questions.length) * 100);
+      const passed = score >= 80;
+      const xpToAward = passed ? 50 : 0;
+
+      // Create completion record
+      const completion = await storage.createSkillCompletion({
+        userId,
+        skillId,
+        quizScore: score,
+        passed,
+        xpAwarded: xpToAward,
+      });
+
+      // Award XP if passed
+      if (passed) {
+        const user = await storage.getUser(userId);
+        if (user) {
+          await storage.updateUser(userId, {
+            currentPoints: user.currentPoints + xpToAward,
+            totalXpLifetime: user.totalXpLifetime + xpToAward,
+          });
+
+          // Create XP event
+          await storage.createXpEvent({
+            userId,
+            eventType: "skill_completed",
+            xpAmount: xpToAward,
+            description: `Completed skill tutorial quiz`,
+          });
+        }
+      }
+
+      res.json({
+        score,
+        passed,
+        xpAwarded: xpToAward,
+        completion,
+        correctCount: correct,
+        totalQuestions: questions.length,
+      });
+    } catch (error) {
+      console.error("Submit quiz error:", error);
+      res.status(500).json({ error: "Failed to submit quiz" });
+    }
+  });
+
   // ============ COMPANY DELETION SCHEDULE ROUTES ============
 
   // Get current deletion schedule (if any)
