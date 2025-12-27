@@ -1769,7 +1769,7 @@ export async function registerRoutes(
   // Get current deletion schedule (if any)
   app.get("/api/company/deletion-schedule", async (req, res) => {
     try {
-      const tenantId = req.query.tenantId as string || "tenant-1";
+      const tenantId = req.query.tenantId as string || "default-tenant";
       const schedule = await storage.getCompanyDeletionSchedule(tenantId);
       res.json(schedule || null);
     } catch (error) {
