@@ -1777,26 +1777,6 @@ export default function OwnerDashboard() {
         </DialogContent>
       </Dialog>
 
-      {/* Danger Zone - Only visible for Owner Level 2 */}
-      {user?.currentRank === "Owner" && user?.currentLevel >= 2 && (
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.6 }}
-        >
-          <Card className="border-destructive/50">
-            <CardHeader>
-              <CardTitle className="text-destructive flex items-center gap-2">
-                <AlertTriangle className="h-5 w-5" />
-                Danger Zone
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <DeletionScheduleSection userId={user?.id || ""} tenantId="default-tenant" />
-            </CardContent>
-          </Card>
-        </motion.div>
-      )}
     </div>
   );
 }
