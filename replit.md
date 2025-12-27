@@ -97,12 +97,21 @@ shared/
 ## Demo Mode
 The application includes a role switcher in the sidebar that allows easy switching between Employee, Manager, and Owner views for demonstration purposes. Each role shows a completely different dashboard experience.
 
+## Level Restrictions by Tier
+- **Governance tier** (Owner, Board Member): Max Level 2
+- **Executive tier** (CEO, COO, CFO, CTO): Max Level 2
+- **Management tier**: Max Level 5
+- **Staff tier**: Max Level 5
+
+Promotion attempts above the max level for a tier will be rejected by the server.
+
 ## Recent Changes
 - December 2024: Initial implementation with three role-based dashboards
 - Connected all dashboards to backend APIs with real data fetching
 - Implemented notification system with smooth animations
 - Added role-specific settings with backend persistence
 - Dark/light theme support
+- December 2024: Added max level restrictions for Governance and Executive tiers (level 2 max)
 
 ## User Preferences
 - Design follows guidelines in design_guidelines.md

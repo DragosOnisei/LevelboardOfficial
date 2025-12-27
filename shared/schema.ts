@@ -66,6 +66,34 @@ export function legacyRoleToTier(role: string): RoleTier {
   }
 }
 
+// Maximum level allowed per tier (governance and executive restricted to level 2)
+export const MAX_LEVEL_BY_TIER: Record<RoleTier, number> = {
+  governance: 2,
+  executive: 2,
+  management: 5,
+  staff: 5,
+};
+
+// Get max level for a given rank/title label
+export function getMaxLevelForRank(rankLabel: string): number {
+  for (const tier of ROLE_TIERS) {
+    if (CORPORATE_TITLES[tier].some(t => t.label === rankLabel)) {
+      return MAX_LEVEL_BY_TIER[tier];
+    }
+  }
+  return 5; // Default max level for unknown ranks
+}
+
+// Get tier for a given rank/title label
+export function getTierForRank(rankLabel: string): RoleTier | null {
+  for (const tier of ROLE_TIERS) {
+    if (CORPORATE_TITLES[tier].some(t => t.label === rankLabel)) {
+      return tier;
+    }
+  }
+  return null;
+}
+
 // Build RANK_THRESHOLDS from CORPORATE_TITLES for full coverage
 function buildRankThresholds() {
   const thresholds: Record<string, { minLifetimePoints: number; minXp: number; startLevel: number }> = {};

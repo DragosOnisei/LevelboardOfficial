@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertNotificationSchema, insertXpEventSchema, insertUserSettingsSchema, insertTutorialSchema, insertXpRuleSchema, insertPointEventSchema, insertTutorialRequirementSchema, insertAssignmentSchema, insertAssignmentQuestionSchema, insertDepartmentSchema, RANK_THRESHOLDS } from "@shared/schema";
+import { insertNotificationSchema, insertXpEventSchema, insertUserSettingsSchema, insertTutorialSchema, insertXpRuleSchema, insertPointEventSchema, insertTutorialRequirementSchema, insertAssignmentSchema, insertAssignmentQuestionSchema, insertDepartmentSchema, RANK_THRESHOLDS, getMaxLevelForRank, getTierForRank } from "@shared/schema";
 import { z } from "zod";
 
 export async function registerRoutes(
@@ -84,12 +84,14 @@ export async function registerRoutes(
         return res.status(400).json({ error: "Role and rank are required" });
       }
 
-      // Server-side validation: Owner/Board Member can only be Level 1
-      // Level 2+ is reserved for the original account creator
-      const isOwnerRank = currentRank === "Owner" || currentRank === "Board Member";
-      if (isOwnerRank && currentLevel > 1) {
+      // Server-side validation: Enforce max level restrictions by tier
+      // Governance (Owner, Board Member) and Executive (CEO, COO, CFO, CTO) are restricted to level 2 max
+      const maxLevel = getMaxLevelForRank(currentRank);
+      const requestedLevel = currentLevel || 1;
+      if (requestedLevel > maxLevel) {
+        const tier = getTierForRank(currentRank);
         return res.status(403).json({ 
-          error: "Owner and Board Member positions can only be Level 1. Level 2+ is reserved for the original account creator." 
+          error: `${currentRank} position is limited to Level ${maxLevel} maximum${tier ? ` (${tier} tier)` : ''}.` 
         });
       }
 
