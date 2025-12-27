@@ -97,13 +97,8 @@ export default function SkillTreePage() {
   });
   
   // Get tutorial for a specific skill - uses just the nodeId since it's unique
-  const getSkillTutorial = (departmentId: string, pathId: string, nodeId: string) => {
-    // First try just the nodeId (simpler format used by placeholder tutorials)
-    const byNodeId = skillTutorials.find(t => t.skillId === nodeId);
-    if (byNodeId) return byNodeId;
-    // Fallback to full format for backward compatibility
-    const skillId = `${departmentId}-${pathId}-${nodeId}`;
-    return skillTutorials.find(t => t.skillId === skillId);
+  const getSkillTutorial = (nodeId: string) => {
+    return skillTutorials.find(t => t.skillId === nodeId);
   };
   
   // Mutation to update skill tutorial
@@ -134,10 +129,9 @@ export default function SkillTreePage() {
     },
   });
   
-  const openEditDialog = (departmentId: string, pathId: string, nodeId: string, nodeName: string) => {
-    const skillId = `${departmentId}-${pathId}-${nodeId}`;
-    const existing = getSkillTutorial(departmentId, pathId, nodeId);
-    setEditingSkillId(skillId);
+  const openEditDialog = (nodeId: string, nodeName: string) => {
+    const existing = getSkillTutorial(nodeId);
+    setEditingSkillId(nodeId);
     setTutorialUrl(existing?.tutorialUrl || "");
     setTutorialTitle(existing?.tutorialTitle || nodeName + " Tutorial");
   };
@@ -324,7 +318,7 @@ export default function SkillTreePage() {
                             
                             {/* Tutorial Link Section */}
                             {(() => {
-                              const tutorial = getSkillTutorial(currentDepartment.id, path.id, node.id);
+                              const tutorial = getSkillTutorial(node.id);
                               return (
                                 <div className="mt-3 pt-3 border-t border-border/50">
                                   <div className="flex items-center justify-between gap-2">
@@ -355,7 +349,7 @@ export default function SkillTreePage() {
                                         className="h-6 w-6 flex-shrink-0"
                                         onClick={(e) => {
                                           e.stopPropagation();
-                                          openEditDialog(currentDepartment.id, path.id, node.id, node.name);
+                                          openEditDialog(node.id, node.name);
                                         }}
                                         data-testid={`button-edit-tutorial-${node.id}`}
                                       >
