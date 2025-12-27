@@ -1867,7 +1867,7 @@ export async function registerRoutes(
     }
   });
 
-  // Change employee career path (Owner Level 1 or 2 only)
+  // Change employee career path (Owner only)
   app.post("/api/users/:userId/career-change", async (req, res) => {
     try {
       const { toDepartmentId, performedBy, reason } = req.body;
@@ -1876,7 +1876,7 @@ export async function registerRoutes(
         return res.status(400).json({ error: "toDepartmentId and performedBy are required" });
       }
 
-      // Verify the performer is an Owner Level 1 or 2
+      // Verify the performer is an Owner
       const performer = await storage.getUser(performedBy);
       if (!performer) {
         return res.status(404).json({ error: "Performer not found" });
@@ -1884,12 +1884,11 @@ export async function registerRoutes(
 
       const isOwnerRole = performer.role === "owner";
       const isOwnerRank = performer.currentRank === "Owner" || performer.currentRank === "Board Member";
-      const level = performer.currentLevel || 1;
 
-      // Only Owner Level 1 and Level 2 can change careers
-      if (!((isOwnerRole || isOwnerRank) && (level === 1 || level === 2))) {
+      // Only Owners can change career paths
+      if (!(isOwnerRole || isOwnerRank)) {
         return res.status(403).json({ 
-          error: "Only Owner Level 1 or Level 2 can change employee career paths" 
+          error: "Only Owners can change employee career paths" 
         });
       }
 
