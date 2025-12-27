@@ -1957,9 +1957,26 @@ export async function registerRoutes(
       // Add artificial delay to prevent brute force (500ms)
       await new Promise(resolve => setTimeout(resolve, 500));
       
+      // Check if there's already a pending deletion
+      const tenantId = "default-tenant";
+      const existingSchedule = await storage.getCompanyDeletionSchedule(tenantId);
+      if (existingSchedule) {
+        return res.status(400).json({ 
+          error: "A deletion is already scheduled" 
+        });
+      }
+      
       // Calculate deletion date (30 days from now)
       const deletionDate = new Date();
       deletionDate.setDate(deletionDate.getDate() + 30);
+      
+      // Store the deletion schedule in the database
+      const schedule = await storage.scheduleCompanyDeletion({
+        tenantId,
+        scheduledBy: userId,
+        deletionDate,
+        status: "pending",
+      });
       
       // Create audit log entry for the deletion request
       await storage.createNotification({
@@ -1968,6 +1985,7 @@ export async function registerRoutes(
         title: "Company Deletion Scheduled",
         message: `Company deletion has been scheduled. Your company will be permanently deleted on ${deletionDate.toLocaleDateString()}. Log back in before this date to cancel.`,
         data: {
+          scheduleId: schedule.id,
           scheduledAt: new Date().toISOString(),
           deletionDate: deletionDate.toISOString(),
           gracePeriodDays: 30,
@@ -1980,6 +1998,7 @@ export async function registerRoutes(
       res.json({
         success: true,
         message: "Company deletion scheduled",
+        scheduleId: schedule.id,
         deletionDate: deletionDate.toISOString(),
         gracePeriodDays: 30,
       });

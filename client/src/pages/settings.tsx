@@ -404,9 +404,61 @@ export default function SettingsPage() {
   const [deleteConfirmName, setDeleteConfirmName] = useState("");
   const [deletePassword, setDeletePassword] = useState("");
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isCancelling, setIsCancelling] = useState(false);
   
   const COMPANY_NAME = "Levelboard";
   const REQUIRED_CONFIRMATION_TEXT = "DELETE MY COMPANY";
+  
+  // Fetch deletion schedule
+  const { data: deletionSchedule, refetch: refetchDeletionSchedule } = useQuery<{
+    id: string;
+    deletionDate: string;
+    scheduledAt: string;
+    status: string;
+  } | null>({
+    queryKey: ['/api/company/deletion-schedule'],
+    enabled: user?.role === "owner",
+  });
+  
+  // Calculate days remaining
+  const getDaysRemaining = () => {
+    if (!deletionSchedule?.deletionDate) return 0;
+    const deletionDate = new Date(deletionSchedule.deletionDate);
+    const now = new Date();
+    const diff = deletionDate.getTime() - now.getTime();
+    return Math.max(0, Math.ceil(diff / (1000 * 60 * 60 * 24)));
+  };
+  
+  const handleCancelDeletion = async () => {
+    if (!deletionSchedule?.id) return;
+    
+    setIsCancelling(true);
+    try {
+      const res = await apiRequest("POST", "/api/company/cancel-deletion", {
+        scheduleId: deletionSchedule.id,
+        cancelledBy: user?.id,
+      });
+      
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || "Failed to cancel deletion");
+      }
+      
+      toast({
+        title: "Deletion cancelled",
+        description: "Your company deletion has been cancelled successfully.",
+      });
+      refetchDeletionSchedule();
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to cancel deletion.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsCancelling(false);
+    }
+  };
   
   const resetDeleteDialog = () => {
     setDeleteStep(1);
@@ -460,9 +512,10 @@ export default function SettingsPage() {
         }
         
         toast({
-          title: "Company deletion scheduled",
-          description: "Your company will be deleted in 30 days. Log back in to cancel.",
+          title: "Deletion scheduled successfully",
+          description: "Your company will be deleted in 30 days. You can cancel anytime before then.",
         });
+        refetchDeletionSchedule();
         resetDeleteDialog();
       } catch (error: any) {
         toast({
@@ -696,26 +749,64 @@ export default function SettingsPage() {
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <div className="rounded-md border border-destructive/30 p-4 bg-destructive/5">
-                    <div className="flex flex-col gap-3">
-                      <div>
-                        <h4 className="font-medium text-destructive">Delete Company</h4>
-                        <p className="text-sm text-muted-foreground mt-1">
-                          Permanently delete your company and all associated data. This action is irreversible 
-                          after the 30-day grace period.
+                  {/* Show countdown if deletion is scheduled */}
+                  {deletionSchedule && deletionSchedule.status === "pending" ? (
+                    <div className="rounded-md border border-amber-500/50 p-4 bg-amber-500/10">
+                      <div className="flex flex-col gap-4">
+                        <div className="flex items-center gap-3">
+                          <div className="flex items-center justify-center h-16 w-16 rounded-full bg-amber-500/20 text-amber-600 dark:text-amber-400">
+                            <span className="text-2xl font-bold">{getDaysRemaining()}</span>
+                          </div>
+                          <div>
+                            <h4 className="font-medium text-amber-600 dark:text-amber-400">
+                              Deletion Scheduled
+                            </h4>
+                            <p className="text-sm text-muted-foreground">
+                              {getDaysRemaining()} days remaining until permanent deletion
+                            </p>
+                            <p className="text-xs text-muted-foreground mt-1">
+                              Scheduled on: {new Date(deletionSchedule.scheduledAt).toLocaleDateString()}
+                            </p>
+                          </div>
+                        </div>
+                        <p className="text-sm text-muted-foreground">
+                          Your company and all data will be permanently deleted on{" "}
+                          <strong>{new Date(deletionSchedule.deletionDate).toLocaleDateString()}</strong>.
+                          Cancel now if you want to keep your company.
                         </p>
+                        <Button 
+                          variant="outline"
+                          onClick={handleCancelDeletion}
+                          disabled={isCancelling}
+                          data-testid="button-cancel-deletion"
+                          className="w-fit"
+                        >
+                          {isCancelling ? "Cancelling..." : "Cancel Deletion"}
+                        </Button>
                       </div>
-                      <Button 
-                        variant="destructive"
-                        onClick={() => setDeleteCompanyDialogOpen(true)}
-                        data-testid="button-delete-company"
-                        className="w-fit"
-                      >
-                        <Trash2 className="h-4 w-4 mr-2" />
-                        Delete Company
-                      </Button>
                     </div>
-                  </div>
+                  ) : (
+                    <div className="rounded-md border border-destructive/30 p-4 bg-destructive/5">
+                      <div className="flex flex-col gap-3">
+                        <div>
+                          <h4 className="font-medium text-destructive">Delete Company</h4>
+                          <p className="text-sm text-muted-foreground mt-1">
+                            Permanently delete your company and all associated data. This action is irreversible 
+                            after the 30-day grace period.
+                          </p>
+                        </div>
+                        <Button 
+                          variant="destructive"
+                          onClick={() => setDeleteCompanyDialogOpen(true)}
+                          data-testid="button-delete-company"
+                          className="w-fit"
+                        >
+                          <Trash2 className="h-4 w-4 mr-2" />
+                          Delete Company
+                        </Button>
+                      </div>
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             )}
