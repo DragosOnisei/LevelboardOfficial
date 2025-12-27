@@ -334,6 +334,9 @@ export default function OwnerDashboard() {
   const [selectedEmployeeForCareer, setSelectedEmployeeForCareer] = useState<User | null>(null);
   const [careerChangeDeptId, setCareerChangeDeptId] = useState("");
   const [careerChangeReason, setCareerChangeReason] = useState("");
+  
+  // Deletion schedule state
+  const [isCancellingDeletion, setIsCancellingDeletion] = useState(false);
 
   const { data: stats, isLoading } = useQuery<OwnerDashboardStats>({
     queryKey: [`/api/dashboard/stats?role=owner`],
@@ -370,6 +373,56 @@ export default function OwnerDashboard() {
   const { data: allUsers = [] } = useQuery<User[]>({
     queryKey: ["/api/users"],
   });
+  
+  // Fetch deletion schedule
+  const { data: deletionSchedule, refetch: refetchDeletionSchedule } = useQuery<{
+    id: string;
+    deletionDate: string;
+    scheduledAt: string;
+    status: string;
+  } | null>({
+    queryKey: ['/api/company/deletion-schedule'],
+    enabled: user?.role === "owner",
+  });
+  
+  // Calculate days remaining until deletion
+  const getDaysRemaining = () => {
+    if (!deletionSchedule?.deletionDate) return 0;
+    const deletionDate = new Date(deletionSchedule.deletionDate);
+    const now = new Date();
+    const diff = deletionDate.getTime() - now.getTime();
+    return Math.max(0, Math.ceil(diff / (1000 * 60 * 60 * 24)));
+  };
+  
+  const handleCancelDeletion = async () => {
+    if (!deletionSchedule?.id) return;
+    
+    setIsCancellingDeletion(true);
+    try {
+      const res = await apiRequest("POST", "/api/company/cancel-deletion", {
+        scheduleId: deletionSchedule.id,
+        cancelledBy: user?.id,
+      });
+      
+      if (!res.ok) {
+        throw new Error("Failed to cancel deletion");
+      }
+      
+      toast({
+        title: "Deletion cancelled",
+        description: "Your company deletion has been cancelled successfully.",
+      });
+      refetchDeletionSchedule();
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to cancel deletion.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsCancellingDeletion(false);
+    }
+  };
 
   const { data: managerHouses = {}, isLoading: isLoadingHouses } = useQuery<Record<string, House>>({
     queryKey: ["/api/houses", "manager-houses", managers],
@@ -659,6 +712,36 @@ export default function OwnerDashboard() {
 
   return (
     <div className="p-6 space-y-6 max-w-7xl mx-auto">
+      {/* Deletion Countdown Banner */}
+      {deletionSchedule && deletionSchedule.status === "pending" && (
+        <motion.div
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="bg-destructive text-destructive-foreground rounded-lg p-4 flex flex-col sm:flex-row items-center justify-between gap-4"
+        >
+          <div className="flex items-center gap-4">
+            <div className="flex items-center justify-center h-12 w-12 rounded-full bg-white/20 font-bold text-xl">
+              {getDaysRemaining()}
+            </div>
+            <div>
+              <p className="font-semibold">Company Deletion Scheduled</p>
+              <p className="text-sm opacity-90">
+                {getDaysRemaining()} days remaining until permanent deletion on {new Date(deletionSchedule.deletionDate).toLocaleDateString()}
+              </p>
+            </div>
+          </div>
+          <Button 
+            variant="outline" 
+            onClick={handleCancelDeletion}
+            disabled={isCancellingDeletion}
+            className="bg-white/10 border-white/30 text-white hover:bg-white/20"
+            data-testid="button-cancel-deletion-banner"
+          >
+            {isCancellingDeletion ? "Cancelling..." : "Cancel Deletion"}
+          </Button>
+        </motion.div>
+      )}
+
       {/* Header */}
       <motion.div
         initial={{ opacity: 0, y: -10 }}
