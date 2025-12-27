@@ -4,15 +4,16 @@ async function throwIfResNotOk(res: Response) {
   if (!res.ok) {
     const text = (await res.text()) || res.statusText;
     // Try to parse JSON error message for cleaner display
+    let errorMessage = text || res.statusText;
     try {
       const json = JSON.parse(text);
       if (json.error) {
-        throw new Error(json.error);
+        errorMessage = json.error;
       }
     } catch {
-      // Not JSON or no error field
+      // Not JSON, use raw text
     }
-    throw new Error(text || res.statusText);
+    throw new Error(errorMessage);
   }
 }
 
