@@ -78,7 +78,7 @@ export default function SkillTreePage() {
   const { user } = useAuth();
   const [, setLocation] = useLocation();
   
-  const userDepartment = useMemo(() => findDepartmentByName(user?.department), [user?.department]);
+  const userDepartment = useMemo(() => findDepartmentByName(user?.departmentId || undefined), [user?.departmentId]);
   const [selectedDeptId, setSelectedDeptId] = useState(userDepartment.id);
   const [selectedPath, setSelectedPath] = useState(userDepartment.paths[0]?.id || "");
   const [selectedNode, setSelectedNode] = useState<SkillNode | null>(null);
@@ -224,7 +224,7 @@ export default function SkillTreePage() {
           </Select>
           <Badge variant="secondary" className="gap-1">
             <Zap className="h-3 w-3" />
-            {user?.currentXp || 0} XP Available
+            {user?.currentPoints || 0} XP Available
           </Badge>
         </div>
       </motion.div>
@@ -301,36 +301,20 @@ export default function SkillTreePage() {
                                 Requires {node.xpRequired} XP
                               </p>
                             )}
-                            {node.status === "available" && (() => {
-                              const tutorial = getSkillTutorial(currentDepartment.id, path.id, node.id);
-                              return tutorial?.tutorialUrl ? (
+                            {node.status === "available" && (
                                 <Button
                                   size="sm"
                                   className="w-full mt-3"
                                   onClick={(e) => {
                                     e.stopPropagation();
-                                    window.open(tutorial.tutorialUrl, "_blank");
-                                  }}
-                                  data-testid={`button-unlock-${node.id}`}
-                                >
-                                  Start Learning
-                                  <ExternalLink className="h-4 w-4 ml-1" />
-                                </Button>
-                              ) : (
-                                <Button
-                                  size="sm"
-                                  className="w-full mt-3"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleUnlockSkill(node);
+                                    setLocation(`/tutorial/${node.id}`);
                                   }}
                                   data-testid={`button-unlock-${node.id}`}
                                 >
                                   Start Learning
                                   <ChevronRight className="h-4 w-4 ml-1" />
                                 </Button>
-                              );
-                            })()}
+                            )}
                             {node.status === "completed" && (
                               <div className="flex items-center gap-1 text-xs text-green-600 mt-3">
                                 <CheckCircle className="h-3 w-3" />

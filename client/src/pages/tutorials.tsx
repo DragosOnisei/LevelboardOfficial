@@ -156,7 +156,7 @@ export default function TutorialsPage() {
   const { user } = useAuth();
   const { toast } = useToast();
   
-  const userDepartment = useMemo(() => findDepartmentByName(user?.department), [user?.department]);
+  const userDepartment = useMemo(() => findDepartmentByName(user?.departmentId || undefined), [user?.departmentId]);
   const [selectedDeptId, setSelectedDeptId] = useState(userDepartment.id);
   
   const selectedDepartment = useMemo(() => 

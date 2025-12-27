@@ -1,0 +1,533 @@
+import { useState, useMemo } from "react";
+import { useRoute, useLocation } from "wouter";
+import { motion } from "framer-motion";
+import confetti from "canvas-confetti";
+import {
+  ArrowLeft, Play, CheckCircle, XCircle, Plus, Trash2, Save, Pencil,
+  Award, Zap, Layers
+} from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Progress } from "@/components/ui/progress";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { queryClient, apiRequest } from "@/lib/queryClient";
+import { useAuth } from "@/lib/auth-context";
+import { useToast } from "@/hooks/use-toast";
+import { allDepartmentSkillTrees, type SkillNode } from "@shared/skill-tree-data";
+
+interface QuizQuestion {
+  id: string;
+  question: string;
+  answers: { id: string; text: string }[];
+}
+
+interface QuizSubmitResult {
+  score: number;
+  total: number;
+  passed: boolean;
+  xpAwarded: number;
+}
+
+interface TutorialData {
+  skillId: string;
+  videoUrl?: string;
+  tutorialTitle?: string;
+}
+
+interface CompletionData {
+  completed: boolean;
+  score?: number;
+  xpAwarded?: number;
+}
+
+function getEmbedUrl(url: string): string | null {
+  if (!url) return null;
+  const ytMatch = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([^&\s]+)/);
+  if (ytMatch) return `https://www.youtube.com/embed/${ytMatch[1]}`;
+  const vimeoMatch = url.match(/vimeo\.com\/(\d+)/);
+  if (vimeoMatch) return `https://player.vimeo.com/video/${vimeoMatch[1]}`;
+  if (url.includes('frame.io') || url.includes('embed')) return url;
+  return url;
+}
+
+function findSkillNode(skillId: string): { node: SkillNode; departmentName: string; pathName: string } | null {
+  for (const dept of allDepartmentSkillTrees) {
+    for (const path of dept.paths) {
+      const node = path.nodes.find(n => n.id === skillId);
+      if (node) {
+        return { node, departmentName: dept.name, pathName: path.name };
+      }
+    }
+  }
+  return null;
+}
+
+export default function TutorialDetailPage() {
+  const [, params] = useRoute("/tutorial/:skillId");
+  const [, setLocation] = useLocation();
+  const { user } = useAuth();
+  const { toast } = useToast();
+  
+  const skillId = params?.skillId || "";
+  const skillInfo = useMemo(() => findSkillNode(skillId), [skillId]);
+  
+  const canEdit = user?.role === "manager" || user?.role === "owner";
+  
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [quizResult, setQuizResult] = useState<QuizSubmitResult | null>(null);
+  const [isEditingVideo, setIsEditingVideo] = useState(false);
+  const [editVideoUrl, setEditVideoUrl] = useState("");
+  const [isEditingQuiz, setIsEditingQuiz] = useState(false);
+  const [editableQuestions, setEditableQuestions] = useState<QuizQuestion[]>([]);
+  
+  const { data: tutorialData, isLoading: tutorialLoading } = useQuery<TutorialData>({
+    queryKey: ["/api/skill-tutorials", skillId],
+    enabled: !!skillId,
+  });
+  
+  const { data: quizQuestions = [], isLoading: quizLoading } = useQuery<QuizQuestion[]>({
+    queryKey: ["/api/skill-tutorials", skillId, "quiz"],
+    enabled: !!skillId,
+  });
+  
+  const { data: completionData } = useQuery<CompletionData>({
+    queryKey: ["/api/skill-tutorials", skillId, "completion", { userId: user?.id }],
+    enabled: !!skillId && !!user?.id,
+  });
+  
+  const submitQuizMutation = useMutation({
+    mutationFn: async (submitAnswers: Record<string, string>) => {
+      const res = await apiRequest("POST", `/api/skill-tutorials/${skillId}/submit`, {
+        userId: user?.id,
+        answers: submitAnswers,
+      });
+      return res.json();
+    },
+    onSuccess: (result: QuizSubmitResult) => {
+      setQuizResult(result);
+      if (result.passed) {
+        confetti({
+          particleCount: 100,
+          spread: 70,
+          origin: { y: 0.6 },
+        });
+        toast({
+          title: "Congratulations!",
+          description: `You passed and earned ${result.xpAwarded} XP!`,
+        });
+      } else {
+        toast({
+          title: "Quiz Failed",
+          description: "Review the material and try again.",
+          variant: "destructive",
+        });
+      }
+      queryClient.invalidateQueries({ queryKey: ["/api/skill-tutorials", skillId, "completion"] });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to submit quiz. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+  
+  const updateVideoMutation = useMutation({
+    mutationFn: async (videoUrl: string) => {
+      return apiRequest("PUT", `/api/skill-tutorials/${skillId}/video`, { videoUrl });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/skill-tutorials", skillId] });
+      toast({ title: "Video Updated", description: "The video URL has been saved." });
+      setIsEditingVideo(false);
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update video.", variant: "destructive" });
+    },
+  });
+  
+  const updateQuizMutation = useMutation({
+    mutationFn: async (questions: QuizQuestion[]) => {
+      return apiRequest("PUT", `/api/skill-tutorials/${skillId}/quiz`, { questions });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/skill-tutorials", skillId, "quiz"] });
+      toast({ title: "Quiz Updated", description: "The quiz has been saved." });
+      setIsEditingQuiz(false);
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update quiz.", variant: "destructive" });
+    },
+  });
+  
+  const handleSubmitQuiz = () => {
+    submitQuizMutation.mutate(answers);
+  };
+  
+  const handleStartEditQuiz = () => {
+    setEditableQuestions(quizQuestions.length > 0 ? [...quizQuestions] : []);
+    setIsEditingQuiz(true);
+  };
+  
+  const addQuestion = () => {
+    setEditableQuestions([
+      ...editableQuestions,
+      { id: `q-${Date.now()}`, question: "", answers: [{ id: `a-${Date.now()}`, text: "" }] },
+    ]);
+  };
+  
+  const removeQuestion = (qIndex: number) => {
+    setEditableQuestions(editableQuestions.filter((_, i) => i !== qIndex));
+  };
+  
+  const updateQuestionText = (qIndex: number, text: string) => {
+    const updated = [...editableQuestions];
+    updated[qIndex].question = text;
+    setEditableQuestions(updated);
+  };
+  
+  const addAnswer = (qIndex: number) => {
+    const updated = [...editableQuestions];
+    updated[qIndex].answers.push({ id: `a-${Date.now()}`, text: "" });
+    setEditableQuestions(updated);
+  };
+  
+  const removeAnswer = (qIndex: number, aIndex: number) => {
+    const updated = [...editableQuestions];
+    updated[qIndex].answers = updated[qIndex].answers.filter((_, i) => i !== aIndex);
+    setEditableQuestions(updated);
+  };
+  
+  const updateAnswerText = (qIndex: number, aIndex: number, text: string) => {
+    const updated = [...editableQuestions];
+    updated[qIndex].answers[aIndex].text = text;
+    setEditableQuestions(updated);
+  };
+  
+  const embedUrl = tutorialData?.videoUrl ? getEmbedUrl(tutorialData.videoUrl) : null;
+  
+  if (!skillInfo) {
+    return (
+      <div className="p-6 max-w-4xl mx-auto">
+        <Button variant="ghost" onClick={() => setLocation("/skill-tree")} data-testid="button-back">
+          <ArrowLeft className="h-4 w-4 mr-2" />
+          Back to Skill Tree
+        </Button>
+        <Card className="mt-6">
+          <CardContent className="p-8 text-center">
+            <p className="text-muted-foreground">Skill not found.</p>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+  
+  const { node, departmentName, pathName } = skillInfo;
+  const isLoading = tutorialLoading || quizLoading;
+  
+  return (
+    <div className="p-6 max-w-4xl mx-auto space-y-6">
+      <motion.div
+        initial={{ opacity: 0, y: -10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="flex items-center gap-4"
+      >
+        <Button variant="ghost" onClick={() => setLocation("/skill-tree")} data-testid="button-back">
+          <ArrowLeft className="h-4 w-4 mr-2" />
+          Back
+        </Button>
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <span>{departmentName}</span>
+          <span>/</span>
+          <span>{pathName}</span>
+        </div>
+      </motion.div>
+      
+      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
+        <Card>
+          <CardHeader>
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <CardTitle className="text-2xl">{node.name}</CardTitle>
+                <p className="text-muted-foreground mt-1">{node.description}</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Badge variant="secondary" className="gap-1">
+                  <Layers className="h-3 w-3" />
+                  Tier {node.tier}
+                </Badge>
+                <Badge variant="secondary" className="gap-1">
+                  <Zap className="h-3 w-3" />
+                  {node.xpRequired} XP Required
+                </Badge>
+                <Badge className="gap-1">
+                  <Award className="h-3 w-3" />
+                  +{node.xpReward} XP
+                </Badge>
+              </div>
+            </div>
+          </CardHeader>
+        </Card>
+      </motion.div>
+      
+      {completionData?.completed && (
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+          <Card className="border-green-500/50 bg-green-500/5">
+            <CardContent className="p-4 flex items-center gap-3">
+              <CheckCircle className="h-5 w-5 text-green-500" />
+              <span className="font-medium text-green-700 dark:text-green-400">
+                Completed! You earned {completionData.xpAwarded} XP.
+              </span>
+            </CardContent>
+          </Card>
+        </motion.div>
+      )}
+      
+      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between gap-4">
+            <CardTitle className="text-lg flex items-center gap-2">
+              <Play className="h-5 w-5" />
+              Tutorial Video
+            </CardTitle>
+            {canEdit && !isEditingVideo && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setEditVideoUrl(tutorialData?.videoUrl || "");
+                  setIsEditingVideo(true);
+                }}
+                data-testid="button-edit-video"
+              >
+                <Pencil className="h-4 w-4 mr-1" />
+                Edit
+              </Button>
+            )}
+          </CardHeader>
+          <CardContent>
+            {isEditingVideo ? (
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="videoUrl">Video URL</Label>
+                  <Input
+                    id="videoUrl"
+                    placeholder="https://youtube.com/watch?v=... or https://vimeo.com/..."
+                    value={editVideoUrl}
+                    onChange={(e) => setEditVideoUrl(e.target.value)}
+                    data-testid="input-video-url"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Supports YouTube, Vimeo, and Frame.io URLs
+                  </p>
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    onClick={() => updateVideoMutation.mutate(editVideoUrl)}
+                    disabled={updateVideoMutation.isPending}
+                    data-testid="button-save-video"
+                  >
+                    <Save className="h-4 w-4 mr-1" />
+                    Save
+                  </Button>
+                  <Button variant="outline" onClick={() => setIsEditingVideo(false)} data-testid="button-cancel-video">
+                    Cancel
+                  </Button>
+                </div>
+              </div>
+            ) : embedUrl ? (
+              <div className="aspect-video rounded-md overflow-hidden bg-muted">
+                <iframe
+                  src={embedUrl}
+                  className="w-full h-full"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                  title={`${node.name} Tutorial`}
+                  data-testid="video-iframe"
+                />
+              </div>
+            ) : (
+              <div className="aspect-video rounded-md bg-muted flex items-center justify-center">
+                <p className="text-muted-foreground">No video available</p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </motion.div>
+      
+      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between gap-4">
+            <CardTitle className="text-lg">Knowledge Check</CardTitle>
+            {canEdit && !isEditingQuiz && (
+              <Button variant="ghost" size="sm" onClick={handleStartEditQuiz} data-testid="button-edit-quiz">
+                <Pencil className="h-4 w-4 mr-1" />
+                Edit Quiz
+              </Button>
+            )}
+          </CardHeader>
+          <CardContent>
+            {isLoading ? (
+              <div className="space-y-4">
+                {[1, 2, 3].map((i) => (
+                  <Skeleton key={i} className="h-24 rounded-md" />
+                ))}
+              </div>
+            ) : isEditingQuiz ? (
+              <div className="space-y-6">
+                {editableQuestions.map((q, qIndex) => (
+                  <div key={q.id} className="p-4 border rounded-md space-y-4">
+                    <div className="flex items-start gap-2">
+                      <div className="flex-1 space-y-2">
+                        <Label>Question {qIndex + 1}</Label>
+                        <Input
+                          value={q.question}
+                          onChange={(e) => updateQuestionText(qIndex, e.target.value)}
+                          placeholder="Enter question..."
+                          data-testid={`input-question-${qIndex}`}
+                        />
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => removeQuestion(qIndex)}
+                        data-testid={`button-remove-question-${qIndex}`}
+                      >
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                      </Button>
+                    </div>
+                    <div className="pl-4 space-y-2">
+                      <Label className="text-sm text-muted-foreground">Answers</Label>
+                      {q.answers.map((a, aIndex) => (
+                        <div key={a.id} className="flex items-center gap-2">
+                          <Input
+                            value={a.text}
+                            onChange={(e) => updateAnswerText(qIndex, aIndex, e.target.value)}
+                            placeholder={`Answer ${aIndex + 1}`}
+                            className="flex-1"
+                            data-testid={`input-answer-${qIndex}-${aIndex}`}
+                          />
+                          {q.answers.length > 1 && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => removeAnswer(qIndex, aIndex)}
+                              data-testid={`button-remove-answer-${qIndex}-${aIndex}`}
+                            >
+                              <Trash2 className="h-4 w-4 text-muted-foreground" />
+                            </Button>
+                          )}
+                        </div>
+                      ))}
+                      <Button variant="ghost" size="sm" onClick={() => addAnswer(qIndex)} data-testid={`button-add-answer-${qIndex}`}>
+                        <Plus className="h-4 w-4 mr-1" />
+                        Add Answer
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+                <Button variant="outline" onClick={addQuestion} data-testid="button-add-question">
+                  <Plus className="h-4 w-4 mr-1" />
+                  Add Question
+                </Button>
+                <div className="flex gap-2 pt-4 border-t">
+                  <Button
+                    onClick={() => updateQuizMutation.mutate(editableQuestions)}
+                    disabled={updateQuizMutation.isPending}
+                    data-testid="button-save-quiz"
+                  >
+                    <Save className="h-4 w-4 mr-1" />
+                    Save Quiz
+                  </Button>
+                  <Button variant="outline" onClick={() => setIsEditingQuiz(false)} data-testid="button-cancel-quiz">
+                    Cancel
+                  </Button>
+                </div>
+              </div>
+            ) : quizQuestions.length > 0 ? (
+              <div className="space-y-6">
+                {quizQuestions.map((q, index) => (
+                  <div key={q.id} className="space-y-3">
+                    <p className="font-medium">
+                      {index + 1}. {q.question}
+                    </p>
+                    <RadioGroup
+                      value={answers[q.id] || ""}
+                      onValueChange={(value) => setAnswers({ ...answers, [q.id]: value })}
+                      disabled={!!quizResult}
+                      data-testid={`radio-group-${q.id}`}
+                    >
+                      {q.answers.map((a) => (
+                        <div key={a.id} className="flex items-center space-x-2">
+                          <RadioGroupItem value={a.id} id={a.id} data-testid={`radio-${a.id}`} />
+                          <Label htmlFor={a.id} className="cursor-pointer">{a.text}</Label>
+                        </div>
+                      ))}
+                    </RadioGroup>
+                  </div>
+                ))}
+                
+                {quizResult ? (
+                  <div className="pt-4 border-t space-y-4">
+                    <div className="flex items-center gap-4">
+                      {quizResult.passed ? (
+                        <CheckCircle className="h-6 w-6 text-green-500" />
+                      ) : (
+                        <XCircle className="h-6 w-6 text-destructive" />
+                      )}
+                      <div>
+                        <p className="font-semibold">
+                          Score: {quizResult.score}/{quizResult.total} ({Math.round((quizResult.score / quizResult.total) * 100)}%)
+                        </p>
+                        {quizResult.passed && (
+                          <p className="text-sm text-green-600">You earned {quizResult.xpAwarded} XP!</p>
+                        )}
+                      </div>
+                    </div>
+                    <Progress value={(quizResult.score / quizResult.total) * 100} className="h-2" />
+                    {!quizResult.passed && (
+                      <Button
+                        variant="outline"
+                        onClick={() => {
+                          setQuizResult(null);
+                          setAnswers({});
+                        }}
+                        data-testid="button-retry-quiz"
+                      >
+                        Try Again
+                      </Button>
+                    )}
+                  </div>
+                ) : (
+                  <Button
+                    onClick={handleSubmitQuiz}
+                    disabled={Object.keys(answers).length < quizQuestions.length || submitQuizMutation.isPending}
+                    data-testid="button-submit-quiz"
+                  >
+                    {submitQuizMutation.isPending ? "Submitting..." : "Submit Quiz"}
+                  </Button>
+                )}
+              </div>
+            ) : (
+              <div className="text-center py-8 text-muted-foreground">
+                <p>No quiz questions available for this skill.</p>
+                {canEdit && (
+                  <Button variant="outline" className="mt-4" onClick={handleStartEditQuiz} data-testid="button-create-quiz">
+                    <Plus className="h-4 w-4 mr-1" />
+                    Create Quiz
+                  </Button>
+                )}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </motion.div>
+    </div>
+  );
+}
