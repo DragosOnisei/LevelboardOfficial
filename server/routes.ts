@@ -1950,7 +1950,7 @@ export async function registerRoutes(
       // Compare against the user's stored password
       if (!password || password !== user.password) {
         return res.status(401).json({ 
-          error: "Wrong password. Please enter your correct password." 
+          error: "Wrong password" 
         });
       }
       
