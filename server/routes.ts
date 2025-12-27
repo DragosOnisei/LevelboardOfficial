@@ -1778,52 +1778,6 @@ export async function registerRoutes(
     }
   });
 
-  // Schedule company deletion (requires Owner Level 2+)
-  app.post("/api/company/schedule-deletion", async (req, res) => {
-    try {
-      const { tenantId, scheduledBy } = req.body;
-
-      if (!tenantId || !scheduledBy) {
-        return res.status(400).json({ error: "tenantId and scheduledBy are required" });
-      }
-
-      // Server-side authorization: look up user's actual role and level from database
-      const user = await storage.getUser(scheduledBy);
-      if (!user) {
-        return res.status(404).json({ error: "User not found" });
-      }
-
-      // Verify user is an Owner with Level 2 or higher
-      const isOwnerRole = user.role === "owner";
-      const isOwnerRank = user.currentRank === "Owner" || user.currentRank === "Board Member" || user.currentRank === "Chairman";
-      const hasLevel2OrHigher = (user.currentLevel || 1) >= 2;
-
-      if (!((isOwnerRole || isOwnerRank) && hasLevel2OrHigher)) {
-        return res.status(403).json({ error: "Only Owner Level 2 or higher can schedule company deletion" });
-      }
-
-      const existingSchedule = await storage.getCompanyDeletionSchedule(tenantId);
-      if (existingSchedule) {
-        return res.status(400).json({ error: "A deletion is already scheduled for this company" });
-      }
-
-      const deletionDate = new Date();
-      deletionDate.setDate(deletionDate.getDate() + 30);
-
-      const schedule = await storage.scheduleCompanyDeletion({
-        tenantId,
-        scheduledBy,
-        deletionDate,
-        status: "pending",
-      });
-
-      res.status(201).json(schedule);
-    } catch (error) {
-      console.error("Schedule deletion error:", error);
-      res.status(500).json({ error: "Failed to schedule deletion" });
-    }
-  });
-
   // Cancel scheduled deletion
   app.post("/api/company/cancel-deletion", async (req, res) => {
     try {
@@ -1992,11 +1946,11 @@ export async function registerRoutes(
         });
       }
       
-      // Security check 3: Password verification (in production, compare hashed password)
-      // For demo, we do a basic length check since passwords are stored as "hashed"
-      if (!password || password.length < 6) {
+      // Security check 3: Password verification
+      // Compare against the user's stored password
+      if (!password || password !== user.password) {
         return res.status(401).json({ 
-          error: "Invalid password" 
+          error: "Wrong password. Please enter your correct password." 
         });
       }
       
