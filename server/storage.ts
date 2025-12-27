@@ -1472,9 +1472,48 @@ export class DatabaseStorage implements IStorage {
     if (!user) throw new Error("User not found");
 
     // Get current active state (if any) and sync user's current progress to it
-    const currentState = await this.getActiveCareerPathState(userId);
+    let currentState = await this.getActiveCareerPathState(userId);
     let fromDepartmentId: string | null = null;
     let fromCareerStateId: string | null = null;
+
+    // Issue 2: First career change - if no current state but user has a department,
+    // create a career state for their current department first to preserve their progress
+    if (!currentState && user.departmentId) {
+      currentState = await this.createCareerPathState({
+        userId,
+        departmentId: user.departmentId,
+        isActive: true,
+        currentRank: user.currentRank,
+        currentLevel: user.currentLevel,
+        currentPoints: user.currentPoints,
+        totalXpLifetime: user.totalXpLifetime,
+        lifetimePoints: user.lifetimePoints,
+      });
+      
+      // Save current badges to the new career state
+      const userBadgesData = await this.getUserBadges(userId);
+      for (const ub of userBadgesData) {
+        await this.addCareerPathStateBadge({
+          careerStateId: currentState.id,
+          badgeId: ub.badgeId,
+          awardedBy: ub.awardedBy ?? undefined,
+          reason: ub.reason ?? undefined,
+        });
+      }
+      
+      // Save current skill completions to the new career state
+      const allSkillCompletions = await db!.select().from(skillCompletions)
+        .where(eq(skillCompletions.userId, userId));
+      for (const sc of allSkillCompletions) {
+        await this.addCareerPathStateSkill({
+          careerStateId: currentState.id,
+          skillId: sc.skillId,
+          quizScore: sc.quizScore ?? undefined,
+          passed: sc.passed,
+          xpAwarded: sc.xpAwarded ?? undefined,
+        });
+      }
+    }
 
     if (currentState) {
       fromDepartmentId = currentState.departmentId;
@@ -1505,6 +1544,23 @@ export class DatabaseStorage implements IStorage {
           });
         }
       }
+      
+      // Copy current skill completions to careerPathStateSkills for preservation
+      const allSkillCompletions = await db!.select().from(skillCompletions)
+        .where(eq(skillCompletions.userId, userId));
+      const existingStateSkills = await this.getCareerPathStateSkills(currentState.id);
+      for (const sc of allSkillCompletions) {
+        const alreadyHas = existingStateSkills.some(ss => ss.skillId === sc.skillId);
+        if (!alreadyHas) {
+          await this.addCareerPathStateSkill({
+            careerStateId: currentState.id,
+            skillId: sc.skillId,
+            quizScore: sc.quizScore ?? undefined,
+            passed: sc.passed,
+            xpAwarded: sc.xpAwarded ?? undefined,
+          });
+        }
+      }
     }
 
     // Check if user already has a state for the target department
@@ -1524,10 +1580,29 @@ export class DatabaseStorage implements IStorage {
         departmentId: toDepartmentId,
       });
 
-      // Clear current userBadges and restore from career state
-      // Note: We need to handle badge restoration by clearing existing and adding from state
-      // For simplicity, we'll leave badge management to the UI for now
+      // Restore badges from the career state
+      const savedBadges = await this.getCareerPathStateBadges(newState.id);
+      for (const savedBadge of savedBadges) {
+        const hasBadge = await this.hasUserBadge(userId, savedBadge.badgeId);
+        if (!hasBadge) {
+          await this.awardBadge(userId, savedBadge.badgeId, savedBadge.awardedBy ?? undefined, savedBadge.reason ?? undefined);
+        }
+      }
       
+      // Restore skill completions from the career state
+      const savedSkills = await this.getCareerPathStateSkills(newState.id);
+      for (const savedSkill of savedSkills) {
+        const existingCompletion = await this.getSkillCompletion(userId, savedSkill.skillId);
+        if (!existingCompletion) {
+          await this.createSkillCompletion({
+            userId,
+            skillId: savedSkill.skillId,
+            quizScore: savedSkill.quizScore ?? undefined,
+            passed: savedSkill.passed,
+            xpAwarded: savedSkill.xpAwarded ?? undefined,
+          });
+        }
+      }
     } else {
       // Create a fresh state for the new department (starting from 0)
       newState = await this.createCareerPathState({
@@ -3400,9 +3475,48 @@ export class MemStorage implements IStorage {
     if (!user) throw new Error("User not found");
 
     // Get current active state (if any) and sync user's current progress to it
-    const currentState = await this.getActiveCareerPathState(userId);
+    let currentState = await this.getActiveCareerPathState(userId);
     let fromDepartmentId: string | null = null;
     let fromCareerStateId: string | null = null;
+
+    // First career change - if no current state but user has a department,
+    // create a career state for their current department first to preserve their progress
+    if (!currentState && user.departmentId) {
+      currentState = await this.createCareerPathState({
+        userId,
+        departmentId: user.departmentId,
+        isActive: true,
+        currentRank: user.currentRank,
+        currentLevel: user.currentLevel,
+        currentPoints: user.currentPoints,
+        totalXpLifetime: user.totalXpLifetime,
+        lifetimePoints: user.lifetimePoints,
+      });
+      
+      // Save current badges to the new career state
+      const userBadgesData = await this.getUserBadges(userId);
+      for (const ub of userBadgesData) {
+        await this.addCareerPathStateBadge({
+          careerStateId: currentState.id,
+          badgeId: ub.badgeId,
+          awardedBy: ub.awardedBy ?? undefined,
+          reason: ub.reason ?? undefined,
+        });
+      }
+      
+      // Save current skill completions to the new career state
+      const allSkillCompletions = Array.from(this.skillCompletionsMap.values())
+        .filter(sc => sc.userId === userId);
+      for (const sc of allSkillCompletions) {
+        await this.addCareerPathStateSkill({
+          careerStateId: currentState.id,
+          skillId: sc.skillId,
+          quizScore: sc.quizScore ?? undefined,
+          passed: sc.passed,
+          xpAwarded: sc.xpAwarded ?? undefined,
+        });
+      }
+    }
 
     if (currentState) {
       fromDepartmentId = currentState.departmentId;
@@ -3433,6 +3547,23 @@ export class MemStorage implements IStorage {
           });
         }
       }
+      
+      // Copy current skill completions to careerPathStateSkills for preservation
+      const allSkillCompletions = Array.from(this.skillCompletionsMap.values())
+        .filter(sc => sc.userId === userId);
+      const existingStateSkills = await this.getCareerPathStateSkills(currentState.id);
+      for (const sc of allSkillCompletions) {
+        const alreadyHas = existingStateSkills.some(ss => ss.skillId === sc.skillId);
+        if (!alreadyHas) {
+          await this.addCareerPathStateSkill({
+            careerStateId: currentState.id,
+            skillId: sc.skillId,
+            quizScore: sc.quizScore ?? undefined,
+            passed: sc.passed,
+            xpAwarded: sc.xpAwarded ?? undefined,
+          });
+        }
+      }
     }
 
     // Check if user already has a state for the target department
@@ -3451,6 +3582,30 @@ export class MemStorage implements IStorage {
         lifetimePoints: newState.lifetimePoints,
         departmentId: toDepartmentId,
       });
+
+      // Restore badges from the career state
+      const savedBadges = await this.getCareerPathStateBadges(newState.id);
+      for (const savedBadge of savedBadges) {
+        const hasBadge = await this.hasUserBadge(userId, savedBadge.badgeId);
+        if (!hasBadge) {
+          await this.awardBadge(userId, savedBadge.badgeId, savedBadge.awardedBy ?? undefined, savedBadge.reason ?? undefined);
+        }
+      }
+      
+      // Restore skill completions from the career state
+      const savedSkills = await this.getCareerPathStateSkills(newState.id);
+      for (const savedSkill of savedSkills) {
+        const existingCompletion = await this.getSkillCompletion(userId, savedSkill.skillId);
+        if (!existingCompletion) {
+          await this.createSkillCompletion({
+            userId,
+            skillId: savedSkill.skillId,
+            quizScore: savedSkill.quizScore ?? undefined,
+            passed: savedSkill.passed,
+            xpAwarded: savedSkill.xpAwarded ?? undefined,
+          });
+        }
+      }
     } else {
       // Create a fresh state for the new department (starting from 0)
       newState = await this.createCareerPathState({

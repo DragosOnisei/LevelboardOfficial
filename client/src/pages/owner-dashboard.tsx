@@ -3,7 +3,7 @@ import { motion } from "framer-motion";
 import { 
   Building2, Users, TrendingUp, TrendingDown, Activity, ChevronRight,
   Shield, Link2, FileText, CheckCircle, AlertTriangle,
-  BarChart3, PieChart, Settings, Home, Search
+  BarChart3, PieChart, Settings, Home, Search, Briefcase, History
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -55,7 +55,7 @@ import {
 } from "recharts";
 import { HouseBadge } from "@/components/game/house-badge";
 import { ManageHousesList, AssignHouseDialog } from "@/components/game/house-management";
-import type { Department, Team, User, House } from "@shared/schema";
+import type { Department, Team, User, House, CareerPathState, CareerPathTransition } from "@shared/schema";
 import { CORPORATE_TITLES, ROLE_TIERS, type RoleTier, getTierFromTitle, legacyRoleToTier } from "@shared/schema";
 
 // Helper to determine a user's tier
@@ -328,6 +328,13 @@ export default function OwnerDashboard() {
   const [editDraftName, setEditDraftName] = useState("");
   const [editDraftDescription, setEditDraftDescription] = useState("");
 
+  // Career management state
+  const [careerChangeDialogOpen, setCareerChangeDialogOpen] = useState(false);
+  const [careerHistoryDialogOpen, setCareerHistoryDialogOpen] = useState(false);
+  const [selectedEmployeeForCareer, setSelectedEmployeeForCareer] = useState<User | null>(null);
+  const [careerChangeDeptId, setCareerChangeDeptId] = useState("");
+  const [careerChangeReason, setCareerChangeReason] = useState("");
+
   const { data: stats, isLoading } = useQuery<OwnerDashboardStats>({
     queryKey: [`/api/dashboard/stats?role=owner`],
     enabled: !!user,
@@ -549,6 +556,47 @@ export default function OwnerDashboard() {
       toast({
         title: "Error",
         description: error.message || "Failed to delete department",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Career path states query (for history dialog)
+  const { data: careerStates = [], refetch: refetchCareerStates } = useQuery<CareerPathState[]>({
+    queryKey: ["/api/users", selectedEmployeeForCareer?.id, "career-states"],
+    queryFn: async () => {
+      if (!selectedEmployeeForCareer) return [];
+      const res = await fetch(`/api/users/${selectedEmployeeForCareer.id}/career-states`);
+      return res.json();
+    },
+    enabled: !!selectedEmployeeForCareer && careerHistoryDialogOpen,
+  });
+
+  // Career change mutation
+  const careerChangeMutation = useMutation({
+    mutationFn: async ({ userId, toDepartmentId, reason }: { userId: string; toDepartmentId: string; reason?: string }) => {
+      const response = await apiRequest("POST", `/api/users/${userId}/career-change`, {
+        toDepartmentId,
+        performedBy: "own-1",
+        reason: reason || undefined,
+      });
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+      setCareerChangeDialogOpen(false);
+      setSelectedEmployeeForCareer(null);
+      setCareerChangeDeptId("");
+      setCareerChangeReason("");
+      toast({
+        title: "Career Path Changed",
+        description: "Employee's career path has been updated successfully.",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to change career path",
         variant: "destructive",
       });
     },
@@ -1211,6 +1259,87 @@ export default function OwnerDashboard() {
           </Card>
         </motion.div>
 
+        {/* Career Management - Only for Owner Level 1 or 2 */}
+        {user && (user.currentLevel === 1 || user.currentLevel === 2) && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.35 }}
+          >
+            <Card className="h-full">
+              <CardHeader className="flex flex-row items-center justify-between gap-4">
+                <CardTitle className="flex items-center gap-2">
+                  <Briefcase className="h-5 w-5 text-indigo-500" />
+                  Career Management
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3 max-h-[300px] overflow-y-auto">
+                {allUsers.filter(u => u.role === "employee" || u.role === "manager").length > 0 ? (
+                  allUsers.filter(u => u.role === "employee" || u.role === "manager").map((emp) => {
+                    const dept = departments.find(d => d.id === emp.departmentId);
+                    const initials = emp.displayName
+                      .split(" ")
+                      .map(n => n[0])
+                      .join("")
+                      .toUpperCase()
+                      .slice(0, 2);
+                    return (
+                      <div
+                        key={emp.id}
+                        className="flex items-center justify-between p-3 rounded-lg border"
+                        data-testid={`career-employee-${emp.id}`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <Avatar className="h-8 w-8">
+                            {emp.avatar && <AvatarImage src={emp.avatar} alt={emp.displayName} />}
+                            <AvatarFallback className="bg-indigo-500/10 text-indigo-600 text-xs">
+                              {initials}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div>
+                            <p className="text-sm font-medium">{emp.displayName}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {dept?.name || "No Department"} - {emp.currentRank} L{emp.currentLevel}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setSelectedEmployeeForCareer(emp);
+                              setCareerHistoryDialogOpen(true);
+                            }}
+                            data-testid={`button-career-history-${emp.id}`}
+                          >
+                            <History className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            onClick={() => {
+                              setSelectedEmployeeForCareer(emp);
+                              setCareerChangeDeptId(emp.departmentId || "");
+                              setCareerChangeDialogOpen(true);
+                            }}
+                            data-testid={`button-change-career-${emp.id}`}
+                          >
+                            Change Career Path
+                          </Button>
+                        </div>
+                      </div>
+                    );
+                  })
+                ) : (
+                  <p className="text-sm text-muted-foreground text-center py-4">
+                    No employees found
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+          </motion.div>
+        )}
+
         {/* System Activity Feed */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -1581,6 +1710,153 @@ export default function OwnerDashboard() {
           assignedBy={user?.id || ""}
         />
       )}
+
+      {/* Career Change Dialog */}
+      <Dialog 
+        open={careerChangeDialogOpen} 
+        onOpenChange={(open) => {
+          setCareerChangeDialogOpen(open);
+          if (!open) {
+            setSelectedEmployeeForCareer(null);
+            setCareerChangeDeptId("");
+            setCareerChangeReason("");
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Change Career Path</DialogTitle>
+            <DialogDescription>
+              Move {selectedEmployeeForCareer?.displayName} to a different department
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label>Current Department</Label>
+              <p className="text-sm text-muted-foreground p-2 bg-muted rounded-md" data-testid="text-current-department">
+                {departments.find(d => d.id === selectedEmployeeForCareer?.departmentId)?.name || "No Department"}
+              </p>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="new-department">New Department</Label>
+              <Select
+                value={careerChangeDeptId}
+                onValueChange={setCareerChangeDeptId}
+              >
+                <SelectTrigger data-testid="select-new-department">
+                  <SelectValue placeholder="Select department" />
+                </SelectTrigger>
+                <SelectContent>
+                  {departments.map((dept) => (
+                    <SelectItem 
+                      key={dept.id} 
+                      value={dept.id}
+                      data-testid={`option-department-${dept.id}`}
+                    >
+                      {dept.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="career-change-reason">Reason (optional)</Label>
+              <Textarea
+                id="career-change-reason"
+                value={careerChangeReason}
+                onChange={(e) => setCareerChangeReason(e.target.value)}
+                placeholder="Enter reason for career change..."
+                data-testid="input-career-change-reason"
+              />
+            </div>
+          </div>
+          <div className="flex justify-end gap-3">
+            <Button 
+              variant="outline" 
+              onClick={() => setCareerChangeDialogOpen(false)}
+              data-testid="button-cancel-career-change"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={() => {
+                if (selectedEmployeeForCareer && careerChangeDeptId) {
+                  careerChangeMutation.mutate({
+                    userId: selectedEmployeeForCareer.id,
+                    toDepartmentId: careerChangeDeptId,
+                    reason: careerChangeReason || undefined,
+                  });
+                }
+              }}
+              disabled={!careerChangeDeptId || careerChangeMutation.isPending}
+              data-testid="button-confirm-career-change"
+            >
+              {careerChangeMutation.isPending ? "Changing..." : "Change Career"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Career History Dialog */}
+      <Dialog 
+        open={careerHistoryDialogOpen} 
+        onOpenChange={(open) => {
+          setCareerHistoryDialogOpen(open);
+          if (!open) {
+            setSelectedEmployeeForCareer(null);
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Career History</DialogTitle>
+            <DialogDescription>
+              Previous career states for {selectedEmployeeForCareer?.displayName}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-4 max-h-[400px] overflow-y-auto">
+            {careerStates.length > 0 ? (
+              careerStates.map((state) => {
+                const dept = departments.find(d => d.id === state.departmentId);
+                return (
+                  <div 
+                    key={state.id} 
+                    className={`p-3 rounded-lg border ${state.isActive ? 'border-primary bg-primary/5' : ''}`}
+                    data-testid={`career-state-${state.id}`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="font-medium">{dept?.name || "Unknown Department"}</p>
+                      {state.isActive && (
+                        <Badge data-testid="badge-active-career">Active</Badge>
+                      )}
+                    </div>
+                    <p className="text-sm text-muted-foreground">
+                      {state.currentRank} Level {state.currentLevel}
+                    </p>
+                    <div className="flex gap-4 text-xs text-muted-foreground mt-1">
+                      <span>Points: {state.currentPoints}</span>
+                      <span>Lifetime: {state.lifetimePoints}</span>
+                    </div>
+                  </div>
+                );
+              })
+            ) : (
+              <p className="text-sm text-muted-foreground text-center py-4" data-testid="text-no-career-history">
+                No career history found
+              </p>
+            )}
+          </div>
+          <div className="flex justify-end">
+            <Button 
+              variant="outline" 
+              onClick={() => setCareerHistoryDialogOpen(false)}
+              data-testid="button-close-career-history"
+            >
+              Close
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Danger Zone - Only visible for Owner Level 2 */}
       {user?.currentRank === "Owner" && user?.currentLevel >= 2 && (
