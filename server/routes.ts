@@ -1768,6 +1768,80 @@ export async function registerRoutes(
     }
   });
 
+  // ============ COMPANY ROUTES ============
+
+  // Get current user's company info
+  app.get("/api/company", async (req, res) => {
+    try {
+      const authUser = req.user as any;
+      if (!authUser?.id) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      // Get user to find their company
+      const { authUsers, companies } = await import("@shared/models/auth");
+      const { eq } = await import("drizzle-orm");
+      const { db } = await import("./db");
+      
+      const [user] = await db!
+        .select()
+        .from(authUsers)
+        .where(eq(authUsers.id, authUser.id));
+
+      if (!user?.companyId) {
+        return res.status(404).json({ error: "No company found" });
+      }
+
+      const company = await storage.getCompanyById(user.companyId);
+      if (!company) {
+        return res.status(404).json({ error: "Company not found" });
+      }
+
+      res.json(company);
+    } catch (error) {
+      console.error("Get company error:", error);
+      res.status(500).json({ error: "Failed to get company" });
+    }
+  });
+
+  // Update company info
+  app.patch("/api/company", async (req, res) => {
+    try {
+      const authUser = req.user as any;
+      if (!authUser?.id) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const { authUsers } = await import("@shared/models/auth");
+      const { eq } = await import("drizzle-orm");
+      const { db } = await import("./db");
+      
+      const [user] = await db!
+        .select()
+        .from(authUsers)
+        .where(eq(authUsers.id, authUser.id));
+
+      if (!user?.companyId) {
+        return res.status(404).json({ error: "No company found" });
+      }
+
+      const { name, logo } = req.body;
+      const updates: { name?: string; logo?: string } = {};
+      if (name !== undefined) updates.name = name;
+      if (logo !== undefined) updates.logo = logo;
+
+      const company = await storage.updateCompany(user.companyId, updates);
+      if (!company) {
+        return res.status(404).json({ error: "Company not found" });
+      }
+
+      res.json(company);
+    } catch (error) {
+      console.error("Update company error:", error);
+      res.status(500).json({ error: "Failed to update company" });
+    }
+  });
+
   // ============ COMPANY DELETION SCHEDULE ROUTES ============
 
   // Get current deletion schedule (if any)

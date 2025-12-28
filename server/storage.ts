@@ -246,6 +246,10 @@ export interface IStorage {
   createOrUpdateCompany(authUserId: string, companyName: string): Promise<any>;
   createInvitations(companyId: string, invitedBy: string, emails: string[]): Promise<any[]>;
   completeOnboarding(authUserId: string, careerPaths: string[], masterPasswordHash: string): Promise<void>;
+  
+  // Company
+  getCompanyById(companyId: string): Promise<any | undefined>;
+  updateCompany(companyId: string, updates: { name?: string; logo?: string }): Promise<any | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1789,6 +1793,28 @@ export class DatabaseStorage implements IStorage {
         updatedAt: new Date(),
       })
       .where(eq(onboardingStates.authUserId, authUserId));
+  }
+
+  async getCompanyById(companyId: string): Promise<any | undefined> {
+    const { companies } = await import("@shared/models/auth");
+    const [company] = await db!
+      .select()
+      .from(companies)
+      .where(eq(companies.id, companyId));
+    return company;
+  }
+
+  async updateCompany(companyId: string, updates: { name?: string; logo?: string }): Promise<any | undefined> {
+    const { companies } = await import("@shared/models/auth");
+    const [updated] = await db!
+      .update(companies)
+      .set({
+        ...updates,
+        updatedAt: new Date(),
+      })
+      .where(eq(companies.id, companyId))
+      .returning();
+    return updated;
   }
 }
 
@@ -3861,6 +3887,18 @@ export class MemStorage implements IStorage {
       state.wizardData = { ...state.wizardData, selectedCareerPaths: careerPaths, masterPasswordHash };
       this.onboardingStatesMap.set(authUserId, state);
     }
+  }
+
+  async getCompanyById(companyId: string): Promise<any | undefined> {
+    return this.companiesMap.get(companyId);
+  }
+
+  async updateCompany(companyId: string, updates: { name?: string; logo?: string }): Promise<any | undefined> {
+    const company = this.companiesMap.get(companyId);
+    if (!company) return undefined;
+    const updated = { ...company, ...updates, updatedAt: new Date() };
+    this.companiesMap.set(companyId, updated);
+    return updated;
   }
 }
 

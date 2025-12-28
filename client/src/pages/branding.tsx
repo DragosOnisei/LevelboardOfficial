@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { 
   Palette, Upload, Eye, Check, RotateCcw, Image, Type,
@@ -19,6 +19,8 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { useTheme } from "@/lib/theme-provider";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 
 interface BrandSettings {
   companyName: string;
@@ -64,22 +66,60 @@ export default function BrandingPage() {
   const { theme, setTheme } = useTheme();
   const [settings, setSettings] = useState<BrandSettings>(defaultSettings);
   const [hasChanges, setHasChanges] = useState(false);
+  const [initialCompanyName, setInitialCompanyName] = useState<string>("");
+
+  // Fetch company data
+  const { data: company } = useQuery<{ id: string; name: string; logo?: string }>({
+    queryKey: ["/api/company"],
+  });
+
+  // Update settings when company data loads
+  useEffect(() => {
+    if (company?.name) {
+      setSettings(prev => ({ ...prev, companyName: company.name }));
+      setInitialCompanyName(company.name);
+    }
+  }, [company]);
+
+  // Mutation to save company changes
+  const saveCompanyMutation = useMutation({
+    mutationFn: async (data: { name?: string; logo?: string }) => {
+      const response = await apiRequest("PATCH", "/api/company", data);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/company"] });
+    },
+  });
 
   const updateSetting = <K extends keyof BrandSettings>(key: K, value: BrandSettings[K]) => {
     setSettings({ ...settings, [key]: value });
     setHasChanges(true);
   };
 
-  const handleSave = () => {
-    toast({
-      title: "Branding Updated",
-      description: "Your branding settings have been saved.",
-    });
-    setHasChanges(false);
+  const handleSave = async () => {
+    try {
+      // Save company name if it changed
+      if (settings.companyName !== initialCompanyName) {
+        await saveCompanyMutation.mutateAsync({ name: settings.companyName });
+      }
+      toast({
+        title: "Branding Updated",
+        description: "Your branding settings have been saved.",
+      });
+      setHasChanges(false);
+      setInitialCompanyName(settings.companyName);
+    } catch {
+      toast({
+        title: "Error",
+        description: "Failed to save branding settings.",
+        variant: "destructive",
+      });
+    }
   };
 
   const handleReset = () => {
-    setSettings(defaultSettings);
+    setSettings({ ...defaultSettings, companyName: initialCompanyName || defaultSettings.companyName });
     setHasChanges(false);
     toast({
       title: "Settings Reset",
