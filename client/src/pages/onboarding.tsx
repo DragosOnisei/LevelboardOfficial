@@ -224,8 +224,8 @@ export default function OnboardingPage() {
         title: "Welcome aboard!",
         description: "Your account is all set up. Let's get started!",
       });
-      await refreshAuthUser();
-      setLocation("/");
+      // Force full page reload to ensure fresh auth state
+      window.location.href = "/";
     } catch {
       toast({
         title: "Error",

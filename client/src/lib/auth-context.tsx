@@ -121,7 +121,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const refreshAuthUser = async () => {
-    await queryClient.refetchQueries({ queryKey: ["/api/auth/user"] });
+    // Fetch fresh data and update cache directly to ensure immediate state update
+    const freshData = await fetchAuthUser();
+    queryClient.setQueryData(["/api/auth/user"], freshData);
   };
 
   const isLoading = isLoadingAuth || isLoadingUser;
