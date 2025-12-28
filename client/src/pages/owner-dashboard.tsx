@@ -719,16 +719,11 @@ export default function OwnerDashboard() {
           animate={{ opacity: 1, y: 0 }}
           className="bg-destructive text-destructive-foreground rounded-lg p-4 flex flex-col sm:flex-row items-center justify-between gap-4"
         >
-          <div className="flex items-center gap-4">
-            <div className="flex items-center justify-center h-12 w-12 rounded-full bg-white/20 font-bold text-xl">
-              {getDaysRemaining()}
-            </div>
-            <div>
-              <p className="font-semibold">Company Deletion Scheduled</p>
-              <p className="text-sm opacity-90">
-                {getDaysRemaining()} days remaining until permanent deletion on {new Date(deletionSchedule.deletionDate).toLocaleDateString()}
-              </p>
-            </div>
+          <div>
+            <p className="font-semibold">Company Deletion Scheduled</p>
+            <p className="text-sm opacity-90">
+              {getDaysRemaining()} days remaining until permanent deletion on {new Date(deletionSchedule.deletionDate).toLocaleDateString()}
+            </p>
           </div>
           <Button 
             variant="outline" 
