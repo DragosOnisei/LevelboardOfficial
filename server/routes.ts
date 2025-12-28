@@ -1826,7 +1826,7 @@ export async function registerRoutes(
       }
 
       const { name, logo } = req.body;
-      const updates: { name?: string; logo?: string } = {};
+      const updates: { name?: string; logo?: string | null } = {};
       if (name !== undefined) updates.name = name;
       if (logo !== undefined) updates.logo = logo;
 

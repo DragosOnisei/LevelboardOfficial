@@ -67,23 +67,63 @@ export default function BrandingPage() {
   const [settings, setSettings] = useState<BrandSettings>(defaultSettings);
   const [hasChanges, setHasChanges] = useState(false);
   const [initialCompanyName, setInitialCompanyName] = useState<string>("");
+  const [initialLogo, setInitialLogo] = useState<string | null>(null);
 
   // Fetch company data
-  const { data: company } = useQuery<{ id: string; name: string; logo?: string }>({
+  const { data: company } = useQuery<{ id: string; name: string; logo?: string | null }>({
     queryKey: ["/api/company"],
   });
 
   // Update settings when company data loads
   useEffect(() => {
-    if (company?.name) {
-      setSettings(prev => ({ ...prev, companyName: company.name }));
-      setInitialCompanyName(company.name);
+    if (company) {
+      setSettings(prev => ({ 
+        ...prev, 
+        companyName: company.name || prev.companyName,
+        logo: company.logo || null
+      }));
+      setInitialCompanyName(company.name || "");
+      setInitialLogo(company.logo || null);
     }
   }, [company]);
 
+  // Handle logo file upload
+  const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    
+    // Validate file size (2MB max)
+    if (file.size > 2 * 1024 * 1024) {
+      toast({
+        title: "File too large",
+        description: "Logo must be smaller than 2MB",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Validate file type
+    if (!["image/png", "image/jpeg", "image/svg+xml"].includes(file.type)) {
+      toast({
+        title: "Invalid file type",
+        description: "Logo must be PNG, JPG, or SVG",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Convert to base64
+    const reader = new FileReader();
+    reader.onload = () => {
+      const base64 = reader.result as string;
+      updateSetting("logo", base64);
+    };
+    reader.readAsDataURL(file);
+  };
+
   // Mutation to save company changes
   const saveCompanyMutation = useMutation({
-    mutationFn: async (data: { name?: string; logo?: string }) => {
+    mutationFn: async (data: { name?: string; logo?: string | null }) => {
       const response = await apiRequest("PATCH", "/api/company", data);
       return response.json();
     },
@@ -99,16 +139,30 @@ export default function BrandingPage() {
 
   const handleSave = async () => {
     try {
-      // Save company name if it changed
+      const updates: { name?: string; logo?: string | null } = {};
+      
+      // Check if company name changed
       if (settings.companyName !== initialCompanyName) {
-        await saveCompanyMutation.mutateAsync({ name: settings.companyName });
+        updates.name = settings.companyName;
       }
+      
+      // Check if logo changed
+      if (settings.logo !== initialLogo) {
+        updates.logo = settings.logo;
+      }
+      
+      // Only call API if there are changes
+      if (Object.keys(updates).length > 0) {
+        await saveCompanyMutation.mutateAsync(updates);
+      }
+      
       toast({
         title: "Branding Updated",
         description: "Your branding settings have been saved.",
       });
       setHasChanges(false);
       setInitialCompanyName(settings.companyName);
+      setInitialLogo(settings.logo);
     } catch {
       toast({
         title: "Error",
@@ -206,8 +260,13 @@ export default function BrandingPage() {
                   <div className="border-2 border-dashed rounded-lg p-8 text-center">
                     {settings.logo ? (
                       <div className="space-y-2">
-                        <img src={settings.logo} alt="Logo" className="h-16 mx-auto" />
-                        <Button variant="outline" size="sm" onClick={() => updateSetting("logo", null)}>
+                        <img src={settings.logo} alt="Logo" className="h-16 mx-auto object-contain" />
+                        <Button 
+                          variant="outline" 
+                          size="sm" 
+                          onClick={() => updateSetting("logo", null)}
+                          data-testid="button-remove-logo"
+                        >
                           Remove
                         </Button>
                       </div>
@@ -217,10 +276,22 @@ export default function BrandingPage() {
                         <p className="text-sm text-muted-foreground">
                           Drag & drop or click to upload
                         </p>
-                        <Button variant="outline" size="sm">
-                          <Upload className="h-4 w-4 mr-2" />
-                          Upload Logo
-                        </Button>
+                        <label htmlFor="logo-upload">
+                          <input
+                            id="logo-upload"
+                            type="file"
+                            accept="image/png,image/jpeg,image/svg+xml"
+                            className="hidden"
+                            onChange={handleLogoUpload}
+                            data-testid="input-logo-upload"
+                          />
+                          <Button variant="outline" size="sm" asChild>
+                            <span>
+                              <Upload className="h-4 w-4 mr-2" />
+                              Upload Logo
+                            </span>
+                          </Button>
+                        </label>
                         <p className="text-xs text-muted-foreground">
                           PNG, SVG or JPG (max 2MB)
                         </p>
