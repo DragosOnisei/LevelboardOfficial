@@ -34,16 +34,6 @@ interface Integration {
 
 const availableIntegrations: Integration[] = [
   {
-    id: "notion",
-    name: "Notion",
-    description: "Sync tasks and projects from Notion databases to award XP automatically",
-    icon: SiNotion,
-    status: "connected",
-    lastSync: "5 minutes ago",
-    eventsProcessed: 156,
-    autoSync: true,
-  },
-  {
     id: "google",
     name: "Google SSO",
     description: "Enable single sign-on with Google Workspace for your organization",
@@ -52,6 +42,14 @@ const availableIntegrations: Integration[] = [
     lastSync: "Active",
     eventsProcessed: undefined,
     autoSync: true,
+  },
+  {
+    id: "notion",
+    name: "Notion",
+    description: "Sync tasks and projects from Notion databases to award XP automatically",
+    icon: SiNotion,
+    status: "disconnected",
+    autoSync: false,
   },
   {
     id: "slack",
