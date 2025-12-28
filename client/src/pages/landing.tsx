@@ -1,11 +1,11 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Trophy, Target, Users, TrendingUp, Zap, Award } from "lucide-react";
-import { SiGoogle, SiApple, SiGithub } from "react-icons/si";
+import { SiGoogle } from "react-icons/si";
 
 export default function LandingPage() {
-  const handleLogin = () => {
-    window.location.href = "/api/login";
+  const handleGoogleLogin = () => {
+    window.location.href = "/api/auth/google";
   };
 
   return (
@@ -29,22 +29,17 @@ export default function LandingPage() {
             <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
               <Button 
                 size="lg" 
-                onClick={handleLogin}
+                onClick={handleGoogleLogin}
                 className="gap-2 min-w-[200px]"
                 data-testid="button-login"
               >
-                <Zap className="w-5 h-5" />
-                Get Started
+                <SiGoogle className="w-5 h-5" />
+                Sign in with Google
               </Button>
             </div>
-            <p className="text-sm text-muted-foreground mt-4">
-              Sign in with Google, GitHub, Apple, or email
+            <p className="text-sm text-muted-foreground mt-6">
+              Secure authentication powered by Google
             </p>
-            <div className="flex items-center justify-center gap-4 mt-3">
-              <SiGoogle className="w-5 h-5 text-muted-foreground" />
-              <SiGithub className="w-5 h-5 text-muted-foreground" />
-              <SiApple className="w-5 h-5 text-muted-foreground" />
-            </div>
           </div>
         </div>
       </div>
@@ -165,10 +160,12 @@ export default function LandingPage() {
             </p>
             <Button 
               size="lg" 
-              onClick={handleLogin}
+              onClick={handleGoogleLogin}
+              className="gap-2"
               data-testid="button-cta-login"
             >
-              Sign In to Get Started
+              <SiGoogle className="w-5 h-5" />
+              Sign in with Google
             </Button>
           </CardContent>
         </Card>
