@@ -1,24 +1,14 @@
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { 
-  Palette, Upload, Eye, Check, RotateCcw, Image, Type,
-  Moon, Sun
+  Palette, Upload, Check, RotateCcw
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Switch } from "@/components/ui/switch";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { useTheme } from "@/lib/theme-provider";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 
@@ -27,9 +17,6 @@ interface BrandSettings {
   primaryColor: string;
   accentColor: string;
   logo: string | null;
-  fontFamily: string;
-  darkModeEnabled: boolean;
-  customDomain: string;
 }
 
 const defaultSettings: BrandSettings = {
@@ -37,9 +24,6 @@ const defaultSettings: BrandSettings = {
   primaryColor: "#7c3aed",
   accentColor: "#22c55e",
   logo: null,
-  fontFamily: "Inter",
-  darkModeEnabled: true,
-  customDomain: "",
 };
 
 const colorPresets = [
@@ -50,18 +34,8 @@ const colorPresets = [
   { name: "Orange", primary: "#f97316", accent: "#8b5cf6" },
 ];
 
-const fontOptions = [
-  "Inter",
-  "Roboto",
-  "Open Sans",
-  "Poppins",
-  "Montserrat",
-  "Lato",
-];
-
 export default function BrandingPage() {
   const { toast } = useToast();
-  const { theme, setTheme } = useTheme();
   const [settings, setSettings] = useState<BrandSettings>(defaultSettings);
   const [hasChanges, setHasChanges] = useState(false);
   const [initialCompanyName, setInitialCompanyName] = useState<string>("");
@@ -284,8 +258,6 @@ export default function BrandingPage() {
         <TabsList>
           <TabsTrigger value="general" data-testid="tab-general">General</TabsTrigger>
           <TabsTrigger value="colors" data-testid="tab-colors">Colors</TabsTrigger>
-          <TabsTrigger value="typography" data-testid="tab-typography">Typography</TabsTrigger>
-          <TabsTrigger value="advanced" data-testid="tab-advanced">Advanced</TabsTrigger>
         </TabsList>
 
         <TabsContent value="general" className="space-y-6">
@@ -462,93 +434,6 @@ export default function BrandingPage() {
                     />
                   </div>
                 </div>
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="typography" className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Typography</CardTitle>
-              <CardDescription>Configure fonts for your application</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              <div className="space-y-2">
-                <Label>Font Family</Label>
-                <Select 
-                  value={settings.fontFamily} 
-                  onValueChange={(value) => updateSetting("fontFamily", value)}
-                >
-                  <SelectTrigger data-testid="select-font-family">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {fontOptions.map((font) => (
-                      <SelectItem key={font} value={font}>
-                        <span style={{ fontFamily: font }}>{font}</span>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-4">
-                <Label>Preview</Label>
-                <div 
-                  className="border rounded-lg p-6 space-y-4"
-                  style={{ fontFamily: settings.fontFamily }}
-                >
-                  <h1 className="text-2xl font-bold">Heading Example</h1>
-                  <p className="text-base">
-                    This is a paragraph of body text to show how your chosen font looks in practice.
-                    It includes both regular and <strong>bold text</strong> to demonstrate weight variations.
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    Small text and captions will appear like this.
-                  </p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="advanced" className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Advanced Settings</CardTitle>
-              <CardDescription>Additional customization options</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              <div className="flex items-center justify-between">
-                <div className="space-y-1">
-                  <Label>Dark Mode</Label>
-                  <p className="text-sm text-muted-foreground">
-                    Allow users to switch between light and dark themes
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Sun className="h-4 w-4 text-muted-foreground" />
-                  <Switch
-                    checked={theme === "dark"}
-                    onCheckedChange={(checked) => setTheme(checked ? "dark" : "light")}
-                  />
-                  <Moon className="h-4 w-4 text-muted-foreground" />
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="custom-domain">Custom Domain</Label>
-                <Input
-                  id="custom-domain"
-                  value={settings.customDomain}
-                  onChange={(e) => updateSetting("customDomain", e.target.value)}
-                  placeholder="levelboard.yourcompany.com"
-                  data-testid="input-custom-domain"
-                />
-                <p className="text-sm text-muted-foreground">
-                  Point your domain's CNAME to our servers for white-label access
-                </p>
               </div>
             </CardContent>
           </Card>
