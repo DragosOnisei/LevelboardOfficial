@@ -204,7 +204,7 @@ export function NotificationCenter() {
         </Button>
       </SheetTrigger>
       <SheetContent className="w-full sm:max-w-md p-0">
-        <SheetHeader className="p-6 pb-4 border-b">
+        <SheetHeader className="p-6 pb-4 pr-16 border-b">
           <div className="flex items-center justify-between gap-2">
             <SheetTitle className="text-lg font-semibold">Notifications</SheetTitle>
             <div className="flex items-center gap-2">
