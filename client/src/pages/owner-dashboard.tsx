@@ -1413,6 +1413,40 @@ export default function OwnerDashboard() {
               </CardHeader>
               <CardContent>
                 <div className="space-y-6 overflow-x-auto">
+                  {/* Owner Level 2 (Founding Owner) - Always at the top */}
+                  {user && (
+                    <div className="space-y-3">
+                      <div className="flex items-center gap-2">
+                        <Badge variant="outline" className="bg-gradient-to-r from-purple-500/20 to-indigo-500/20 text-purple-600 border-purple-500/50 dark:text-purple-300">
+                          Founding Owner
+                        </Badge>
+                      </div>
+                      <div className="flex flex-wrap justify-center gap-4">
+                        <div
+                          className="flex flex-col items-center p-5 rounded-lg border-2 border-purple-500/50 bg-gradient-to-br from-purple-500/10 to-indigo-500/10 min-w-[160px] shadow-lg"
+                          data-testid="org-person-owner"
+                        >
+                          <Avatar className="h-14 w-14 mb-2 ring-2 ring-purple-500">
+                            {user.avatar && <AvatarImage src={user.avatar} alt={user.displayName} />}
+                            <AvatarFallback className="bg-gradient-to-br from-purple-500 to-indigo-600 text-white font-bold">
+                              {user.displayName
+                                .split(" ")
+                                .map(n => n[0])
+                                .join("")
+                                .toUpperCase()
+                                .slice(0, 2)}
+                            </AvatarFallback>
+                          </Avatar>
+                          <p className="font-bold text-sm text-center">{user.displayName}</p>
+                          <p className="text-xs font-medium text-purple-600 dark:text-purple-400">{user.titleLabel || "Owner Level 2"}</p>
+                        </div>
+                      </div>
+                      <div className="flex justify-center">
+                        <div className="w-px h-6 bg-border" />
+                      </div>
+                    </div>
+                  )}
+
                   {/* Governance Tier (CEO, Chairman, Board) */}
                   {(() => {
                     const governanceTier = allUsers.filter(u => getUserTier(u) === "governance");
