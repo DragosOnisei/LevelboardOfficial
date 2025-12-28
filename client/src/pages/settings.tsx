@@ -731,31 +731,6 @@ export default function SettingsPage() {
               </CardContent>
             </Card>
 
-            {/* Security */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Key className="h-5 w-5" />
-                  Security
-                </CardTitle>
-                <CardDescription>
-                  Manage your account security
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <Button 
-                  variant="outline" 
-                  data-testid="button-change-password"
-                  onClick={() => setPasswordDialogOpen(true)}
-                >
-                  Change Password
-                </Button>
-                <p className="text-sm text-muted-foreground">
-                  Last password change: Never
-                </p>
-              </CardContent>
-            </Card>
-
             {/* Sign Out */}
             <Card>
               <CardHeader>
