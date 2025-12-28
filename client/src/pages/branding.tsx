@@ -413,7 +413,7 @@ export default function BrandingPage() {
               <div className="space-y-4">
                 <Label>Preview</Label>
                 <div className="border rounded-lg p-6 space-y-4">
-                  <div className="flex items-center gap-4">
+                  <div className="flex flex-wrap items-center gap-3">
                     <Button style={{ backgroundColor: settings.primaryColor }}>
                       Primary Button
                     </Button>

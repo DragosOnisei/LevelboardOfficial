@@ -244,10 +244,10 @@ export default function IntegrationsPage() {
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       {integration.status === "connected" ? (
                         <>
-                          <div className="flex items-center gap-2 mr-4">
+                          <div className="flex items-center gap-2">
                             <Switch
                               id={`auto-sync-${integration.id}`}
                               checked={integration.autoSync}
@@ -269,7 +269,7 @@ export default function IntegrationsPage() {
                           </Button>
                           <Button
                             variant="outline"
-                            size="sm"
+                            size="icon"
                             onClick={() => {
                               setSelectedIntegration(integration);
                               setConfigOpen(true);
@@ -280,7 +280,7 @@ export default function IntegrationsPage() {
                           </Button>
                           <Button
                             variant="ghost"
-                            size="sm"
+                            size="icon"
                             className="text-destructive"
                             onClick={() => handleDisconnect(integration)}
                             data-testid={`button-disconnect-${integration.id}`}

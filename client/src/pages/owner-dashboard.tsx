@@ -1411,7 +1411,7 @@ export default function OwnerDashboard() {
                 </p>
               </CardHeader>
               <CardContent>
-                <div className="space-y-6 overflow-x-auto">
+                <div className="space-y-6">
                   {/* Owner Level 2 (Founding Owner) - Always at the top */}
                   {user && (
                     <div className="space-y-3">
