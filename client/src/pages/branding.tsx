@@ -27,7 +27,6 @@ interface BrandSettings {
   primaryColor: string;
   accentColor: string;
   logo: string | null;
-  favicon: string | null;
   fontFamily: string;
   darkModeEnabled: boolean;
   customDomain: string;
@@ -38,7 +37,6 @@ const defaultSettings: BrandSettings = {
   primaryColor: "#7c3aed",
   accentColor: "#22c55e",
   logo: null,
-  favicon: null,
   fontFamily: "Inter",
   darkModeEnabled: true,
   customDomain: "",
@@ -254,78 +252,48 @@ export default function BrandingPage() {
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="space-y-4">
-                  <Label>Company Logo</Label>
-                  <div className="border-2 border-dashed rounded-lg p-8 text-center">
-                    {settings.logo ? (
-                      <div className="space-y-2">
-                        <img src={settings.logo} alt="Logo" className="h-16 mx-auto object-contain" />
-                        <Button 
-                          variant="outline" 
-                          size="sm" 
-                          onClick={() => updateSetting("logo", null)}
-                          data-testid="button-remove-logo"
-                        >
-                          Remove
+              <div className="space-y-4">
+                <Label>Company Logo</Label>
+                <div className="border-2 border-dashed rounded-lg p-8 text-center max-w-md">
+                  {settings.logo ? (
+                    <div className="space-y-2">
+                      <img src={settings.logo} alt="Logo" className="h-16 mx-auto object-contain" />
+                      <Button 
+                        variant="outline" 
+                        size="sm" 
+                        onClick={() => updateSetting("logo", null)}
+                        data-testid="button-remove-logo"
+                      >
+                        Remove
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      <Image className="h-10 w-10 mx-auto text-muted-foreground" />
+                      <p className="text-sm text-muted-foreground">
+                        Drag & drop or click to upload
+                      </p>
+                      <label htmlFor="logo-upload">
+                        <input
+                          id="logo-upload"
+                          type="file"
+                          accept="image/png,image/jpeg,image/svg+xml"
+                          className="hidden"
+                          onChange={handleLogoUpload}
+                          data-testid="input-logo-upload"
+                        />
+                        <Button variant="outline" size="sm" asChild>
+                          <span>
+                            <Upload className="h-4 w-4 mr-2" />
+                            Upload Logo
+                          </span>
                         </Button>
-                      </div>
-                    ) : (
-                      <div className="space-y-2">
-                        <Image className="h-10 w-10 mx-auto text-muted-foreground" />
-                        <p className="text-sm text-muted-foreground">
-                          Drag & drop or click to upload
-                        </p>
-                        <label htmlFor="logo-upload">
-                          <input
-                            id="logo-upload"
-                            type="file"
-                            accept="image/png,image/jpeg,image/svg+xml"
-                            className="hidden"
-                            onChange={handleLogoUpload}
-                            data-testid="input-logo-upload"
-                          />
-                          <Button variant="outline" size="sm" asChild>
-                            <span>
-                              <Upload className="h-4 w-4 mr-2" />
-                              Upload Logo
-                            </span>
-                          </Button>
-                        </label>
-                        <p className="text-xs text-muted-foreground">
-                          PNG, SVG or JPG (max 2MB)
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div className="space-y-4">
-                  <Label>Favicon</Label>
-                  <div className="border-2 border-dashed rounded-lg p-8 text-center">
-                    {settings.favicon ? (
-                      <div className="space-y-2">
-                        <img src={settings.favicon} alt="Favicon" className="h-10 mx-auto" />
-                        <Button variant="outline" size="sm" onClick={() => updateSetting("favicon", null)}>
-                          Remove
-                        </Button>
-                      </div>
-                    ) : (
-                      <div className="space-y-2">
-                        <Image className="h-10 w-10 mx-auto text-muted-foreground" />
-                        <p className="text-sm text-muted-foreground">
-                          Square image for browser tabs
-                        </p>
-                        <Button variant="outline" size="sm">
-                          <Upload className="h-4 w-4 mr-2" />
-                          Upload Favicon
-                        </Button>
-                        <p className="text-xs text-muted-foreground">
-                          PNG or ICO (32x32px recommended)
-                        </p>
-                      </div>
-                    )}
-                  </div>
+                      </label>
+                      <p className="text-xs text-muted-foreground">
+                        PNG, SVG or JPG (max 2MB)
+                      </p>
+                    </div>
+                  )}
                 </div>
               </div>
             </CardContent>
