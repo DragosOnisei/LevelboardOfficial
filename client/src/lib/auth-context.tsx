@@ -121,7 +121,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const refreshAuthUser = async () => {
-    await queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
+    await queryClient.refetchQueries({ queryKey: ["/api/auth/user"] });
   };
 
   const isLoading = isLoadingAuth || isLoadingUser;
