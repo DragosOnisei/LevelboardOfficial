@@ -42,10 +42,25 @@ export async function setupGoogleAuth(app: Express) {
     done(null, user);
   });
 
-  // Auth user endpoint - always available
-  app.get("/api/auth/user", (req, res) => {
+  // Auth user endpoint - always available (includes onboarding status)
+  app.get("/api/auth/user", async (req, res) => {
     if (req.isAuthenticated() && req.user) {
-      res.json(req.user);
+      try {
+        const userId = (req.user as any).id;
+        const fullUser = await authStorage.getUser(userId);
+        if (fullUser) {
+          res.json({
+            ...req.user,
+            companyId: fullUser.companyId,
+            ownerLevel: fullUser.ownerLevel,
+            onboardingComplete: fullUser.onboardingComplete,
+          });
+        } else {
+          res.json(req.user);
+        }
+      } catch {
+        res.json(req.user);
+      }
     } else {
       res.status(401).json({ message: "Not authenticated" });
     }

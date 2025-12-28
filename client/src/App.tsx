@@ -1,4 +1,4 @@
-import { Switch, Route } from "wouter";
+import { Switch, Route, useLocation } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -38,6 +38,7 @@ import AssignmentDetailsPage from "@/pages/assignment-details";
 import EditAssignmentPage from "@/pages/edit-assignment";
 import TutorialDetailPage from "@/pages/tutorial-detail";
 import PlaceholderPage from "@/pages/placeholder-page";
+import OnboardingPage from "@/pages/onboarding";
 import type { UserRole } from "@shared/schema";
 
 function DashboardRouter() {
@@ -105,6 +106,7 @@ function Router() {
 
 function AppContent() {
   const { isLoading, isAuthenticated } = useAuth();
+  const [location] = useLocation();
   
   const sidebarStyle = {
     "--sidebar-width": "16rem",
@@ -122,6 +124,11 @@ function AppContent() {
   // Show landing page if not authenticated
   if (!isAuthenticated) {
     return <LandingPage />;
+  }
+
+  // Show onboarding page without sidebar layout
+  if (location === "/onboarding") {
+    return <OnboardingPage />;
   }
 
   return (

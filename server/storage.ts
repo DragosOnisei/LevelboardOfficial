@@ -238,6 +238,14 @@ export interface IStorage {
   getCompanyDeletionSchedule(tenantId: string): Promise<CompanyDeletionSchedule | undefined>;
   scheduleCompanyDeletion(schedule: InsertCompanyDeletionSchedule): Promise<CompanyDeletionSchedule>;
   cancelCompanyDeletion(id: string, cancelledBy: string): Promise<CompanyDeletionSchedule | undefined>;
+  
+  // Onboarding
+  getOrCreateOnboardingState(authUserId: string): Promise<any>;
+  getOnboardingState(authUserId: string): Promise<any | undefined>;
+  updateOnboardingState(authUserId: string, updates: any): Promise<any>;
+  createOrUpdateCompany(authUserId: string, companyName: string): Promise<any>;
+  createInvitations(companyId: string, invitedBy: string, emails: string[]): Promise<any[]>;
+  completeOnboarding(authUserId: string, careerPaths: string[]): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1654,6 +1662,135 @@ export class DatabaseStorage implements IStorage {
     });
 
     return { newState, transition };
+  }
+
+  // ============ ONBOARDING METHODS (DatabaseStorage) ============
+  
+  async getOrCreateOnboardingState(authUserId: string): Promise<any> {
+    const { onboardingStates } = await import("@shared/models/auth");
+    
+    const [existing] = await db!
+      .select()
+      .from(onboardingStates)
+      .where(eq(onboardingStates.authUserId, authUserId));
+    
+    if (existing) {
+      return existing;
+    }
+
+    const [newState] = await db!
+      .insert(onboardingStates)
+      .values({
+        authUserId,
+        currentStep: 1,
+        wizardData: {},
+      })
+      .returning();
+    
+    return newState;
+  }
+
+  async getOnboardingState(authUserId: string): Promise<any | undefined> {
+    const { onboardingStates } = await import("@shared/models/auth");
+    
+    const [state] = await db!
+      .select()
+      .from(onboardingStates)
+      .where(eq(onboardingStates.authUserId, authUserId));
+    
+    return state;
+  }
+
+  async updateOnboardingState(authUserId: string, updates: any): Promise<any> {
+    const { onboardingStates } = await import("@shared/models/auth");
+    
+    const [updated] = await db!
+      .update(onboardingStates)
+      .set({
+        ...updates,
+        updatedAt: new Date(),
+      })
+      .where(eq(onboardingStates.authUserId, authUserId))
+      .returning();
+    
+    return updated;
+  }
+
+  async createOrUpdateCompany(authUserId: string, companyName: string): Promise<any> {
+    const { companies, authUsers } = await import("@shared/models/auth");
+    
+    const [user] = await db!
+      .select()
+      .from(authUsers)
+      .where(eq(authUsers.id, authUserId));
+    
+    if (user?.companyId) {
+      const [updated] = await db!
+        .update(companies)
+        .set({ name: companyName, updatedAt: new Date() })
+        .where(eq(companies.id, user.companyId))
+        .returning();
+      return updated;
+    }
+
+    const slug = companyName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+    const [company] = await db!
+      .insert(companies)
+      .values({
+        name: companyName,
+        slug: `${slug}-${Date.now()}`,
+      })
+      .returning();
+
+    await db!
+      .update(authUsers)
+      .set({ companyId: company.id })
+      .where(eq(authUsers.id, authUserId));
+
+    return company;
+  }
+
+  async createInvitations(companyId: string, invitedBy: string, emails: string[]): Promise<any[]> {
+    const { invitedUsers } = await import("@shared/models/auth");
+    
+    if (emails.length === 0) return [];
+
+    const invitations = await db!
+      .insert(invitedUsers)
+      .values(
+        emails.map((email) => ({
+          email,
+          companyId,
+          invitedBy,
+          status: "pending",
+        }))
+      )
+      .returning();
+
+    return invitations;
+  }
+
+  async completeOnboarding(authUserId: string, careerPaths: string[]): Promise<void> {
+    const { authUsers, onboardingStates } = await import("@shared/models/auth");
+    
+    await db!
+      .update(authUsers)
+      .set({
+        ownerLevel: 2,
+        onboardingComplete: true,
+        updatedAt: new Date(),
+      })
+      .where(eq(authUsers.id, authUserId));
+
+    await db!
+      .update(onboardingStates)
+      .set({
+        completedAt: new Date(),
+        currentStep: 5,
+        wizardData: sql`COALESCE(wizard_data, '{}'::jsonb) || jsonb_build_object('selectedCareerPaths', ${JSON.stringify(careerPaths)}::jsonb)`,
+        updatedAt: new Date(),
+      })
+      .where(eq(onboardingStates.authUserId, authUserId));
   }
 }
 
@@ -3657,6 +3794,75 @@ export class MemStorage implements IStorage {
     });
 
     return { newState, transition };
+  }
+
+  // ============ ONBOARDING METHODS (MemStorage stubs) ============
+  private onboardingStatesMap: Map<string, any> = new Map();
+  private companiesMap: Map<string, any> = new Map();
+  private invitationsMap: Map<string, any> = new Map();
+  
+  async getOrCreateOnboardingState(authUserId: string): Promise<any> {
+    const existing = this.onboardingStatesMap.get(authUserId);
+    if (existing) return existing;
+    
+    const newState = {
+      id: randomUUID(),
+      authUserId,
+      currentStep: 1,
+      wizardData: {},
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    this.onboardingStatesMap.set(authUserId, newState);
+    return newState;
+  }
+
+  async getOnboardingState(authUserId: string): Promise<any | undefined> {
+    return this.onboardingStatesMap.get(authUserId);
+  }
+
+  async updateOnboardingState(authUserId: string, updates: any): Promise<any> {
+    const existing = this.onboardingStatesMap.get(authUserId);
+    if (!existing) return { authUserId, ...updates };
+    const updated = { ...existing, ...updates, updatedAt: new Date() };
+    this.onboardingStatesMap.set(authUserId, updated);
+    return updated;
+  }
+
+  async createOrUpdateCompany(authUserId: string, companyName: string): Promise<any> {
+    const slug = companyName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+    const company = {
+      id: randomUUID(),
+      name: companyName,
+      slug: `${slug}-${Date.now()}`,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    this.companiesMap.set(company.id, company);
+    return company;
+  }
+
+  async createInvitations(companyId: string, invitedBy: string, emails: string[]): Promise<any[]> {
+    const invitations = emails.map((email) => ({
+      id: randomUUID(),
+      email,
+      companyId,
+      invitedBy,
+      status: "pending",
+      createdAt: new Date(),
+    }));
+    invitations.forEach((inv) => this.invitationsMap.set(inv.id, inv));
+    return invitations;
+  }
+
+  async completeOnboarding(authUserId: string, careerPaths: string[]): Promise<void> {
+    const state = this.onboardingStatesMap.get(authUserId);
+    if (state) {
+      state.completedAt = new Date();
+      state.currentStep = 5;
+      state.wizardData = { ...state.wizardData, selectedCareerPaths: careerPaths };
+      this.onboardingStatesMap.set(authUserId, state);
+    }
   }
 }
 

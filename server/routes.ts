@@ -2012,5 +2012,115 @@ export async function registerRoutes(
     }
   });
 
+  // ============ ONBOARDING ROUTES ============
+
+  // Start onboarding - creates or returns existing onboarding state
+  app.post("/api/onboarding/start", async (req, res) => {
+    try {
+      const authUser = req.user as any;
+      if (!authUser?.id) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const onboardingState = await storage.getOrCreateOnboardingState(authUser.id);
+      res.json(onboardingState);
+    } catch (error) {
+      console.error("Onboarding start error:", error);
+      res.status(500).json({ error: "Failed to start onboarding" });
+    }
+  });
+
+  // Save company name during onboarding
+  app.patch("/api/onboarding/company", async (req, res) => {
+    try {
+      const authUser = req.user as any;
+      if (!authUser?.id) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const { companyName } = req.body;
+      if (!companyName || typeof companyName !== "string") {
+        return res.status(400).json({ error: "Company name is required" });
+      }
+
+      // Create or update company
+      const company = await storage.createOrUpdateCompany(authUser.id, companyName.trim());
+      
+      // Update onboarding state
+      await storage.updateOnboardingState(authUser.id, {
+        companyId: company.id,
+        currentStep: 2,
+        wizardData: { companyName: companyName.trim() },
+      });
+
+      res.json({ success: true, company });
+    } catch (error) {
+      console.error("Onboarding company error:", error);
+      res.status(500).json({ error: "Failed to save company" });
+    }
+  });
+
+  // Save invited emails during onboarding
+  app.post("/api/onboarding/invite", async (req, res) => {
+    try {
+      const authUser = req.user as any;
+      if (!authUser?.id) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const { emails } = req.body;
+      if (!Array.isArray(emails)) {
+        return res.status(400).json({ error: "Emails must be an array" });
+      }
+
+      // Get user's company
+      const onboardingState = await storage.getOnboardingState(authUser.id);
+      if (!onboardingState?.companyId) {
+        return res.status(400).json({ error: "Company not set up yet" });
+      }
+
+      // Store invited emails (actual email sending would be handled separately)
+      const invitations = await storage.createInvitations(
+        onboardingState.companyId,
+        authUser.id,
+        emails.filter((e: string) => e && typeof e === "string")
+      );
+
+      // Update onboarding state
+      await storage.updateOnboardingState(authUser.id, {
+        currentStep: 3,
+        wizardData: { 
+          ...((onboardingState.wizardData as any) || {}),
+          invitedEmails: emails,
+        },
+      });
+
+      res.json({ success: true, invitations });
+    } catch (error) {
+      console.error("Onboarding invite error:", error);
+      res.status(500).json({ error: "Failed to save invitations" });
+    }
+  });
+
+  // Complete onboarding
+  app.patch("/api/onboarding/complete", async (req, res) => {
+    try {
+      const authUser = req.user as any;
+      if (!authUser?.id) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const { careerPaths } = req.body;
+
+      // Mark onboarding complete and set user as Owner Level 2 (founding owner)
+      await storage.completeOnboarding(authUser.id, careerPaths || []);
+
+      res.json({ success: true, message: "Onboarding complete" });
+    } catch (error) {
+      console.error("Onboarding complete error:", error);
+      res.status(500).json({ error: "Failed to complete onboarding" });
+    }
+  });
+
   return httpServer;
 }
