@@ -4,6 +4,8 @@ import { storage } from "./storage";
 import { insertNotificationSchema, insertXpEventSchema, insertUserSettingsSchema, insertTutorialSchema, insertXpRuleSchema, insertPointEventSchema, insertTutorialRequirementSchema, insertAssignmentSchema, insertAssignmentQuestionSchema, insertDepartmentSchema, RANK_THRESHOLDS, getMaxLevelForRank, getTierForRank } from "@shared/schema";
 import { z } from "zod";
 import { setupGoogleAuth } from "./auth/googleAuth";
+import { db } from "./db";
+import { sql } from "drizzle-orm";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -2143,6 +2145,93 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Onboarding complete error:", error);
       res.status(500).json({ error: "Failed to complete onboarding" });
+    }
+  });
+
+  // ============ ADMIN ROUTES ============
+  
+  // Purge all data - FOUNDING OWNER ONLY (ownerLevel === 2)
+  app.post("/api/admin/purge", async (req, res) => {
+    try {
+      const authUser = req.user as any;
+      
+      // Must be authenticated
+      if (!authUser?.id) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      // Must be founding owner (ownerLevel === 2)
+      if (authUser.ownerLevel !== 2) {
+        return res.status(403).json({ error: "Only the founding owner can perform this action" });
+      }
+      
+      console.log(`[ADMIN PURGE] Founding owner ${authUser.email} initiated database purge`);
+      
+      if (!db) {
+        return res.status(500).json({ error: "Database not available" });
+      }
+      
+      // Truncate all tables in the correct order (respecting foreign key constraints)
+      await db.execute(sql`
+        TRUNCATE TABLE 
+          point_approvals,
+          tutorial_requirements,
+          tutorials,
+          user_badges,
+          teams,
+          career_templates,
+          xp_rules,
+          assignment_questions,
+          skill_quiz_answers,
+          skill_tutorials,
+          skill_quiz_questions,
+          assignments,
+          skill_completions,
+          career_path_state_badges,
+          career_path_state_skills,
+          career_path_states,
+          career_path_transitions,
+          tutorial_completions,
+          badges,
+          xp_events,
+          point_events,
+          notifications,
+          user_settings,
+          houses,
+          departments,
+          invited_users,
+          onboarding_states,
+          company_deletion_schedule,
+          assignment_assignees,
+          reward_requests,
+          house_members,
+          users,
+          companies,
+          auth_users,
+          sessions
+        CASCADE
+      `);
+      
+      console.log(`[ADMIN PURGE] Database purge complete - all data deleted`);
+      
+      // Destroy the session
+      if (req.session) {
+        req.session.destroy((err) => {
+          if (err) console.error("Session destroy error:", err);
+        });
+      }
+      
+      // Logout the user
+      if (req.logout) {
+        req.logout((err) => {
+          if (err) console.error("Logout error:", err);
+        });
+      }
+      
+      res.status(204).send();
+    } catch (error) {
+      console.error("Admin purge error:", error);
+      res.status(500).json({ error: "Failed to purge database" });
     }
   });
 

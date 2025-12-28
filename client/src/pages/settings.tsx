@@ -391,7 +391,7 @@ function OwnerSettings({ settings, onUpdate }: { settings: UserSettings | null; 
 }
 
 export default function SettingsPage() {
-  const { user, logout } = useAuth();
+  const { user, authUser, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const { toast } = useToast();
   const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
@@ -405,6 +405,12 @@ export default function SettingsPage() {
   const [deletePassword, setDeletePassword] = useState("");
   const [isDeleting, setIsDeleting] = useState(false);
   const [isCancelling, setIsCancelling] = useState(false);
+  
+  // Purge everything state (founding owner only)
+  const [purgeDialogOpen, setPurgeDialogOpen] = useState(false);
+  const [purgeConfirmText, setPurgeConfirmText] = useState("");
+  const [isPurging, setIsPurging] = useState(false);
+  const PURGE_CONFIRMATION_TEXT = "DELETE EVERYTHING";
   
   const COMPANY_NAME = "Levelboard";
   const REQUIRED_CONFIRMATION_TEXT = "DELETE MY COMPANY";
@@ -466,6 +472,50 @@ export default function SettingsPage() {
     setDeletePassword("");
     setIsDeleting(false);
     setDeleteCompanyDialogOpen(false);
+  };
+  
+  const resetPurgeDialog = () => {
+    setPurgeConfirmText("");
+    setIsPurging(false);
+    setPurgeDialogOpen(false);
+  };
+  
+  const handlePurgeEverything = async () => {
+    if (purgeConfirmText !== PURGE_CONFIRMATION_TEXT) {
+      toast({
+        title: "Confirmation text doesn't match",
+        description: `Please type "${PURGE_CONFIRMATION_TEXT}" exactly to continue.`,
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    setIsPurging(true);
+    
+    try {
+      const res = await apiRequest("POST", "/api/admin/purge");
+      
+      if (!res.ok && res.status !== 204) {
+        const data = await res.json();
+        throw new Error(data.error || "Failed to purge database");
+      }
+      
+      toast({
+        title: "Database purged successfully",
+        description: "All data has been deleted. You will be redirected to login.",
+      });
+      
+      // Redirect to login after a brief delay
+      setTimeout(() => {
+        window.location.href = "/login";
+      }, 2000);
+    } catch (error: any) {
+      toast({
+        title: error.message || "Failed to purge database",
+        variant: "destructive",
+      });
+      setIsPurging(false);
+    }
   };
   
   const handleDeleteCompany = async () => {
@@ -829,6 +879,34 @@ export default function SettingsPage() {
                       </div>
                     </div>
                   )}
+                  
+                  {/* DELETE EVERYTHING - Founding Owner Only (ownerLevel === 2) */}
+                  {authUser?.ownerLevel === 2 && (
+                    <div className="rounded-md border-2 border-destructive p-4 bg-destructive/10 mt-4">
+                      <div className="flex flex-col gap-3">
+                        <div>
+                          <h4 className="font-bold text-destructive flex items-center gap-2">
+                            <AlertTriangle className="h-5 w-5" />
+                            DELETE EVERYTHING
+                          </h4>
+                          <p className="text-sm text-muted-foreground mt-1">
+                            <strong>Founding Owner Only:</strong> Immediately and permanently delete ALL data from the database. 
+                            This includes all users, companies, departments, teams, XP, badges, and everything else.
+                            This action is instant and cannot be undone.
+                          </p>
+                        </div>
+                        <Button 
+                          variant="destructive"
+                          onClick={() => setPurgeDialogOpen(true)}
+                          data-testid="button-delete-everything"
+                          className="w-fit"
+                        >
+                          <Trash2 className="h-4 w-4 mr-2" />
+                          Delete Everything
+                        </Button>
+                      </div>
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             )}
@@ -1047,6 +1125,77 @@ export default function SettingsPage() {
               data-testid="button-confirm-delete-company"
             >
               {isDeleting ? "Processing..." : deleteStep === 3 ? "Schedule Deletion" : "Continue"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* DELETE EVERYTHING Confirmation Dialog - Founding Owner Only */}
+      <Dialog open={purgeDialogOpen} onOpenChange={(open) => {
+        if (!open) resetPurgeDialog();
+        else setPurgeDialogOpen(true);
+      }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-destructive">
+              <AlertTriangle className="h-5 w-5" />
+              DELETE EVERYTHING
+            </DialogTitle>
+            <DialogDescription>
+              This will immediately and permanently delete ALL data from the database.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="py-4 space-y-4">
+            <div className="rounded-md border-2 border-destructive bg-destructive/10 p-4">
+              <div className="flex items-start gap-3">
+                <AlertTriangle className="h-5 w-5 text-destructive mt-0.5 shrink-0" />
+                <div className="space-y-2">
+                  <p className="font-bold text-destructive">
+                    DANGER: Instant Deletion
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    This action is <strong>immediate</strong> and <strong>cannot be undone</strong>. 
+                    All users, companies, departments, teams, XP, badges, and all other data will be 
+                    permanently deleted. You will be logged out and redirected to the login page.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <p className="text-sm text-muted-foreground">
+                To confirm, type <strong>{PURGE_CONFIRMATION_TEXT}</strong> exactly:
+              </p>
+              <div className="rounded-md bg-muted p-2 text-center font-mono text-sm font-bold">
+                {PURGE_CONFIRMATION_TEXT}
+              </div>
+              <Input
+                value={purgeConfirmText}
+                onChange={(e) => setPurgeConfirmText(e.target.value)}
+                placeholder="Type confirmation text here"
+                className="font-mono"
+                data-testid="input-purge-confirm"
+                autoComplete="off"
+              />
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button 
+              variant="outline" 
+              onClick={resetPurgeDialog}
+              disabled={isPurging}
+            >
+              Cancel
+            </Button>
+            <Button 
+              variant="destructive"
+              onClick={handlePurgeEverything}
+              disabled={isPurging || purgeConfirmText !== PURGE_CONFIRMATION_TEXT}
+              data-testid="button-confirm-purge"
+            >
+              {isPurging ? "Deleting..." : "Delete Everything Now"}
             </Button>
           </DialogFooter>
         </DialogContent>
