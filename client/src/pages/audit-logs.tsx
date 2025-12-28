@@ -173,7 +173,7 @@ export default function AuditLogsPage() {
                 />
               </div>
               <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-                <SelectTrigger className="w-[140px]" data-testid="select-category">
+                <SelectTrigger className="w-[160px]" data-testid="select-category">
                   <Filter className="h-4 w-4 mr-2" />
                   <SelectValue placeholder="Category" />
                 </SelectTrigger>
@@ -187,7 +187,7 @@ export default function AuditLogsPage() {
                 </SelectContent>
               </Select>
               <Select value={timeRange} onValueChange={setTimeRange}>
-                <SelectTrigger className="w-[130px]" data-testid="select-time-range">
+                <SelectTrigger className="w-[155px]" data-testid="select-time-range">
                   <Calendar className="h-4 w-4 mr-2" />
                   <SelectValue />
                 </SelectTrigger>
