@@ -15,6 +15,7 @@ import {
   SidebarMenuItem,
   SidebarHeader,
   SidebarFooter,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import { useAuth } from "@/lib/auth-context";
 import { RankBadge } from "@/components/game/rank-badge";
@@ -79,12 +80,19 @@ export function AppSidebar() {
   const [location] = useLocation();
   const { user } = useAuth();
   const { theme } = useTheme();
+  const { setOpenMobile, isMobile } = useSidebar();
 
   // Fetch company data for branding
   const { data: company } = useQuery<Company>({
     queryKey: ["/api/company"],
     enabled: !!user,
   });
+
+  const handleNavClick = () => {
+    if (isMobile) {
+      setOpenMobile(false);
+    }
+  };
 
   if (!user) return null;
 
@@ -136,7 +144,7 @@ export function AppSidebar() {
                     isActive={location === item.url}
                     data-testid={`nav-${item.title.toLowerCase().replace(/\s+/g, '-')}`}
                   >
-                    <Link href={item.url}>
+                    <Link href={item.url} onClick={handleNavClick}>
                       <item.icon className="h-4 w-4" />
                       <span>{item.title}</span>
                     </Link>
@@ -149,7 +157,7 @@ export function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter className="p-4 border-t border-sidebar-border">
-        <Link href="/profile">
+        <Link href="/profile" onClick={handleNavClick}>
           <div 
             className="flex items-center gap-3 cursor-pointer rounded-md p-2 -m-2 hover-elevate"
             data-testid="link-sidebar-profile"
