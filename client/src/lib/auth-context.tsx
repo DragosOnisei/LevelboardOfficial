@@ -12,6 +12,7 @@ interface AuthContextType {
   logout: () => void;
   updateUser: (updates: Partial<User>) => void;
   refreshUser: () => Promise<void>;
+  refreshAuthUser: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -119,6 +120,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const refreshAuthUser = async () => {
+    await queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
+  };
+
   const isLoading = isLoadingAuth || isLoadingUser;
 
   return (
@@ -130,7 +135,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login, 
       logout,
       updateUser,
-      refreshUser
+      refreshUser,
+      refreshAuthUser
     }}>
       {children}
     </AuthContext.Provider>

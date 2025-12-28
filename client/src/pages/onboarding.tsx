@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/form";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/lib/auth-context";
 
 const companyFormSchema = z.object({
   companyName: z.string().min(2, "Company name must be at least 2 characters"),
@@ -81,6 +82,7 @@ const TOTAL_STEPS = 4;
 export default function OnboardingPage() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
+  const { refreshAuthUser } = useAuth();
   const [currentStep, setCurrentStep] = useState(1);
   const [companyName, setCompanyName] = useState("");
   const [inviteEmails, setInviteEmails] = useState<string[]>([]);
@@ -184,6 +186,7 @@ export default function OnboardingPage() {
         title: "Welcome aboard!",
         description: "Your account is all set up. Let's get started!",
       });
+      await refreshAuthUser();
       setLocation("/");
     } catch {
       toast({
