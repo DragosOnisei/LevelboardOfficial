@@ -33,8 +33,39 @@ export async function setupGoogleAuth(app: Express) {
   app.use(passport.initialize());
   app.use(passport.session());
 
+  // Always register serialize/deserialize (needed for session)
+  passport.serializeUser((user: any, done) => {
+    done(null, user);
+  });
+
+  passport.deserializeUser((user: any, done) => {
+    done(null, user);
+  });
+
+  // Auth user endpoint - always available
+  app.get("/api/auth/user", (req, res) => {
+    if (req.isAuthenticated() && req.user) {
+      res.json(req.user);
+    } else {
+      res.status(401).json({ message: "Not authenticated" });
+    }
+  });
+
+  // Logout endpoint - always available
+  app.get("/api/logout", (req, res) => {
+    req.logout(() => {
+      res.redirect("/");
+    });
+  });
+
+  // Only register Google OAuth routes if credentials are configured
   if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET) {
     console.warn("Google OAuth credentials not configured. Google sign-in will be disabled.");
+    
+    // Provide a fallback route that explains the issue
+    app.get("/api/auth/google", (req, res) => {
+      res.status(503).json({ message: "Google OAuth is not configured" });
+    });
     return;
   }
 
@@ -75,14 +106,6 @@ export async function setupGoogleAuth(app: Express) {
     )
   );
 
-  passport.serializeUser((user: any, done) => {
-    done(null, user);
-  });
-
-  passport.deserializeUser((user: any, done) => {
-    done(null, user);
-  });
-
   app.get(
     "/api/auth/google",
     passport.authenticate("google", { scope: ["email", "profile"] })
@@ -95,20 +118,6 @@ export async function setupGoogleAuth(app: Express) {
       failureRedirect: "/?error=auth_failed",
     })
   );
-
-  app.get("/api/logout", (req, res) => {
-    req.logout(() => {
-      res.redirect("/");
-    });
-  });
-
-  app.get("/api/auth/user", (req, res) => {
-    if (req.isAuthenticated() && req.user) {
-      res.json(req.user);
-    } else {
-      res.status(401).json({ message: "Not authenticated" });
-    }
-  });
 }
 
 export const isAuthenticated: RequestHandler = (req, res, next) => {
