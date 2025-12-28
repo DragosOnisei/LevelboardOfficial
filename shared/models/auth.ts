@@ -35,6 +35,7 @@ export const authUsers = pgTable("auth_users", {
   profileImageUrl: varchar("profile_image_url"),
   companyId: varchar("company_id"),
   ownerLevel: integer("owner_level"), // 2 = founding owner (immutable), 1 = created owner
+  masterPasswordHash: varchar("master_password_hash"), // Hashed password for company deletion (L2 owners only)
   onboardingComplete: boolean("onboarding_complete").default(false),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
