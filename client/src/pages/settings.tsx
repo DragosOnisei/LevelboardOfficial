@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useLocation } from "wouter";
 import { motion } from "framer-motion";
 import { 
   User, Bell, Palette, Shield, Key, Mail,
@@ -253,6 +254,7 @@ function ManagerSettings({ settings, onUpdate }: { settings: UserSettings | null
 }
 
 function OwnerSettings({ settings, onUpdate }: { settings: UserSettings | null; onUpdate: (updates: Partial<UserSettings>) => void }) {
+  const [, setLocation] = useLocation();
   const [auditNotifications, setAuditNotifications] = useState(settings?.auditLogNotifications ?? true);
   const [integrationAlerts, setIntegrationAlerts] = useState(settings?.integrationAlerts ?? true);
   const [securityAlerts, setSecurityAlerts] = useState(true);
@@ -347,19 +349,39 @@ function OwnerSettings({ settings, onUpdate }: { settings: UserSettings | null; 
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
-          <Button variant="outline" className="w-full justify-start gap-2" data-testid="button-branding">
+          <Button 
+            variant="outline" 
+            className="w-full justify-start gap-2" 
+            data-testid="button-branding"
+            onClick={() => setLocation("/branding")}
+          >
             <Palette className="h-4 w-4" />
             Configure Branding & White-label
           </Button>
-          <Button variant="outline" className="w-full justify-start gap-2" data-testid="button-integrations-settings">
+          <Button 
+            variant="outline" 
+            className="w-full justify-start gap-2" 
+            data-testid="button-integrations-settings"
+            onClick={() => setLocation("/integrations")}
+          >
             <Link2 className="h-4 w-4" />
             Manage Integrations
           </Button>
-          <Button variant="outline" className="w-full justify-start gap-2" data-testid="button-career-templates">
+          <Button 
+            variant="outline" 
+            className="w-full justify-start gap-2" 
+            data-testid="button-career-templates"
+            onClick={() => setLocation("/templates")}
+          >
             <FileText className="h-4 w-4" />
             Career Path Templates
           </Button>
-          <Button variant="outline" className="w-full justify-start gap-2" data-testid="button-security-settings">
+          <Button 
+            variant="outline" 
+            className="w-full justify-start gap-2" 
+            data-testid="button-security-settings"
+            onClick={() => setLocation("/users")}
+          >
             <Key className="h-4 w-4" />
             Security & Access Control
           </Button>
