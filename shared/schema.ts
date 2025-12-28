@@ -622,3 +622,6 @@ export const companyDeletionSchedule = pgTable("company_deletion_schedule", {
 
 export type CompanyDeletionSchedule = typeof companyDeletionSchedule.$inferSelect;
 export type InsertCompanyDeletionSchedule = typeof companyDeletionSchedule.$inferInsert;
+
+// Export auth models
+export * from "./models/auth";
