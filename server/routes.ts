@@ -4,8 +4,6 @@ import { storage } from "./storage";
 import { insertNotificationSchema, insertXpEventSchema, insertUserSettingsSchema, insertTutorialSchema, insertXpRuleSchema, insertPointEventSchema, insertTutorialRequirementSchema, insertAssignmentSchema, insertAssignmentQuestionSchema, insertDepartmentSchema, RANK_THRESHOLDS, getMaxLevelForRank, getTierForRank } from "@shared/schema";
 import { z } from "zod";
 import { setupGoogleAuth } from "./auth/googleAuth";
-import { db } from "./db";
-import { sql, eq } from "drizzle-orm";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -1001,34 +999,10 @@ export async function registerRoutes(
   app.get("/api/dashboard/stats", async (req, res) => {
     const role = req.query.role as string || "employee";
     const teamIdParam = req.query.teamId as string | undefined;
-    
-    // Use authenticated user if available
-    const authUser = req.user as any;
-    const userId = authUser?.id || req.query.userId as string;
-    
-    if (!userId) {
-      return res.status(401).json({ error: "Not authenticated" });
-    }
+    const userId = role === "owner" ? "own-1" : role === "manager" ? "mgr-1" : "emp-1";
     
     const user = await storage.getUser(userId);
-    // For new users who completed onboarding but don't have a profile yet, create minimal response
     if (!user) {
-      if (role === "owner") {
-        const departments = await storage.getAllDepartments();
-        const teams = await storage.getAllTeams();
-        const allUsers = await storage.getAllUsers();
-        const employees = allUsers.filter(u => u.role === "employee");
-        const totalXp = employees.reduce((sum, u) => sum + (u.totalXpLifetime || 0), 0);
-        
-        return res.json({
-          user: null,
-          totalDepartments: departments.length,
-          totalTeams: teams.length,
-          totalEmployees: employees.length,
-          totalXpGenerated: totalXp,
-          systemHealth: "healthy",
-        });
-      }
       return res.status(404).json({ error: "User not found" });
     }
 
@@ -2145,148 +2119,6 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Onboarding complete error:", error);
       res.status(500).json({ error: "Failed to complete onboarding" });
-    }
-  });
-
-  // ============ ADMIN ROUTES ============
-  
-  // Set founding owner by email - only works if no founding owner exists yet
-  app.post("/api/admin/set-founding-owner", async (req, res) => {
-    try {
-      const { email } = req.body;
-      
-      if (!email) {
-        return res.status(400).json({ error: "Email is required" });
-      }
-      
-      if (!db) {
-        return res.status(500).json({ error: "Database not available" });
-      }
-      
-      const { authUsers } = await import("@shared/models/auth");
-      
-      // Check if there's already a founding owner
-      const existingFounder = await db
-        .select()
-        .from(authUsers)
-        .where(eq(authUsers.ownerLevel, 2))
-        .limit(1);
-      
-      if (existingFounder.length > 0) {
-        return res.status(409).json({ 
-          error: "A founding owner already exists", 
-          existingEmail: existingFounder[0].email 
-        });
-      }
-      
-      // Find the user by email
-      const user = await db
-        .select()
-        .from(authUsers)
-        .where(eq(authUsers.email, email))
-        .limit(1);
-      
-      if (user.length === 0) {
-        return res.status(404).json({ error: "User not found" });
-      }
-      
-      // Set the user as founding owner
-      await db
-        .update(authUsers)
-        .set({ ownerLevel: 2, updatedAt: new Date() })
-        .where(eq(authUsers.id, user[0].id));
-      
-      console.log(`[ADMIN] Set ${email} as founding owner`);
-      
-      res.json({ success: true, message: `${email} is now the founding owner` });
-    } catch (error) {
-      console.error("Set founding owner error:", error);
-      res.status(500).json({ error: "Failed to set founding owner" });
-    }
-  });
-  
-  // Purge all data - FOUNDING OWNER ONLY (ownerLevel === 2)
-  app.post("/api/admin/purge", async (req, res) => {
-    try {
-      const authUser = req.user as any;
-      
-      // Must be authenticated
-      if (!authUser?.id) {
-        return res.status(401).json({ error: "Not authenticated" });
-      }
-      
-      // Must be founding owner (ownerLevel === 2)
-      if (authUser.ownerLevel !== 2) {
-        return res.status(403).json({ error: "Only the founding owner can perform this action" });
-      }
-      
-      console.log(`[ADMIN PURGE] Founding owner ${authUser.email} initiated database purge`);
-      
-      if (!db) {
-        return res.status(500).json({ error: "Database not available" });
-      }
-      
-      // Truncate all tables in the correct order (respecting foreign key constraints)
-      await db.execute(sql`
-        TRUNCATE TABLE 
-          point_approvals,
-          tutorial_requirements,
-          tutorials,
-          user_badges,
-          teams,
-          career_templates,
-          xp_rules,
-          assignment_questions,
-          skill_quiz_answers,
-          skill_tutorials,
-          skill_quiz_questions,
-          assignments,
-          skill_completions,
-          career_path_state_badges,
-          career_path_state_skills,
-          career_path_states,
-          career_path_transitions,
-          tutorial_completions,
-          badges,
-          xp_events,
-          point_events,
-          notifications,
-          user_settings,
-          houses,
-          departments,
-          invited_users,
-          onboarding_states,
-          company_deletion_schedule,
-          assignment_assignees,
-          reward_requests,
-          house_members,
-          users,
-          companies,
-          auth_users,
-          sessions
-        CASCADE
-      `);
-      
-      console.log(`[ADMIN PURGE] Database purge complete - all data deleted`);
-      
-      // Destroy the session
-      if (req.session) {
-        req.session.destroy((err) => {
-          if (err) console.error("Session destroy error:", err);
-        });
-      }
-      
-      // Logout the user
-      if (req.logout) {
-        req.logout((err) => {
-          if (err) console.error("Logout error:", err);
-        });
-      }
-      
-      res.status(204).send();
-    } catch (error) {
-      console.error("Admin purge error:", error);
-      res.status(500).json({ error: "Failed to purge database" });
     }
   });
 

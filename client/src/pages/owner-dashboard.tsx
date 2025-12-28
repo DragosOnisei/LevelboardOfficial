@@ -99,7 +99,13 @@ const TIER_COLORS: Record<string, string> = {
   "Board Member": "#facc15",
 };
 
-// Audit log entries - fetched from API (empty by default for clean slate)
+// Demo audit log entries
+const auditLogEntries = [
+  { id: "1", action: "User Promoted", user: "Alex Chen", details: "Junior L3 to Junior L4", timestamp: new Date(Date.now() - 1000 * 60 * 30) },
+  { id: "2", action: "Reward Approved", user: "Sarah Wilson", details: "Gift card reward for Jordan Lee", timestamp: new Date(Date.now() - 1000 * 60 * 120) },
+  { id: "3", action: "Integration Sync", user: "System", details: "Notion sync completed - 24 events", timestamp: new Date(Date.now() - 1000 * 60 * 180) },
+  { id: "4", action: "New Manager Added", user: "James Founder", details: "Created manager account for Mike Ross", timestamp: new Date(Date.now() - 1000 * 60 * 60 * 5) },
+];
 
 
 function formatTimeAgo(date: Date): string {
@@ -1348,9 +1354,26 @@ export default function OwnerDashboard() {
               </Button>
             </CardHeader>
             <CardContent className="space-y-3">
-              <p className="text-sm text-muted-foreground text-center py-8">
-                No activity yet. Activity will appear here as your team uses the system.
-              </p>
+              {auditLogEntries.map((entry) => (
+                <div
+                  key={entry.id}
+                  className="flex items-start gap-3 p-3 rounded-lg bg-muted/30"
+                >
+                  <div className="p-1.5 rounded-full bg-primary/10">
+                    <Activity className="h-3 w-3 text-primary" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-sm font-medium">{entry.action}</p>
+                      <span className="text-xs text-muted-foreground">
+                        {formatTimeAgo(entry.timestamp)}
+                      </span>
+                    </div>
+                    <p className="text-sm text-muted-foreground truncate">{entry.details}</p>
+                    <p className="text-xs text-muted-foreground/70">by {entry.user}</p>
+                  </div>
+                </div>
+              ))}
             </CardContent>
           </Card>
         </motion.div>
