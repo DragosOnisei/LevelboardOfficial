@@ -261,11 +261,8 @@ export class DatabaseStorage implements IStorage {
 
   private async initialize(): Promise<void> {
     try {
-      // Check if database has users
-      const existingUsers = await db!.select({ id: users.id }).from(users).limit(1);
-      if (existingUsers.length === 0) {
-        await this.seedDatabase();
-      }
+      // Database ready - no demo seeding in production mode
+      console.log("[DatabaseStorage] Database initialized (clean mode - no demo data)");
     } catch (error) {
       console.error("[DatabaseStorage] Failed to initialize:", error);
       throw error;

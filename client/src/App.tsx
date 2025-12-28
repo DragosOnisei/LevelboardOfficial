@@ -105,8 +105,8 @@ function Router() {
 }
 
 function AppContent() {
-  const { isLoading, isAuthenticated } = useAuth();
-  const [location] = useLocation();
+  const { isLoading, isAuthenticated, authUser } = useAuth();
+  const [location, setLocation] = useLocation();
   
   const sidebarStyle = {
     "--sidebar-width": "16rem",
@@ -124,6 +124,13 @@ function AppContent() {
   // Show landing page if not authenticated
   if (!isAuthenticated) {
     return <LandingPage />;
+  }
+
+  // Redirect to onboarding if not completed
+  const needsOnboarding = authUser && !authUser.onboardingComplete;
+  if (needsOnboarding && location !== "/onboarding") {
+    setLocation("/onboarding");
+    return null;
   }
 
   // Show onboarding page without sidebar layout
