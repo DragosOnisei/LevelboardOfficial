@@ -10,6 +10,7 @@ import { SidebarProvider } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { Header } from "@/components/layout/header";
 import NotFound from "@/pages/not-found";
+import LandingPage from "@/pages/landing";
 import EmployeeDashboard from "@/pages/employee-dashboard";
 import ManagerDashboard from "@/pages/manager-dashboard";
 import OwnerDashboard from "@/pages/owner-dashboard";
@@ -103,7 +104,7 @@ function Router() {
 }
 
 function AppContent() {
-  const { isLoading } = useAuth();
+  const { isLoading, isAuthenticated } = useAuth();
   
   const sidebarStyle = {
     "--sidebar-width": "16rem",
@@ -116,6 +117,11 @@ function AppContent() {
         <div className="text-muted-foreground">Loading...</div>
       </div>
     );
+  }
+
+  // Show landing page if not authenticated
+  if (!isAuthenticated) {
+    return <LandingPage />;
   }
 
   return (
