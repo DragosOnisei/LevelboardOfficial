@@ -7,7 +7,7 @@ import { useMutation } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
   Building2, Users, Briefcase, CheckCircle2, 
-  ChevronRight, ChevronLeft, X, Plus, Sparkles
+  ChevronRight, ChevronLeft, X, Plus, Sparkles, Shield
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -77,7 +77,7 @@ const careerPathTemplates = [
   },
 ];
 
-const TOTAL_STEPS = 4;
+const TOTAL_STEPS = 5;
 
 export default function OnboardingPage() {
   const [, setLocation] = useLocation();
@@ -88,6 +88,8 @@ export default function OnboardingPage() {
   const [inviteEmails, setInviteEmails] = useState<string[]>([]);
   const [emailInput, setEmailInput] = useState("");
   const [selectedPaths, setSelectedPaths] = useState<string[]>([]);
+  const [masterPassword, setMasterPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
 
   const form = useForm<CompanyFormValues>({
     resolver: zodResolver(companyFormSchema),
@@ -118,7 +120,7 @@ export default function OnboardingPage() {
   });
 
   const completeOnboardingMutation = useMutation({
-    mutationFn: async (data: { careerPaths?: string[] }) => {
+    mutationFn: async (data: { careerPaths?: string[]; masterPassword: string }) => {
       const response = await apiRequest("PATCH", "/api/onboarding/complete", data);
       return response.json();
     },
@@ -160,6 +162,25 @@ export default function OnboardingPage() {
       }
     }
 
+    if (currentStep === 4) {
+      if (!masterPassword || masterPassword.length < 8) {
+        toast({
+          title: "Password Required",
+          description: "Master password must be at least 8 characters.",
+          variant: "destructive",
+        });
+        return;
+      }
+      if (masterPassword !== confirmPassword) {
+        toast({
+          title: "Passwords Don't Match",
+          description: "Please make sure your passwords match.",
+          variant: "destructive",
+        });
+        return;
+      }
+    }
+
     if (currentStep < TOTAL_STEPS) {
       setCurrentStep(currentStep + 1);
     }
@@ -178,9 +199,26 @@ export default function OnboardingPage() {
   };
 
   const handleComplete = async () => {
+    if (!masterPassword || masterPassword.length < 8) {
+      toast({
+        title: "Password Required",
+        description: "Master password must be at least 8 characters.",
+        variant: "destructive",
+      });
+      return;
+    }
+    if (masterPassword !== confirmPassword) {
+      toast({
+        title: "Passwords Don't Match",
+        description: "Please make sure your passwords match.",
+        variant: "destructive",
+      });
+      return;
+    }
     try {
       await completeOnboardingMutation.mutateAsync({
         careerPaths: selectedPaths.length > 0 ? selectedPaths : undefined,
+        masterPassword,
       });
       toast({
         title: "Welcome aboard!",
@@ -219,8 +257,8 @@ export default function OnboardingPage() {
 
   const progressPercentage = (currentStep / TOTAL_STEPS) * 100;
 
-  const stepIcons = [Building2, Users, Briefcase, CheckCircle2];
-  const stepTitles = ["Company Name", "Invite Staff", "Career Paths", "Welcome"];
+  const stepIcons = [Building2, Users, Briefcase, Shield, CheckCircle2];
+  const stepTitles = ["Company Name", "Invite Staff", "Career Paths", "Security", "Welcome"];
 
   return (
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
@@ -415,6 +453,68 @@ export default function OnboardingPage() {
 
             {currentStep === 4 && (
               <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Shield className="w-6 h-6 text-primary" />
+                    Set up your master password
+                  </CardTitle>
+                  <CardDescription>
+                    This password will be required to delete your company or make critical changes.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                  <div className="bg-primary/5 border border-primary/20 rounded-lg p-4 space-y-3">
+                    <div className="flex items-start gap-3">
+                      <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0 mt-0.5">
+                        <Shield className="w-4 h-4 text-primary" />
+                      </div>
+                      <div>
+                        <p className="font-medium">You are a Level 2 Owner</p>
+                        <p className="text-sm text-muted-foreground mt-1">
+                          As the founding owner, you have the highest privileges. You can create other owners, but they will be Level 1 owners who cannot delete the company.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-4">
+                    <div className="space-y-2">
+                      <label className="text-sm font-medium" htmlFor="master-password">
+                        Master Password
+                      </label>
+                      <Input
+                        id="master-password"
+                        type="password"
+                        placeholder="Enter a strong password (min 8 characters)"
+                        value={masterPassword}
+                        onChange={(e) => setMasterPassword(e.target.value)}
+                        data-testid="input-master-password"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-sm font-medium" htmlFor="confirm-password">
+                        Confirm Password
+                      </label>
+                      <Input
+                        id="confirm-password"
+                        type="password"
+                        placeholder="Confirm your master password"
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        data-testid="input-confirm-password"
+                      />
+                    </div>
+                  </div>
+
+                  <p className="text-xs text-muted-foreground">
+                    Keep this password safe. You will need it to perform critical account actions like deleting your company.
+                  </p>
+                </CardContent>
+              </Card>
+            )}
+
+            {currentStep === 5 && (
+              <Card>
                 <CardHeader className="text-center">
                   <div className="mx-auto w-16 h-16 rounded-full bg-gradient-to-br from-primary to-chart-2 flex items-center justify-center mb-4">
                     <Sparkles className="w-8 h-8 text-primary-foreground" />
@@ -467,6 +567,18 @@ export default function OnboardingPage() {
                         </p>
                       </div>
                     </div>
+
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
+                        <Shield className="w-4 h-4 text-primary" />
+                      </div>
+                      <div>
+                        <p className="font-medium">Security</p>
+                        <p className="text-sm text-muted-foreground">
+                          Master password configured
+                        </p>
+                      </div>
+                    </div>
                   </div>
                 </CardContent>
               </Card>
@@ -476,7 +588,7 @@ export default function OnboardingPage() {
 
         <div className="flex items-center justify-between gap-4 mt-6">
           <div>
-            {currentStep > 1 && currentStep < 4 && (
+            {currentStep > 1 && currentStep < 5 && (
               <Button
                 variant="ghost"
                 onClick={handleBack}
@@ -499,7 +611,7 @@ export default function OnboardingPage() {
               </Button>
             )}
 
-            {currentStep < 4 && (
+            {currentStep < 5 && (
               <Button
                 onClick={handleNext}
                 disabled={saveCompanyMutation.isPending}
@@ -510,7 +622,7 @@ export default function OnboardingPage() {
               </Button>
             )}
 
-            {currentStep === 4 && (
+            {currentStep === 5 && (
               <Button
                 onClick={handleComplete}
                 disabled={completeOnboardingMutation.isPending}

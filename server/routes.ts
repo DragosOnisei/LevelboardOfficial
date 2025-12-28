@@ -2110,10 +2110,21 @@ export async function registerRoutes(
         return res.status(401).json({ error: "Not authenticated" });
       }
 
-      const { careerPaths } = req.body;
+      const { careerPaths, masterPassword } = req.body;
+
+      if (!masterPassword || masterPassword.length < 8) {
+        return res.status(400).json({ error: "Master password must be at least 8 characters" });
+      }
+
+      // Hash the master password using crypto
+      const crypto = await import("crypto");
+      const masterPasswordHash = crypto
+        .createHash("sha256")
+        .update(masterPassword)
+        .digest("hex");
 
       // Mark onboarding complete and set user as Owner Level 2 (founding owner)
-      await storage.completeOnboarding(authUser.id, careerPaths || []);
+      await storage.completeOnboarding(authUser.id, careerPaths || [], masterPasswordHash);
 
       res.json({ success: true, message: "Onboarding complete" });
     } catch (error) {

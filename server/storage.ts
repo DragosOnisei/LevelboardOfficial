@@ -245,7 +245,7 @@ export interface IStorage {
   updateOnboardingState(authUserId: string, updates: any): Promise<any>;
   createOrUpdateCompany(authUserId: string, companyName: string): Promise<any>;
   createInvitations(companyId: string, invitedBy: string, emails: string[]): Promise<any[]>;
-  completeOnboarding(authUserId: string, careerPaths: string[]): Promise<void>;
+  completeOnboarding(authUserId: string, careerPaths: string[], masterPasswordHash: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1767,13 +1767,14 @@ export class DatabaseStorage implements IStorage {
     return invitations;
   }
 
-  async completeOnboarding(authUserId: string, careerPaths: string[]): Promise<void> {
+  async completeOnboarding(authUserId: string, careerPaths: string[], masterPasswordHash: string): Promise<void> {
     const { authUsers, onboardingStates } = await import("@shared/models/auth");
     
     await db!
       .update(authUsers)
       .set({
         ownerLevel: 2,
+        masterPasswordHash,
         onboardingComplete: true,
         updatedAt: new Date(),
       })
@@ -3852,12 +3853,12 @@ export class MemStorage implements IStorage {
     return invitations;
   }
 
-  async completeOnboarding(authUserId: string, careerPaths: string[]): Promise<void> {
+  async completeOnboarding(authUserId: string, careerPaths: string[], masterPasswordHash: string): Promise<void> {
     const state = this.onboardingStatesMap.get(authUserId);
     if (state) {
       state.completedAt = new Date();
       state.currentStep = 5;
-      state.wizardData = { ...state.wizardData, selectedCareerPaths: careerPaths };
+      state.wizardData = { ...state.wizardData, selectedCareerPaths: careerPaths, masterPasswordHash };
       this.onboardingStatesMap.set(authUserId, state);
     }
   }
