@@ -3,7 +3,7 @@ import { motion } from "framer-motion";
 import { 
   User, Bell, Palette, Shield, Key, Mail,
   Moon, Sun, Volume2, Target, Users, FileText,
-  Building2, Link2, AlertTriangle, Trash2
+  Building2, Link2, AlertTriangle, Trash2, LogOut
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -391,7 +391,7 @@ function OwnerSettings({ settings, onUpdate }: { settings: UserSettings | null; 
 }
 
 export default function SettingsPage() {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const { toast } = useToast();
   const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
@@ -731,6 +731,30 @@ export default function SettingsPage() {
                 <p className="text-sm text-muted-foreground">
                   Last password change: Never
                 </p>
+              </CardContent>
+            </Card>
+
+            {/* Sign Out */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <LogOut className="h-5 w-5" />
+                  Session
+                </CardTitle>
+                <CardDescription>
+                  Manage your current session
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Button 
+                  variant="destructive" 
+                  onClick={logout}
+                  data-testid="button-sign-out"
+                  className="gap-2"
+                >
+                  <LogOut className="h-4 w-4" />
+                  Sign Out
+                </Button>
               </CardContent>
             </Card>
 
