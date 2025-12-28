@@ -63,6 +63,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const displayName = authUser.firstName && authUser.lastName 
           ? `${authUser.firstName} ${authUser.lastName}` 
           : authUser.email?.split("@")[0] || "User";
+        // Determine rank and level based on owner level
+        const isOwner = authUser.ownerLevel && authUser.ownerLevel > 0;
+        const ownerRank = authUser.ownerLevel === 2 ? "Owner" : authUser.ownerLevel === 1 ? "Owner" : "Entry";
+        const ownerLevel = authUser.ownerLevel || 1;
+        
         setUser({
           id: authUser.id,
           username: authUser.email?.split("@")[0] || "user",
@@ -74,12 +79,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           role: authUser.ownerLevel === 2 ? "owner" : authUser.ownerLevel === 1 ? "owner" : "employee",
           teamId: null,
           departmentId: null,
-          currentRank: "Entry",
-          currentLevel: 1,
+          currentRank: ownerRank,
+          currentLevel: ownerLevel,
           currentPoints: 0,
           totalXpLifetime: 0,
           lifetimePoints: 0,
-          titleLabel: authUser.ownerLevel ? "Owner" : "New Employee",
+          titleLabel: isOwner ? `Owner Level ${authUser.ownerLevel}` : "New Employee",
           careerPathId: null,
           createdAt: new Date(),
         });

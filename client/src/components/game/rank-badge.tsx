@@ -17,6 +17,7 @@ const rankIcons: Record<Rank, typeof Shield> = {
   Senior: Award,
   Lead: Trophy,
   Supervisor: Crown,
+  Owner: Crown,
 };
 
 const rankColors: Record<Rank, { bg: string; text: string; border: string }> = {
@@ -49,6 +50,11 @@ const rankColors: Record<Rank, { bg: string; text: string; border: string }> = {
     bg: "bg-gradient-to-br from-yellow-100 to-amber-100 dark:from-yellow-900/30 dark:to-amber-900/30",
     text: "text-yellow-700 dark:text-yellow-400",
     border: "border-yellow-400 dark:border-yellow-600",
+  },
+  Owner: {
+    bg: "bg-gradient-to-br from-purple-100 to-indigo-100 dark:from-purple-900/40 dark:to-indigo-900/40",
+    text: "text-purple-700 dark:text-purple-300",
+    border: "border-purple-500 dark:border-purple-400",
   },
 };
 

@@ -560,7 +560,7 @@ export type CareerPathTransition = typeof careerPathTransitions.$inferSelect;
 export type InsertCareerPathTransition = z.infer<typeof insertCareerPathTransitionSchema>;
 
 // Employee Rank configuration
-export const RANKS = ["Entry", "Junior", "Mid", "Senior", "Lead", "Supervisor"] as const;
+export const RANKS = ["Entry", "Junior", "Mid", "Senior", "Lead", "Supervisor", "Owner"] as const;
 export type Rank = typeof RANKS[number];
 
 // Manager Rank configuration (industry-standard management track)
@@ -575,6 +575,7 @@ export const RANK_XP_THRESHOLDS: Record<Rank, number[]> = {
   Senior: [0, 2000, 5000, 10000, 18000, 30000],
   Lead: [0, 4000, 10000, 20000, 36000, 60000],
   Supervisor: [0, 8000, 20000, 40000, 72000, 120000],
+  Owner: [0, 0], // Owners have max level 2, no XP progression needed
 };
 
 // Manager XP Thresholds
@@ -596,6 +597,7 @@ export const RANK_POINT_THRESHOLDS: Record<Rank, number[]> = {
   Senior: [1600, 1800, 2000, 2200, 2500],
   Lead: [2000, 2200, 2500, 2800, 3000],
   Supervisor: [2500, 2800, 3000, 3500, 4000],
+  Owner: [0, 0], // Owners have max level 2, no point progression needed
 };
 
 // Manager Point Thresholds
