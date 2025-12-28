@@ -1825,10 +1825,12 @@ export async function registerRoutes(
         return res.status(404).json({ error: "No company found" });
       }
 
-      const { name, logo } = req.body;
-      const updates: { name?: string; logo?: string | null } = {};
+      const { name, logo, primaryColor, accentColor } = req.body;
+      const updates: { name?: string; logo?: string | null; primaryColor?: string; accentColor?: string } = {};
       if (name !== undefined) updates.name = name;
       if (logo !== undefined) updates.logo = logo;
+      if (primaryColor !== undefined) updates.primaryColor = primaryColor;
+      if (accentColor !== undefined) updates.accentColor = accentColor;
 
       const company = await storage.updateCompany(user.companyId, updates);
       if (!company) {

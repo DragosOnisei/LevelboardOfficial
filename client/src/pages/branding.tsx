@@ -68,9 +68,19 @@ export default function BrandingPage() {
   const [initialLogo, setInitialLogo] = useState<string | null>(null);
 
   // Fetch company data
-  const { data: company } = useQuery<{ id: string; name: string; logo?: string | null }>({
+  const { data: company } = useQuery<{ 
+    id: string; 
+    name: string; 
+    logo?: string | null;
+    primaryColor?: string | null;
+    accentColor?: string | null;
+  }>({
     queryKey: ["/api/company"],
   });
+
+  // Track initial values for comparison
+  const [initialPrimaryColor, setInitialPrimaryColor] = useState<string>("#7c3aed");
+  const [initialAccentColor, setInitialAccentColor] = useState<string>("#22c55e");
 
   // Update settings when company data loads
   useEffect(() => {
@@ -78,12 +88,43 @@ export default function BrandingPage() {
       setSettings(prev => ({ 
         ...prev, 
         companyName: company.name || prev.companyName,
-        logo: company.logo || null
+        logo: company.logo || null,
+        primaryColor: company.primaryColor || "#7c3aed",
+        accentColor: company.accentColor || "#22c55e",
       }));
       setInitialCompanyName(company.name || "");
       setInitialLogo(company.logo || null);
+      setInitialPrimaryColor(company.primaryColor || "#7c3aed");
+      setInitialAccentColor(company.accentColor || "#22c55e");
     }
   }, [company]);
+
+  // Apply colors dynamically when settings change
+  useEffect(() => {
+    const root = document.documentElement;
+    // Convert hex to HSL for CSS custom properties
+    const hexToHsl = (hex: string): string => {
+      const r = parseInt(hex.slice(1, 3), 16) / 255;
+      const g = parseInt(hex.slice(3, 5), 16) / 255;
+      const b = parseInt(hex.slice(5, 7), 16) / 255;
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+      let h = 0, s = 0;
+      const l = (max + min) / 2;
+      if (max !== min) {
+        const d = max - min;
+        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+        switch (max) {
+          case r: h = ((g - b) / d + (g < b ? 6 : 0)) / 6; break;
+          case g: h = ((b - r) / d + 2) / 6; break;
+          case b: h = ((r - g) / d + 4) / 6; break;
+        }
+      }
+      return `${Math.round(h * 360)} ${Math.round(s * 100)}% ${Math.round(l * 100)}%`;
+    };
+    root.style.setProperty("--primary", hexToHsl(settings.primaryColor));
+    root.style.setProperty("--accent", hexToHsl(settings.accentColor));
+  }, [settings.primaryColor, settings.accentColor]);
 
   // Handle logo file upload
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -121,7 +162,7 @@ export default function BrandingPage() {
 
   // Mutation to save company changes
   const saveCompanyMutation = useMutation({
-    mutationFn: async (data: { name?: string; logo?: string | null }) => {
+    mutationFn: async (data: { name?: string; logo?: string | null; primaryColor?: string; accentColor?: string }) => {
       const response = await apiRequest("PATCH", "/api/company", data);
       return response.json();
     },
@@ -137,7 +178,7 @@ export default function BrandingPage() {
 
   const handleSave = async () => {
     try {
-      const updates: { name?: string; logo?: string | null } = {};
+      const updates: { name?: string; logo?: string | null; primaryColor?: string; accentColor?: string } = {};
       
       // Check if company name changed
       if (settings.companyName !== initialCompanyName) {
@@ -147,6 +188,14 @@ export default function BrandingPage() {
       // Check if logo changed
       if (settings.logo !== initialLogo) {
         updates.logo = settings.logo;
+      }
+      
+      // Check if colors changed
+      if (settings.primaryColor !== initialPrimaryColor) {
+        updates.primaryColor = settings.primaryColor;
+      }
+      if (settings.accentColor !== initialAccentColor) {
+        updates.accentColor = settings.accentColor;
       }
       
       // Only call API if there are changes
@@ -161,6 +210,8 @@ export default function BrandingPage() {
       setHasChanges(false);
       setInitialCompanyName(settings.companyName);
       setInitialLogo(settings.logo);
+      setInitialPrimaryColor(settings.primaryColor);
+      setInitialAccentColor(settings.accentColor);
     } catch {
       toast({
         title: "Error",
@@ -171,7 +222,13 @@ export default function BrandingPage() {
   };
 
   const handleReset = () => {
-    setSettings({ ...defaultSettings, companyName: initialCompanyName || defaultSettings.companyName });
+    setSettings({ 
+      ...defaultSettings, 
+      companyName: initialCompanyName || defaultSettings.companyName,
+      logo: initialLogo,
+      primaryColor: initialPrimaryColor,
+      accentColor: initialAccentColor,
+    });
     setHasChanges(false);
     toast({
       title: "Settings Reset",
