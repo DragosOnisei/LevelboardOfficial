@@ -187,7 +187,7 @@ export default function AuditLogsPage() {
                 </SelectContent>
               </Select>
               <Select value={timeRange} onValueChange={setTimeRange}>
-                <SelectTrigger className="w-[155px]" data-testid="select-time-range">
+                <SelectTrigger className="w-[180px]" data-testid="select-time-range">
                   <Calendar className="h-4 w-4 mr-2" />
                   <SelectValue />
                 </SelectTrigger>
