@@ -999,10 +999,34 @@ export async function registerRoutes(
   app.get("/api/dashboard/stats", async (req, res) => {
     const role = req.query.role as string || "employee";
     const teamIdParam = req.query.teamId as string | undefined;
-    const userId = role === "owner" ? "own-1" : role === "manager" ? "mgr-1" : "emp-1";
+    
+    // Use authenticated user if available
+    const authUser = req.user as any;
+    const userId = authUser?.id || req.query.userId as string;
+    
+    if (!userId) {
+      return res.status(401).json({ error: "Not authenticated" });
+    }
     
     const user = await storage.getUser(userId);
+    // For new users who completed onboarding but don't have a profile yet, create minimal response
     if (!user) {
+      if (role === "owner") {
+        const departments = await storage.getAllDepartments();
+        const teams = await storage.getAllTeams();
+        const allUsers = await storage.getAllUsers();
+        const employees = allUsers.filter(u => u.role === "employee");
+        const totalXp = employees.reduce((sum, u) => sum + (u.totalXpLifetime || 0), 0);
+        
+        return res.json({
+          user: null,
+          totalDepartments: departments.length,
+          totalTeams: teams.length,
+          totalEmployees: employees.length,
+          totalXpGenerated: totalXp,
+          systemHealth: "healthy",
+        });
+      }
       return res.status(404).json({ error: "User not found" });
     }
 

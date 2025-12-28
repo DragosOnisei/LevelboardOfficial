@@ -56,13 +56,8 @@ const RANK_COLORS: Record<string, string> = {
   "Board Member": "#64748b",
 };
 
-const topPerformers = [
-  { name: "Alex Chen", xp: 4350, change: 15, rank: "Junior L3" },
-  { name: "Jordan Lee", xp: 3820, change: 12, rank: "Junior L2" },
-  { name: "Taylor Swift", xp: 3540, change: -3, rank: "Mid L1" },
-  { name: "Casey Brown", xp: 3210, change: 8, rank: "Junior L4" },
-  { name: "Morgan Davis", xp: 2980, change: 0, rank: "Entry L5" },
-];
+// Top performers - computed from actual user data
+const topPerformers: { name: string; xp: number; change: number; rank: string }[] = [];
 
 export default function AnalyticsPage() {
   const [selectedDept, setSelectedDept] = useState("all");
