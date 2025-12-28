@@ -18,6 +18,32 @@ class AuthStorage implements IAuthStorage {
 
   async upsertUser(userData: UpsertUser): Promise<User> {
     if (!db) throw new Error("Database not initialized");
+    
+    // First check if a user with this email already exists
+    if (userData.email) {
+      const [existingByEmail] = await db
+        .select()
+        .from(authUsers)
+        .where(eq(authUsers.email, userData.email));
+      
+      if (existingByEmail) {
+        // Update the existing user record (update ID to new provider ID if different)
+        const [updated] = await db
+          .update(authUsers)
+          .set({
+            id: userData.id,
+            firstName: userData.firstName,
+            lastName: userData.lastName,
+            profileImageUrl: userData.profileImageUrl,
+            updatedAt: new Date(),
+          })
+          .where(eq(authUsers.email, userData.email))
+          .returning();
+        return updated;
+      }
+    }
+    
+    // No existing user with this email, try to insert or update by ID
     const [user] = await db
       .insert(authUsers)
       .values(userData)
