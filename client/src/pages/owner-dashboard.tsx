@@ -1018,7 +1018,6 @@ export default function OwnerDashboard() {
           value={stats?.totalXpGenerated?.toLocaleString() || "0"}
           subtitle="This month"
           icon={TrendingUp}
-          trend={{ value: 24, positive: true }}
           color="warning"
         />
       </motion.div>
