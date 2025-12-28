@@ -90,6 +90,7 @@ export interface IStorage {
   getBadge(id: string): Promise<Badge | undefined>;
   createBadge(badge: InsertBadge): Promise<Badge>;
   getUserBadges(userId: string): Promise<(UserBadge & { badge: Badge })[]>;
+  getAllUserBadges(): Promise<UserBadge[]>;
   awardBadge(userId: string, badgeId: string, awardedBy?: string, reason?: string): Promise<UserBadge>;
   hasUserBadge(userId: string, badgeId: string): Promise<boolean>;
 
@@ -503,6 +504,10 @@ export class DatabaseStorage implements IStorage {
       }
     }
     return results;
+  }
+
+  async getAllUserBadges(): Promise<UserBadge[]> {
+    return await db!.select().from(userBadges);
   }
 
   async awardBadge(userId: string, badgeId: string, awardedBy?: string, reason?: string): Promise<UserBadge> {
@@ -2657,6 +2662,13 @@ export class MemStorage implements IStorage {
       ...ub,
       badge: this.badges.get(ub.badgeId)!,
     })).filter(ub => ub.badge);
+  }
+
+  async getAllUserBadges(): Promise<UserBadge[]> {
+    if (db) {
+      return await db.select().from(userBadges);
+    }
+    return Array.from(this.userBadges.values());
   }
 
   async awardBadge(userId: string, badgeId: string, awardedBy?: string, reason?: string): Promise<UserBadge> {

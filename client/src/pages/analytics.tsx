@@ -2,10 +2,9 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import { 
   BarChart3, TrendingUp, Users, Award,
-  Filter, ArrowUp, ArrowDown, Minus
+  Filter
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -18,20 +17,11 @@ import {
 } from "@/components/ui/select";
 import { useQuery } from "@tanstack/react-query";
 import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
   Tooltip,
   ResponsiveContainer,
-  LineChart,
-  Line,
   PieChart as RechartsPie,
   Pie,
   Cell,
-  AreaChart,
-  Area,
 } from "recharts";
 import type { Department, Team, User } from "@shared/schema";
 
@@ -56,13 +46,6 @@ const RANK_COLORS: Record<string, string> = {
   "Board Member": "#64748b",
 };
 
-const topPerformers = [
-  { name: "Alex Chen", xp: 4350, change: 15, rank: "Junior L3" },
-  { name: "Jordan Lee", xp: 3820, change: 12, rank: "Junior L2" },
-  { name: "Taylor Swift", xp: 3540, change: -3, rank: "Mid L1" },
-  { name: "Casey Brown", xp: 3210, change: 8, rank: "Junior L4" },
-  { name: "Morgan Davis", xp: 2980, change: 0, rank: "Entry L5" },
-];
 
 export default function AnalyticsPage() {
   const [selectedDept, setSelectedDept] = useState("all");
@@ -84,6 +67,19 @@ export default function AnalyticsPage() {
   const employees = users.filter(u => u.role === "employee");
   const totalXp = employees.reduce((sum, u) => sum + (u.totalXpLifetime || 0), 0);
   const avgXp = employees.length > 0 ? Math.round(totalXp / employees.length) : 0;
+  
+  // Fetch user badges to calculate total earned
+  const { data: userBadges = [] } = useQuery<Array<{ id: string }>>({
+    queryKey: ["/api/user-badges/all"],
+    enabled: !isLoading,
+  });
+  const totalBadges = userBadges.length;
+  
+  // Top performers sorted by XP
+  const topPerformers = [...users]
+    .filter(u => u.role === "employee")
+    .sort((a, b) => (b.totalXpLifetime || 0) - (a.totalXpLifetime || 0))
+    .slice(0, 5);
 
   if (isLoading) {
     return (
@@ -140,10 +136,6 @@ export default function AnalyticsPage() {
                   <TrendingUp className="h-5 w-5 text-primary" />
                 </div>
               </div>
-              <div className="flex items-center gap-1 mt-2 text-sm text-green-600">
-                <ArrowUp className="h-4 w-4" />
-                <span>24% from last month</span>
-              </div>
             </CardContent>
           </Card>
         </motion.div>
@@ -159,10 +151,6 @@ export default function AnalyticsPage() {
                 <div className="p-3 rounded-lg bg-blue-500/10">
                   <Users className="h-5 w-5 text-blue-500" />
                 </div>
-              </div>
-              <div className="flex items-center gap-1 mt-2 text-sm text-green-600">
-                <ArrowUp className="h-4 w-4" />
-                <span>8% from last month</span>
               </div>
             </CardContent>
           </Card>
@@ -180,10 +168,6 @@ export default function AnalyticsPage() {
                   <Award className="h-5 w-5 text-purple-500" />
                 </div>
               </div>
-              <div className="flex items-center gap-1 mt-2 text-sm text-green-600">
-                <ArrowUp className="h-4 w-4" />
-                <span>12% from last month</span>
-              </div>
             </CardContent>
           </Card>
         </motion.div>
@@ -194,15 +178,11 @@ export default function AnalyticsPage() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm text-muted-foreground">Badges Earned</p>
-                  <p className="text-2xl font-bold">156</p>
+                  <p className="text-2xl font-bold">{totalBadges}</p>
                 </div>
                 <div className="p-3 rounded-lg bg-amber-500/10">
                   <Award className="h-5 w-5 text-amber-500" />
                 </div>
-              </div>
-              <div className="flex items-center gap-1 mt-2 text-sm text-green-600">
-                <ArrowUp className="h-4 w-4" />
-                <span>18% from last month</span>
               </div>
             </CardContent>
           </Card>
@@ -372,44 +352,36 @@ export default function AnalyticsPage() {
               <CardTitle>Top Performers</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="space-y-4">
-                {topPerformers.map((user, index) => (
-                  <div 
-                    key={user.name}
-                    className="flex items-center justify-between p-4 rounded-lg border"
-                  >
-                    <div className="flex items-center gap-4">
-                      <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold ${
-                        index === 0 ? "bg-amber-500 text-white" :
-                        index === 1 ? "bg-slate-400 text-white" :
-                        index === 2 ? "bg-amber-700 text-white" :
-                        "bg-muted text-muted-foreground"
-                      }`}>
-                        {index + 1}
-                      </div>
-                      <div>
-                        <p className="font-medium">{user.name}</p>
-                        <p className="text-sm text-muted-foreground">{user.rank}</p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-4">
-                      <div className="text-right">
-                        <p className="font-bold">{user.xp.toLocaleString()} XP</p>
-                        <div className={`flex items-center gap-1 text-sm ${
-                          user.change > 0 ? "text-green-600" :
-                          user.change < 0 ? "text-red-600" :
-                          "text-muted-foreground"
+              {topPerformers.length === 0 ? (
+                <p className="text-muted-foreground text-center py-8">No employees yet</p>
+              ) : (
+                <div className="space-y-4">
+                  {topPerformers.map((user, index) => (
+                    <div 
+                      key={user.id}
+                      className="flex items-center justify-between p-4 rounded-lg border"
+                    >
+                      <div className="flex items-center gap-4">
+                        <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold ${
+                          index === 0 ? "bg-amber-500 text-white" :
+                          index === 1 ? "bg-slate-400 text-white" :
+                          index === 2 ? "bg-amber-700 text-white" :
+                          "bg-muted text-muted-foreground"
                         }`}>
-                          {user.change > 0 ? <ArrowUp className="h-3 w-3" /> :
-                           user.change < 0 ? <ArrowDown className="h-3 w-3" /> :
-                           <Minus className="h-3 w-3" />}
-                          <span>{Math.abs(user.change)}%</span>
+                          {index + 1}
+                        </div>
+                        <div>
+                          <p className="font-medium">{user.displayName || user.email}</p>
+                          <p className="text-sm text-muted-foreground">{user.currentRank || "Entry"} L{user.currentLevel || 1}</p>
                         </div>
                       </div>
+                      <div className="text-right">
+                        <p className="font-bold">{(user.totalXpLifetime || 0).toLocaleString()} XP</p>
+                      </div>
                     </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
             </CardContent>
           </Card>
         </TabsContent>

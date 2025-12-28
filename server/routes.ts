@@ -314,6 +314,12 @@ export async function registerRoutes(
     }
   });
 
+  // Get all user badges count (for analytics)
+  app.get("/api/user-badges/all", async (req, res) => {
+    const allBadges = await storage.getAllUserBadges();
+    res.json(allBadges);
+  });
+
   // Get user badges
   app.get("/api/users/:userId/badges", async (req, res) => {
     const badges = await storage.getUserBadges(req.params.userId);
