@@ -2265,6 +2265,74 @@ export async function registerRoutes(
             });
           }
         }
+
+        // Create actual Department records in the database
+        if (departments && Array.isArray(departments) && departments.length > 0 && onboardingState.companyId) {
+          const departmentNames: Record<string, string> = {
+            "post-production": "Post-Production",
+            "marketing": "Marketing",
+            "it": "IT",
+            "finance": "Finance",
+            "hr": "HR",
+            "sales": "Sales",
+            "support": "Support",
+            "operations": "Operations",
+            "legal": "Legal",
+            "production": "Production",
+          };
+          const departmentDescriptions: Record<string, string> = {
+            "post-production": "Video editing, color grading, and audio production",
+            "marketing": "Digital marketing, social media, and brand management",
+            "it": "Software development, infrastructure, and cybersecurity",
+            "finance": "Accounting, financial analysis, and budgeting",
+            "hr": "Recruiting, learning & development, and employee relations",
+            "sales": "Sales, business development, and client relations",
+            "support": "Customer support and technical assistance",
+            "operations": "Business operations and process management",
+            "legal": "Legal compliance and contract management",
+            "production": "On-set production and cinematography",
+          };
+          
+          for (const deptId of departments) {
+            const name = departmentNames[deptId] || deptId.split("-").map((w: string) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+            await storage.createDepartment({
+              name,
+              description: departmentDescriptions[deptId] || `${name} department`,
+              tenantId: onboardingState.companyId,
+            });
+          }
+        }
+
+        // Create actual CareerTemplate records from selected career paths
+        if (careerPaths && Array.isArray(careerPaths) && careerPaths.length > 0) {
+          const { allDepartmentSkillTrees } = await import("@shared/skill-tree-data");
+          
+          for (const pathId of careerPaths) {
+            // Find the path in the skill tree data
+            for (const dept of allDepartmentSkillTrees) {
+              const path = dept.paths.find(p => p.id === pathId);
+              if (path) {
+                // Convert skill tree nodes to ranks format
+                const ranks = path.nodes.map((node, index) => ({
+                  level: index + 1,
+                  name: node.name,
+                  description: node.description || node.name,
+                  requiredXp: node.xpRequired || (index + 1) * 1000,
+                  requirements: [],
+                }));
+                
+                await storage.createCareerTemplate({
+                  name: path.name,
+                  description: path.description,
+                  ranks: JSON.stringify(ranks),
+                  status: "active",
+                  createdBy: authUser.id,
+                });
+                break;
+              }
+            }
+          }
+        }
       }
 
       res.json({ success: true, message: "Onboarding complete" });
