@@ -375,7 +375,13 @@ export default function OnboardingPage() {
                 </CardHeader>
                 <CardContent>
                   <Form {...form}>
-                    <form className="space-y-6">
+                    <form 
+                      className="space-y-6"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        handleNext();
+                      }}
+                    >
                       <FormField
                         control={form.control}
                         name="companyName"
@@ -424,6 +430,12 @@ export default function OnboardingPage() {
                       placeholder="Search departments..."
                       value={departmentSearch}
                       onChange={(e) => setDepartmentSearch(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleNext();
+                        }
+                      }}
                       className="pl-10"
                       data-testid="input-department-search"
                     />
@@ -687,6 +699,12 @@ export default function OnboardingPage() {
                         placeholder="Enter a strong password (min 8 characters)"
                         value={masterPassword}
                         onChange={(e) => setMasterPassword(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleNext();
+                          }
+                        }}
                         data-testid="input-master-password"
                       />
                     </div>
@@ -700,6 +718,12 @@ export default function OnboardingPage() {
                         placeholder="Confirm your master password"
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleNext();
+                          }
+                        }}
                         data-testid="input-confirm-password"
                       />
                     </div>
