@@ -2304,32 +2304,43 @@ export async function registerRoutes(
         }
 
         // Create actual CareerTemplate records from selected career paths
+        // Use the pre-built templates with proper ranks structure
         if (careerPaths && Array.isArray(careerPaths) && careerPaths.length > 0) {
           const { allDepartmentSkillTrees } = await import("@shared/skill-tree-data");
+          const { PRE_BUILT_CAREER_TEMPLATES } = await import("@shared/career-templates-data");
           
           for (const pathId of careerPaths) {
-            // Find the path in the skill tree data
+            // Find the path name from skill tree data
+            let pathName = "";
             for (const dept of allDepartmentSkillTrees) {
               const path = dept.paths.find(p => p.id === pathId);
               if (path) {
-                // Convert skill tree nodes to ranks format
-                const ranks = path.nodes.map((node, index) => ({
-                  level: index + 1,
-                  name: node.name,
-                  description: node.description || node.name,
-                  requiredXp: node.xpRequired || (index + 1) * 1000,
-                  requirements: [],
-                }));
-                
-                await storage.createCareerTemplate({
-                  name: path.name,
-                  description: path.description,
-                  ranks: JSON.stringify(ranks),
-                  status: "active",
-                  createdBy: authUser.id,
-                });
+                pathName = path.name;
                 break;
               }
+            }
+            
+            if (!pathName) continue;
+            
+            // Find the pre-built template with matching name
+            let templateData = null;
+            for (const category of PRE_BUILT_CAREER_TEMPLATES) {
+              const template = category.templates.find(t => t.name === pathName);
+              if (template) {
+                templateData = template;
+                break;
+              }
+            }
+            
+            if (templateData) {
+              // Use the pre-built template's proper ranks structure
+              await storage.createCareerTemplate({
+                name: templateData.name,
+                description: templateData.description,
+                ranks: JSON.stringify(templateData.ranks),
+                status: "active",
+                createdBy: authUser.id,
+              });
             }
           }
         }
