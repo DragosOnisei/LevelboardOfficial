@@ -94,6 +94,21 @@ shared/
 - `GET /api/career-states/:stateId/badges` - Get badges for a career state
 - `GET /api/career-states/:stateId/skills` - Get skills for a career state
 
+### Employee Invitations
+- `POST /api/invitations` - Create invitation with secure link (owner/manager only)
+- `GET /api/invitations/:token` - Get invitation details (public, for invited employees)
+- `POST /api/invitations/:token/accept` - Accept invitation (requires Google OAuth with matching email)
+- `GET /api/invitations` - List all company invitations (owner/manager only)
+- `DELETE /api/invitations/:id` - Revoke an invitation
+
+## Employee Invitation System
+Owners and managers can invite new employees using secure shareable links:
+1. **3-Step Wizard**: Email entry → Department/House/Career Path assignment → Generate secure link
+2. **Secure Tokens**: 32-byte hex tokens with 7-day expiration
+3. **Email Validation**: Invited employee must sign in with Google OAuth using the exact email the invitation was sent to
+4. **Pre-configured Assignments**: Department, house, and career path are set before the employee joins
+5. **One-time Use**: Invitations can only be used once and are marked as accepted after use
+
 ## Demo Mode
 The application includes a role switcher in the sidebar that allows easy switching between Employee, Manager, and Owner views for demonstration purposes. Each role shows a completely different dashboard experience.
 
@@ -112,6 +127,11 @@ Promotion attempts above the max level for a tier will be rejected by the server
 - Added role-specific settings with backend persistence
 - Dark/light theme support
 - December 2024: Added max level restrictions for Governance and Executive tiers (level 2 max)
+- December 2024: Added secure employee invitation system with shareable links
+  - 3-step invitation wizard in Employee Management page
+  - Public invite page (/invite/:token) for invited employees
+  - Google OAuth integration with email validation
+  - returnTo redirect support for seamless onboarding flow
 
 ## User Preferences
 - Design follows guidelines in design_guidelines.md
