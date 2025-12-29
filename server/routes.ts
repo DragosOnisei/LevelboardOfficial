@@ -2274,5 +2274,251 @@ export async function registerRoutes(
     }
   });
 
+  // ============ EMPLOYEE INVITATION ROUTES ============
+
+  // Create a new employee invitation (generates secure link)
+  app.post("/api/invitations", async (req, res) => {
+    try {
+      const { email, departmentId, houseId, careerPathId } = req.body;
+      
+      if (!email || !departmentId || !houseId || !careerPathId) {
+        return res.status(400).json({ error: "Email, department, house, and career path are required" });
+      }
+
+      // Get the authenticated user (manager/owner creating the invitation)
+      const authUser = (req as any).user;
+      if (!authUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      // Get the user's company
+      const { onboardingStates, companies } = await import("@shared/models/auth");
+      const { db } = await import("./db");
+      const { eq } = await import("drizzle-orm");
+      
+      const onboardingState = await db!.select().from(onboardingStates).where(eq(onboardingStates.authUserId, authUser.id)).then(r => r[0]);
+      if (!onboardingState?.companyId) {
+        return res.status(400).json({ error: "No company found for user" });
+      }
+
+      // Check if an invitation already exists for this email
+      const existingInvitation = await storage.getEmployeeInvitationByEmail(email, onboardingState.companyId);
+      if (existingInvitation) {
+        return res.status(400).json({ error: "An invitation already exists for this email address" });
+      }
+
+      // Generate secure token
+      const { randomBytes } = await import("crypto");
+      const token = randomBytes(32).toString("hex");
+
+      // Set expiration to 7 days from now
+      const expiresAt = new Date();
+      expiresAt.setDate(expiresAt.getDate() + 7);
+
+      // Create the invitation
+      const invitation = await storage.createEmployeeInvitation({
+        companyId: onboardingState.companyId,
+        email: email.toLowerCase().trim(),
+        token,
+        departmentId,
+        houseId,
+        careerPathId,
+        status: "pending",
+        createdBy: authUser.id,
+        expiresAt,
+      });
+
+      // Generate the invitation URL
+      const baseUrl = process.env.REPLIT_DEV_DOMAIN 
+        ? `https://${process.env.REPLIT_DEV_DOMAIN}` 
+        : 'http://localhost:5000';
+      const invitationUrl = `${baseUrl}/invite/${token}`;
+
+      res.json({ 
+        invitation,
+        invitationUrl,
+        message: "Invitation created successfully" 
+      });
+    } catch (error) {
+      console.error("Create invitation error:", error);
+      res.status(500).json({ error: "Failed to create invitation" });
+    }
+  });
+
+  // Get invitation details by token (public route for invited employees)
+  app.get("/api/invitations/:token", async (req, res) => {
+    try {
+      const { token } = req.params;
+      
+      const invitation = await storage.getEmployeeInvitationByToken(token);
+      if (!invitation) {
+        return res.status(404).json({ error: "Invitation not found" });
+      }
+
+      // Check if invitation is expired
+      if (new Date() > new Date(invitation.expiresAt)) {
+        return res.status(410).json({ error: "This invitation has expired" });
+      }
+
+      // Check if invitation is already used
+      if (invitation.status !== "pending") {
+        return res.status(410).json({ error: "This invitation has already been used" });
+      }
+
+      // Get department, house, and career path details
+      const department = await storage.getDepartment(invitation.departmentId);
+      const house = await storage.getHouse(invitation.houseId);
+      const careerTemplate = await storage.getCareerTemplate(invitation.careerPathId);
+
+      // Get company details
+      const { companies } = await import("@shared/models/auth");
+      const { db } = await import("./db");
+      const { eq } = await import("drizzle-orm");
+      const company = await db!.select().from(companies).where(eq(companies.id, invitation.companyId)).then(r => r[0]);
+
+      res.json({
+        id: invitation.id,
+        email: invitation.email,
+        status: invitation.status,
+        expiresAt: invitation.expiresAt,
+        department: department ? { id: department.id, name: department.name, description: department.description } : null,
+        house: house ? { id: house.id, name: house.name, description: house.description, color: house.color, icon: house.icon } : null,
+        careerPath: careerTemplate ? { id: careerTemplate.id, name: careerTemplate.name, description: careerTemplate.description } : null,
+        company: company ? { id: company.id, name: company.name, logo: company.logo } : null,
+      });
+    } catch (error) {
+      console.error("Get invitation error:", error);
+      res.status(500).json({ error: "Failed to get invitation" });
+    }
+  });
+
+  // Accept invitation (after Google OAuth)
+  app.post("/api/invitations/:token/accept", async (req, res) => {
+    try {
+      const { token } = req.params;
+      
+      // Get the authenticated user
+      const authUser = (req as any).user;
+      if (!authUser) {
+        return res.status(401).json({ error: "Not authenticated. Please sign in with Google first." });
+      }
+
+      const invitation = await storage.getEmployeeInvitationByToken(token);
+      if (!invitation) {
+        return res.status(404).json({ error: "Invitation not found" });
+      }
+
+      // Check if invitation is expired
+      if (new Date() > new Date(invitation.expiresAt)) {
+        return res.status(410).json({ error: "This invitation has expired" });
+      }
+
+      // Check if invitation is already used
+      if (invitation.status !== "pending") {
+        return res.status(410).json({ error: "This invitation has already been used" });
+      }
+
+      // CRITICAL: Verify email matches
+      if (authUser.email.toLowerCase() !== invitation.email.toLowerCase()) {
+        return res.status(403).json({ 
+          error: "Email mismatch. This invitation was sent to a different email address.",
+          expectedEmail: invitation.email,
+          actualEmail: authUser.email
+        });
+      }
+
+      // Create the user account in the main users table
+      const user = await storage.createUser({
+        username: authUser.email.split("@")[0] + "_" + Date.now().toString(36),
+        password: "oauth", // OAuth users don't need passwords
+        email: authUser.email,
+        displayName: authUser.displayName || authUser.email.split("@")[0],
+        avatar: authUser.avatar || null,
+        role: "employee",
+        departmentId: invitation.departmentId,
+        careerPathId: invitation.careerPathId,
+        currentRank: "Entry",
+        currentLevel: 1,
+        currentPoints: 0,
+        totalXpLifetime: 0,
+        lifetimePoints: 0,
+        titleLabel: "Team Member",
+      });
+
+      // Assign user to house
+      await storage.assignUserToHouse(invitation.houseId, user.id, invitation.createdBy);
+
+      // Mark invitation as accepted
+      await storage.acceptEmployeeInvitation(token, user.id);
+
+      // Update auth user's onboarding state
+      const { onboardingStates } = await import("@shared/models/auth");
+      const { db } = await import("./db");
+      const { eq } = await import("drizzle-orm");
+      
+      await db!.update(onboardingStates).set({
+        currentStep: "complete",
+        isComplete: true,
+        userId: user.id,
+        updatedAt: new Date(),
+      }).where(eq(onboardingStates.authUserId, authUser.id));
+
+      res.json({ 
+        success: true, 
+        user,
+        message: "Welcome! You have successfully joined the team." 
+      });
+    } catch (error) {
+      console.error("Accept invitation error:", error);
+      res.status(500).json({ error: "Failed to accept invitation" });
+    }
+  });
+
+  // Get all invitations for a company (manager/owner only)
+  app.get("/api/invitations", async (req, res) => {
+    try {
+      const authUser = (req as any).user;
+      if (!authUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      // Get the user's company
+      const { onboardingStates } = await import("@shared/models/auth");
+      const { db } = await import("./db");
+      const { eq } = await import("drizzle-orm");
+      
+      const onboardingState = await db!.select().from(onboardingStates).where(eq(onboardingStates.authUserId, authUser.id)).then(r => r[0]);
+      if (!onboardingState?.companyId) {
+        return res.json([]);
+      }
+
+      const invitations = await storage.getEmployeeInvitationsByCompany(onboardingState.companyId);
+      res.json(invitations);
+    } catch (error) {
+      console.error("Get invitations error:", error);
+      res.status(500).json({ error: "Failed to get invitations" });
+    }
+  });
+
+  // Revoke an invitation
+  app.delete("/api/invitations/:id", async (req, res) => {
+    try {
+      const authUser = (req as any).user;
+      if (!authUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const success = await storage.revokeEmployeeInvitation(req.params.id);
+      if (!success) {
+        return res.status(404).json({ error: "Invitation not found" });
+      }
+
+      res.json({ success: true, message: "Invitation revoked" });
+    } catch (error) {
+      console.error("Revoke invitation error:", error);
+      res.status(500).json({ error: "Failed to revoke invitation" });
+    }
+  });
+
   return httpServer;
 }
