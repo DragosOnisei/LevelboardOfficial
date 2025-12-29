@@ -160,6 +160,7 @@ export interface IStorage {
   getUserHouse(userId: string, roleScope: string): Promise<House | undefined>;
   assignUserToHouse(houseId: string, userId: string, assignedBy: string): Promise<HouseMember>;
   removeUserFromHouse(houseId: string, userId: string): Promise<boolean>;
+  getHouseLeaderboard(roleScope?: string): Promise<{ house: House; totalPoints: number; memberCount: number }[]>;
 
   // Assignments
   createAssignment(assignment: InsertAssignment): Promise<Assignment>;
@@ -1026,6 +1027,36 @@ export class DatabaseStorage implements IStorage {
       return true;
     }
     return false;
+  }
+
+  async getHouseLeaderboard(roleScope?: string): Promise<{ house: House; totalPoints: number; memberCount: number }[]> {
+    // Get all houses filtered by roleScope
+    const allHouses = await this.getHouses(roleScope);
+    if (allHouses.length === 0) return [];
+
+    // Get all members and users in batch queries to avoid N+1
+    const allMembers = await db!.select().from(houseMembers);
+    const allUsers = await db!.select().from(users);
+    
+    // Create a lookup map for users
+    const userMap = new Map(allUsers.map(u => [u.id, u]));
+    
+    // Aggregate points for each house
+    const leaderboard = allHouses.map(house => {
+      const members = allMembers.filter(m => m.houseId === house.id);
+      const totalPoints = members.reduce((sum, member) => {
+        const user = userMap.get(member.userId);
+        return sum + (user?.lifetimePoints || 0);
+      }, 0);
+      
+      return {
+        house,
+        totalPoints,
+        memberCount: members.length,
+      };
+    });
+    
+    return leaderboard.sort((a, b) => b.totalPoints - a.totalPoints);
   }
 
   // Assignments
@@ -3165,6 +3196,36 @@ export class MemStorage implements IStorage {
       return true;
     }
     return false;
+  }
+
+  async getHouseLeaderboard(roleScope?: string): Promise<{ house: House; totalPoints: number; memberCount: number }[]> {
+    // Get all houses filtered by roleScope
+    const allHouses = await this.getHouses(roleScope);
+    if (allHouses.length === 0) return [];
+
+    // Get all members and users in batch queries to avoid N+1
+    const allMembers = db ? await db.select().from(houseMembers) : [];
+    const allUsers = db ? await db.select().from(users) : [];
+    
+    // Create a lookup map for users
+    const userMap = new Map(allUsers.map(u => [u.id, u]));
+    
+    // Aggregate points for each house
+    const leaderboard = allHouses.map(house => {
+      const members = allMembers.filter(m => m.houseId === house.id);
+      const totalPoints = members.reduce((sum, member) => {
+        const user = userMap.get(member.userId);
+        return sum + (user?.lifetimePoints || 0);
+      }, 0);
+      
+      return {
+        house,
+        totalPoints,
+        memberCount: members.length,
+      };
+    });
+    
+    return leaderboard.sort((a, b) => b.totalPoints - a.totalPoints);
   }
 
   // Assignments

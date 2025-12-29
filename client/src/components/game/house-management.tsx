@@ -89,6 +89,7 @@ export function CreateHouseDialog({
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/houses"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/houses/leaderboard"] });
       onOpenChange(false);
       setName("");
       setDescription("");
@@ -271,6 +272,7 @@ export function AssignHouseDialog({
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/houses"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/houses/leaderboard"] });
       queryClient.invalidateQueries({ queryKey: ["/api/users", user.id, "house"] });
       onOpenChange(false);
       setSelectedHouseId("");
@@ -296,6 +298,7 @@ export function AssignHouseDialog({
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/houses"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/houses/leaderboard"] });
       queryClient.invalidateQueries({ queryKey: ["/api/users", user.id, "house"] });
       onOpenChange(false);
       toast({
@@ -407,6 +410,7 @@ export function ManageHousesList({ roleScope, createdBy }: ManageHousesListProps
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/houses"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/houses/leaderboard"] });
       toast({
         title: "House Deleted",
         description: "The house has been deleted.",

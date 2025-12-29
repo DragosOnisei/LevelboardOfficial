@@ -145,6 +145,7 @@ export default function ManagerDashboard() {
     onSuccess: (data: { user: User; leveledUp: boolean }) => {
       queryClient.invalidateQueries({ queryKey: ['/api/dashboard/stats'] });
       queryClient.invalidateQueries({ queryKey: ['/api/users'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/houses/leaderboard'] });
       setAwardDialogOpen(false);
       setAwardAmount("");
       setAwardReason("");

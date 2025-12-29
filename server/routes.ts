@@ -865,6 +865,16 @@ export async function registerRoutes(
     res.json(houses);
   });
 
+  // Get house leaderboard with aggregated points
+  app.get("/api/houses/leaderboard", async (req, res) => {
+    const roleScope = req.query.roleScope as string | undefined;
+    if (roleScope && !validRoleScopes.includes(roleScope as any)) {
+      return res.status(400).json({ error: "Invalid roleScope. Must be 'employee' or 'manager'" });
+    }
+    const leaderboard = await storage.getHouseLeaderboard(roleScope);
+    res.json(leaderboard);
+  });
+
   // Batch get houses for multiple users (avoids N+1 queries)
   app.post("/api/houses/batch-users", async (req, res) => {
     try {

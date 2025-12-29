@@ -174,6 +174,7 @@ export default function TeamMembersPage() {
       queryClient.invalidateQueries({ queryKey: ["/api/users"] });
       queryClient.invalidateQueries({ queryKey: ["/api/managers", user?.id, "daily-points", "award"] });
       queryClient.invalidateQueries({ queryKey: ["/api/managers", user?.id, "daily-points", "deduct"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/houses/leaderboard"] });
       setPointsDialogOpen(false);
       setPointAmount(10);
       setPointReason("");

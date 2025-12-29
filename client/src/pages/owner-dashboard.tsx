@@ -55,6 +55,7 @@ import {
 } from "recharts";
 import { HouseBadge } from "@/components/game/house-badge";
 import { ManageHousesList, AssignHouseDialog } from "@/components/game/house-management";
+import { HouseLeaderboard } from "@/components/game/house-leaderboard";
 import type { Department, Team, User, House, CareerPathState, CareerPathTransition } from "@shared/schema";
 import { CORPORATE_TITLES, ROLE_TIERS, type RoleTier, getTierFromTitle, legacyRoleToTier } from "@shared/schema";
 
@@ -1245,21 +1246,22 @@ export default function OwnerDashboard() {
           </Card>
         </motion.div>
 
-        {/* Houses */}
+        {/* House Points Leaderboard */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.3 }}
+          className="col-span-1 lg:col-span-2"
         >
           <Card className="h-full">
-            <CardHeader className="flex flex-row items-center justify-between gap-4">
+            <CardHeader className="flex flex-row items-center justify-between gap-4 flex-wrap">
               <CardTitle className="flex items-center gap-2">
                 <Home className="h-5 w-5 text-purple-500" />
-                Houses
+                House Points
               </CardTitle>
               <Sheet>
                 <SheetTrigger asChild>
-                  <Button variant="ghost" size="sm" className="gap-1" data-testid="button-manage-manager-houses">
+                  <Button variant="ghost" size="sm" className="gap-1" data-testid="button-manage-houses">
                     Manage <ChevronRight className="h-4 w-4" />
                   </Button>
                 </SheetTrigger>
@@ -1267,66 +1269,21 @@ export default function OwnerDashboard() {
                   <SheetHeader>
                     <SheetTitle>Houses</SheetTitle>
                   </SheetHeader>
-                  <div className="mt-6">
-                    <ManageHousesList roleScope="manager" createdBy={user?.id || ""} />
+                  <div className="mt-6 space-y-6">
+                    <div>
+                      <h4 className="text-sm font-medium mb-3">Employee Houses</h4>
+                      <ManageHousesList roleScope="employee" createdBy={user?.id || ""} />
+                    </div>
+                    <div>
+                      <h4 className="text-sm font-medium mb-3">Manager Houses</h4>
+                      <ManageHousesList roleScope="manager" createdBy={user?.id || ""} />
+                    </div>
                   </div>
                 </SheetContent>
               </Sheet>
             </CardHeader>
-            <CardContent className="space-y-3">
-              {managers.length > 0 ? managers.map((manager) => {
-                const managerHouse = managerHouses[manager.id];
-                const initials = manager.displayName
-                  .split(" ")
-                  .map(n => n[0])
-                  .join("")
-                  .toUpperCase()
-                  .slice(0, 2);
-                return (
-                  <div
-                    key={manager.id}
-                    className="flex items-center justify-between p-3 rounded-lg border"
-                    data-testid={`manager-house-${manager.id}`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <Avatar className="h-8 w-8">
-                        {manager.avatar && <AvatarImage src={manager.avatar} alt={manager.displayName} />}
-                        <AvatarFallback className="bg-primary/10 text-primary text-xs">
-                          {initials}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div>
-                        <p className="text-sm font-medium">{manager.displayName}</p>
-                        <p className="text-xs text-muted-foreground">{manager.currentRank}</p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      {managerHouse ? (
-                        <HouseBadge house={managerHouse} size="sm" />
-                      ) : (
-                        <Badge variant="outline" className="text-xs text-muted-foreground">
-                          No House
-                        </Badge>
-                      )}
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => {
-                          setManagerForHouse(manager);
-                          setAssignHouseDialogOpen(true);
-                        }}
-                        data-testid={`button-assign-manager-house-${manager.id}`}
-                      >
-                        <Home className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </div>
-                );
-              }) : (
-                <p className="text-sm text-muted-foreground text-center py-4">
-                  No managers configured
-                </p>
-              )}
+            <CardContent>
+              <HouseLeaderboard roleScope="employee" embedded />
             </CardContent>
           </Card>
         </motion.div>
