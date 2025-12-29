@@ -23,6 +23,8 @@ export const companies = pgTable("companies", {
   logo: text("logo"),
   primaryColor: varchar("primary_color").default("#7c3aed"),
   accentColor: varchar("accent_color").default("#22c55e"),
+  departments: jsonb("departments").default([]),
+  houseRewardPeriod: varchar("house_reward_period").default("monthly"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

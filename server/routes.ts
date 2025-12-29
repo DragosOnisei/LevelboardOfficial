@@ -2202,7 +2202,7 @@ export async function registerRoutes(
         return res.status(401).json({ error: "Not authenticated" });
       }
 
-      const { careerPaths, masterPassword } = req.body;
+      const { careerPaths, masterPassword, departments, houses, rewardPeriod } = req.body;
 
       if (!masterPassword || masterPassword.length < 8) {
         return res.status(400).json({ error: "Master password must be at least 8 characters" });
@@ -2217,6 +2217,55 @@ export async function registerRoutes(
 
       // Mark onboarding complete and set user as Owner Level 2 (founding owner)
       await storage.completeOnboarding(authUser.id, careerPaths || [], masterPasswordHash);
+
+      // Get onboarding state (refreshed after completeOnboarding)
+      const onboardingState = await storage.getOnboardingState(authUser.id);
+      
+      if (onboardingState) {
+        // Update wizard data with departments, houses, and reward period
+        const existingWizardData = (onboardingState.wizardData as any) || {};
+        await storage.updateOnboardingState(authUser.id, {
+          wizardData: {
+            ...existingWizardData,
+            departments: departments || [],
+            rewardPeriod: rewardPeriod || "monthly",
+            houses: houses || [],
+          },
+        });
+
+        // Also save departments and reward period to the company for easy access
+        if (onboardingState.companyId) {
+          const { companies } = await import("@shared/models/auth");
+          const { db } = await import("./db");
+          const { eq } = await import("drizzle-orm");
+          await db!
+            .update(companies)
+            .set({
+              departments: departments || [],
+              houseRewardPeriod: rewardPeriod || "monthly",
+              updatedAt: new Date(),
+            })
+            .where(eq(companies.id, onboardingState.companyId));
+        }
+
+        // Create houses if provided
+        if (houses && Array.isArray(houses) && houses.length > 0) {
+          const houseColors = ["blue", "green", "purple", "orange", "red", "teal", "pink", "amber"];
+          const houseIcons = ["users", "trophy", "star", "zap", "crown", "target", "flag", "shield"];
+          
+          for (let i = 0; i < houses.length; i++) {
+            const houseName = houses[i];
+            await storage.createHouse({
+              name: houseName,
+              roleScope: "employee",
+              description: `${houseName} - created during onboarding`,
+              color: houseColors[i % houseColors.length],
+              icon: houseIcons[i % houseIcons.length],
+              createdBy: authUser.id,
+            });
+          }
+        }
+      }
 
       res.json({ success: true, message: "Onboarding complete" });
     } catch (error) {

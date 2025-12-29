@@ -1824,7 +1824,7 @@ export class DatabaseStorage implements IStorage {
       .update(onboardingStates)
       .set({
         completedAt: new Date(),
-        currentStep: 5,
+        currentStep: 6,
         wizardData: sql`COALESCE(wizard_data, '{}'::jsonb) || jsonb_build_object('selectedCareerPaths', ${JSON.stringify(careerPaths)}::jsonb)`,
         updatedAt: new Date(),
       })
@@ -3956,7 +3956,7 @@ export class MemStorage implements IStorage {
     const state = this.onboardingStatesMap.get(authUserId);
     if (state) {
       state.completedAt = new Date();
-      state.currentStep = 5;
+      state.currentStep = 6;
       state.wizardData = { ...state.wizardData, selectedCareerPaths: careerPaths, masterPasswordHash };
       this.onboardingStatesMap.set(authUserId, state);
     }

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useLocation } from "wouter";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -6,8 +6,8 @@ import { z } from "zod";
 import { useMutation } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
-  Building2, Users, Briefcase, CheckCircle2, 
-  ChevronRight, ChevronLeft, X, Plus, Sparkles, Shield
+  Building2, Building, Home, Briefcase, CheckCircle2, 
+  ChevronRight, ChevronLeft, X, Plus, Sparkles, Shield, Search, Info
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -22,9 +22,17 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/lib/auth-context";
+import { allDepartmentSkillTrees } from "@shared/skill-tree-data";
 
 const companyFormSchema = z.object({
   companyName: z.string().min(2, "Company name must be at least 2 characters"),
@@ -32,52 +40,33 @@ const companyFormSchema = z.object({
 
 type CompanyFormValues = z.infer<typeof companyFormSchema>;
 
-const careerPathTemplates = [
-  {
-    id: "software-engineering",
-    name: "Software Engineering",
-    description: "From junior developer to tech lead and beyond",
-    icon: "code",
-    levels: 6,
-  },
-  {
-    id: "product-management",
-    name: "Product Management",
-    description: "Build products that customers love",
-    icon: "briefcase",
-    levels: 5,
-  },
-  {
-    id: "design",
-    name: "Design",
-    description: "UI/UX design career progression",
-    icon: "palette",
-    levels: 5,
-  },
-  {
-    id: "sales",
-    name: "Sales",
-    description: "From SDR to VP of Sales",
-    icon: "trending-up",
-    levels: 6,
-  },
-  {
-    id: "marketing",
-    name: "Marketing",
-    description: "Growth, content, and brand marketing paths",
-    icon: "megaphone",
-    levels: 5,
-  },
-  {
-    id: "customer-success",
-    name: "Customer Success",
-    description: "Help customers achieve their goals",
-    icon: "heart",
-    levels: 4,
-  },
-];
+const departmentDescriptions: Record<string, string> = {
+  "post-production": "Video editing, color grading, and audio production",
+  "marketing": "Digital marketing, social media, and brand management",
+  "it": "Software development, infrastructure, and cybersecurity",
+  "finance": "Accounting, financial analysis, and budgeting",
+  "hr": "Recruiting, learning & development, and employee relations",
+  "sales": "Sales skills, CRM management, and account management",
+  "support": "Customer service and technical support",
+  "operations": "Process management, quality assurance, and logistics",
+  "legal": "Contracts, compliance, intellectual property, and policy",
+  "production": "Production planning, crew management, and scheduling",
+};
 
-const TOTAL_STEPS = 5;
+const houseExamplesByDepartment: Record<string, string[]> = {
+  "post-production": ["YouTube House", "UGC House", "Shorts House", "Reels House"],
+  "marketing": ["Growth House", "Brand House", "Content House", "Social House"],
+  "it": ["Frontend House", "Backend House", "DevOps House", "Security House"],
+  "finance": ["Revenue House", "Growth House", "Treasury House", "Audit House"],
+  "hr": ["Talent House", "Culture House", "Development House", "Benefits House"],
+  "sales": ["Enterprise House", "SMB House", "Outbound House", "Inbound House"],
+  "support": ["Technical House", "Success House", "Onboarding House", "Escalation House"],
+  "operations": ["Process House", "Quality House", "Logistics House", "Efficiency House"],
+  "legal": ["Contracts House", "Compliance House", "IP House", "Policy House"],
+  "production": ["Planning House", "Crew House", "Equipment House", "Scheduling House"],
+};
+
+const TOTAL_STEPS = 6;
 
 export default function OnboardingPage() {
   const [, setLocation] = useLocation();
@@ -85,8 +74,11 @@ export default function OnboardingPage() {
   const { refreshAuthUser } = useAuth();
   const [currentStep, setCurrentStep] = useState(1);
   const [companyName, setCompanyName] = useState("");
-  const [inviteEmails, setInviteEmails] = useState<string[]>([]);
-  const [emailInput, setEmailInput] = useState("");
+  const [selectedDepartments, setSelectedDepartments] = useState<string[]>([]);
+  const [departmentSearch, setDepartmentSearch] = useState("");
+  const [selectedHouses, setSelectedHouses] = useState<string[]>([]);
+  const [customHouseInput, setCustomHouseInput] = useState("");
+  const [rewardPeriod, setRewardPeriod] = useState<"monthly" | "quarterly" | "yearly">("monthly");
   const [selectedPaths, setSelectedPaths] = useState<string[]>([]);
   const [masterPassword, setMasterPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -112,15 +104,14 @@ export default function OnboardingPage() {
     },
   });
 
-  const inviteStaffMutation = useMutation({
-    mutationFn: async (data: { emails: string[] }) => {
-      const response = await apiRequest("POST", "/api/onboarding/invite", data);
-      return response.json();
-    },
-  });
-
   const completeOnboardingMutation = useMutation({
-    mutationFn: async (data: { careerPaths?: string[]; masterPassword: string }) => {
+    mutationFn: async (data: { 
+      careerPaths?: string[]; 
+      masterPassword: string;
+      departments?: string[];
+      houses?: string[];
+      rewardPeriod?: string;
+    }) => {
       const response = await apiRequest("PATCH", "/api/onboarding/complete", data);
       return response.json();
     },
@@ -129,6 +120,74 @@ export default function OnboardingPage() {
   useEffect(() => {
     startOnboardingMutation.mutate();
   }, []);
+
+  const allDepartments = useMemo(() => {
+    const deptIds = ["post-production", "marketing", "it", "finance", "hr", "sales", "support", "operations", "legal", "production"];
+    return deptIds.map(id => {
+      const existing = allDepartmentSkillTrees.find(d => d.id === id);
+      return {
+        id,
+        name: existing?.name || id.split("-").map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" "),
+        description: departmentDescriptions[id] || "",
+      };
+    });
+  }, []);
+
+  const filteredDepartments = useMemo(() => {
+    if (!departmentSearch.trim()) return allDepartments;
+    const search = departmentSearch.toLowerCase();
+    return allDepartments.filter(d => 
+      d.name.toLowerCase().includes(search) || 
+      d.description.toLowerCase().includes(search)
+    );
+  }, [allDepartments, departmentSearch]);
+
+  const suggestedHouses = useMemo(() => {
+    if (selectedDepartments.length === 0) return [];
+    
+    const houses: string[] = [];
+    if (selectedDepartments.length === 1) {
+      const deptHouses = houseExamplesByDepartment[selectedDepartments[0]] || [];
+      houses.push(...deptHouses.slice(0, 4));
+    } else if (selectedDepartments.length === 2) {
+      selectedDepartments.forEach(deptId => {
+        const deptHouses = houseExamplesByDepartment[deptId] || [];
+        houses.push(...deptHouses.slice(0, 2));
+      });
+    } else {
+      selectedDepartments.slice(0, 4).forEach(deptId => {
+        const deptHouses = houseExamplesByDepartment[deptId] || [];
+        if (deptHouses.length > 0) houses.push(deptHouses[0]);
+      });
+    }
+    return houses;
+  }, [selectedDepartments]);
+
+  const filteredCareerPaths = useMemo(() => {
+    if (selectedDepartments.length === 0) {
+      return allDepartmentSkillTrees.flatMap(dept => 
+        dept.paths.map(path => ({
+          id: path.id,
+          name: path.name,
+          description: path.description,
+          departmentName: dept.name,
+          levels: path.nodes.length,
+        }))
+      );
+    }
+    
+    return allDepartmentSkillTrees
+      .filter(dept => selectedDepartments.includes(dept.id))
+      .flatMap(dept => 
+        dept.paths.map(path => ({
+          id: path.id,
+          name: path.name,
+          description: path.description,
+          departmentName: dept.name,
+          levels: path.nodes.length,
+        }))
+      );
+  }, [selectedDepartments]);
 
   const handleNext = async () => {
     if (currentStep === 1) {
@@ -150,19 +209,7 @@ export default function OnboardingPage() {
       }
     }
 
-    if (currentStep === 2 && inviteEmails.length > 0) {
-      try {
-        await inviteStaffMutation.mutateAsync({ emails: inviteEmails });
-      } catch {
-        toast({
-          title: "Error",
-          description: "Failed to send invitations. You can try again later.",
-          variant: "destructive",
-        });
-      }
-    }
-
-    if (currentStep === 4) {
+    if (currentStep === 5) {
       if (!masterPassword || masterPassword.length < 8) {
         toast({
           title: "Password Required",
@@ -219,12 +266,14 @@ export default function OnboardingPage() {
       await completeOnboardingMutation.mutateAsync({
         careerPaths: selectedPaths.length > 0 ? selectedPaths : undefined,
         masterPassword,
+        departments: selectedDepartments.length > 0 ? selectedDepartments : undefined,
+        houses: selectedHouses.length > 0 ? selectedHouses : undefined,
+        rewardPeriod,
       });
       toast({
         title: "Welcome aboard!",
         description: "Your account is all set up. Let's get started!",
       });
-      // Force full page reload to ensure fresh auth state
       window.location.href = "/";
     } catch {
       toast({
@@ -235,16 +284,32 @@ export default function OnboardingPage() {
     }
   };
 
-  const addEmail = () => {
-    const email = emailInput.trim();
-    if (email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && !inviteEmails.includes(email)) {
-      setInviteEmails([...inviteEmails, email]);
-      setEmailInput("");
+  const toggleDepartment = (deptId: string) => {
+    if (selectedDepartments.includes(deptId)) {
+      setSelectedDepartments(selectedDepartments.filter(d => d !== deptId));
+    } else {
+      setSelectedDepartments([...selectedDepartments, deptId]);
     }
   };
 
-  const removeEmail = (email: string) => {
-    setInviteEmails(inviteEmails.filter(e => e !== email));
+  const toggleHouse = (house: string) => {
+    if (selectedHouses.includes(house)) {
+      setSelectedHouses(selectedHouses.filter(h => h !== house));
+    } else {
+      setSelectedHouses([...selectedHouses, house]);
+    }
+  };
+
+  const addCustomHouse = () => {
+    const house = customHouseInput.trim();
+    if (house && !selectedHouses.includes(house)) {
+      setSelectedHouses([...selectedHouses, house]);
+      setCustomHouseInput("");
+    }
+  };
+
+  const removeHouse = (house: string) => {
+    setSelectedHouses(selectedHouses.filter(h => h !== house));
   };
 
   const toggleCareerPath = (pathId: string) => {
@@ -257,8 +322,10 @@ export default function OnboardingPage() {
 
   const progressPercentage = (currentStep / TOTAL_STEPS) * 100;
 
-  const stepIcons = [Building2, Users, Briefcase, Shield, CheckCircle2];
-  const stepTitles = ["Company Name", "Invite Staff", "Career Paths", "Security", "Welcome"];
+  const stepIcons = [Building2, Building, Home, Briefcase, Shield, CheckCircle2];
+  const stepTitles = ["Company Name", "Departments", "Houses", "Career Paths", "Security", "Welcome"];
+
+  const rewardPeriodLabel = rewardPeriod === "monthly" ? "Monthly" : rewardPeriod === "quarterly" ? "Quarterly" : "Yearly";
 
   return (
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
@@ -277,6 +344,7 @@ export default function OnboardingPage() {
                       ? "bg-primary text-primary-foreground"
                       : "bg-muted text-muted-foreground"
                   }`}
+                  data-testid={`step-icon-${index + 1}`}
                 >
                   <Icon className="w-4 h-4" />
                 </div>
@@ -335,66 +403,71 @@ export default function OnboardingPage() {
               <Card>
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
-                    <Users className="w-6 h-6 text-primary" />
-                    Invite your team
+                    <Building className="w-6 h-6 text-primary" />
+                    Select your departments
                   </CardTitle>
                   <CardDescription>
-                    Add team members by email. You can always do this later.
+                    Choose the departments in your organization. This helps organize career paths and skill trees.
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <div className="flex gap-2">
-                    <Input
-                      type="email"
-                      placeholder="colleague@company.com"
-                      value={emailInput}
-                      onChange={(e) => setEmailInput(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          addEmail();
-                        }
-                      }}
-                      data-testid="input-invite-email"
-                    />
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      onClick={addEmail}
-                      data-testid="button-add-email"
-                    >
-                      <Plus className="w-4 h-4" />
-                    </Button>
+                  <div className="bg-primary/5 border border-primary/20 rounded-lg p-3 flex items-start gap-2">
+                    <Info className="w-4 h-4 text-primary flex-shrink-0 mt-0.5" />
+                    <p className="text-sm text-muted-foreground">
+                      Departments help organize career paths and group employees for better management. You can add more later.
+                    </p>
                   </div>
 
-                  {inviteEmails.length > 0 && (
-                    <div className="flex flex-wrap gap-2">
-                      {inviteEmails.map((email) => (
-                        <Badge
-                          key={email}
-                          variant="secondary"
-                          className="flex items-center gap-1 pr-1"
-                        >
-                          {email}
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            className="h-5 w-5 ml-1"
-                            onClick={() => removeEmail(email)}
-                            data-testid={`button-remove-email-${email}`}
-                          >
-                            <X className="w-3 h-3" />
-                          </Button>
-                        </Badge>
-                      ))}
-                    </div>
-                  )}
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                    <Input
+                      placeholder="Search departments..."
+                      value={departmentSearch}
+                      onChange={(e) => setDepartmentSearch(e.target.value)}
+                      className="pl-10"
+                      data-testid="input-department-search"
+                    />
+                  </div>
 
-                  {inviteEmails.length === 0 && (
-                    <p className="text-sm text-muted-foreground text-center py-4">
-                      No invitations added yet. Add emails above or skip this step.
-                    </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[320px] overflow-y-auto">
+                    {filteredDepartments.map((dept) => (
+                      <div
+                        key={dept.id}
+                        className={`p-4 rounded-lg border cursor-pointer transition-colors hover-elevate ${
+                          selectedDepartments.includes(dept.id)
+                            ? "border-primary bg-primary/5"
+                            : "border-border"
+                        }`}
+                        onClick={() => toggleDepartment(dept.id)}
+                        data-testid={`card-department-${dept.id}`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <h4 className="font-medium">{dept.name}</h4>
+                            <p className="text-sm text-muted-foreground mt-1">
+                              {dept.description}
+                            </p>
+                          </div>
+                          {selectedDepartments.includes(dept.id) && (
+                            <CheckCircle2 className="w-5 h-5 text-primary flex-shrink-0" />
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {selectedDepartments.length > 0 && (
+                    <div className="flex flex-wrap gap-2 pt-2 border-t">
+                      <span className="text-sm text-muted-foreground">Selected:</span>
+                      {selectedDepartments.map((deptId) => {
+                        const dept = allDepartments.find(d => d.id === deptId);
+                        return (
+                          <Badge key={deptId} variant="secondary">
+                            {dept?.name || deptId}
+                          </Badge>
+                        );
+                      })}
+                    </div>
                   )}
                 </CardContent>
               </Card>
@@ -404,16 +477,137 @@ export default function OnboardingPage() {
               <Card>
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
+                    <Home className="w-6 h-6 text-primary" />
+                    Set up your houses
+                  </CardTitle>
+                  <CardDescription>
+                    Create houses for friendly competition among your team members
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="bg-primary/5 border border-primary/20 rounded-lg p-3 flex items-start gap-2">
+                    <Info className="w-4 h-4 text-primary flex-shrink-0 mt-0.5" />
+                    <p className="text-sm text-muted-foreground">
+                      When employees earn points, they contribute to their house's total. Think of it like Harry Potter houses!
+                    </p>
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium">Reward Period</label>
+                    <Select value={rewardPeriod} onValueChange={(v: "monthly" | "quarterly" | "yearly") => setRewardPeriod(v)}>
+                      <SelectTrigger data-testid="select-reward-period">
+                        <SelectValue placeholder="Select reward period" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="monthly">Monthly</SelectItem>
+                        <SelectItem value="quarterly">Quarterly</SelectItem>
+                        <SelectItem value="yearly">Yearly</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <p className="text-xs text-muted-foreground">
+                      House points reset at the end of each {rewardPeriod.replace("ly", "")} period
+                    </p>
+                  </div>
+
+                  {suggestedHouses.length > 0 && (
+                    <div className="space-y-2">
+                      <label className="text-sm font-medium">Suggested houses based on your departments</label>
+                      <div className="flex flex-wrap gap-2">
+                        {suggestedHouses.map((house) => (
+                          <Badge
+                            key={house}
+                            variant={selectedHouses.includes(house) ? "default" : "outline"}
+                            className="cursor-pointer"
+                            onClick={() => toggleHouse(house)}
+                            data-testid={`badge-house-suggestion-${house.toLowerCase().replace(/\s/g, "-")}`}
+                          >
+                            {selectedHouses.includes(house) && <CheckCircle2 className="w-3 h-3 mr-1" />}
+                            {house}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium">Add custom house</label>
+                    <div className="flex gap-2">
+                      <Input
+                        placeholder="Enter house name..."
+                        value={customHouseInput}
+                        onChange={(e) => setCustomHouseInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            addCustomHouse();
+                          }
+                        }}
+                        data-testid="input-custom-house"
+                      />
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={addCustomHouse}
+                        data-testid="button-add-house"
+                      >
+                        <Plus className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  </div>
+
+                  {selectedHouses.length > 0 && (
+                    <div className="space-y-2 pt-2 border-t">
+                      <label className="text-sm font-medium">Your houses ({selectedHouses.length})</label>
+                      <div className="flex flex-wrap gap-2">
+                        {selectedHouses.map((house) => (
+                          <Badge
+                            key={house}
+                            variant="secondary"
+                            className="flex items-center gap-1 pr-1"
+                          >
+                            {house}
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="h-5 w-5 ml-1"
+                              onClick={() => removeHouse(house)}
+                              data-testid={`button-remove-house-${house.toLowerCase().replace(/\s/g, "-")}`}
+                            >
+                              <X className="w-3 h-3" />
+                            </Button>
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {selectedHouses.length === 0 && selectedDepartments.length === 0 && (
+                    <p className="text-sm text-muted-foreground text-center py-4">
+                      Select departments in the previous step to see house suggestions, or add your own custom houses.
+                    </p>
+                  )}
+                </CardContent>
+              </Card>
+            )}
+
+            {currentStep === 4 && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
                     <Briefcase className="w-6 h-6 text-primary" />
                     Choose career path templates
                   </CardTitle>
                   <CardDescription>
-                    Select templates to get started quickly. You can customize these later.
+                    {selectedDepartments.length > 0 
+                      ? `Showing career paths for your selected departments. You can customize these later.`
+                      : `Select templates to get started quickly. You can customize these later.`
+                    }
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {careerPathTemplates.map((template) => (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[400px] overflow-y-auto">
+                    {filteredCareerPaths.map((template) => (
                       <div
                         key={template.id}
                         className={`p-4 rounded-lg border cursor-pointer transition-colors hover-elevate ${
@@ -430,9 +624,14 @@ export default function OnboardingPage() {
                             <p className="text-sm text-muted-foreground mt-1">
                               {template.description}
                             </p>
-                            <p className="text-xs text-muted-foreground mt-2">
-                              {template.levels} levels
-                            </p>
+                            <div className="flex items-center gap-2 mt-2">
+                              <Badge variant="outline" className="text-xs">
+                                {template.departmentName}
+                              </Badge>
+                              <span className="text-xs text-muted-foreground">
+                                {template.levels} levels
+                              </span>
+                            </div>
                           </div>
                           {selectedPaths.includes(template.id) && (
                             <CheckCircle2 className="w-5 h-5 text-primary flex-shrink-0" />
@@ -451,7 +650,7 @@ export default function OnboardingPage() {
               </Card>
             )}
 
-            {currentStep === 4 && (
+            {currentStep === 5 && (
               <Card>
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
@@ -513,7 +712,7 @@ export default function OnboardingPage() {
               </Card>
             )}
 
-            {currentStep === 5 && (
+            {currentStep === 6 && (
               <Card>
                 <CardHeader className="text-center">
                   <div className="mx-auto w-16 h-16 rounded-full bg-gradient-to-br from-primary to-chart-2 flex items-center justify-center mb-4">
@@ -542,14 +741,28 @@ export default function OnboardingPage() {
 
                     <div className="flex items-center gap-3">
                       <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
-                        <Users className="w-4 h-4 text-primary" />
+                        <Building className="w-4 h-4 text-primary" />
                       </div>
                       <div>
-                        <p className="font-medium">Invitations</p>
+                        <p className="font-medium">Departments</p>
                         <p className="text-sm text-muted-foreground">
-                          {inviteEmails.length > 0
-                            ? `${inviteEmails.length} team member${inviteEmails.length > 1 ? "s" : ""} invited`
-                            : "No invitations sent"}
+                          {selectedDepartments.length > 0
+                            ? `${selectedDepartments.length} department${selectedDepartments.length > 1 ? "s" : ""} selected`
+                            : "No departments selected"}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
+                        <Home className="w-4 h-4 text-primary" />
+                      </div>
+                      <div>
+                        <p className="font-medium">Houses</p>
+                        <p className="text-sm text-muted-foreground">
+                          {selectedHouses.length > 0
+                            ? `${selectedHouses.length} house${selectedHouses.length > 1 ? "s" : ""} (${rewardPeriodLabel} rewards)`
+                            : "No houses configured"}
                         </p>
                       </div>
                     </div>
@@ -588,7 +801,7 @@ export default function OnboardingPage() {
 
         <div className="flex items-center justify-between gap-4 mt-6">
           <div>
-            {currentStep > 1 && currentStep < 5 && (
+            {currentStep > 1 && currentStep < 6 && (
               <Button
                 variant="ghost"
                 onClick={handleBack}
@@ -601,7 +814,7 @@ export default function OnboardingPage() {
           </div>
 
           <div className="flex items-center gap-3">
-            {(currentStep === 2 || currentStep === 3) && (
+            {(currentStep === 2 || currentStep === 3 || currentStep === 4) && (
               <Button
                 variant="ghost"
                 onClick={handleSkip}
@@ -611,25 +824,26 @@ export default function OnboardingPage() {
               </Button>
             )}
 
-            {currentStep < 5 && (
+            {currentStep < 6 && (
               <Button
                 onClick={handleNext}
                 disabled={saveCompanyMutation.isPending}
                 data-testid="button-next"
               >
-                {saveCompanyMutation.isPending ? "Saving..." : "Next"}
+                {saveCompanyMutation.isPending ? "Saving..." : "Continue"}
                 <ChevronRight className="w-4 h-4 ml-1" />
               </Button>
             )}
 
-            {currentStep === 5 && (
+            {currentStep === 6 && (
               <Button
                 onClick={handleComplete}
                 disabled={completeOnboardingMutation.isPending}
+                className="bg-gradient-to-r from-primary to-chart-2"
                 data-testid="button-complete"
               >
                 {completeOnboardingMutation.isPending ? "Setting up..." : "Get Started"}
-                <ChevronRight className="w-4 h-4 ml-1" />
+                <Sparkles className="w-4 h-4 ml-1" />
               </Button>
             )}
           </div>
