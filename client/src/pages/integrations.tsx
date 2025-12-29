@@ -4,7 +4,7 @@ import {
   Link2, Plus, CheckCircle, AlertTriangle, RefreshCw,
   Settings, ExternalLink, Trash2, Clock, Zap
 } from "lucide-react";
-import { SiNotion, SiSlack, SiGoogle, SiZapier, SiJira } from "react-icons/si";
+import { SiNotion, SiGoogle, SiTableau } from "react-icons/si";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -52,26 +52,10 @@ const availableIntegrations: Integration[] = [
     autoSync: false,
   },
   {
-    id: "slack",
-    name: "Slack",
-    description: "Send notifications and celebrate achievements in Slack channels",
-    icon: SiSlack,
-    status: "disconnected",
-    autoSync: false,
-  },
-  {
-    id: "jira",
-    name: "Jira",
-    description: "Track story completions and award XP based on ticket resolutions",
-    icon: SiJira,
-    status: "disconnected",
-    autoSync: false,
-  },
-  {
-    id: "zapier",
-    name: "Zapier",
-    description: "Connect to 5000+ apps with custom automation workflows",
-    icon: SiZapier,
+    id: "tableau",
+    name: "Tableau",
+    description: "Visualize employee progress and team analytics with embedded Tableau dashboards",
+    icon: SiTableau,
     status: "disconnected",
     autoSync: false,
   },
