@@ -861,7 +861,7 @@ export default function CareerTemplatesPage() {
         <div>
           <h1 className="text-2xl font-bold flex items-center gap-2">
             <Award className="h-6 w-6 text-primary" />
-            Career Templates
+            Career Paths
           </h1>
           <p className="text-muted-foreground">Configure career progression paths for your organization</p>
         </div>
@@ -872,12 +872,12 @@ export default function CareerTemplatesPage() {
           <DialogTrigger asChild>
             <Button className="gap-2" data-testid="button-create-template">
               <Plus className="h-4 w-4" />
-              Create Template
+              Create a Career Path
             </Button>
           </DialogTrigger>
           <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-hidden flex flex-col" aria-describedby="create-template-description">
             <DialogHeader>
-              <DialogTitle>{editingTemplateId ? "Edit Career Template" : "Create Career Template"}</DialogTitle>
+              <DialogTitle>{editingTemplateId ? "Edit Career Path" : "Create Career Path"}</DialogTitle>
               <DialogDescription id="create-template-description">
                 {editingTemplateId ? "Update the career progression path with ranks, levels, and rewards." : "Design a complete career progression path with ranks, levels, and rewards."}
               </DialogDescription>
@@ -1161,7 +1161,7 @@ export default function CareerTemplatesPage() {
                     disabled={!canFinish || createTemplateMutation.isPending || updateTemplateMutation.isPending}
                     data-testid="button-confirm-create-template"
                   >
-                    {(createTemplateMutation.isPending || updateTemplateMutation.isPending) ? "Saving..." : editingTemplateId ? "Update Template" : "Create Template"}
+                    {(createTemplateMutation.isPending || updateTemplateMutation.isPending) ? "Saving..." : editingTemplateId ? "Update Career Path" : "Create Career Path"}
                   </Button>
                 )}
               </div>
@@ -1185,7 +1185,7 @@ export default function CareerTemplatesPage() {
               </div>
               <div>
                 <p className="text-2xl font-bold">{templates.length}</p>
-                <p className="text-sm text-muted-foreground">Total Templates</p>
+                <p className="text-sm text-muted-foreground">Total Career Paths</p>
               </div>
             </div>
           </CardContent>
@@ -1198,7 +1198,7 @@ export default function CareerTemplatesPage() {
               </div>
               <div>
                 <p className="text-2xl font-bold">{templates.filter(t => t.status === "active").length}</p>
-                <p className="text-sm text-muted-foreground">Active Templates</p>
+                <p className="text-sm text-muted-foreground">Active Career Paths</p>
               </div>
             </div>
           </CardContent>
@@ -1211,7 +1211,7 @@ export default function CareerTemplatesPage() {
               </div>
               <div>
                 <p className="text-2xl font-bold">{templates.length > 0 ? templates.length : 0}</p>
-                <p className="text-sm text-muted-foreground">Teams Using Templates</p>
+                <p className="text-sm text-muted-foreground">Teams Using Career Paths</p>
               </div>
             </div>
           </CardContent>
