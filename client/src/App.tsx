@@ -40,6 +40,7 @@ import EditAssignmentPage from "@/pages/edit-assignment";
 import TutorialDetailPage from "@/pages/tutorial-detail";
 import PlaceholderPage from "@/pages/placeholder-page";
 import OnboardingPage from "@/pages/onboarding";
+import InvitePage from "@/pages/invite";
 import type { UserRole } from "@shared/schema";
 
 function DashboardRouter() {
@@ -154,6 +155,11 @@ function AppContent() {
     "--sidebar-width": "16rem",
     "--sidebar-width-icon": "3.5rem",
   } as React.CSSProperties;
+
+  // Show invite page regardless of auth status (before auth checks)
+  if (location.startsWith("/invite/")) {
+    return <InvitePage />;
+  }
 
   if (isLoading) {
     return (
