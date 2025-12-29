@@ -1245,7 +1245,7 @@ export default function OwnerDashboard() {
           </Card>
         </motion.div>
 
-        {/* Manager Houses */}
+        {/* Houses */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -1255,7 +1255,7 @@ export default function OwnerDashboard() {
             <CardHeader className="flex flex-row items-center justify-between gap-4">
               <CardTitle className="flex items-center gap-2">
                 <Home className="h-5 w-5 text-purple-500" />
-                Manager Houses
+                Houses
               </CardTitle>
               <Sheet>
                 <SheetTrigger asChild>
