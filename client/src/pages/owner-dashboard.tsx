@@ -1269,15 +1269,12 @@ export default function OwnerDashboard() {
                   <SheetHeader>
                     <SheetTitle>Houses</SheetTitle>
                   </SheetHeader>
-                  <div className="mt-6 space-y-6">
-                    <div>
-                      <h4 className="text-sm font-medium mb-3">Employee Houses</h4>
-                      <ManageHousesList roleScope="employee" createdBy={user?.id || ""} />
-                    </div>
-                    <div>
-                      <h4 className="text-sm font-medium mb-3">Manager Houses</h4>
-                      <ManageHousesList roleScope="manager" createdBy={user?.id || ""} />
-                    </div>
+                  <div className="mt-6">
+                    <p className="text-sm text-muted-foreground mb-4">
+                      Houses are for employees. Managers are assigned as Head of House to govern a house. 
+                      Those managing all houses in a department become Head Master.
+                    </p>
+                    <ManageHousesList roleScope="employee" createdBy={user?.id || ""} />
                   </div>
                 </SheetContent>
               </Sheet>

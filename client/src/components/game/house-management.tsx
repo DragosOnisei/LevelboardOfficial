@@ -129,9 +129,7 @@ export function CreateHouseDialog({
             {editHouse ? "Edit House" : "Create New House"}
           </DialogTitle>
           <DialogDescription>
-            {roleScope === "employee" 
-              ? "Create a house to organize team members." 
-              : "Create a house to organize managers."}
+            Create a house where employees can earn points for their team.
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 py-4">
@@ -442,7 +440,7 @@ export function ManageHousesList({ roleScope, createdBy }: ManageHousesListProps
         <div className="text-center py-8 text-muted-foreground">
           <Users className="h-8 w-8 mx-auto mb-2 opacity-50" />
           <p>No houses created yet.</p>
-          <p className="text-sm">Create a house to start organizing {roleScope === "employee" ? "team members" : "managers"}.</p>
+          <p className="text-sm">Create a house to start organizing team members.</p>
         </div>
       ) : (
         <div className="grid gap-2">
