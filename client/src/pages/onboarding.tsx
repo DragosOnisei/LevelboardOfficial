@@ -420,7 +420,7 @@ export default function OnboardingPage() {
                   <div className="bg-primary/5 border border-primary/20 rounded-lg p-3 flex items-start gap-2">
                     <Info className="w-4 h-4 text-primary flex-shrink-0 mt-0.5" />
                     <p className="text-sm text-muted-foreground">
-                      Departments help organize career paths and group employees for better management. You can add more later.
+                      Select at least one department to unlock career path templates. You can add more departments anytime from settings.
                     </p>
                   </div>
 
