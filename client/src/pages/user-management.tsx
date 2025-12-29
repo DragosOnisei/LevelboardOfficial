@@ -57,7 +57,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import type { User, Team, Department, House, CareerTemplate } from "@shared/schema";
+import type { User, Department, House, CareerTemplate } from "@shared/schema";
 
 const inviteFormSchema = z.object({
   email: z.string().email("Please enter a valid email address"),
@@ -498,14 +498,29 @@ export default function UserManagementPage() {
     queryKey: ["/api/users"],
   });
 
-  const { data: teams = [] } = useQuery<Team[]>({
-    queryKey: ["/api/teams"],
+  const { data: houses = [] } = useQuery<House[]>({
+    queryKey: ["/api/houses"],
   });
 
-  const getTeamName = (teamId: string | null) => {
-    if (!teamId) return "Unassigned";
-    const team = teams.find(t => t.id === teamId);
-    return team?.name || "Unknown";
+  // Batch fetch house memberships for all users
+  const userIds = users.map(u => u.id);
+  const { data: userHouses = {} } = useQuery<Record<string, House>>({
+    queryKey: ["/api/houses/batch-users", userIds.join(",")],
+    queryFn: async () => {
+      if (userIds.length === 0) return {};
+      const res = await fetch("/api/houses/batch-users", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userIds, roleScope: "employee" }),
+      });
+      return res.json();
+    },
+    enabled: userIds.length > 0,
+  });
+
+  const getHouseName = (userId: string) => {
+    const house = userHouses[userId];
+    return house?.name || "Unassigned";
   };
 
   const filteredUsers = users.filter(user => {
@@ -675,7 +690,7 @@ export default function UserManagementPage() {
               <TableRow>
                 <TableHead>Employee</TableHead>
                 <TableHead>Rank</TableHead>
-                <TableHead>Team</TableHead>
+                <TableHead>House</TableHead>
                 <TableHead>Title</TableHead>
                 <TableHead>XP</TableHead>
                 <TableHead className="w-[50px]"></TableHead>
@@ -711,7 +726,7 @@ export default function UserManagementPage() {
                         {user.role}
                       </Badge>
                     </TableCell>
-                    <TableCell>{getTeamName(user.teamId)}</TableCell>
+                    <TableCell>{getHouseName(user.id)}</TableCell>
                     <TableCell>
                       <span className="text-sm">
                         {user.currentRank} L{user.currentLevel}
