@@ -139,21 +139,21 @@ export default function UserManagementPage() {
         <div>
           <h1 className="text-2xl font-bold flex items-center gap-2">
             <Shield className="h-6 w-6 text-primary" />
-            User Management
+            Employee Management
           </h1>
-          <p className="text-muted-foreground">Manage users and their permissions</p>
+          <p className="text-muted-foreground">Manage employees and their permissions</p>
         </div>
         <Dialog open={isInviteOpen} onOpenChange={setIsInviteOpen}>
           <DialogTrigger asChild>
-            <Button className="gap-2" data-testid="button-invite-user">
+            <Button className="gap-2" data-testid="button-invite-employee">
               <UserPlus className="h-4 w-4" />
-              Invite User
+              Invite Employee
             </Button>
           </DialogTrigger>
-          <DialogContent aria-describedby="invite-user-description">
+          <DialogContent aria-describedby="invite-employee-description">
             <DialogHeader>
-              <DialogTitle>Invite New User</DialogTitle>
-              <DialogDescription id="invite-user-description">
+              <DialogTitle>Invite New Employee</DialogTitle>
+              <DialogDescription id="invite-employee-description">
                 Send an invitation to join your organization.
               </DialogDescription>
             </DialogHeader>
@@ -205,7 +205,7 @@ export default function UserManagementPage() {
               </div>
               <div>
                 <p className="text-xl font-bold">{userStats.total}</p>
-                <p className="text-xs text-muted-foreground">Total Users</p>
+                <p className="text-xs text-muted-foreground">Total Employees</p>
               </div>
             </div>
           </CardContent>
@@ -254,16 +254,16 @@ export default function UserManagementPage() {
       <Card>
         <CardHeader>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <CardTitle>All Users</CardTitle>
+            <CardTitle>All Employees</CardTitle>
             <div className="flex items-center gap-2">
               <div className="relative flex-1 sm:flex-none">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
-                  placeholder="Search users..."
+                  placeholder="Search employees..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="pl-9 w-full sm:w-[250px]"
-                  data-testid="input-search-users"
+                  data-testid="input-search-employees"
                 />
               </div>
               <Select value={roleFilter} onValueChange={setRoleFilter}>
@@ -285,7 +285,7 @@ export default function UserManagementPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>User</TableHead>
+                <TableHead>Employee</TableHead>
                 <TableHead>Role</TableHead>
                 <TableHead>Team</TableHead>
                 <TableHead>Rank</TableHead>
@@ -344,7 +344,7 @@ export default function UserManagementPage() {
                         <DropdownMenuContent align="end">
                           <DropdownMenuItem>
                             <Pencil className="h-4 w-4 mr-2" />
-                            Edit User
+                            Edit Employee
                           </DropdownMenuItem>
                           <DropdownMenuItem onClick={() => handleResetPassword(user)}>
                             <Key className="h-4 w-4 mr-2" />
@@ -370,7 +370,7 @@ export default function UserManagementPage() {
           {filteredUsers.length === 0 && (
             <div className="text-center py-12">
               <Shield className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-              <h3 className="text-lg font-medium mb-2">No users found</h3>
+              <h3 className="text-lg font-medium mb-2">No employees found</h3>
               <p className="text-muted-foreground">
                 Try adjusting your search or filter criteria
               </p>

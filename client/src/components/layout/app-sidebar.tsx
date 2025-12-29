@@ -66,7 +66,7 @@ const ownerNavItems: NavItem[] = [
   { title: "Branding", url: "/branding", icon: Palette },
   { title: "Global Rewards", url: "/rewards", icon: Gift },
   { title: "Audit Logs", url: "/audit-logs", icon: FileText },
-  { title: "User Management", url: "/users", icon: Shield },
+  { title: "Employee Management", url: "/users", icon: Shield },
   { title: "Settings", url: "/settings", icon: Settings },
 ];
 
