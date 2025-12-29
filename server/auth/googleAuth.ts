@@ -123,15 +123,30 @@ export async function setupGoogleAuth(app: Express) {
 
   app.get(
     "/api/auth/google",
+    (req, res, next) => {
+      // Store returnTo URL in session for post-auth redirect
+      // Security: Only allow relative paths that start with "/" and don't contain "//"
+      const returnTo = req.query.returnTo as string;
+      if (returnTo && 
+          returnTo.startsWith('/') && 
+          !returnTo.startsWith('//') && 
+          !returnTo.includes('://')) {
+        (req.session as any).returnTo = returnTo;
+      }
+      next();
+    },
     passport.authenticate("google", { scope: ["email", "profile"] })
   );
 
   app.get(
     "/api/auth/google/callback",
-    passport.authenticate("google", {
-      successRedirect: "/",
-      failureRedirect: "/?error=auth_failed",
-    })
+    passport.authenticate("google", { failureRedirect: "/?error=auth_failed" }),
+    (req, res) => {
+      // Redirect to returnTo URL if stored in session, otherwise go to home
+      const returnTo = (req.session as any).returnTo;
+      delete (req.session as any).returnTo;
+      res.redirect(returnTo || "/");
+    }
   );
 }
 
