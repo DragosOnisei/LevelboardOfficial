@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { 
-  Shield, Plus, Search, Filter, MoreVertical, Mail,
-  UserPlus, Pencil, Trash2, Key, UserCheck, UserX
+  Shield, Search, Filter, MoreVertical, Mail,
+  UserPlus, Pencil, Trash2, Key, UserCheck, UserX,
+  ChevronRight, ChevronLeft, Copy, Check, Loader2, Link2
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -42,17 +43,456 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
-import { useQuery } from "@tanstack/react-query";
-import type { User, Team } from "@shared/schema";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import type { User, Team, Department, House, CareerTemplate } from "@shared/schema";
+
+const inviteFormSchema = z.object({
+  email: z.string().email("Please enter a valid email address"),
+  departmentId: z.string().min(1, "Please select a department"),
+  houseId: z.string().min(1, "Please select a house"),
+  careerPathId: z.string().min(1, "Please select a career path"),
+});
+
+type InviteFormData = z.infer<typeof inviteFormSchema>;
+
+function InviteEmployeeWizard({ 
+  open, 
+  onOpenChange 
+}: { 
+  open: boolean; 
+  onOpenChange: (open: boolean) => void;
+}) {
+  const { toast } = useToast();
+  const [step, setStep] = useState(1);
+  const [generatedUrl, setGeneratedUrl] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const form = useForm<InviteFormData>({
+    resolver: zodResolver(inviteFormSchema),
+    defaultValues: {
+      email: "",
+      departmentId: "",
+      houseId: "",
+      careerPathId: "",
+    },
+  });
+
+  const { data: departments = [], isLoading: loadingDepartments } = useQuery<Department[]>({
+    queryKey: ["/api/departments"],
+    enabled: open,
+  });
+
+  const { data: houses = [], isLoading: loadingHouses } = useQuery<House[]>({
+    queryKey: ["/api/houses"],
+    enabled: open,
+  });
+
+  const { data: careerTemplates = [], isLoading: loadingCareerTemplates } = useQuery<CareerTemplate[]>({
+    queryKey: ["/api/career-templates"],
+    enabled: open,
+  });
+
+  const activeCareerTemplates = careerTemplates.filter(t => t.status === "active");
+
+  const createInvitationMutation = useMutation({
+    mutationFn: async (data: InviteFormData) => {
+      const response = await apiRequest("POST", "/api/invitations", data);
+      return response.json();
+    },
+    onSuccess: (data) => {
+      setGeneratedUrl(data.invitationUrl);
+      queryClient.invalidateQueries({ queryKey: ["/api/invitations"] });
+      toast({
+        title: "Invitation Created",
+        description: "The invitation link has been generated successfully.",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Failed to Create Invitation",
+        description: error.message || "An error occurred while creating the invitation.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleNext = async () => {
+    if (step === 1) {
+      const isValid = await form.trigger("email");
+      if (isValid) {
+        setStep(2);
+      }
+    } else if (step === 2) {
+      const isValid = await form.trigger(["departmentId", "houseId", "careerPathId"]);
+      if (isValid) {
+        setStep(3);
+      }
+    }
+  };
+
+  const handleBack = () => {
+    if (step > 1) {
+      setStep(step - 1);
+    }
+  };
+
+  const handleGenerateLink = () => {
+    const values = form.getValues();
+    createInvitationMutation.mutate(values);
+  };
+
+  const handleCopyLink = async () => {
+    if (generatedUrl) {
+      try {
+        await navigator.clipboard.writeText(generatedUrl);
+        setCopied(true);
+        toast({
+          title: "Link Copied",
+          description: "The invitation link has been copied to your clipboard.",
+        });
+        setTimeout(() => setCopied(false), 2000);
+      } catch {
+        toast({
+          title: "Copy Failed",
+          description: "Failed to copy the link. Please copy it manually.",
+          variant: "destructive",
+        });
+      }
+    }
+  };
+
+  const handleCreateAnother = () => {
+    form.reset();
+    setStep(1);
+    setGeneratedUrl(null);
+    setCopied(false);
+    createInvitationMutation.reset();
+  };
+
+  const handleClose = () => {
+    form.reset();
+    setStep(1);
+    setGeneratedUrl(null);
+    setCopied(false);
+    createInvitationMutation.reset();
+    onOpenChange(false);
+  };
+
+  const getDepartmentName = (id: string) => departments.find(d => d.id === id)?.name || id;
+  const getHouseName = (id: string) => houses.find(h => h.id === id)?.name || id;
+  const getCareerPathName = (id: string) => careerTemplates.find(c => c.id === id)?.name || id;
+
+  const isLoadingData = loadingDepartments || loadingHouses || loadingCareerTemplates;
+
+  return (
+    <Dialog open={open} onOpenChange={handleClose}>
+      <DialogContent className="sm:max-w-[500px]" aria-describedby="invite-wizard-description">
+        <DialogHeader>
+          <DialogTitle>Invite New Employee</DialogTitle>
+          <DialogDescription id="invite-wizard-description">
+            {step === 1 && "Enter the email address for the new team member."}
+            {step === 2 && "Select department, house, and career path assignments."}
+            {step === 3 && (generatedUrl ? "Share this invitation link with the new employee." : "Review the details and generate the invitation link.")}
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="flex items-center justify-center gap-2 py-2">
+          {[1, 2, 3].map((s) => (
+            <div
+              key={s}
+              className={`flex items-center justify-center w-8 h-8 rounded-full text-sm font-medium ${
+                s === step
+                  ? "bg-primary text-primary-foreground"
+                  : s < step
+                  ? "bg-primary/20 text-primary"
+                  : "bg-muted text-muted-foreground"
+              }`}
+              data-testid={`wizard-step-indicator-${s}`}
+            >
+              {s < step ? <Check className="h-4 w-4" /> : s}
+            </div>
+          ))}
+        </div>
+
+        <Form {...form}>
+          <form className="space-y-4 py-4">
+            {step === 1 && (
+              <FormField
+                control={form.control}
+                name="email"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Email Address</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="email"
+                        placeholder="employee@company.com"
+                        data-testid="input-invite-email"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
+
+            {step === 2 && (
+              <>
+                {isLoadingData ? (
+                  <div className="space-y-4">
+                    <Skeleton className="h-10 w-full" />
+                    <Skeleton className="h-10 w-full" />
+                    <Skeleton className="h-10 w-full" />
+                  </div>
+                ) : (
+                  <>
+                    <FormField
+                      control={form.control}
+                      name="departmentId"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Department</FormLabel>
+                          <Select onValueChange={field.onChange} value={field.value}>
+                            <FormControl>
+                              <SelectTrigger data-testid="select-department">
+                                <SelectValue placeholder="Select a department" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              {departments.map((dept) => (
+                                <SelectItem 
+                                  key={dept.id} 
+                                  value={dept.id}
+                                  data-testid={`select-department-option-${dept.id}`}
+                                >
+                                  {dept.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={form.control}
+                      name="houseId"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>House</FormLabel>
+                          <Select onValueChange={field.onChange} value={field.value}>
+                            <FormControl>
+                              <SelectTrigger data-testid="select-house">
+                                <SelectValue placeholder="Select a house" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              {houses.map((house) => (
+                                <SelectItem 
+                                  key={house.id} 
+                                  value={house.id}
+                                  data-testid={`select-house-option-${house.id}`}
+                                >
+                                  {house.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={form.control}
+                      name="careerPathId"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Career Path</FormLabel>
+                          <Select onValueChange={field.onChange} value={field.value}>
+                            <FormControl>
+                              <SelectTrigger data-testid="select-career-path">
+                                <SelectValue placeholder="Select a career path" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              {activeCareerTemplates.map((template) => (
+                                <SelectItem 
+                                  key={template.id} 
+                                  value={template.id}
+                                  data-testid={`select-career-path-option-${template.id}`}
+                                >
+                                  {template.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </>
+                )}
+              </>
+            )}
+
+            {step === 3 && (
+              <div className="space-y-4">
+                {!generatedUrl ? (
+                  <div className="space-y-3">
+                    <div className="rounded-lg border p-4 space-y-3">
+                      <h4 className="font-medium text-sm text-muted-foreground">Summary</h4>
+                      <div className="space-y-2">
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Email:</span>
+                          <span className="font-medium" data-testid="summary-email">{form.getValues("email")}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Department:</span>
+                          <span className="font-medium" data-testid="summary-department">{getDepartmentName(form.getValues("departmentId"))}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">House:</span>
+                          <span className="font-medium" data-testid="summary-house">{getHouseName(form.getValues("houseId"))}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Career Path:</span>
+                          <span className="font-medium" data-testid="summary-career-path">{getCareerPathName(form.getValues("careerPathId"))}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    <div className="flex items-center gap-2 text-green-600">
+                      <Check className="h-5 w-5" />
+                      <span className="font-medium">Invitation link generated successfully!</span>
+                    </div>
+                    <div className="rounded-lg border p-4 space-y-3">
+                      <div className="flex items-center gap-2">
+                        <Link2 className="h-4 w-4 text-muted-foreground" />
+                        <span className="text-sm font-medium">Invitation Link</span>
+                      </div>
+                      <div className="flex gap-2">
+                        <Input
+                          value={generatedUrl}
+                          readOnly
+                          className="font-mono text-sm"
+                          data-testid="input-generated-url"
+                        />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          onClick={handleCopyLink}
+                          data-testid="button-copy-link"
+                        >
+                          {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                        </Button>
+                      </div>
+                      <p className="text-sm text-muted-foreground">
+                        This link expires in 7 days. Share it with the new employee to complete their onboarding.
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </form>
+        </Form>
+
+        <DialogFooter className="flex gap-2 sm:gap-0">
+          {step > 1 && !generatedUrl && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleBack}
+              data-testid="button-wizard-back"
+            >
+              <ChevronLeft className="h-4 w-4 mr-1" />
+              Back
+            </Button>
+          )}
+          
+          {step < 3 && (
+            <Button
+              type="button"
+              onClick={handleNext}
+              disabled={isLoadingData}
+              data-testid="button-wizard-next"
+            >
+              Next
+              <ChevronRight className="h-4 w-4 ml-1" />
+            </Button>
+          )}
+
+          {step === 3 && !generatedUrl && (
+            <Button
+              type="button"
+              onClick={handleGenerateLink}
+              disabled={createInvitationMutation.isPending}
+              data-testid="button-generate-link"
+            >
+              {createInvitationMutation.isPending ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Generating...
+                </>
+              ) : (
+                <>
+                  <Link2 className="h-4 w-4 mr-2" />
+                  Generate Invitation Link
+                </>
+              )}
+            </Button>
+          )}
+
+          {generatedUrl && (
+            <div className="flex gap-2 w-full sm:w-auto">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleCreateAnother}
+                data-testid="button-create-another"
+              >
+                <UserPlus className="h-4 w-4 mr-2" />
+                Invite Another
+              </Button>
+              <Button
+                type="button"
+                onClick={handleClose}
+                data-testid="button-wizard-close"
+              >
+                Done
+              </Button>
+            </div>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 export default function UserManagementPage() {
   const { toast } = useToast();
   const [searchQuery, setSearchQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [isInviteOpen, setIsInviteOpen] = useState(false);
-  const [inviteEmail, setInviteEmail] = useState("");
-  const [inviteRole, setInviteRole] = useState("employee");
 
   const { data: users = [], isLoading } = useQuery<User[]>({
     queryKey: ["/api/users"],
@@ -78,17 +518,6 @@ export default function UserManagementPage() {
     
     return matchesSearch && matchesRole;
   });
-
-  const handleInvite = () => {
-    if (!inviteEmail.trim()) return;
-    toast({
-      title: "Invitation Sent",
-      description: `An invitation has been sent to ${inviteEmail}`,
-    });
-    setInviteEmail("");
-    setInviteRole("employee");
-    setIsInviteOpen(false);
-  };
 
   const handleDeactivate = (user: User) => {
     toast({
@@ -143,58 +572,17 @@ export default function UserManagementPage() {
           </h1>
           <p className="text-muted-foreground">Manage employees and their permissions</p>
         </div>
-        <Dialog open={isInviteOpen} onOpenChange={setIsInviteOpen}>
-          <DialogTrigger asChild>
-            <Button className="gap-2" data-testid="button-invite-employee">
-              <UserPlus className="h-4 w-4" />
-              Invite Employee
-            </Button>
-          </DialogTrigger>
-          <DialogContent aria-describedby="invite-employee-description">
-            <DialogHeader>
-              <DialogTitle>Invite New Employee</DialogTitle>
-              <DialogDescription id="invite-employee-description">
-                Send an invitation to join your organization.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="space-y-4 py-4">
-              <div className="space-y-2">
-                <Label htmlFor="invite-email">Email Address</Label>
-                <Input
-                  id="invite-email"
-                  type="email"
-                  value={inviteEmail}
-                  onChange={(e) => setInviteEmail(e.target.value)}
-                  placeholder="user@company.com"
-                  data-testid="input-invite-email"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Role</Label>
-                <Select value={inviteRole} onValueChange={setInviteRole}>
-                  <SelectTrigger data-testid="select-invite-role">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="employee">Employee</SelectItem>
-                    <SelectItem value="manager">Manager</SelectItem>
-                    <SelectItem value="owner">Owner</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setIsInviteOpen(false)}>
-                Cancel
-              </Button>
-              <Button onClick={handleInvite} data-testid="button-send-invite">
-                <Mail className="h-4 w-4 mr-2" />
-                Send Invite
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+        <Button 
+          className="gap-2" 
+          onClick={() => setIsInviteOpen(true)}
+          data-testid="button-invite-employee"
+        >
+          <UserPlus className="h-4 w-4" />
+          Invite Employee
+        </Button>
       </motion.div>
+
+      <InviteEmployeeWizard open={isInviteOpen} onOpenChange={setIsInviteOpen} />
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <Card>
