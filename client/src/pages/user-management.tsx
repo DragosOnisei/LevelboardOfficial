@@ -218,7 +218,7 @@ export default function UserManagementPage() {
               </div>
               <div>
                 <p className="text-xl font-bold">{userStats.employees}</p>
-                <p className="text-xs text-muted-foreground">Employees</p>
+                <p className="text-xs text-muted-foreground">Staff</p>
               </div>
             </div>
           </CardContent>
@@ -267,13 +267,13 @@ export default function UserManagementPage() {
                 />
               </div>
               <Select value={roleFilter} onValueChange={setRoleFilter}>
-                <SelectTrigger className="w-[130px]" data-testid="select-role-filter">
+                <SelectTrigger className="w-[130px]" data-testid="select-rank-filter">
                   <Filter className="h-4 w-4 mr-2" />
-                  <SelectValue placeholder="Role" />
+                  <SelectValue placeholder="Rank" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Roles</SelectItem>
-                  <SelectItem value="employee">Employee</SelectItem>
+                  <SelectItem value="all">All Ranks</SelectItem>
+                  <SelectItem value="employee">Staff</SelectItem>
                   <SelectItem value="manager">Manager</SelectItem>
                   <SelectItem value="owner">Owner</SelectItem>
                 </SelectContent>
@@ -286,9 +286,9 @@ export default function UserManagementPage() {
             <TableHeader>
               <TableRow>
                 <TableHead>Employee</TableHead>
-                <TableHead>Role</TableHead>
-                <TableHead>Team</TableHead>
                 <TableHead>Rank</TableHead>
+                <TableHead>Team</TableHead>
+                <TableHead>Title</TableHead>
                 <TableHead>XP</TableHead>
                 <TableHead className="w-[50px]"></TableHead>
               </TableRow>
