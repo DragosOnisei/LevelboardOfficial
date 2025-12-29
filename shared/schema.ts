@@ -610,6 +610,26 @@ export const MANAGER_RANK_POINT_THRESHOLDS: Record<ManagerRank, number[]> = {
   "VP": [4000, 4800, 5600, 6400, 8000],
 };
 
+// Employee Invitations - secure invitation links for onboarding
+export const INVITATION_STATUS = ["pending", "accepted", "expired", "revoked"] as const;
+export type InvitationStatus = typeof INVITATION_STATUS[number];
+
+export const employeeInvitations = pgTable("employee_invitations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  companyId: varchar("company_id").notNull(),
+  email: text("email").notNull(),
+  token: varchar("token").notNull().unique(),
+  departmentId: varchar("department_id").notNull(),
+  houseId: varchar("house_id").notNull(),
+  careerPathId: varchar("career_path_id").notNull(),
+  status: text("status").notNull().default("pending"),
+  createdBy: varchar("created_by").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+  expiresAt: timestamp("expires_at").notNull(),
+  acceptedAt: timestamp("accepted_at"),
+  acceptedUserId: varchar("accepted_user_id"),
+});
+
 // Company Deletion Schedule - 30-day cooldown before permanent deletion
 export const companyDeletionSchedule = pgTable("company_deletion_schedule", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -624,6 +644,11 @@ export const companyDeletionSchedule = pgTable("company_deletion_schedule", {
 
 export type CompanyDeletionSchedule = typeof companyDeletionSchedule.$inferSelect;
 export type InsertCompanyDeletionSchedule = typeof companyDeletionSchedule.$inferInsert;
+
+// Employee Invitation types and schemas
+export const insertEmployeeInvitationSchema = createInsertSchema(employeeInvitations).omit({ id: true, createdAt: true, acceptedAt: true, acceptedUserId: true });
+export type EmployeeInvitation = typeof employeeInvitations.$inferSelect;
+export type InsertEmployeeInvitation = z.infer<typeof insertEmployeeInvitationSchema>;
 
 // Export auth models
 export * from "./models/auth";
