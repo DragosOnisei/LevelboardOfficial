@@ -1265,7 +1265,7 @@ export default function OwnerDashboard() {
                 </SheetTrigger>
                 <SheetContent>
                   <SheetHeader>
-                    <SheetTitle>Manager House Management</SheetTitle>
+                    <SheetTitle>Manage Houses</SheetTitle>
                   </SheetHeader>
                   <div className="mt-6">
                     <ManageHousesList roleScope="manager" createdBy={user?.id || ""} />
