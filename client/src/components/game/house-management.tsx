@@ -423,10 +423,7 @@ export function ManageHousesList({ roleScope, createdBy }: ManageHousesListProps
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h3 className="text-lg font-semibold">
-          {roleScope === "employee" ? "Team Member Houses" : "Manager Houses"}
-        </h3>
+      <div className="flex justify-end">
         <Button 
           size="sm" 
           onClick={() => setCreateDialogOpen(true)}
