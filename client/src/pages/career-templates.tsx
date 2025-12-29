@@ -927,7 +927,7 @@ export default function CareerTemplatesPage() {
                         id="template-name"
                         value={newTemplateName}
                         onChange={(e) => setNewTemplateName(e.target.value)}
-                        placeholder="e.g., Video Editor Track"
+                        placeholder="e.g., Video Editor"
                         data-testid="input-template-name"
                       />
                     </div>
