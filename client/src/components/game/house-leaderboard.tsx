@@ -1,20 +1,160 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Trophy, Users, TrendingUp } from "lucide-react";
+import { Trophy, Users, TrendingUp, ChevronDown, Crown, User } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { HouseBadge, HOUSE_COLORS, HOUSE_ICONS } from "./house-badge";
-import type { House } from "@shared/schema";
+import type { House, User as UserType } from "@shared/schema";
 
 interface HouseLeaderboardEntry {
-  house: House;
+  house: House & { headOfHouseId?: string | null };
   totalPoints: number;
   memberCount: number;
+}
+
+interface HouseMember {
+  id: string;
+  houseId: string;
+  userId: string;
+  user: UserType | null;
 }
 
 interface HouseLeaderboardProps {
   roleScope?: "employee" | "manager";
   title?: string;
   embedded?: boolean;
+}
+
+// Subcomponent for each house entry with expandable members
+function HouseEntryWithDropdown({ 
+  entry, 
+  rank, 
+  getRankBadge, 
+  formatPoints 
+}: { 
+  entry: HouseLeaderboardEntry; 
+  rank: number; 
+  getRankBadge: (rank: number) => JSX.Element;
+  formatPoints: (points: number) => string;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  
+  const IconComponent = HOUSE_ICONS[entry.house.icon || "users"] || Users;
+  const colorClass = HOUSE_COLORS[entry.house.color] || HOUSE_COLORS.blue;
+  
+  // Fetch members when expanded
+  const { data: members = [], isLoading: membersLoading } = useQuery<HouseMember[]>({
+    queryKey: ["/api/houses", entry.house.id, "members"],
+    queryFn: async () => {
+      const res = await fetch(`/api/houses/${entry.house.id}/members`);
+      return res.json();
+    },
+    enabled: isOpen,
+  });
+
+  // Fetch head of house user if set
+  const { data: headOfHouse } = useQuery<UserType>({
+    queryKey: ["/api/users", entry.house.headOfHouseId],
+    queryFn: async () => {
+      const res = await fetch(`/api/users/${entry.house.headOfHouseId}`);
+      return res.json();
+    },
+    enabled: isOpen && !!entry.house.headOfHouseId,
+  });
+
+  return (
+    <Collapsible open={isOpen} onOpenChange={setIsOpen}>
+      <CollapsibleTrigger asChild>
+        <div
+          className={`flex items-center justify-between p-3 rounded-lg border cursor-pointer transition-colors hover-elevate ${
+            rank === 1 ? "bg-yellow-500/5 border-yellow-500/20" : "bg-muted/30"
+          }`}
+          data-testid={`house-leaderboard-entry-${entry.house.id}`}
+        >
+          <div className="flex items-center gap-3">
+            {getRankBadge(rank)}
+            <div className={`p-2 rounded-lg ${colorClass.split(" ")[0]}`}>
+              <IconComponent className={`h-4 w-4 ${colorClass.split(" ")[1]}`} />
+            </div>
+            <div>
+              <p className="font-medium">{entry.house.name}</p>
+              <p className="text-xs text-muted-foreground">
+                {entry.memberCount} {entry.memberCount === 1 ? "member" : "members"}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <div className="text-right">
+              <p className="font-bold text-lg">{formatPoints(entry.totalPoints)}</p>
+              <p className="text-xs text-muted-foreground flex items-center gap-1 justify-end">
+                <TrendingUp className="h-3 w-3" />
+                points
+              </p>
+            </div>
+            <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${isOpen ? "rotate-180" : ""}`} />
+          </div>
+        </div>
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <div className="mt-2 ml-4 pl-4 border-l-2 border-muted space-y-2">
+          {/* Head of House */}
+          <div className="py-2">
+            <p className="text-xs font-medium text-muted-foreground uppercase mb-2 flex items-center gap-1">
+              <Crown className="h-3 w-3 text-amber-500" />
+              Head of House
+            </p>
+            {entry.house.headOfHouseId && headOfHouse ? (
+              <div className="flex items-center gap-2 p-2 rounded-md bg-amber-500/10">
+                <Avatar className="h-6 w-6">
+                  <AvatarImage src={headOfHouse.avatar || undefined} />
+                  <AvatarFallback className="text-xs">
+                    {headOfHouse.displayName?.charAt(0) || "H"}
+                  </AvatarFallback>
+                </Avatar>
+                <span className="text-sm font-medium">{headOfHouse.displayName}</span>
+                <Badge variant="secondary" className="ml-auto text-xs">Head</Badge>
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground italic">No head of house assigned</p>
+            )}
+          </div>
+          
+          {/* Staff Members */}
+          <div className="py-2">
+            <p className="text-xs font-medium text-muted-foreground uppercase mb-2 flex items-center gap-1">
+              <User className="h-3 w-3" />
+              Members ({entry.memberCount})
+            </p>
+            {membersLoading ? (
+              <div className="space-y-2">
+                {[1, 2].map((i) => (
+                  <div key={i} className="h-8 bg-muted/50 rounded animate-pulse" />
+                ))}
+              </div>
+            ) : members.length === 0 ? (
+              <p className="text-sm text-muted-foreground italic">No members assigned yet</p>
+            ) : (
+              <div className="space-y-1">
+                {members.map((member) => (
+                  <div key={member.id} className="flex items-center gap-2 p-2 rounded-md bg-muted/30">
+                    <Avatar className="h-6 w-6">
+                      <AvatarImage src={member.user?.avatar || undefined} />
+                      <AvatarFallback className="text-xs">
+                        {member.user?.displayName?.charAt(0) || "U"}
+                      </AvatarFallback>
+                    </Avatar>
+                    <span className="text-sm">{member.user?.displayName || "Unknown"}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </CollapsibleContent>
+    </Collapsible>
+  );
 }
 
 export function HouseLeaderboard({ 
@@ -93,41 +233,15 @@ export function HouseLeaderboard({
 
     return (
       <div className="space-y-3">
-        {leaderboard.map((entry, index) => {
-          const rank = index + 1;
-          const IconComponent = HOUSE_ICONS[entry.house.icon || "users"] || Users;
-          const colorClass = HOUSE_COLORS[entry.house.color] || HOUSE_COLORS.blue;
-          
-          return (
-            <div
-              key={entry.house.id}
-              className={`flex items-center justify-between p-3 rounded-lg border ${
-                rank === 1 ? "bg-yellow-500/5 border-yellow-500/20" : "bg-muted/30"
-              }`}
-              data-testid={`house-leaderboard-entry-${entry.house.id}`}
-            >
-              <div className="flex items-center gap-3">
-                {getRankBadge(rank)}
-                <div className={`p-2 rounded-lg ${colorClass.split(" ")[0]}`}>
-                  <IconComponent className={`h-4 w-4 ${colorClass.split(" ")[1]}`} />
-                </div>
-                <div>
-                  <p className="font-medium">{entry.house.name}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {entry.memberCount} {entry.memberCount === 1 ? "member" : "members"}
-                  </p>
-                </div>
-              </div>
-              <div className="text-right">
-                <p className="font-bold text-lg">{formatPoints(entry.totalPoints)}</p>
-                <p className="text-xs text-muted-foreground flex items-center gap-1 justify-end">
-                  <TrendingUp className="h-3 w-3" />
-                  points
-                </p>
-              </div>
-            </div>
-          );
-        })}
+        {leaderboard.map((entry, index) => (
+          <HouseEntryWithDropdown
+            key={entry.house.id}
+            entry={entry}
+            rank={index + 1}
+            getRankBadge={getRankBadge}
+            formatPoints={formatPoints}
+          />
+        ))}
       </div>
     );
   };

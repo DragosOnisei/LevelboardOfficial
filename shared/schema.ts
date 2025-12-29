@@ -297,6 +297,7 @@ export const houses = pgTable("houses", {
   description: text("description"),
   color: text("color").notNull().default("blue"), // blue, green, red, purple, orange, yellow
   icon: text("icon").default("users"), // lucide icon name
+  headOfHouseId: varchar("head_of_house_id"), // manager who leads this house
   createdBy: varchar("created_by").notNull(),
   createdAt: timestamp("created_at").defaultNow(),
 });
