@@ -922,7 +922,7 @@ export default function CareerTemplatesPage() {
                     className="space-y-4 py-4"
                   >
                     <div className="space-y-2">
-                      <Label htmlFor="template-name">Template Name</Label>
+                      <Label htmlFor="template-name">Career Name</Label>
                       <Input
                         id="template-name"
                         value={newTemplateName}
