@@ -29,6 +29,7 @@ import {
   type CareerPathStateSkill, type InsertCareerPathStateSkill,
   type CareerPathTransition, type InsertCareerPathTransition,
   type CompanyDeletionSchedule, type InsertCompanyDeletionSchedule,
+  type EmployeeInvitation, type InsertEmployeeInvitation,
   type UserRole,
   RANKS, RANK_XP_THRESHOLDS, RANK_POINT_THRESHOLDS, type Rank,
   users,
@@ -59,7 +60,8 @@ import {
   careerPathStates,
   careerPathStateBadges,
   careerPathStateSkills,
-  careerPathTransitions
+  careerPathTransitions,
+  employeeInvitations
 } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db } from "./db";
@@ -252,6 +254,14 @@ export interface IStorage {
   // Company
   getCompanyById(companyId: string): Promise<any | undefined>;
   updateCompany(companyId: string, updates: { name?: string; logo?: string | null; primaryColor?: string; accentColor?: string }): Promise<any | undefined>;
+
+  // Employee Invitations
+  createEmployeeInvitation(invitation: InsertEmployeeInvitation): Promise<EmployeeInvitation>;
+  getEmployeeInvitationByToken(token: string): Promise<EmployeeInvitation | undefined>;
+  getEmployeeInvitationsByCompany(companyId: string): Promise<EmployeeInvitation[]>;
+  acceptEmployeeInvitation(token: string, userId: string): Promise<EmployeeInvitation | undefined>;
+  revokeEmployeeInvitation(id: string): Promise<boolean>;
+  getEmployeeInvitationByEmail(email: string, companyId: string): Promise<EmployeeInvitation | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -3972,6 +3982,68 @@ export class MemStorage implements IStorage {
     const updated = { ...company, ...updates, updatedAt: new Date() };
     this.companiesMap.set(companyId, updated);
     return updated;
+  }
+
+  // Employee Invitations Implementation
+  async createEmployeeInvitation(invitation: InsertEmployeeInvitation): Promise<EmployeeInvitation> {
+    const id = randomUUID();
+    const newInvitation: EmployeeInvitation = {
+      ...invitation,
+      id,
+      status: invitation.status || "pending",
+      expiresAt: invitation.expiresAt || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // 7 days default
+      acceptedAt: null,
+      acceptedUserId: null,
+      createdAt: new Date(),
+    };
+    await db!.insert(employeeInvitations).values(newInvitation);
+    return newInvitation;
+  }
+
+  async getEmployeeInvitationByToken(token: string): Promise<EmployeeInvitation | undefined> {
+    const result = await db!.select().from(employeeInvitations).where(eq(employeeInvitations.token, token));
+    return result[0];
+  }
+
+  async getEmployeeInvitationsByCompany(companyId: string): Promise<EmployeeInvitation[]> {
+    return await db!.select().from(employeeInvitations).where(eq(employeeInvitations.companyId, companyId));
+  }
+
+  async acceptEmployeeInvitation(token: string, userId: string): Promise<EmployeeInvitation | undefined> {
+    const existing = await this.getEmployeeInvitationByToken(token);
+    if (!existing) return undefined;
+
+    const updates = {
+      status: "accepted",
+      acceptedAt: new Date(),
+      acceptedUserId: userId,
+    };
+
+    await db!.update(employeeInvitations)
+      .set(updates)
+      .where(eq(employeeInvitations.token, token));
+
+    return { ...existing, ...updates };
+  }
+
+  async revokeEmployeeInvitation(id: string): Promise<boolean> {
+    await db!.update(employeeInvitations)
+      .set({ status: "revoked" })
+      .where(eq(employeeInvitations.id, id));
+    return true;
+  }
+
+  async getEmployeeInvitationByEmail(email: string, companyId: string): Promise<EmployeeInvitation | undefined> {
+    const result = await db!.select()
+      .from(employeeInvitations)
+      .where(
+        and(
+          eq(employeeInvitations.email, email),
+          eq(employeeInvitations.companyId, companyId),
+          eq(employeeInvitations.status, "pending")
+        )
+      );
+    return result[0];
   }
 }
 
