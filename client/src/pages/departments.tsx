@@ -38,16 +38,16 @@ import type { Department, Team, User } from "@shared/schema";
 export default function DepartmentsPage() {
   const { toast } = useToast();
   const [isAddDeptOpen, setIsAddDeptOpen] = useState(false);
-  const [isAddTeamOpen, setIsAddTeamOpen] = useState(false);
+  const [isAddHouseOpen, setIsAddHouseOpen] = useState(false);
   const [selectedDeptId, setSelectedDeptId] = useState<string | null>(null);
   const [newDeptName, setNewDeptName] = useState("");
-  const [newTeamName, setNewTeamName] = useState("");
+  const [newHouseName, setNewHouseName] = useState("");
 
   const { data: departments = [], isLoading: depsLoading } = useQuery<Department[]>({
     queryKey: ["/api/departments"],
   });
 
-  const { data: teams = [], isLoading: teamsLoading } = useQuery<Team[]>({
+  const { data: houses = [], isLoading: housesLoading } = useQuery<Team[]>({
     queryKey: ["/api/teams"],
   });
 
@@ -55,13 +55,13 @@ export default function DepartmentsPage() {
     queryKey: ["/api/users"],
   });
 
-  const isLoading = depsLoading || teamsLoading;
+  const isLoading = depsLoading || housesLoading;
 
-  const getTeamsForDepartment = (deptId: string) => 
-    teams.filter(t => t.departmentId === deptId);
+  const getHousesForDepartment = (deptId: string) => 
+    houses.filter(t => t.departmentId === deptId);
 
-  const getMembersForTeam = (teamId: string) =>
-    users.filter(u => u.teamId === teamId);
+  const getMembersForHouse = (houseId: string) =>
+    users.filter(u => u.teamId === houseId);
 
   const handleAddDepartment = () => {
     if (!newDeptName.trim()) return;
@@ -73,14 +73,14 @@ export default function DepartmentsPage() {
     setIsAddDeptOpen(false);
   };
 
-  const handleAddTeam = () => {
-    if (!newTeamName.trim() || !selectedDeptId) return;
+  const handleAddHouse = () => {
+    if (!newHouseName.trim() || !selectedDeptId) return;
     toast({
-      title: "Team Created",
-      description: `${newTeamName} has been added.`,
+      title: "House Created",
+      description: `${newHouseName} has been added.`,
     });
-    setNewTeamName("");
-    setIsAddTeamOpen(false);
+    setNewHouseName("");
+    setIsAddHouseOpen(false);
     setSelectedDeptId(null);
   };
 
@@ -107,7 +107,7 @@ export default function DepartmentsPage() {
         <div>
           <h1 className="text-2xl font-bold flex items-center gap-2">
             <Building2 className="h-6 w-6 text-primary" />
-            Departments & Teams
+            Departments & Houses
           </h1>
           <p className="text-muted-foreground">Manage your organization structure</p>
         </div>
@@ -170,8 +170,8 @@ export default function DepartmentsPage() {
                 <Users className="h-5 w-5 text-blue-500" />
               </div>
               <div>
-                <p className="text-2xl font-bold">{teams.length}</p>
-                <p className="text-sm text-muted-foreground">Teams</p>
+                <p className="text-2xl font-bold">{houses.length}</p>
+                <p className="text-sm text-muted-foreground">Houses</p>
               </div>
             </div>
           </CardContent>
@@ -193,9 +193,9 @@ export default function DepartmentsPage() {
 
       <Accordion type="multiple" className="space-y-4">
         {departments.map((dept, index) => {
-          const deptTeams = getTeamsForDepartment(dept.id);
-          const totalMembers = deptTeams.reduce(
-            (sum, team) => sum + getMembersForTeam(team.id).length, 
+          const deptHouses = getHousesForDepartment(dept.id);
+          const totalMembers = deptHouses.reduce(
+            (sum, house) => sum + getMembersForHouse(house.id).length, 
             0
           );
 
@@ -216,12 +216,12 @@ export default function DepartmentsPage() {
                       <div className="text-left">
                         <p className="font-medium">{dept.name}</p>
                         <p className="text-sm text-muted-foreground">
-                          {deptTeams.length} teams, {totalMembers} members
+                          {deptHouses.length} houses, {totalMembers} members
                         </p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
-                      <Badge variant="secondary">{deptTeams.length} teams</Badge>
+                      <Badge variant="secondary">{deptHouses.length} houses</Badge>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
                           <Button variant="ghost" size="icon" className="h-8 w-8" data-testid={`button-dept-menu-${dept.id}`}>
@@ -236,11 +236,11 @@ export default function DepartmentsPage() {
                           <DropdownMenuItem 
                             onClick={() => {
                               setSelectedDeptId(dept.id);
-                              setIsAddTeamOpen(true);
+                              setIsAddHouseOpen(true);
                             }}
                           >
                             <UserPlus className="h-4 w-4 mr-2" />
-                            Add Team
+                            Add House
                           </DropdownMenuItem>
                           <DropdownMenuItem className="text-destructive">
                             <Trash2 className="h-4 w-4 mr-2" />
@@ -253,11 +253,11 @@ export default function DepartmentsPage() {
                 </AccordionTrigger>
                 <AccordionContent className="px-4 pb-4">
                   <div className="space-y-3 mt-2">
-                    {deptTeams.length > 0 ? deptTeams.map((team) => {
-                      const members = getMembersForTeam(team.id);
+                    {deptHouses.length > 0 ? deptHouses.map((house) => {
+                      const members = getMembersForHouse(house.id);
                       const manager = members.find(m => m.role === "manager");
                       return (
-                        <Card key={team.id} className="bg-muted/30">
+                        <Card key={house.id} className="bg-muted/30">
                           <CardContent className="p-4">
                             <div className="flex items-center justify-between">
                               <div className="flex items-center gap-3">
@@ -265,14 +265,14 @@ export default function DepartmentsPage() {
                                   <Users className="h-4 w-4 text-blue-500" />
                                 </div>
                                 <div>
-                                  <p className="font-medium">{team.name}</p>
+                                  <p className="font-medium">{house.name}</p>
                                   <p className="text-sm text-muted-foreground">
                                     {members.length} members
                                     {manager && ` | Manager: ${manager.displayName}`}
                                   </p>
                                 </div>
                               </div>
-                              <Button variant="ghost" size="sm" className="gap-1" data-testid={`button-view-team-${team.id}`}>
+                              <Button variant="ghost" size="sm" className="gap-1" data-testid={`button-view-house-${house.id}`}>
                                 View <ChevronRight className="h-4 w-4" />
                               </Button>
                             </div>
@@ -281,17 +281,17 @@ export default function DepartmentsPage() {
                       );
                     }) : (
                       <div className="text-center py-6 text-muted-foreground">
-                        <p>No teams in this department yet.</p>
+                        <p>No houses in this department yet.</p>
                         <Button 
                           variant="ghost" 
                           className="mt-2"
                           onClick={() => {
                             setSelectedDeptId(dept.id);
-                            setIsAddTeamOpen(true);
+                            setIsAddHouseOpen(true);
                           }}
-                          data-testid={`button-add-first-team-${dept.id}`}
+                          data-testid={`button-add-first-house-${dept.id}`}
                         >
-                          Add the first team
+                          Add the first house
                         </Button>
                       </div>
                     )}
@@ -308,7 +308,7 @@ export default function DepartmentsPage() {
           <Building2 className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
           <h3 className="text-lg font-medium mb-2">No departments yet</h3>
           <p className="text-muted-foreground mb-4">
-            Create your first department to start organizing your teams.
+            Create your first department to start organizing your houses.
           </p>
           <Button onClick={() => setIsAddDeptOpen(true)} data-testid="button-add-first-department">
             <Plus className="h-4 w-4 mr-2" />
@@ -317,32 +317,32 @@ export default function DepartmentsPage() {
         </Card>
       )}
 
-      <Dialog open={isAddTeamOpen} onOpenChange={setIsAddTeamOpen}>
-        <DialogContent aria-describedby="add-team-description">
+      <Dialog open={isAddHouseOpen} onOpenChange={setIsAddHouseOpen}>
+        <DialogContent aria-describedby="add-house-description">
           <DialogHeader>
-            <DialogTitle>Add Team</DialogTitle>
-            <DialogDescription id="add-team-description">
-              Create a new team within the selected department.
+            <DialogTitle>Add House</DialogTitle>
+            <DialogDescription id="add-house-description">
+              Create a new house within the selected department.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label htmlFor="team-name">Team Name</Label>
+              <Label htmlFor="house-name">House Name</Label>
               <Input
-                id="team-name"
-                value={newTeamName}
-                onChange={(e) => setNewTeamName(e.target.value)}
-                placeholder="e.g., Video Production"
-                data-testid="input-team-name"
+                id="house-name"
+                value={newHouseName}
+                onChange={(e) => setNewHouseName(e.target.value)}
+                placeholder="e.g., YouTube House"
+                data-testid="input-house-name"
               />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsAddTeamOpen(false)}>
+            <Button variant="outline" onClick={() => setIsAddHouseOpen(false)}>
               Cancel
             </Button>
-            <Button onClick={handleAddTeam} data-testid="button-confirm-add-team">
-              Create Team
+            <Button onClick={handleAddHouse} data-testid="button-confirm-add-house">
+              Create House
             </Button>
           </DialogFooter>
         </DialogContent>

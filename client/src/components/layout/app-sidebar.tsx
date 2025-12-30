@@ -59,7 +59,7 @@ const managerNavItems: NavItem[] = [
 
 const ownerNavItems: NavItem[] = [
   { title: "Dashboard", url: "/", icon: LayoutDashboard },
-  { title: "Departments & Teams", url: "/departments", icon: Building2 },
+  { title: "Departments & Houses", url: "/departments", icon: Building2 },
   { title: "All Analytics", url: "/analytics", icon: BarChart3 },
   { title: "Career Paths", url: "/templates", icon: Award },
   { title: "Integrations", url: "/integrations", icon: Link2 },

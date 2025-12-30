@@ -105,7 +105,7 @@ export default function AnalyticsPage() {
             <BarChart3 className="h-6 w-6 text-primary" />
             Organization Analytics
           </h1>
-          <p className="text-muted-foreground">Insights across all departments and teams</p>
+          <p className="text-muted-foreground">Insights across all departments and houses</p>
         </div>
         <div className="flex items-center gap-3">
           <Select value={selectedDept} onValueChange={setSelectedDept}>

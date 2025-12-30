@@ -232,7 +232,7 @@ function DeletionScheduleSection({ userId, tenantId }: { userId: string; tenantI
     <div className="space-y-4">
       <div>
         <p className="text-sm text-muted-foreground">
-          Delete this company and all associated data including employees, departments, teams, 
+          Delete this company and all associated data including employees, departments, houses, 
           badges, and progression data. This action has a 30-day cooldown period before permanent deletion.
         </p>
       </div>

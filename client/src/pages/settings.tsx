@@ -964,7 +964,7 @@ export default function SettingsPage() {
                   <ul className="list-disc pl-5 space-y-1">
                     <li>All employee accounts and their data</li>
                     <li>All XP, badges, and progression history</li>
-                    <li>All departments, teams, and career paths</li>
+                    <li>All departments, houses, and career paths</li>
                     <li>All integrations and settings</li>
                     <li>All audit logs and records</li>
                   </ul>
