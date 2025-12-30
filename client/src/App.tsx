@@ -11,6 +11,7 @@ import { SidebarProvider } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { Header } from "@/components/layout/header";
 import { OwnerTour } from "@/components/tutorial/owner-tour";
+import { EmployeeTour } from "@/components/tutorial/employee-tour";
 import NotFound from "@/pages/not-found";
 import LandingPage from "@/pages/landing";
 import EmployeeDashboard from "@/pages/employee-dashboard";
@@ -110,7 +111,8 @@ function Router() {
 function AppContent() {
   const { isLoading, isAuthenticated, authUser } = useAuth();
   const [location, setLocation] = useLocation();
-  const [showTour, setShowTour] = useState(false);
+  const [showOwnerTour, setShowOwnerTour] = useState(false);
+  const [showEmployeeTour, setShowEmployeeTour] = useState(false);
   
   // Check if we should show the owner tour after onboarding
   useEffect(() => {
@@ -129,13 +131,39 @@ function AppContent() {
         localStorage.removeItem("levelboard_owner_tour_completed");
       }
       // Show tour after a brief delay for UI to settle
-      setTimeout(() => setShowTour(true), 800);
+      setTimeout(() => setShowOwnerTour(true), 800);
     }
   }, [isAuthenticated, authUser, isLoading]);
 
-  const handleTourComplete = () => {
-    setShowTour(false);
+  // Check if we should show the employee tour after invitation acceptance
+  useEffect(() => {
+    const shouldShowEmployeeTour = localStorage.getItem("levelboard_show_employee_tour");
+    const employeeTourCompleted = localStorage.getItem("levelboard_employee_tour_completed");
+    
+    // Only proceed if user data is fully loaded and user is an employee (not owner)
+    if (!authUser || isLoading) return;
+    const isEmployee = !authUser.ownerLevel || authUser.ownerLevel === 0;
+    
+    if (shouldShowEmployeeTour === "true" && isAuthenticated && isEmployee) {
+      // Clear the trigger flag
+      localStorage.removeItem("levelboard_show_employee_tour");
+      // If tour was previously completed, reset it for fresh employees
+      if (employeeTourCompleted === "true") {
+        localStorage.removeItem("levelboard_employee_tour_completed");
+      }
+      // Show tour after a brief delay for UI to settle
+      setTimeout(() => setShowEmployeeTour(true), 800);
+    }
+  }, [isAuthenticated, authUser, isLoading]);
+
+  const handleOwnerTourComplete = () => {
+    setShowOwnerTour(false);
     localStorage.setItem("levelboard_owner_tour_completed", "true");
+  };
+
+  const handleEmployeeTourComplete = () => {
+    setShowEmployeeTour(false);
+    localStorage.setItem("levelboard_employee_tour_completed", "true");
   };
   
   // Fetch company branding colors
@@ -235,7 +263,8 @@ function AppContent() {
           </div>
         </div>
       </SidebarProvider>
-      <OwnerTour isOpen={showTour} onComplete={handleTourComplete} />
+      <OwnerTour isOpen={showOwnerTour} onComplete={handleOwnerTourComplete} />
+      <EmployeeTour isOpen={showEmployeeTour} onComplete={handleEmployeeTourComplete} />
     </>
   );
 }
