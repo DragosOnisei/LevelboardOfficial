@@ -651,5 +651,18 @@ export const insertEmployeeInvitationSchema = createInsertSchema(employeeInvitat
 export type EmployeeInvitation = typeof employeeInvitations.$inferSelect;
 export type InsertEmployeeInvitation = z.infer<typeof insertEmployeeInvitationSchema>;
 
+// Blocked Emails - prevents deleted users from logging back in
+export const blockedEmails = pgTable("blocked_emails", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  email: text("email").notNull().unique(),
+  reason: text("reason").notNull().default("account_deleted"),
+  blockedBy: varchar("blocked_by").notNull(),
+  blockedAt: timestamp("blocked_at").defaultNow(),
+  companyId: varchar("company_id"),
+});
+
+export type BlockedEmail = typeof blockedEmails.$inferSelect;
+export type InsertBlockedEmail = typeof blockedEmails.$inferInsert;
+
 // Export auth models
 export * from "./models/auth";

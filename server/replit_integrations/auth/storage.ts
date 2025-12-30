@@ -1,4 +1,5 @@
 import { authUsers, type User, type UpsertUser } from "@shared/models/auth";
+import { blockedEmails } from "@shared/schema";
 import { db } from "../../db";
 import { eq } from "drizzle-orm";
 
@@ -18,6 +19,18 @@ class AuthStorage implements IAuthStorage {
 
   async upsertUser(userData: UpsertUser): Promise<User> {
     if (!db) throw new Error("Database not initialized");
+    
+    // Check if this email is blocked (deleted employee trying to log back in)
+    if (userData.email) {
+      const [blocked] = await db
+        .select()
+        .from(blockedEmails)
+        .where(eq(blockedEmails.email, userData.email.toLowerCase()));
+      
+      if (blocked) {
+        throw new Error("ACCOUNT_BLOCKED: This account has been removed and cannot log in.");
+      }
+    }
     
     // First check if a user with this email already exists
     if (userData.email) {

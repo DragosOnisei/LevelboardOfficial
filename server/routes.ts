@@ -66,7 +66,9 @@ export async function registerRoutes(
       if (user.role === "owner") {
         return res.status(403).json({ error: "Cannot delete an owner account" });
       }
-      await storage.deleteUser(userId);
+      // Get the authenticated user's ID as the blocker (for audit trail)
+      const blockedBy = (req.user as any)?.id || "system";
+      await storage.deleteUser(userId, blockedBy);
       res.json({ success: true, message: "Employee and all related records deleted" });
     } catch (error) {
       console.error("Error deleting user:", error);

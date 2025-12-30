@@ -1,9 +1,27 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Trophy, Target, Users, TrendingUp, Zap, Award } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Trophy, Target, Users, TrendingUp, Zap, Award, AlertTriangle, XCircle } from "lucide-react";
 import { SiGoogle } from "react-icons/si";
+import { useEffect, useState } from "react";
 
 export default function LandingPage() {
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const errorParam = urlParams.get("error");
+    if (errorParam === "account_blocked") {
+      setError("Your account has been removed from this organization and you cannot log in. Please contact your administrator if you believe this is an error.");
+    } else if (errorParam === "auth_failed") {
+      setError("Authentication failed. Please try again.");
+    }
+    // Clear the error from URL to prevent showing it on refresh
+    if (errorParam) {
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+  }, []);
+
   const handleGoogleLogin = () => {
     window.location.href = "/api/auth/google";
   };
@@ -15,6 +33,12 @@ export default function LandingPage() {
         <div className="absolute inset-0 bg-gradient-to-br from-primary/10 via-background to-accent/10" />
         <div className="relative container mx-auto px-4 py-16 sm:py-24">
           <div className="text-center max-w-3xl mx-auto">
+            {error && (
+              <Alert variant="destructive" className="mb-6 text-left">
+                <XCircle className="h-4 w-4" />
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            )}
             <div className="flex items-center justify-center gap-3 mb-6">
               <div className="flex items-center justify-center w-14 h-14 rounded-lg bg-primary/10">
                 <Trophy className="w-8 h-8 text-primary" />

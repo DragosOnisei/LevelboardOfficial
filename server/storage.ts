@@ -61,8 +61,11 @@ import {
   careerPathStateBadges,
   careerPathStateSkills,
   careerPathTransitions,
-  employeeInvitations
+  employeeInvitations,
+  blockedEmails,
+  type BlockedEmail, type InsertBlockedEmail
 } from "@shared/schema";
+import { authUsers } from "@shared/models/auth";
 import { randomUUID } from "crypto";
 import { db } from "./db";
 import { eq, and, desc, sql, gte, lte, or, isNull, inArray } from "drizzle-orm";
@@ -77,7 +80,12 @@ export interface IStorage {
   getAllUsers(): Promise<User[]>;
   createUser(user: InsertUser): Promise<User>;
   updateUser(id: string, updates: Partial<User>): Promise<User | undefined>;
-  deleteUser(id: string): Promise<boolean>;
+  deleteUser(id: string, blockedBy?: string): Promise<boolean>;
+
+  // Blocked Emails
+  blockEmail(email: string, blockedBy: string, companyId?: string, reason?: string): Promise<BlockedEmail>;
+  isEmailBlocked(email: string): Promise<boolean>;
+  unblockEmail(email: string): Promise<boolean>;
 
   // Notifications
   getNotifications(userId: string): Promise<Notification[]>;
@@ -432,7 +440,11 @@ export class DatabaseStorage implements IStorage {
     return { ...existing, ...updates };
   }
 
-  async deleteUser(id: string): Promise<boolean> {
+  async deleteUser(id: string, blockedBy?: string): Promise<boolean> {
+    // Get the user first to get their email and company
+    const user = await this.getUser(id);
+    if (!user) return false;
+    
     // Delete all related records first
     await db!.delete(notifications).where(eq(notifications.userId, id));
     await db!.delete(userBadges).where(eq(userBadges.userId, id));
@@ -443,8 +455,46 @@ export class DatabaseStorage implements IStorage {
     await db!.delete(assignmentAssignees).where(eq(assignmentAssignees.userId, id));
     await db!.delete(careerPathStates).where(eq(careerPathStates.userId, id));
     await db!.delete(careerPathTransitions).where(eq(careerPathTransitions.userId, id));
-    // Delete the user
-    const result = await db!.delete(users).where(eq(users.id, id));
+    
+    // Delete the user from both users and authUsers tables
+    await db!.delete(users).where(eq(users.id, id));
+    
+    // Also delete from auth_users table (Google OAuth records)
+    if (user.email) {
+      await db!.delete(authUsers).where(eq(authUsers.email, user.email));
+    }
+    
+    // Block the email to prevent re-login (use blockedBy if provided, otherwise user's own id)
+    if (user.email) {
+      await this.blockEmail(user.email, blockedBy || id, undefined, "account_deleted");
+    }
+    
+    return true;
+  }
+
+  // Blocked Emails
+  async blockEmail(email: string, blockedBy: string, companyId?: string, reason?: string): Promise<BlockedEmail> {
+    const id = randomUUID();
+    const blocked: BlockedEmail = {
+      id,
+      email: email.toLowerCase(),
+      reason: reason || "account_deleted",
+      blockedBy,
+      blockedAt: new Date(),
+      companyId: companyId || null,
+    };
+    await db!.insert(blockedEmails).values(blocked).onConflictDoNothing();
+    return blocked;
+  }
+
+  async isEmailBlocked(email: string): Promise<boolean> {
+    const result = await db!.select().from(blockedEmails)
+      .where(eq(blockedEmails.email, email.toLowerCase()));
+    return result.length > 0;
+  }
+
+  async unblockEmail(email: string): Promise<boolean> {
+    await db!.delete(blockedEmails).where(eq(blockedEmails.email, email.toLowerCase()));
     return true;
   }
 
@@ -2648,7 +2698,10 @@ export class MemStorage implements IStorage {
     return updated;
   }
 
-  async deleteUser(id: string): Promise<boolean> {
+  private blockedEmailsSet = new Set<string>();
+
+  async deleteUser(id: string, blockedBy?: string): Promise<boolean> {
+    const user = this.usersMap.get(id);
     // Delete from memory maps
     for (const [key, notif] of this.notifications.entries()) {
       if (notif.userId === id) this.notifications.delete(key);
@@ -2668,7 +2721,34 @@ export class MemStorage implements IStorage {
     for (const [key, us] of this.userSettings.entries()) {
       if (us.userId === id) this.userSettings.delete(key);
     }
-    return this.usersMap.delete(id);
+    const deleted = this.usersMap.delete(id);
+    // Block the email to prevent re-login
+    if (user?.email) {
+      await this.blockEmail(user.email, blockedBy || id, undefined, "account_deleted");
+    }
+    return deleted;
+  }
+
+  // Blocked Emails
+  async blockEmail(email: string, blockedBy: string, companyId?: string, reason?: string): Promise<BlockedEmail> {
+    const normalizedEmail = email.toLowerCase();
+    this.blockedEmailsSet.add(normalizedEmail);
+    return {
+      id: randomUUID(),
+      email: normalizedEmail,
+      reason: reason || "account_deleted",
+      blockedBy,
+      blockedAt: new Date(),
+      companyId: companyId || null,
+    };
+  }
+
+  async isEmailBlocked(email: string): Promise<boolean> {
+    return this.blockedEmailsSet.has(email.toLowerCase());
+  }
+
+  async unblockEmail(email: string): Promise<boolean> {
+    return this.blockedEmailsSet.delete(email.toLowerCase());
   }
 
   // Notifications

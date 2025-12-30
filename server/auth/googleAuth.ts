@@ -115,7 +115,12 @@ export async function setupGoogleAuth(app: Express) {
             profileImageUrl: user.profileImageUrl,
           });
         } catch (error) {
-          done(error as Error);
+          const err = error as Error;
+          if (err.message?.includes("ACCOUNT_BLOCKED")) {
+            // Redirect to a blocked page instead of generic auth failure
+            return done(null, false, { message: "account_blocked" });
+          }
+          done(err);
         }
       }
     )
@@ -140,12 +145,28 @@ export async function setupGoogleAuth(app: Express) {
 
   app.get(
     "/api/auth/google/callback",
-    passport.authenticate("google", { failureRedirect: "/?error=auth_failed" }),
-    (req, res) => {
-      // Redirect to returnTo URL if stored in session, otherwise go to home
-      const returnTo = (req.session as any).returnTo;
-      delete (req.session as any).returnTo;
-      res.redirect(returnTo || "/");
+    (req, res, next) => {
+      passport.authenticate("google", (err: any, user: any, info: any) => {
+        if (err) {
+          return res.redirect("/?error=auth_failed");
+        }
+        if (!user) {
+          // Check if account was blocked
+          if (info?.message === "account_blocked") {
+            return res.redirect("/?error=account_blocked");
+          }
+          return res.redirect("/?error=auth_failed");
+        }
+        req.logIn(user, (loginErr) => {
+          if (loginErr) {
+            return res.redirect("/?error=auth_failed");
+          }
+          // Redirect to returnTo URL if stored in session, otherwise go to home
+          const returnTo = (req.session as any).returnTo;
+          delete (req.session as any).returnTo;
+          res.redirect(returnTo || "/");
+        });
+      })(req, res, next);
     }
   );
 }
