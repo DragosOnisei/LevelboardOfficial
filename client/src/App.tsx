@@ -230,8 +230,12 @@ function AppContent() {
     return <LandingPage />;
   }
 
-  // Check for pending invitation in localStorage (handles OAuth session issues)
-  const pendingInvitation = localStorage.getItem("levelboard_pending_invitation");
+  // Check for pending invitation from localStorage OR from API response
+  // API response is the fallback when localStorage is lost (different browser, cleared, etc.)
+  const localStorageInvitation = localStorage.getItem("levelboard_pending_invitation");
+  const apiInvitationToken = (authUser as any)?.pendingInvitationToken;
+  const pendingInvitation = localStorageInvitation || apiInvitationToken;
+  
   if (pendingInvitation && !location.startsWith("/invite/")) {
     // Redirect to the invite page to complete acceptance
     setLocation(`/invite/${pendingInvitation}`);

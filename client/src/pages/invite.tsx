@@ -129,9 +129,8 @@ export default function InvitePage() {
   useEffect(() => {
     if (isAuthenticated && emailMatches && invitation && !acceptMutation.isPending && !acceptMutation.isSuccess && !autoAcceptTriggered.current) {
       autoAcceptTriggered.current = true;
-      // Clear the pending invitation from localStorage
-      localStorage.removeItem(PENDING_INVITATION_KEY);
-      // Auto-accept the invitation
+      // NOTE: Don't clear localStorage here - only clear on successful acceptance
+      // This prevents losing the token if the mutation fails
       acceptMutation.mutate();
     }
   }, [isAuthenticated, emailMatches, invitation, acceptMutation.isPending, acceptMutation.isSuccess]);

@@ -2603,9 +2603,11 @@ export async function registerRoutes(
       }).where(eq(onboardingStates.authUserId, authUser.id));
 
       // CRITICAL: Mark authUser as onboarding complete (employee, not owner)
+      // Also set companyId so the app knows the user belongs to a company
       await db!.update(authUsers).set({
         onboardingComplete: true,
         ownerLevel: 0, // Explicitly set as employee (not owner)
+        companyId: invitation.companyId, // CRITICAL: Link user to company
         updatedAt: new Date(),
       }).where(eq(authUsers.id, authUser.id));
 

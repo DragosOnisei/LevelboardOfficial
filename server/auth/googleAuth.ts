@@ -4,6 +4,9 @@ import session from "express-session";
 import type { Express, RequestHandler } from "express";
 import connectPg from "connect-pg-simple";
 import { authStorage } from "../replit_integrations/auth/storage";
+import { db } from "../db";
+import { employeeInvitations } from "@shared/schema";
+import { eq, and, gt } from "drizzle-orm";
 
 export function getSession() {
   const sessionTtl = 7 * 24 * 60 * 60 * 1000; // 1 week
@@ -42,21 +45,49 @@ export async function setupGoogleAuth(app: Express) {
     done(null, user);
   });
 
-  // Auth user endpoint - always available (includes onboarding status)
+  // Auth user endpoint - always available (includes onboarding status and pending invitation)
   app.get("/api/auth/user", async (req, res) => {
     if (req.isAuthenticated() && req.user) {
       try {
         const userId = (req.user as any).id;
+        const userEmail = (req.user as any).email;
         const fullUser = await authStorage.getUser(userId);
+        
+        // Check if user has a pending invitation (by email)
+        let pendingInvitationToken: string | null = null;
+        if (userEmail && (!fullUser?.onboardingComplete) && db) {
+          try {
+            const [invitation] = await db
+              .select()
+              .from(employeeInvitations)
+              .where(
+                and(
+                  eq(employeeInvitations.email, userEmail.toLowerCase()),
+                  eq(employeeInvitations.status, "pending"),
+                  gt(employeeInvitations.expiresAt, new Date())
+                )
+              );
+            if (invitation) {
+              pendingInvitationToken = invitation.token;
+            }
+          } catch (err) {
+            console.error("Error checking pending invitation:", err);
+          }
+        }
+        
         if (fullUser) {
           res.json({
             ...req.user,
             companyId: fullUser.companyId,
             ownerLevel: fullUser.ownerLevel,
             onboardingComplete: fullUser.onboardingComplete,
+            pendingInvitationToken,
           });
         } else {
-          res.json(req.user);
+          res.json({
+            ...req.user,
+            pendingInvitationToken,
+          });
         }
       } catch {
         res.json(req.user);
