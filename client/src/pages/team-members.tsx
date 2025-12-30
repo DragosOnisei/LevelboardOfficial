@@ -495,7 +495,6 @@ export default function TeamMembersPage() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Houses</SelectItem>
-            <SelectItem value="none">No House</SelectItem>
             {houses.map(house => (
               <SelectItem key={house.id} value={house.id}>
                 <div className="flex items-center gap-2">
