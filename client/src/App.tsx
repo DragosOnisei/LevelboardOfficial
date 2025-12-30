@@ -202,9 +202,17 @@ function AppContent() {
     return <LandingPage />;
   }
 
-  // Redirect to onboarding if not completed
+  // Check for pending invitation in localStorage (handles OAuth session issues)
+  const pendingInvitation = localStorage.getItem("levelboard_pending_invitation");
+  if (pendingInvitation && !location.startsWith("/invite/")) {
+    // Redirect to the invite page to complete acceptance
+    setLocation(`/invite/${pendingInvitation}`);
+    return null;
+  }
+
+  // Redirect to onboarding if not completed (only for owners, not invited employees)
   const needsOnboarding = authUser && !authUser.onboardingComplete;
-  if (needsOnboarding && location !== "/onboarding") {
+  if (needsOnboarding && location !== "/onboarding" && !pendingInvitation) {
     setLocation("/onboarding");
     return null;
   }

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useParams, useLocation } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -5,11 +6,14 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Building2, Users, TrendingUp, AlertCircle, CheckCircle2, Clock, XCircle } from "lucide-react";
+import { Building2, Users, TrendingUp, AlertCircle, CheckCircle2, Clock, XCircle, Loader2 } from "lucide-react";
 import { SiGoogle } from "react-icons/si";
 import { useAuth } from "@/lib/auth-context";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+
+// Key for storing pending invitation token in localStorage
+const PENDING_INVITATION_KEY = "levelboard_pending_invitation";
 
 interface InvitationDetails {
   id: string;
@@ -104,6 +108,8 @@ export default function InvitePage() {
   });
 
   const handleGoogleLogin = () => {
+    // Store token in localStorage before OAuth redirect (session may not persist)
+    localStorage.setItem(PENDING_INVITATION_KEY, token);
     window.location.href = `/api/auth/google?returnTo=/invite/${token}`;
   };
 
@@ -113,6 +119,20 @@ export default function InvitePage() {
 
   const isAuthenticated = !!authUser;
   const emailMatches = authUser && invitation && authUser.email?.toLowerCase() === invitation.email.toLowerCase();
+  
+  // Track if we've already triggered auto-accept to prevent double-calls
+  const autoAcceptTriggered = useRef(false);
+
+  // Auto-accept invitation when user returns from OAuth with matching email
+  useEffect(() => {
+    if (isAuthenticated && emailMatches && invitation && !acceptMutation.isPending && !acceptMutation.isSuccess && !autoAcceptTriggered.current) {
+      autoAcceptTriggered.current = true;
+      // Clear the pending invitation from localStorage
+      localStorage.removeItem(PENDING_INVITATION_KEY);
+      // Auto-accept the invitation
+      acceptMutation.mutate();
+    }
+  }, [isAuthenticated, emailMatches, invitation, acceptMutation.isPending, acceptMutation.isSuccess]);
 
   if (isLoading || isAuthLoading) {
     return (
