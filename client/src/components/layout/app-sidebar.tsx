@@ -2,7 +2,7 @@ import { useLocation, Link } from "wouter";
 import { 
   LayoutDashboard, Users, Trophy, Settings, BookOpen, 
   Target, User, Award, BarChart3, Gift, ClipboardCheck,
-  Building2, Link2, FileText, Shield, Bell, Palette, TrendingUp
+  Building2, Link2, FileText, Shield, Bell, Palette, TrendingUp, Home
 } from "lucide-react";
 import {
   Sidebar,
@@ -38,7 +38,7 @@ const employeeNavItems: NavItem[] = [
   { title: "Skill Tree", url: "/skill-tree", icon: Target },
   { title: "Tutorials", url: "/tutorials", icon: BookOpen },
   { title: "Assignments", url: "/assignments", icon: ClipboardCheck },
-  { title: "Team", url: "/team", icon: Users },
+  { title: "House", url: "/team", icon: Home },
   { title: "Profile", url: "/profile", icon: User },
   { title: "Settings", url: "/settings", icon: Settings },
 ];
@@ -52,7 +52,7 @@ const managerNavItems: NavItem[] = [
   { title: "Tutorials", url: "/tutorials", icon: BookOpen },
   { title: "Reward Approvals", url: "/rewards", icon: Gift },
   { title: "Assignments", url: "/assignments", icon: ClipboardCheck },
-  { title: "Team Members", url: "/team", icon: Users },
+  { title: "House", url: "/team", icon: Home },
   { title: "Profile", url: "/profile", icon: User },
   { title: "Settings", url: "/settings", icon: Settings },
 ];
