@@ -29,10 +29,37 @@ interface InvitationError {
 }
 
 export default function InvitePage() {
-  const { token } = useParams<{ token: string }>();
-  const [, setLocation] = useLocation();
+  const params = useParams<{ token: string }>();
+  const [location, setLocation] = useLocation();
   const { authUser, isLoading: isAuthLoading } = useAuth();
   const { toast } = useToast();
+
+  // Extract token from URL path if useParams doesn't work (when rendered outside Router)
+  const token = params?.token || location.split('/invite/')[1]?.split('?')[0];
+
+  // Debug: Show token if no token found
+  if (!token) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center p-4">
+        <Card className="w-full max-w-lg">
+          <CardContent className="py-12 text-center">
+            <AlertCircle className="h-12 w-12 text-destructive mx-auto mb-4" />
+            <h2 className="text-2xl font-semibold mb-2">Invalid Invitation Link</h2>
+            <p className="text-muted-foreground mb-6">
+              The invitation link appears to be malformed. Please check the link and try again.
+            </p>
+            <Button 
+              variant="outline" 
+              onClick={() => setLocation("/")}
+              data-testid="button-go-home"
+            >
+              Go to Home
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   const { data: invitation, isLoading, error, isError } = useQuery<InvitationDetails>({
     queryKey: ["/api/invitations", token],
