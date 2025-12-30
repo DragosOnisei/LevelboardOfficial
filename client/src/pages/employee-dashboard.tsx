@@ -177,8 +177,8 @@ export default function EmployeeDashboard() {
         />
         <StatCard
           title="Current Quest"
-          value="Color Master"
-          subtitle="75% complete"
+          value={stats?.tutorialsCompleted ? "In Progress" : "None"}
+          subtitle={stats?.tutorialsCompleted ? "Keep going!" : "Start a tutorial"}
           icon={Target}
           color="success"
         />
@@ -205,44 +205,38 @@ export default function EmployeeDashboard() {
               </Button>
             </CardHeader>
             <CardContent>
-              <div className="p-4 rounded-lg border border-primary/20 bg-primary/5">
-                <div className="flex items-start justify-between gap-4 mb-4">
-                  <div>
-                    <h4 className="font-semibold text-lg">Become a Color Master</h4>
-                    <p className="text-sm text-muted-foreground mt-1">
-                      Complete the Colorist skill tree to unlock advanced color grading techniques
-                    </p>
+              {stats?.tutorialsAvailable && stats.tutorialsAvailable > 0 ? (
+                <div className="p-4 rounded-lg border border-primary/20 bg-primary/5">
+                  <div className="flex items-start justify-between gap-4 mb-4">
+                    <div>
+                      <h4 className="font-semibold text-lg">Start Your Journey</h4>
+                      <p className="text-sm text-muted-foreground mt-1">
+                        Complete tutorials and unlock skills to earn XP and level up
+                      </p>
+                    </div>
+                    <Badge variant="default" className="flex-shrink-0">
+                      +XP
+                    </Badge>
                   </div>
-                  <Badge variant="default" className="flex-shrink-0">
-                    +500 XP
-                  </Badge>
-                </div>
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-sm">
-                    <span>Progress</span>
-                    <span className="font-medium">3/4 objectives</span>
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-sm">
+                      <span>Progress</span>
+                      <span className="font-medium">{stats?.tutorialsCompleted || 0}/{stats?.tutorialsAvailable || 0} tutorials</span>
+                    </div>
+                    <Progress value={stats?.tutorialsAvailable ? ((stats?.tutorialsCompleted || 0) / stats.tutorialsAvailable) * 100 : 0} className="h-2" />
                   </div>
-                  <Progress value={75} className="h-2" />
+                  <Button className="w-full mt-4" onClick={() => setLocation("/skill-tree")} data-testid="button-continue-quest">
+                    Explore Skill Tree
+                    <ChevronRight className="h-4 w-4 ml-2" />
+                  </Button>
                 </div>
-                <div className="flex flex-wrap gap-2 mt-4">
-                  <Badge variant="secondary" className="bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400">
-                    Complete Basic Tutorial
-                  </Badge>
-                  <Badge variant="secondary" className="bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400">
-                    Pass Color Theory Quiz
-                  </Badge>
-                  <Badge variant="secondary" className="bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400">
-                    Unlock 3 Skill Nodes
-                  </Badge>
-                  <Badge variant="outline">
-                    Complete Advanced Tutorial
-                  </Badge>
+              ) : (
+                <div className="text-center py-8">
+                  <Target className="h-12 w-12 mx-auto text-muted-foreground/50 mb-3" />
+                  <p className="text-muted-foreground">No quests available yet.</p>
+                  <p className="text-sm text-muted-foreground mt-1">Check back soon for new challenges!</p>
                 </div>
-                <Button className="w-full mt-4" onClick={() => setLocation("/skill-tree")} data-testid="button-continue-quest">
-                  Continue Quest
-                  <ChevronRight className="h-4 w-4 ml-2" />
-                </Button>
-              </div>
+              )}
             </CardContent>
           </Card>
         </motion.div>
