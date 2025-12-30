@@ -274,6 +274,7 @@ export default function OnboardingPage() {
         title: "Welcome aboard!",
         description: "Your account is all set up. Let's get started!",
       });
+      localStorage.setItem("levelboard_show_owner_tour", "true");
       window.location.href = "/";
     } catch {
       toast({

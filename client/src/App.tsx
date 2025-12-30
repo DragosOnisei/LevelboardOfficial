@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useState, useEffect } from "react";
 import { Switch, Route, useLocation } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
@@ -10,6 +10,7 @@ import { ToastProvider } from "@/components/notifications/notification-toast";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { Header } from "@/components/layout/header";
+import { OwnerTour } from "@/components/tutorial/owner-tour";
 import NotFound from "@/pages/not-found";
 import LandingPage from "@/pages/landing";
 import EmployeeDashboard from "@/pages/employee-dashboard";
@@ -109,6 +110,24 @@ function Router() {
 function AppContent() {
   const { isLoading, isAuthenticated, authUser } = useAuth();
   const [location, setLocation] = useLocation();
+  const [showTour, setShowTour] = useState(false);
+  
+  // Check if we should show the owner tour after onboarding
+  useEffect(() => {
+    const shouldShowTour = localStorage.getItem("levelboard_show_owner_tour");
+    const tourCompleted = localStorage.getItem("levelboard_owner_tour_completed");
+    const isOwner = authUser?.ownerLevel && authUser.ownerLevel > 0;
+    
+    if (shouldShowTour === "true" && tourCompleted !== "true" && isAuthenticated && isOwner) {
+      localStorage.removeItem("levelboard_show_owner_tour");
+      setTimeout(() => setShowTour(true), 500);
+    }
+  }, [isAuthenticated, authUser?.ownerLevel]);
+
+  const handleTourComplete = () => {
+    setShowTour(false);
+    localStorage.setItem("levelboard_owner_tour_completed", "true");
+  };
   
   // Fetch company branding colors
   const { data: company } = useQuery<{
@@ -187,17 +206,20 @@ function AppContent() {
   }
 
   return (
-    <SidebarProvider style={sidebarStyle}>
-      <div className="flex h-screen w-full">
-        <AppSidebar />
-        <div className="flex flex-col flex-1 overflow-hidden">
-          <Header />
-          <main className="flex-1 overflow-y-auto">
-            <Router />
-          </main>
+    <>
+      <SidebarProvider style={sidebarStyle}>
+        <div className="flex h-screen w-full">
+          <AppSidebar />
+          <div className="flex flex-col flex-1 overflow-hidden">
+            <Header />
+            <main className="flex-1 overflow-y-auto">
+              <Router />
+            </main>
+          </div>
         </div>
-      </div>
-    </SidebarProvider>
+      </SidebarProvider>
+      <OwnerTour isOpen={showTour} onComplete={handleTourComplete} />
+    </>
   );
 }
 
