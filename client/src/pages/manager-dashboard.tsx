@@ -228,6 +228,14 @@ export default function ManagerDashboard() {
           <p className="text-muted-foreground">Manage your team's performance and progress</p>
         </div>
         <div className="flex items-center gap-3">
+          <Button 
+            onClick={() => setAwardDialogOpen(true)}
+            className="gap-2"
+            data-testid="manager-award-button"
+          >
+            <Zap className="h-4 w-4" />
+            Award Points
+          </Button>
           <Select value={timeRange} onValueChange={setTimeRange}>
             <SelectTrigger className="w-36" data-testid="select-date-range">
               <SelectValue placeholder="Date range" />
@@ -256,6 +264,7 @@ export default function ManagerDashboard() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.1 }}
         className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+        data-testid="manager-stats-section"
       >
         <StatCard
           title="Team XP This Month"
@@ -294,6 +303,7 @@ export default function ManagerDashboard() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.2 }}
+          data-testid="manager-leaderboard-section"
         >
           <Card>
             <CardHeader className="flex flex-row items-center justify-between gap-4">
@@ -403,6 +413,7 @@ export default function ManagerDashboard() {
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.4 }}
+        data-testid="manager-approvals-section"
       >
         <Card>
           <CardHeader>

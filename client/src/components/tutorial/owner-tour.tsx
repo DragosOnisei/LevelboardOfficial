@@ -2,7 +2,8 @@ import { useCallback } from "react";
 import Joyride, { CallBackProps, STATUS, ACTIONS, EVENTS, Step, Styles } from "react-joyride";
 import { 
   LayoutDashboard, Users, Trophy, Link2, 
-  Sparkles, Target, Settings
+  Sparkles, Target, Settings, Building2, Palette,
+  FileText, Shield, Crown, Award
 } from "lucide-react";
 
 const tourSteps: Step[] = [
@@ -13,12 +14,12 @@ const tourSteps: Step[] = [
       <div className="text-center">
         <div className="flex justify-center mb-4">
           <div className="p-3 rounded-lg bg-primary/10">
-            <Sparkles className="h-6 w-6 text-primary" />
+            <Crown className="h-6 w-6 text-primary" />
           </div>
         </div>
         <h2 className="text-xl font-bold mb-2">Welcome to Levelboard!</h2>
         <p className="text-muted-foreground">
-          Let's take a quick tour to help you get started. We'll highlight key areas of the application.
+          As an Owner, you have full control over your organization's gamification system. Let's explore your powerful command center.
         </p>
       </div>
     ),
@@ -31,10 +32,10 @@ const tourSteps: Step[] = [
       <div>
         <div className="flex items-center gap-2 mb-2">
           <LayoutDashboard className="h-5 w-5 text-primary" />
-          <h3 className="font-semibold">Navigation Sidebar</h3>
+          <h3 className="font-semibold">Owner Navigation</h3>
         </div>
         <p className="text-sm text-muted-foreground">
-          Use the sidebar to navigate between dashboards, manage employees, view career paths, and access settings.
+          Your sidebar gives you access to every aspect of your organization: departments, houses, employees, analytics, and system settings.
         </p>
       </div>
     ),
@@ -42,48 +43,64 @@ const tourSteps: Step[] = [
     spotlightClicks: false,
   },
   {
-    target: '[data-testid="nav-dashboard"]',
+    target: '[data-testid="nav-departments-&-houses"]',
     placement: "right",
     content: (
       <div>
         <div className="flex items-center gap-2 mb-2">
-          <Target className="h-5 w-5 text-primary" />
-          <h3 className="font-semibold">Your Command Center</h3>
+          <Building2 className="h-5 w-5 text-primary" />
+          <h3 className="font-semibold">Departments & Houses</h3>
         </div>
         <p className="text-sm text-muted-foreground">
-          The Dashboard gives you a bird's-eye view of your organization: departments, employees, XP distributed, and house competitions.
+          Create departments to organize your company structure. Set up Houses (like Hogwarts!) for monthly and quarterly competitions between teams.
         </p>
       </div>
     ),
     disableBeacon: true,
   },
   {
-    target: '[data-testid*="employee-management"]',
+    target: '[data-testid="nav-employee-management"]',
     placement: "right",
     content: (
       <div>
         <div className="flex items-center gap-2 mb-2">
-          <Users className="h-5 w-5 text-primary" />
-          <h3 className="font-semibold">Manage Your Team</h3>
+          <Shield className="h-5 w-5 text-primary" />
+          <h3 className="font-semibold">Employee Management</h3>
         </div>
         <p className="text-sm text-muted-foreground">
-          Invite new employees with secure links, assign them to departments and houses, and track their progression through career paths.
+          Invite new employees with secure links, promote team members to manager, change their career paths, and manage their positions. You control the org chart!
         </p>
       </div>
     ),
     disableBeacon: true,
   },
   {
-    target: '[data-testid*="career-paths"]',
+    target: '[data-testid="nav-career-paths"]',
     placement: "right",
     content: (
       <div>
         <div className="flex items-center gap-2 mb-2">
           <Trophy className="h-5 w-5 text-primary" />
-          <h3 className="font-semibold">Gamification System</h3>
+          <h3 className="font-semibold">Career Paths & Templates</h3>
         </div>
         <p className="text-sm text-muted-foreground">
-          Employees earn XP by completing tasks. They level up, earn badges, and compete on leaderboards. Houses compete for points each month!
+          Define career progression paths for different roles. When employees change departments, their progress is preserved so they can return anytime!
+        </p>
+      </div>
+    ),
+    disableBeacon: true,
+  },
+  {
+    target: '[data-testid="nav-global-rewards"]',
+    placement: "right",
+    content: (
+      <div>
+        <div className="flex items-center gap-2 mb-2">
+          <Award className="h-5 w-5 text-primary" />
+          <h3 className="font-semibold">Global Rewards</h3>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          Set up company-wide rewards that employees can earn. Define point thresholds, approval workflows, and reward fulfillment processes.
         </p>
       </div>
     ),
@@ -99,7 +116,39 @@ const tourSteps: Step[] = [
           <h3 className="font-semibold">Connect Your Tools</h3>
         </div>
         <p className="text-sm text-muted-foreground">
-          Link Notion to automatically award XP when tasks are completed. Connect Tableau for advanced analytics dashboards.
+          Link Notion to automatically award XP when tasks are completed. Connect Tableau for advanced analytics dashboards. More integrations coming soon!
+        </p>
+      </div>
+    ),
+    disableBeacon: true,
+  },
+  {
+    target: '[data-testid="nav-branding"]',
+    placement: "right",
+    content: (
+      <div>
+        <div className="flex items-center gap-2 mb-2">
+          <Palette className="h-5 w-5 text-primary" />
+          <h3 className="font-semibold">Company Branding</h3>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          Customize Levelboard with your company's logo and colors. Make the platform feel like a natural extension of your brand.
+        </p>
+      </div>
+    ),
+    disableBeacon: true,
+  },
+  {
+    target: '[data-testid="nav-audit-logs"]',
+    placement: "right",
+    content: (
+      <div>
+        <div className="flex items-center gap-2 mb-2">
+          <FileText className="h-5 w-5 text-primary" />
+          <h3 className="font-semibold">Audit Logs</h3>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          Track every important action in your organization. See who awarded points, approved rewards, and made changes to the system.
         </p>
       </div>
     ),
@@ -112,10 +161,28 @@ const tourSteps: Step[] = [
       <div>
         <div className="flex items-center gap-2 mb-2">
           <Settings className="h-5 w-5 text-primary" />
-          <h3 className="font-semibold">Customize Settings</h3>
+          <h3 className="font-semibold">System Settings</h3>
         </div>
         <p className="text-sm text-muted-foreground">
-          Configure company branding, manage departments, set up houses for competition, and customize the gamification experience.
+          Configure notifications, appearance preferences, and advanced system options. Control how Levelboard works for your entire organization.
+        </p>
+      </div>
+    ),
+    disableBeacon: true,
+  },
+  {
+    target: "body",
+    placement: "center",
+    content: (
+      <div className="text-center">
+        <div className="flex justify-center mb-4">
+          <div className="p-3 rounded-lg bg-primary/10">
+            <Sparkles className="h-6 w-6 text-primary" />
+          </div>
+        </div>
+        <h2 className="text-xl font-bold mb-2">You're All Set!</h2>
+        <p className="text-muted-foreground">
+          Start by inviting your team members and setting up departments. Watch as your organization transforms with gamified employee progression!
         </p>
       </div>
     ),

@@ -11,6 +11,7 @@ import { SidebarProvider } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { Header } from "@/components/layout/header";
 import { OwnerTour } from "@/components/tutorial/owner-tour";
+import { ManagerTour } from "@/components/tutorial/manager-tour";
 import { EmployeeTour } from "@/components/tutorial/employee-tour";
 import NotFound from "@/pages/not-found";
 import LandingPage from "@/pages/landing";
@@ -109,9 +110,10 @@ function Router() {
 }
 
 function AppContent() {
-  const { isLoading, isAuthenticated, authUser } = useAuth();
+  const { isLoading, isAuthenticated, authUser, user } = useAuth();
   const [location, setLocation] = useLocation();
   const [showOwnerTour, setShowOwnerTour] = useState(false);
+  const [showManagerTour, setShowManagerTour] = useState(false);
   const [showEmployeeTour, setShowEmployeeTour] = useState(false);
   
   // Check if we should show the owner tour after onboarding
@@ -148,6 +150,56 @@ function AppContent() {
     }
   }, []);
 
+  // Detect promotions and trigger appropriate tours
+  useEffect(() => {
+    if (!user || isLoading) return;
+    
+    const storedRole = localStorage.getItem("levelboard_user_role");
+    const currentRole = user.role;
+    
+    // Store the role if not already stored
+    if (!storedRole) {
+      localStorage.setItem("levelboard_user_role", currentRole);
+      return;
+    }
+    
+    // Check for promotion (role change)
+    if (storedRole !== currentRole) {
+      // Update stored role
+      localStorage.setItem("levelboard_user_role", currentRole);
+      
+      // Trigger appropriate tour based on new role
+      if (currentRole === "manager" && storedRole === "employee") {
+        // Promoted from employee to manager
+        localStorage.setItem("levelboard_show_manager_tour", "true");
+      } else if (currentRole === "owner" && (storedRole === "employee" || storedRole === "manager")) {
+        // Promoted to owner
+        localStorage.setItem("levelboard_show_owner_tour", "true");
+      }
+    }
+  }, [user, isLoading]);
+
+  // Check if we should show the manager tour after promotion
+  useEffect(() => {
+    const shouldShowManagerTour = localStorage.getItem("levelboard_show_manager_tour");
+    const managerTourCompleted = localStorage.getItem("levelboard_manager_tour_completed");
+    
+    // Only proceed if user data is fully loaded and user is a manager
+    if (!user || isLoading) return;
+    const isManager = user.role === "manager";
+    
+    if (shouldShowManagerTour === "true" && isAuthenticated && isManager) {
+      // Clear the trigger flag
+      localStorage.removeItem("levelboard_show_manager_tour");
+      // If tour was previously completed, reset it for fresh promotion
+      if (managerTourCompleted === "true") {
+        localStorage.removeItem("levelboard_manager_tour_completed");
+      }
+      // Show tour after a brief delay for UI to settle
+      setTimeout(() => setShowManagerTour(true), 800);
+    }
+  }, [isAuthenticated, user, isLoading]);
+
   // Check if we should show the employee tour after invitation acceptance
   useEffect(() => {
     const shouldShowEmployeeTour = localStorage.getItem("levelboard_show_employee_tour");
@@ -177,6 +229,11 @@ function AppContent() {
   const handleEmployeeTourComplete = () => {
     setShowEmployeeTour(false);
     localStorage.setItem("levelboard_employee_tour_completed", "true");
+  };
+
+  const handleManagerTourComplete = () => {
+    setShowManagerTour(false);
+    localStorage.setItem("levelboard_manager_tour_completed", "true");
   };
   
   // Fetch company branding colors
@@ -281,6 +338,7 @@ function AppContent() {
         </div>
       </SidebarProvider>
       <OwnerTour isOpen={showOwnerTour} onComplete={handleOwnerTourComplete} />
+      <ManagerTour isOpen={showManagerTour} onComplete={handleManagerTourComplete} />
       <EmployeeTour isOpen={showEmployeeTour} onComplete={handleEmployeeTourComplete} />
     </>
   );

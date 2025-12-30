@@ -120,6 +120,28 @@ The application includes a role switcher in the sidebar that allows easy switchi
 
 Promotion attempts above the max level for a tier will be rejected by the server.
 
+## Interactive Tutorials (Role-Based Tours)
+Each role has a comprehensive step-by-step tutorial tour using react-joyride:
+
+### Employee Tour (8 steps)
+- Triggered automatically after accepting an invitation via Google OAuth
+- Covers: Welcome, Sidebar Navigation, Stats Overview, Active Quests, Badges, Recent Activity, Team/House, Completion
+
+### Manager Tour (9 steps)
+- Triggered automatically when promoted from employee to manager
+- Covers: Welcome, Manager Navigation, Team Stats, Leaderboard, Award Points button, Approvals, XP Rules, Team Analytics, Completion
+- Explains special manager powers: awarding points, approving rewards, viewing team analytics
+
+### Owner Tour (11 steps)
+- Triggered automatically after completing owner onboarding or when promoted to owner
+- Covers: Welcome, Navigation, Departments & Houses, Employee Management, Career Paths, Global Rewards, Integrations, Branding, Audit Logs, Settings, Completion
+- Explains full organizational control: creating departments/houses, inviting employees, promotions, career path management
+
+### Promotion Detection
+- System automatically detects role changes by comparing stored role with current role
+- When promotion occurs, the appropriate tour is triggered
+- localStorage keys: `levelboard_show_[role]_tour`, `levelboard_[role]_tour_completed`, `levelboard_user_role`
+
 ## Recent Changes
 - December 2024: Initial implementation with three role-based dashboards
 - Connected all dashboards to backend APIs with real data fetching
