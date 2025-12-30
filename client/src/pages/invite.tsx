@@ -1,5 +1,4 @@
-import { useEffect, useRef } from "react";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useParams, useLocation } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -9,8 +8,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Building2, Users, TrendingUp, AlertCircle, CheckCircle2, Clock, XCircle, Loader2 } from "lucide-react";
 import { SiGoogle } from "react-icons/si";
 import { useAuth } from "@/lib/auth-context";
-import { apiRequest, queryClient } from "@/lib/queryClient";
-import { useToast } from "@/hooks/use-toast";
 
 // Key for storing pending invitation token in localStorage
 const PENDING_INVITATION_KEY = "levelboard_pending_invitation";
@@ -36,7 +33,6 @@ export default function InvitePage() {
   const params = useParams<{ token: string }>();
   const [location, setLocation] = useLocation();
   const { authUser, isLoading: isAuthLoading } = useAuth();
-  const { toast } = useToast();
 
   // Extract token from URL path if useParams doesn't work (when rendered outside Router)
   const token = params?.token || location.split('/invite/')[1]?.split('?')[0];
@@ -81,59 +77,15 @@ export default function InvitePage() {
     enabled: !!token,
   });
 
-  const acceptMutation = useMutation({
-    mutationFn: async () => {
-      const response = await apiRequest("POST", `/api/invitations/${token}/accept`);
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || "Failed to accept invitation");
-      }
-      return response.json();
-    },
-    onSuccess: () => {
-      // Set flag to trigger employee tour on dashboard
-      localStorage.setItem("levelboard_show_employee_tour", "true");
-      // Clear pending invitation
-      localStorage.removeItem(PENDING_INVITATION_KEY);
-      // Invalidate auth to refresh user state
-      queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
-      // Redirect immediately to dashboard
-      setLocation("/");
-    },
-    onError: (err: Error) => {
-      toast({
-        title: "Failed to accept invitation",
-        description: err.message,
-        variant: "destructive",
-      });
-    },
-  });
-
   const handleGoogleLogin = () => {
     // Store token in localStorage before OAuth redirect (session may not persist)
     localStorage.setItem(PENDING_INVITATION_KEY, token);
+    // Redirect to Google OAuth - invitation will be auto-accepted on callback
     window.location.href = `/api/auth/google?returnTo=/invite/${token}`;
-  };
-
-  const handleAcceptInvitation = () => {
-    acceptMutation.mutate();
   };
 
   const isAuthenticated = !!authUser;
   const emailMatches = authUser && invitation && authUser.email?.toLowerCase() === invitation.email.toLowerCase();
-  
-  // Track if we've already triggered auto-accept to prevent double-calls
-  const autoAcceptTriggered = useRef(false);
-
-  // Auto-accept invitation when user returns from OAuth with matching email
-  useEffect(() => {
-    if (isAuthenticated && emailMatches && invitation && !acceptMutation.isPending && !acceptMutation.isSuccess && !autoAcceptTriggered.current) {
-      autoAcceptTriggered.current = true;
-      // NOTE: Don't clear localStorage here - only clear on successful acceptance
-      // This prevents losing the token if the mutation fails
-      acceptMutation.mutate();
-    }
-  }, [isAuthenticated, emailMatches, invitation, acceptMutation.isPending, acceptMutation.isSuccess]);
 
   if (isLoading || isAuthLoading) {
     return (
@@ -306,25 +258,13 @@ export default function InvitePage() {
                 data-testid="button-sign-in-google"
               >
                 <SiGoogle className="w-5 h-5" />
-                Sign in with Google
+                Sign in with Google to Join
               </Button>
             ) : emailMatches ? (
-              <Button 
-                size="lg" 
-                className="w-full gap-2"
-                onClick={handleAcceptInvitation}
-                disabled={acceptMutation.isPending}
-                data-testid="button-accept-invitation"
-              >
-                {acceptMutation.isPending ? (
-                  "Accepting..."
-                ) : (
-                  <>
-                    <CheckCircle2 className="w-5 h-5" />
-                    Accept Invitation
-                  </>
-                )}
-              </Button>
+              <div className="flex flex-col items-center gap-3" data-testid="processing-invitation">
+                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                <p className="text-sm text-muted-foreground">Setting up your account...</p>
+              </div>
             ) : (
               <Alert variant="destructive" data-testid="alert-email-mismatch">
                 <AlertCircle className="h-4 w-4" />

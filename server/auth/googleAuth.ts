@@ -5,8 +5,10 @@ import type { Express, RequestHandler } from "express";
 import connectPg from "connect-pg-simple";
 import { authStorage } from "../replit_integrations/auth/storage";
 import { db } from "../db";
-import { employeeInvitations } from "@shared/schema";
+import { employeeInvitations, users, houseMembers } from "@shared/schema";
+import { authUsers, onboardingStates } from "@shared/models/auth";
 import { eq, and, gt } from "drizzle-orm";
+import { storage } from "../storage";
 
 export function getSession() {
   const sessionTtl = 7 * 24 * 60 * 60 * 1000; // 1 week
@@ -177,7 +179,7 @@ export async function setupGoogleAuth(app: Express) {
   app.get(
     "/api/auth/google/callback",
     (req, res, next) => {
-      passport.authenticate("google", (err: any, user: any, info: any) => {
+      passport.authenticate("google", async (err: any, user: any, info: any) => {
         if (err) {
           return res.redirect("/?error=auth_failed");
         }
@@ -188,13 +190,86 @@ export async function setupGoogleAuth(app: Express) {
           }
           return res.redirect("/?error=auth_failed");
         }
-        req.logIn(user, (loginErr) => {
+        req.logIn(user, async (loginErr) => {
           if (loginErr) {
             return res.redirect("/?error=auth_failed");
           }
-          // Redirect to returnTo URL if stored in session, otherwise go to home
+          
+          // Check if user has a pending invitation and auto-accept it
           const returnTo = (req.session as any).returnTo;
           delete (req.session as any).returnTo;
+          
+          if (user.email && db) {
+            try {
+              // Find pending invitation for this email
+              const [invitation] = await db
+                .select()
+                .from(employeeInvitations)
+                .where(
+                  and(
+                    eq(employeeInvitations.email, user.email.toLowerCase()),
+                    eq(employeeInvitations.status, "pending"),
+                    gt(employeeInvitations.expiresAt, new Date())
+                  )
+                );
+              
+              if (invitation) {
+                // Auto-accept the invitation
+                try {
+                  // Create the user account in the main users table
+                  const newUser = await storage.createUser({
+                    username: user.email.split("@")[0] + "_" + Date.now().toString(36),
+                    password: "oauth",
+                    email: user.email,
+                    displayName: `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email.split("@")[0],
+                    avatar: user.profileImageUrl || null,
+                    role: "employee",
+                    departmentId: invitation.departmentId,
+                    careerPathId: invitation.careerPathId,
+                    currentRank: "Entry",
+                    currentLevel: 1,
+                    currentPoints: 0,
+                    totalXpLifetime: 0,
+                    lifetimePoints: 0,
+                    titleLabel: "Team Member",
+                  });
+
+                  // Assign user to house
+                  await storage.assignUserToHouse(invitation.houseId, newUser.id, invitation.createdBy);
+
+                  // Mark invitation as accepted
+                  await storage.acceptEmployeeInvitation(invitation.token, newUser.id);
+
+                  // Mark onboarding state as complete
+                  await db.update(onboardingStates).set({
+                    currentStep: 6,
+                    completedAt: new Date(),
+                    companyId: invitation.companyId,
+                    updatedAt: new Date(),
+                  }).where(eq(onboardingStates.authUserId, user.id));
+
+                  // Mark authUser as onboarding complete (employee, not owner)
+                  await db.update(authUsers).set({
+                    onboardingComplete: true,
+                    ownerLevel: 0,
+                    companyId: invitation.companyId,
+                    updatedAt: new Date(),
+                  }).where(eq(authUsers.id, user.id));
+
+                  console.log(`Auto-accepted invitation for ${user.email}`);
+                  
+                  // Redirect to dashboard with tour flag (frontend will check localStorage)
+                  return res.redirect("/?invitation_accepted=true");
+                } catch (acceptErr) {
+                  console.error("Error auto-accepting invitation:", acceptErr);
+                  // Fall through to normal redirect if auto-accept fails
+                }
+              }
+            } catch (invErr) {
+              console.error("Error checking for pending invitation:", invErr);
+            }
+          }
+          
           res.redirect(returnTo || "/");
         });
       })(req, res, next);

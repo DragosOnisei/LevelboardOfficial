@@ -135,6 +135,19 @@ function AppContent() {
     }
   }, [isAuthenticated, authUser, isLoading]);
 
+  // Handle ?invitation_accepted=true from OAuth callback (auto-accepted invitation)
+  useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get("invitation_accepted") === "true") {
+      // Set the employee tour flag
+      localStorage.setItem("levelboard_show_employee_tour", "true");
+      // Clean up the pending invitation token
+      localStorage.removeItem("levelboard_pending_invitation");
+      // Remove query param from URL without reload
+      window.history.replaceState({}, "", "/");
+    }
+  }, []);
+
   // Check if we should show the employee tour after invitation acceptance
   useEffect(() => {
     const shouldShowEmployeeTour = localStorage.getItem("levelboard_show_employee_tour");
