@@ -77,6 +77,7 @@ export interface IStorage {
   getAllUsers(): Promise<User[]>;
   createUser(user: InsertUser): Promise<User>;
   updateUser(id: string, updates: Partial<User>): Promise<User | undefined>;
+  deleteUser(id: string): Promise<boolean>;
 
   // Notifications
   getNotifications(userId: string): Promise<Notification[]>;
@@ -429,6 +430,22 @@ export class DatabaseStorage implements IStorage {
     const { id: _, ...updateFields } = updates;
     await db!.update(users).set(updateFields).where(eq(users.id, id));
     return { ...existing, ...updates };
+  }
+
+  async deleteUser(id: string): Promise<boolean> {
+    // Delete all related records first
+    await db!.delete(notifications).where(eq(notifications.userId, id));
+    await db!.delete(userBadges).where(eq(userBadges.userId, id));
+    await db!.delete(xpEvents).where(eq(xpEvents.userId, id));
+    await db!.delete(pointEvents).where(eq(pointEvents.userId, id));
+    await db!.delete(houseMembers).where(eq(houseMembers.userId, id));
+    await db!.delete(userSettings).where(eq(userSettings.userId, id));
+    await db!.delete(assignmentAssignees).where(eq(assignmentAssignees.userId, id));
+    await db!.delete(careerPathStates).where(eq(careerPathStates.userId, id));
+    await db!.delete(careerPathTransitions).where(eq(careerPathTransitions.userId, id));
+    // Delete the user
+    const result = await db!.delete(users).where(eq(users.id, id));
+    return true;
   }
 
   // Notifications
@@ -2629,6 +2646,29 @@ export class MemStorage implements IStorage {
     }
     
     return updated;
+  }
+
+  async deleteUser(id: string): Promise<boolean> {
+    // Delete from memory maps
+    for (const [key, notif] of this.notifications.entries()) {
+      if (notif.userId === id) this.notifications.delete(key);
+    }
+    for (const [key, ub] of this.userBadges.entries()) {
+      if (ub.userId === id) this.userBadges.delete(key);
+    }
+    for (const [key, evt] of this.xpEvents.entries()) {
+      if (evt.userId === id) this.xpEvents.delete(key);
+    }
+    for (const [key, evt] of this.pointEvents.entries()) {
+      if (evt.userId === id) this.pointEvents.delete(key);
+    }
+    for (const [key, hm] of this.houseMembers.entries()) {
+      if (hm.userId === id) this.houseMembers.delete(key);
+    }
+    for (const [key, us] of this.userSettings.entries()) {
+      if (us.userId === id) this.userSettings.delete(key);
+    }
+    return this.usersMap.delete(id);
   }
 
   // Notifications

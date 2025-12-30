@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { 
-  Shield, Search, Filter, MoreVertical, Mail,
-  UserPlus, Pencil, Trash2, Key, UserCheck, UserX,
+  Shield, Search, Filter, Mail, Key,
+  UserPlus, Trash2, UserCheck, UserX,
   ChevronRight, ChevronLeft, Copy, Check, Loader2, Link2
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -29,12 +29,15 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import {
   Table,
   TableBody,
@@ -493,9 +496,32 @@ export default function UserManagementPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [isInviteOpen, setIsInviteOpen] = useState(false);
+  const [userToDelete, setUserToDelete] = useState<User | null>(null);
 
   const { data: users = [], isLoading } = useQuery<User[]>({
     queryKey: ["/api/users"],
+  });
+
+  const deleteUserMutation = useMutation({
+    mutationFn: async (userId: string) => {
+      const response = await apiRequest("DELETE", `/api/users/${userId}`);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+      toast({
+        title: "Employee Removed",
+        description: "The employee and all their records have been permanently deleted.",
+      });
+      setUserToDelete(null);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Failed to Remove Employee",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
   });
 
   const { data: houses = [] } = useQuery<House[]>({
@@ -533,20 +559,6 @@ export default function UserManagementPage() {
     
     return matchesSearch && matchesRole;
   });
-
-  const handleDeactivate = (user: User) => {
-    toast({
-      title: "User Deactivated",
-      description: `${user.displayName} has been deactivated.`,
-    });
-  };
-
-  const handleResetPassword = (user: User) => {
-    toast({
-      title: "Password Reset Email Sent",
-      description: `A password reset link has been sent to ${user.email}`,
-    });
-  };
 
   const userStats = {
     total: users.length,
@@ -738,31 +750,17 @@ export default function UserManagementPage() {
                       </span>
                     </TableCell>
                     <TableCell>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon" className="h-8 w-8">
-                            <MoreVertical className="h-4 w-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem>
-                            <Pencil className="h-4 w-4 mr-2" />
-                            Edit Employee
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => handleResetPassword(user)}>
-                            <Key className="h-4 w-4 mr-2" />
-                            Reset Password
-                          </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem 
-                            className="text-destructive"
-                            onClick={() => handleDeactivate(user)}
-                          >
-                            <UserX className="h-4 w-4 mr-2" />
-                            Deactivate
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-destructive gap-1"
+                        onClick={() => setUserToDelete(user)}
+                        disabled={user.role === "owner"}
+                        data-testid={`button-remove-${user.id}`}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                        Remove
+                      </Button>
                     </TableCell>
                   </TableRow>
                 );
@@ -781,6 +779,47 @@ export default function UserManagementPage() {
           )}
         </CardContent>
       </Card>
+
+      <AlertDialog open={!!userToDelete} onOpenChange={(open) => !open && setUserToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove Employee</AlertDialogTitle>
+            <AlertDialogDescription className="space-y-2">
+              <p>
+                Are you sure you want to permanently remove <strong>{userToDelete?.displayName}</strong>?
+              </p>
+              <p className="text-destructive font-medium">
+                This action cannot be undone. All employee records will be permanently deleted, including:
+              </p>
+              <ul className="list-disc list-inside text-sm space-y-1">
+                <li>XP and points history</li>
+                <li>Badges and achievements</li>
+                <li>Assignment progress</li>
+                <li>House membership</li>
+                <li>Career history and transitions</li>
+              </ul>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="button-cancel-remove">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground"
+              onClick={() => userToDelete && deleteUserMutation.mutate(userToDelete.id)}
+              disabled={deleteUserMutation.isPending}
+              data-testid="button-confirm-remove"
+            >
+              {deleteUserMutation.isPending ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Removing...
+                </>
+              ) : (
+                "Yes, Remove"
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

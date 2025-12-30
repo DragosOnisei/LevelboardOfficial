@@ -54,6 +54,26 @@ export async function registerRoutes(
     res.json(users);
   });
 
+  // Delete user and all related records
+  app.delete("/api/users/:id", async (req, res) => {
+    try {
+      const userId = req.params.id;
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+      // Prevent owners from being deleted
+      if (user.role === "owner") {
+        return res.status(403).json({ error: "Cannot delete an owner account" });
+      }
+      await storage.deleteUser(userId);
+      res.json({ success: true, message: "Employee and all related records deleted" });
+    } catch (error) {
+      console.error("Error deleting user:", error);
+      res.status(500).json({ error: "Failed to delete user" });
+    }
+  });
+
   // Update user (avatar, displayName, etc.)
   app.patch("/api/users/:id", async (req, res) => {
     const { avatar, displayName, role, currentRank, bio, titleLabel, level } = req.body;
