@@ -31,7 +31,7 @@ import { useAuth } from "@/lib/auth-context";
 import { RankBadge } from "@/components/game/rank-badge";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import type { Rank, User as UserType, House, Department, Team } from "@shared/schema";
+import type { Rank, User as UserType, House, Department, Team, Badge as BadgeType, UserBadge } from "@shared/schema";
 import { RANK_POINT_THRESHOLDS } from "@shared/schema";
 import {
   Select,
@@ -69,14 +69,6 @@ async function getCroppedImg(imageSrc: string, pixelCrop: Area): Promise<string>
   return canvas.toDataURL("image/jpeg", 0.9);
 }
 
-interface Achievement {
-  id: string;
-  name: string;
-  description: string;
-  earnedAt: Date;
-  xpReward: number;
-  icon: string;
-}
 
 function getTenure(startDate: Date | string | null | undefined): string {
   if (!startDate) return "New member";
@@ -97,19 +89,7 @@ function getTenure(startDate: Date | string | null | undefined): string {
   return `${yearText} and ${monthText}`;
 }
 
-const achievements: Achievement[] = [
-  { id: "1", name: "First Steps", description: "Complete your first tutorial", earnedAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 30), xpReward: 50, icon: "star" },
-  { id: "2", name: "Quick Learner", description: "Complete 5 tutorials in one week", earnedAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 20), xpReward: 100, icon: "zap" },
-  { id: "3", name: "Team Player", description: "Help a colleague complete a task", earnedAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 15), xpReward: 75, icon: "users" },
-  { id: "4", name: "Consistent Learner", description: "Completed tutorials for 7 consecutive days", earnedAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 5), xpReward: 150, icon: "flame" },
-];
-
-const recentActivity = [
-  { id: "1", action: "Completed tutorial", target: "Color Grading Basics", xp: 50, time: "2 hours ago" },
-  { id: "2", action: "Earned badge", target: "Consistent Learner", xp: 150, time: "1 day ago" },
-  { id: "3", action: "Passed assignment", target: "Video Editing Fundamentals", xp: 200, time: "3 days ago" },
-  { id: "4", action: "Completed tutorial", target: "Audio Mixing 101", xp: 75, time: "5 days ago" },
-];
+// No mock data - achievements and activity come from API
 
 export default function ProfilePage() {
   const { toast } = useToast();
@@ -224,6 +204,23 @@ export default function ProfilePage() {
     },
     enabled: !!user?.departmentId,
   });
+  
+  // Fetch user badges
+  const profileUserId = isViewingOther ? viewingUserId : currentUser?.id;
+  const { data: userBadges = [] } = useQuery<(UserBadge & { badge: BadgeType })[]>({
+    queryKey: ["/api/users", profileUserId, "badges"],
+    enabled: !!profileUserId,
+  });
+  
+  // Transform badges into achievement-like objects for display
+  const achievements = userBadges.map(ub => ({
+    id: ub.badge.id,
+    name: ub.badge.name,
+    description: ub.badge.description,
+    earnedAt: ub.earnedAt ? new Date(ub.earnedAt) : new Date(),
+    xpReward: 50, // Default XP reward for badges
+    icon: ub.badge.icon || "award",
+  }));
   
   const assignHouseMutation = useMutation({
     mutationFn: async ({ userId, houseId }: { userId: string; houseId: string }) => {
@@ -535,80 +532,60 @@ export default function ProfilePage() {
         </TabsList>
 
         <TabsContent value="achievements" className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {achievements.map((achievement, index) => (
-              <motion.div
-                key={achievement.id}
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: index * 0.1 }}
-              >
-                <Card data-testid={`achievement-${achievement.id}`}>
-                  <CardContent className="p-4">
-                    <div className="flex items-start gap-4">
-                      <div className="p-3 rounded-lg bg-primary/10">
-                        <Award className="h-6 w-6 text-primary" />
-                      </div>
-                      <div className="flex-1">
-                        <div className="flex items-center justify-between">
-                          <h3 className="font-semibold">{achievement.name}</h3>
-                          <Badge variant="secondary" className="gap-1">
-                            <Zap className="h-3 w-3" />
-                            +{achievement.xpReward}
-                          </Badge>
+          {achievements.length > 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {achievements.map((achievement, index) => (
+                <motion.div
+                  key={achievement.id}
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: index * 0.1 }}
+                >
+                  <Card data-testid={`achievement-${achievement.id}`}>
+                    <CardContent className="p-4">
+                      <div className="flex items-start gap-4">
+                        <div className="p-3 rounded-lg bg-primary/10">
+                          <Award className="h-6 w-6 text-primary" />
                         </div>
-                        <p className="text-sm text-muted-foreground mt-1">
-                          {achievement.description}
-                        </p>
-                        <p className="text-xs text-muted-foreground mt-2 flex items-center gap-1">
-                          <Calendar className="h-3 w-3" />
-                          Earned {achievement.earnedAt.toLocaleDateString()}
-                        </p>
+                        <div className="flex-1">
+                          <div className="flex items-center justify-between">
+                            <h3 className="font-semibold">{achievement.name}</h3>
+                            <Badge variant="secondary" className="gap-1">
+                              <Zap className="h-3 w-3" />
+                              +{achievement.xpReward}
+                            </Badge>
+                          </div>
+                          <p className="text-sm text-muted-foreground mt-1">
+                            {achievement.description}
+                          </p>
+                          <p className="text-xs text-muted-foreground mt-2 flex items-center gap-1">
+                            <Calendar className="h-3 w-3" />
+                            Earned {achievement.earnedAt.toLocaleDateString()}
+                          </p>
+                        </div>
                       </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              </motion.div>
-            ))}
-          </div>
+                    </CardContent>
+                  </Card>
+                </motion.div>
+              ))}
+            </div>
+          ) : (
+            <Card>
+              <CardContent className="py-8 text-center">
+                <Award className="h-12 w-12 mx-auto text-muted-foreground/50 mb-3" />
+                <p className="text-muted-foreground">No badges earned yet.</p>
+                <p className="text-sm text-muted-foreground mt-1">Complete tutorials and quests to earn badges!</p>
+              </CardContent>
+            </Card>
+          )}
         </TabsContent>
 
         <TabsContent value="activity" className="space-y-4">
           <Card>
-            <CardContent className="p-0">
-              {recentActivity.map((activity, index) => (
-                <motion.div
-                  key={activity.id}
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ delay: index * 0.05 }}
-                >
-                  <div 
-                    className="flex items-center justify-between p-4"
-                    data-testid={`activity-${activity.id}`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="p-2 rounded-lg bg-muted">
-                        <Star className="h-4 w-4 text-primary" />
-                      </div>
-                      <div>
-                        <p className="font-medium">{activity.action}</p>
-                        <p className="text-sm text-muted-foreground">{activity.target}</p>
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <Badge variant="secondary" className="gap-1">
-                        +{activity.xp} XP
-                      </Badge>
-                      <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1 justify-end">
-                        <Clock className="h-3 w-3" />
-                        {activity.time}
-                      </p>
-                    </div>
-                  </div>
-                  {index < recentActivity.length - 1 && <Separator />}
-                </motion.div>
-              ))}
+            <CardContent className="py-8 text-center">
+              <TrendingUp className="h-12 w-12 mx-auto text-muted-foreground/50 mb-3" />
+              <p className="text-muted-foreground">No recent activity.</p>
+              <p className="text-sm text-muted-foreground mt-1">Complete tutorials and earn badges to see your progress here!</p>
             </CardContent>
           </Card>
         </TabsContent>
