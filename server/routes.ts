@@ -2566,17 +2566,26 @@ export async function registerRoutes(
       // Mark invitation as accepted
       await storage.acceptEmployeeInvitation(token, user.id);
 
-      // Update auth user's onboarding state
-      const { onboardingStates } = await import("@shared/models/auth");
+      // Update auth user's onboarding state AND mark authUser as onboarding complete
+      const { onboardingStates, authUsers } = await import("@shared/models/auth");
       const { db } = await import("./db");
       const { eq } = await import("drizzle-orm");
       
+      // Mark onboarding state as complete
       await db!.update(onboardingStates).set({
         currentStep: 6,
         isComplete: true,
         userId: user.id,
+        companyId: invitation.companyId,
         updatedAt: new Date(),
       }).where(eq(onboardingStates.authUserId, authUser.id));
+
+      // CRITICAL: Mark authUser as onboarding complete (employee, not owner)
+      await db!.update(authUsers).set({
+        onboardingComplete: true,
+        ownerLevel: 0, // Explicitly set as employee (not owner)
+        updatedAt: new Date(),
+      }).where(eq(authUsers.id, authUser.id));
 
       res.json({ 
         success: true, 
