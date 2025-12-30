@@ -118,11 +118,20 @@ function AppContent() {
     const tourCompleted = localStorage.getItem("levelboard_owner_tour_completed");
     const isOwner = authUser?.ownerLevel && authUser.ownerLevel > 0;
     
-    if (shouldShowTour === "true" && tourCompleted !== "true" && isAuthenticated && isOwner) {
+    // Only proceed if user data is fully loaded (not just authenticated)
+    if (!authUser || isLoading) return;
+    
+    if (shouldShowTour === "true" && isAuthenticated && isOwner) {
+      // Clear the trigger flag
       localStorage.removeItem("levelboard_show_owner_tour");
-      setTimeout(() => setShowTour(true), 500);
+      // If tour was previously completed, reset it for fresh onboarding
+      if (tourCompleted === "true") {
+        localStorage.removeItem("levelboard_owner_tour_completed");
+      }
+      // Show tour after a brief delay for UI to settle
+      setTimeout(() => setShowTour(true), 800);
     }
-  }, [isAuthenticated, authUser?.ownerLevel]);
+  }, [isAuthenticated, authUser, isLoading]);
 
   const handleTourComplete = () => {
     setShowTour(false);
