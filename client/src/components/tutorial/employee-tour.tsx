@@ -2,7 +2,7 @@ import { useCallback } from "react";
 import Joyride, { CallBackProps, STATUS, ACTIONS, EVENTS, Step, Styles } from "react-joyride";
 import { 
   LayoutDashboard, Trophy, Target, Star, 
-  Sparkles, TrendingUp, Award, Users
+  Sparkles, TrendingUp, Award, Users, BarChart3
 } from "lucide-react";
 
 const tourSteps: Step[] = [
@@ -34,7 +34,7 @@ const tourSteps: Step[] = [
           <h3 className="font-semibold">Your Navigation</h3>
         </div>
         <p className="text-sm text-muted-foreground">
-          Use the sidebar to navigate between your dashboard, view your career path, check the leaderboard, and access your profile.
+          Use the sidebar to navigate between your dashboard, career path, skill tree, tutorials, and more. Everything you need is just a click away.
         </p>
       </div>
     ),
@@ -42,32 +42,32 @@ const tourSteps: Step[] = [
     spotlightClicks: false,
   },
   {
-    target: '[data-testid="nav-dashboard"]',
-    placement: "right",
+    target: '[data-testid="stats-section"]',
+    placement: "bottom",
     content: (
       <div>
         <div className="flex items-center gap-2 mb-2">
-          <Target className="h-5 w-5 text-primary" />
-          <h3 className="font-semibold">Your Dashboard</h3>
+          <BarChart3 className="h-5 w-5 text-primary" />
+          <h3 className="font-semibold">Your Stats at a Glance</h3>
         </div>
         <p className="text-sm text-muted-foreground">
-          This is your personal command center. Track your XP progress, see your current rank, and view your recent achievements.
+          Track your lifetime points, XP earned, tutorials completed, and current quests. These cards give you a quick overview of your progress.
         </p>
       </div>
     ),
     disableBeacon: true,
   },
   {
-    target: '[data-testid="xp-progress-bar"]',
-    placement: "bottom",
+    target: '[data-testid="quest-section"]',
+    placement: "top",
     content: (
       <div>
         <div className="flex items-center gap-2 mb-2">
-          <TrendingUp className="h-5 w-5 text-primary" />
-          <h3 className="font-semibold">XP Progress</h3>
+          <Target className="h-5 w-5 text-primary" />
+          <h3 className="font-semibold">Active Quests</h3>
         </div>
         <p className="text-sm text-muted-foreground">
-          Watch your XP bar fill up as you complete tasks and earn rewards. Level up to unlock new titles and badges!
+          Complete quests to earn XP and unlock achievements. Each quest has multiple objectives that guide your learning journey.
         </p>
       </div>
     ),
@@ -90,32 +90,32 @@ const tourSteps: Step[] = [
     disableBeacon: true,
   },
   {
-    target: '[data-testid="nav-leaderboard"]',
-    placement: "right",
+    target: '[data-testid="activity-section"]',
+    placement: "top",
     content: (
       <div>
         <div className="flex items-center gap-2 mb-2">
-          <Trophy className="h-5 w-5 text-primary" />
-          <h3 className="font-semibold">Leaderboard</h3>
+          <TrendingUp className="h-5 w-5 text-primary" />
+          <h3 className="font-semibold">Recent Activity</h3>
         </div>
         <p className="text-sm text-muted-foreground">
-          See how you rank against your teammates. Compete for the top spots and help your House win monthly competitions!
+          Keep track of your recent achievements, XP gains, and completed tutorials. Your progress is always visible here.
         </p>
       </div>
     ),
     disableBeacon: true,
   },
   {
-    target: '[data-testid="house-points"]',
-    placement: "bottom",
+    target: '[data-testid="nav-team"]',
+    placement: "right",
     content: (
       <div>
         <div className="flex items-center gap-2 mb-2">
           <Users className="h-5 w-5 text-primary" />
-          <h3 className="font-semibold">House Competition</h3>
+          <h3 className="font-semibold">Your House</h3>
         </div>
         <p className="text-sm text-muted-foreground">
-          You're part of a House that competes with others. Your XP contributes to your House's total score in monthly and quarterly competitions!
+          You're part of a House that competes with others. Visit the Team page to see your housemates and how your House is performing!
         </p>
       </div>
     ),
@@ -133,7 +133,7 @@ const tourSteps: Step[] = [
         </div>
         <h2 className="text-xl font-bold mb-2">You're All Set!</h2>
         <p className="text-muted-foreground">
-          Start completing tasks to earn XP and climb the ranks. Good luck on your journey!
+          Start completing tutorials and quests to earn XP and climb the ranks. Your progress contributes to your House's score. Good luck!
         </p>
       </div>
     ),

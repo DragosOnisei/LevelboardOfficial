@@ -152,6 +152,7 @@ export default function EmployeeDashboard() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4, delay: 0.1 }}
         className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+        data-testid="stats-section"
       >
         <StatCard
           title="Lifetime Points"
@@ -191,6 +192,7 @@ export default function EmployeeDashboard() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4, delay: 0.2 }}
           className="lg:col-span-2"
+          data-testid="quest-section"
         >
           <Card className="overflow-visible">
             <CardHeader className="flex flex-row items-center justify-between gap-4">
@@ -250,6 +252,7 @@ export default function EmployeeDashboard() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4, delay: 0.3 }}
+          data-testid="badges-section"
         >
           <Card>
             <CardHeader>
@@ -281,6 +284,7 @@ export default function EmployeeDashboard() {
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4, delay: 0.4 }}
+        data-testid="activity-section"
       >
         <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-4">
