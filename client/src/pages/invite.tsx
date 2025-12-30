@@ -91,12 +91,14 @@ export default function InvitePage() {
       return response.json();
     },
     onSuccess: () => {
-      toast({
-        title: "Welcome to the team!",
-        description: "Your invitation has been accepted. Redirecting to your dashboard...",
-      });
+      // Set flag to trigger employee tour on dashboard
+      localStorage.setItem("levelboard_show_employee_tour", "true");
+      // Clear pending invitation
+      localStorage.removeItem(PENDING_INVITATION_KEY);
+      // Invalidate auth to refresh user state
       queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
-      setTimeout(() => setLocation("/"), 1500);
+      // Redirect immediately to dashboard
+      setLocation("/");
     },
     onError: (err: Error) => {
       toast({
