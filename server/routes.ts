@@ -2439,8 +2439,12 @@ export async function registerRoutes(
         expiresAt,
       });
 
-      // Generate the invitation URL
-      const baseUrl = process.env.REPLIT_DEV_DOMAIN 
+      // Generate the invitation URL - prefer custom domain, then production URL, then dev domain
+      const baseUrl = process.env.CUSTOM_DOMAIN 
+        ? `https://${process.env.CUSTOM_DOMAIN}`
+        : process.env.REPLIT_DEPLOYMENT_URL
+        ? `https://${process.env.REPLIT_DEPLOYMENT_URL}`
+        : process.env.REPLIT_DEV_DOMAIN 
         ? `https://${process.env.REPLIT_DEV_DOMAIN}` 
         : 'http://localhost:5000';
       const invitationUrl = `${baseUrl}/invite/${token}`;
