@@ -2568,7 +2568,7 @@ export async function registerRoutes(
       const { eq } = await import("drizzle-orm");
       
       await db!.update(onboardingStates).set({
-        currentStep: "complete",
+        currentStep: 6,
         isComplete: true,
         userId: user.id,
         updatedAt: new Date(),

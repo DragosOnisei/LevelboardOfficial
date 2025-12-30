@@ -1862,6 +1862,67 @@ export class DatabaseStorage implements IStorage {
       .returning();
     return updated;
   }
+
+  // Employee Invitations
+  async createEmployeeInvitation(invitation: InsertEmployeeInvitation): Promise<EmployeeInvitation> {
+    const id = randomUUID();
+    const newInvitation = {
+      ...invitation,
+      id,
+      status: invitation.status || "pending",
+      expiresAt: invitation.expiresAt || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      acceptedAt: null,
+      acceptedUserId: null,
+      createdAt: new Date(),
+    };
+    const [result] = await db!.insert(employeeInvitations).values(newInvitation).returning();
+    return result;
+  }
+
+  async getEmployeeInvitationByToken(token: string): Promise<EmployeeInvitation | undefined> {
+    const [result] = await db!.select().from(employeeInvitations).where(eq(employeeInvitations.token, token));
+    return result;
+  }
+
+  async getEmployeeInvitationsByCompany(companyId: string): Promise<EmployeeInvitation[]> {
+    return await db!.select().from(employeeInvitations).where(eq(employeeInvitations.companyId, companyId));
+  }
+
+  async acceptEmployeeInvitation(token: string, userId: string): Promise<EmployeeInvitation | undefined> {
+    const existing = await this.getEmployeeInvitationByToken(token);
+    if (!existing) return undefined;
+
+    const [updated] = await db!.update(employeeInvitations)
+      .set({
+        status: "accepted",
+        acceptedAt: new Date(),
+        acceptedUserId: userId,
+      })
+      .where(eq(employeeInvitations.token, token))
+      .returning();
+
+    return updated;
+  }
+
+  async revokeEmployeeInvitation(id: string): Promise<boolean> {
+    await db!.update(employeeInvitations)
+      .set({ status: "revoked" })
+      .where(eq(employeeInvitations.id, id));
+    return true;
+  }
+
+  async getEmployeeInvitationByEmail(email: string, companyId: string): Promise<EmployeeInvitation | undefined> {
+    const [result] = await db!.select()
+      .from(employeeInvitations)
+      .where(
+        and(
+          eq(employeeInvitations.email, email),
+          eq(employeeInvitations.companyId, companyId),
+          eq(employeeInvitations.status, "pending")
+        )
+      );
+    return result;
+  }
 }
 
 export class MemStorage implements IStorage {
