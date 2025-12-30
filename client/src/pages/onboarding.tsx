@@ -33,6 +33,46 @@ import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/lib/auth-context";
 import { allDepartmentSkillTrees } from "@shared/skill-tree-data";
+import { PRE_BUILT_CAREER_TEMPLATES } from "@shared/career-templates-data";
+
+const pathNameToTemplateName: Record<string, string> = {
+  "Video Editing": "Video Editor",
+  "Color Grading": "Colorist",
+  "Audio Production": "Sound Designer",
+  "Motion Graphics": "Motion Graphics Artist",
+  "VFX": "VFX Artist",
+  "Digital Marketing": "Digital Marketing Specialist",
+  "Social Media": "Social Media Manager",
+  "Content Strategy": "Content Strategist",
+  "Brand Design": "Brand Designer",
+  "Analytics": "Marketing Analyst",
+  "Software Development": "Software Developer",
+  "DevOps": "DevOps Engineer",
+  "Cybersecurity": "Security Analyst",
+  "Data Engineering": "Data Engineer",
+  "Cloud Architecture": "Cloud Architect",
+  "Financial Analysis": "Financial Analyst",
+  "Accounting": "Accountant",
+  "Tax Specialist": "Tax Specialist",
+  "Audit": "Auditor",
+  "Treasury": "Treasury Analyst",
+  "Recruiting": "Recruiter",
+  "Learning & Development": "L&D Specialist",
+  "Compensation": "Compensation Analyst",
+  "Employee Relations": "HR Business Partner",
+  "HR Operations": "HR Operations Specialist",
+};
+
+function getTemplateRanksCount(pathName: string): number {
+  const templateName = pathNameToTemplateName[pathName] || pathName;
+  for (const category of PRE_BUILT_CAREER_TEMPLATES) {
+    const template = category.templates.find(t => t.name === templateName);
+    if (template) {
+      return template.ranks.length;
+    }
+  }
+  return 5;
+}
 
 const companyFormSchema = z.object({
   companyName: z.string().min(2, "Company name must be at least 2 characters"),
@@ -171,7 +211,7 @@ export default function OnboardingPage() {
           name: path.name,
           description: path.description,
           departmentName: dept.name,
-          levels: path.nodes.length,
+          ranks: getTemplateRanksCount(path.name),
         }))
       );
     }
@@ -184,7 +224,7 @@ export default function OnboardingPage() {
           name: path.name,
           description: path.description,
           departmentName: dept.name,
-          levels: path.nodes.length,
+          ranks: getTemplateRanksCount(path.name),
         }))
       );
   }, [selectedDepartments]);
@@ -642,7 +682,7 @@ export default function OnboardingPage() {
                                 {template.departmentName}
                               </Badge>
                               <span className="text-xs text-muted-foreground">
-                                {template.levels} levels
+                                {template.ranks} ranks
                               </span>
                             </div>
                           </div>
