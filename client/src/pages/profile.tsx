@@ -123,15 +123,16 @@ export default function ProfilePage() {
     enabled: currentUser?.role === "manager" && !!isViewingOther,
   });
   
-  // Fetch the user's current house assignment
+  // Fetch the user's current house assignment (for both own profile and viewing others)
+  const houseUserId = isViewingOther ? viewingUserId : currentUser?.id;
   const { data: userHouses = [] } = useQuery<House[]>({
-    queryKey: ["/api/users", viewingUserId, "houses"],
+    queryKey: ["/api/users", houseUserId, "houses"],
     queryFn: async () => {
-      const response = await fetch(`/api/users/${viewingUserId}/houses?roleScope=employee`);
+      const response = await fetch(`/api/users/${houseUserId}/houses?roleScope=employee`);
       if (!response.ok) throw new Error("Failed to fetch user houses");
       return response.json();
     },
-    enabled: !!viewingUserId,
+    enabled: !!houseUserId,
   });
   
   const currentHouse = userHouses[0];
@@ -446,13 +447,16 @@ export default function ProfilePage() {
                 </div>
                 <p className="text-muted-foreground mt-1">{user?.email}</p>
                 
-                {(department || reportsTo) && (
+                {(department || reportsTo || currentHouse) && (
                   <div className="flex items-center gap-4 mt-2 flex-wrap justify-center sm:justify-start">
                     {department && (
                       <Badge variant="outline" className="gap-1" data-testid="badge-department">
                         <Building2 className="h-3 w-3" />
                         {department.name}
                       </Badge>
+                    )}
+                    {currentHouse && !isViewingOther && (
+                      <HouseBadge house={currentHouse} size="sm" />
                     )}
                     {reportsTo && (
                       <span className="text-sm text-muted-foreground flex items-center gap-1" data-testid="text-reports-to">
