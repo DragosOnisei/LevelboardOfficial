@@ -2309,6 +2309,35 @@ export async function registerRoutes(
           const { allDepartmentSkillTrees } = await import("@shared/skill-tree-data");
           const { PRE_BUILT_CAREER_TEMPLATES } = await import("@shared/career-templates-data");
           
+          // Map skill tree path names to career template names
+          const pathNameToTemplateName: Record<string, string> = {
+            "Video Editing": "Video Editor",
+            "Color Grading": "Colorist",
+            "Audio Production": "Sound Designer",
+            "Motion Graphics": "Motion Graphics Artist",
+            "VFX": "VFX Artist",
+            "Digital Marketing": "Digital Marketing Specialist",
+            "Social Media": "Social Media Manager",
+            "Content Strategy": "Content Strategist",
+            "Brand Design": "Brand Designer",
+            "Analytics": "Marketing Analyst",
+            "Software Development": "Software Developer",
+            "DevOps": "DevOps Engineer",
+            "Cybersecurity": "Security Analyst",
+            "Data Engineering": "Data Engineer",
+            "Cloud Architecture": "Cloud Architect",
+            "Financial Analysis": "Financial Analyst",
+            "Accounting": "Accountant",
+            "Tax Specialist": "Tax Specialist",
+            "Audit": "Auditor",
+            "Treasury": "Treasury Analyst",
+            "Recruiting": "Recruiter",
+            "Learning & Development": "L&D Specialist",
+            "Compensation": "Compensation Analyst",
+            "Employee Relations": "HR Business Partner",
+            "HR Operations": "HR Operations Specialist",
+          };
+          
           for (const pathId of careerPaths) {
             // Find the path name from skill tree data
             let pathName = "";
@@ -2322,10 +2351,13 @@ export async function registerRoutes(
             
             if (!pathName) continue;
             
+            // Map to template name or use path name directly
+            const templateName = pathNameToTemplateName[pathName] || pathName;
+            
             // Find the pre-built template with matching name
             let templateData = null;
             for (const category of PRE_BUILT_CAREER_TEMPLATES) {
-              const template = category.templates.find(t => t.name === pathName);
+              const template = category.templates.find(t => t.name === templateName);
               if (template) {
                 templateData = template;
                 break;
