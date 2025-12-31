@@ -2565,12 +2565,15 @@ export async function registerRoutes(
       }
 
       // Create the user account in the main users table
+      // CRITICAL: Use authUser.id so the user's profile matches their OAuth identity
       const user = await storage.createUser({
         username: authUser.email.split("@")[0] + "_" + Date.now().toString(36),
         password: "oauth", // OAuth users don't need passwords
         email: authUser.email,
-        displayName: authUser.displayName || authUser.email.split("@")[0],
-        avatar: authUser.avatar || null,
+        displayName: authUser.firstName && authUser.lastName 
+          ? `${authUser.firstName} ${authUser.lastName}` 
+          : authUser.email.split("@")[0],
+        avatar: authUser.profileImageUrl || null,
         role: "employee",
         departmentId: invitation.departmentId,
         careerPathId: invitation.careerPathId,
@@ -2580,7 +2583,7 @@ export async function registerRoutes(
         totalXpLifetime: 0,
         lifetimePoints: 0,
         titleLabel: "Team Member",
-      });
+      }, authUser.id); // Pass the authUser.id to link OAuth identity with user record
 
       // Assign user to house
       await storage.assignUserToHouse(invitation.houseId, user.id, invitation.createdBy);

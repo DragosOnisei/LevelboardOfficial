@@ -78,7 +78,7 @@ export interface IStorage {
   getUsersByTeam(teamId: string): Promise<User[]>;
   getUsersByDepartment(departmentId: string): Promise<User[]>;
   getAllUsers(): Promise<User[]>;
-  createUser(user: InsertUser): Promise<User>;
+  createUser(user: InsertUser, explicitId?: string): Promise<User>;
   updateUser(id: string, updates: Partial<User>): Promise<User | undefined>;
   deleteUser(id: string, blockedBy?: string): Promise<boolean>;
 
@@ -406,8 +406,8 @@ export class DatabaseStorage implements IStorage {
     return await db!.select().from(users);
   }
 
-  async createUser(user: InsertUser): Promise<User> {
-    const id = randomUUID();
+  async createUser(user: InsertUser, explicitId?: string): Promise<User> {
+    const id = explicitId || randomUUID();
     const newUser: User = {
       id,
       username: user.username,
@@ -2648,8 +2648,8 @@ export class MemStorage implements IStorage {
     }
   }
 
-  async createUser(insertUser: InsertUser): Promise<User> {
-    const id = randomUUID();
+  async createUser(insertUser: InsertUser, explicitId?: string): Promise<User> {
+    const id = explicitId || randomUUID();
     const user: User = { 
       id,
       username: insertUser.username,
