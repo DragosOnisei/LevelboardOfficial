@@ -283,7 +283,7 @@ export default function BrandingPage() {
 
               <div className="space-y-4">
                 <Label>Company Logo</Label>
-                <div className="border-2 border-dashed rounded-lg p-8 text-center max-w-md">
+                <div className="border-2 border-dashed rounded-lg p-8 text-center">
                   {settings.logo ? (
                     <div className="space-y-2">
                       <img src={settings.logo} alt="Logo" className="h-16 mx-auto object-contain" />
