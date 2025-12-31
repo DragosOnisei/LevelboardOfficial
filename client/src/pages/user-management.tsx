@@ -2,7 +2,7 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import { 
   Shield, Search, Filter, Mail, Key,
-  UserPlus, Trash2, UserCheck, UserX,
+  UserPlus, UserCheck, UserX, UserMinus, RotateCcw,
   ChevronRight, ChevronLeft, Copy, Check, Loader2, Link2
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -496,28 +496,56 @@ export default function UserManagementPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [isInviteOpen, setIsInviteOpen] = useState(false);
-  const [userToDelete, setUserToDelete] = useState<User | null>(null);
+  const [userToSuspend, setUserToSuspend] = useState<User | null>(null);
+  const [showSuspended, setShowSuspended] = useState(false);
 
   const { data: users = [], isLoading } = useQuery<User[]>({
     queryKey: ["/api/users"],
   });
 
-  const deleteUserMutation = useMutation({
+  const { data: suspendedUsers = [], isLoading: loadingSuspended } = useQuery<User[]>({
+    queryKey: ["/api/users/suspended"],
+  });
+
+  const suspendUserMutation = useMutation({
     mutationFn: async (userId: string) => {
-      const response = await apiRequest("DELETE", `/api/users/${userId}`);
+      const response = await apiRequest("POST", `/api/users/${userId}/suspend`);
       return response.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/users/suspended"] });
       toast({
-        title: "Employee Removed",
-        description: "The employee and all their records have been permanently deleted.",
+        title: "Employee Suspended",
+        description: "The employee has been suspended and can no longer log in. You can reactivate them at any time.",
       });
-      setUserToDelete(null);
+      setUserToSuspend(null);
     },
     onError: (error: Error) => {
       toast({
-        title: "Failed to Remove Employee",
+        title: "Failed to Suspend Employee",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const reactivateUserMutation = useMutation({
+    mutationFn: async (userId: string) => {
+      const response = await apiRequest("POST", `/api/users/${userId}/reactivate`);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/users/suspended"] });
+      toast({
+        title: "Employee Reactivated",
+        description: "The employee has been reactivated and can now log in again.",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Failed to Reactivate Employee",
         description: error.message,
         variant: "destructive",
       });
@@ -753,13 +781,13 @@ export default function UserManagementPage() {
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="text-destructive gap-1"
-                        onClick={() => setUserToDelete(user)}
+                        className="text-amber-600 dark:text-amber-400 gap-1"
+                        onClick={() => setUserToSuspend(user)}
                         disabled={user.role === "owner"}
-                        data-testid={`button-remove-${user.id}`}
+                        data-testid={`button-suspend-${user.id}`}
                       >
-                        <Trash2 className="h-4 w-4" />
-                        Remove
+                        <UserMinus className="h-4 w-4" />
+                        Suspend
                       </Button>
                     </TableCell>
                   </TableRow>
@@ -780,16 +808,16 @@ export default function UserManagementPage() {
         </CardContent>
       </Card>
 
-      <AlertDialog open={!!userToDelete} onOpenChange={(open) => !open && setUserToDelete(null)}>
+      <AlertDialog open={!!userToSuspend} onOpenChange={(open) => !open && setUserToSuspend(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Remove Employee</AlertDialogTitle>
+            <AlertDialogTitle>Suspend Employee</AlertDialogTitle>
             <AlertDialogDescription className="space-y-2">
               <p>
-                Are you sure you want to permanently remove <strong>{userToDelete?.displayName}</strong>?
+                Are you sure you want to suspend <strong>{userToSuspend?.displayName}</strong>?
               </p>
-              <p className="text-destructive font-medium">
-                This action cannot be undone. All employee records will be permanently deleted, including:
+              <p className="text-amber-600 dark:text-amber-400 font-medium">
+                The employee will not be able to log in, but all their data will be preserved:
               </p>
               <ul className="list-disc list-inside text-sm space-y-1">
                 <li>XP and points history</li>
@@ -798,28 +826,119 @@ export default function UserManagementPage() {
                 <li>House membership</li>
                 <li>Career history and transitions</li>
               </ul>
+              <p className="text-muted-foreground text-sm mt-2">
+                You can reactivate this employee at any time from the Suspended Employees section.
+              </p>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel data-testid="button-cancel-remove">Cancel</AlertDialogCancel>
+            <AlertDialogCancel data-testid="button-cancel-suspend">Cancel</AlertDialogCancel>
             <AlertDialogAction
-              className="bg-destructive text-destructive-foreground"
-              onClick={() => userToDelete && deleteUserMutation.mutate(userToDelete.id)}
-              disabled={deleteUserMutation.isPending}
-              data-testid="button-confirm-remove"
+              className="bg-amber-600 hover:bg-amber-700 text-white"
+              onClick={() => userToSuspend && suspendUserMutation.mutate(userToSuspend.id)}
+              disabled={suspendUserMutation.isPending}
+              data-testid="button-confirm-suspend"
             >
-              {deleteUserMutation.isPending ? (
+              {suspendUserMutation.isPending ? (
                 <>
                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  Removing...
+                  Suspending...
                 </>
               ) : (
-                "Yes, Remove"
+                "Yes, Suspend"
               )}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Suspended Employees Section */}
+      <Card>
+        <CardHeader 
+          className="cursor-pointer hover-elevate"
+          onClick={() => setShowSuspended(!showSuspended)}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <UserX className="h-5 w-5 text-muted-foreground" />
+              <CardTitle className="text-lg">Suspended Employees</CardTitle>
+              {suspendedUsers.length > 0 && (
+                <Badge variant="secondary">{suspendedUsers.length}</Badge>
+              )}
+            </div>
+            <ChevronRight className={`h-5 w-5 text-muted-foreground transition-transform ${showSuspended ? "rotate-90" : ""}`} />
+          </div>
+        </CardHeader>
+        {showSuspended && (
+          <CardContent>
+            {loadingSuspended ? (
+              <div className="space-y-2">
+                <Skeleton className="h-12 w-full" />
+                <Skeleton className="h-12 w-full" />
+              </div>
+            ) : suspendedUsers.length === 0 ? (
+              <div className="text-center py-8">
+                <UserCheck className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                <h3 className="text-lg font-medium mb-2">No suspended employees</h3>
+                <p className="text-muted-foreground">
+                  When you suspend an employee, they will appear here for reactivation.
+                </p>
+              </div>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Employee</TableHead>
+                    <TableHead>Email</TableHead>
+                    <TableHead>Role</TableHead>
+                    <TableHead>Suspended</TableHead>
+                    <TableHead>Action</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {suspendedUsers.map((user) => (
+                    <TableRow key={user.id} data-testid={`row-suspended-${user.id}`}>
+                      <TableCell>
+                        <div className="flex items-center gap-3">
+                          <Avatar className="h-8 w-8">
+                            <AvatarImage src={user.avatar || undefined} />
+                            <AvatarFallback>
+                              {user.displayName.split(" ").map(n => n[0]).join("").toUpperCase()}
+                            </AvatarFallback>
+                          </Avatar>
+                          <span className="font-medium text-muted-foreground">{user.displayName}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">{user.email}</TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className="capitalize">
+                          {user.role}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-muted-foreground text-sm">
+                        {user.suspendedAt ? new Date(user.suspendedAt).toLocaleDateString() : "N/A"}
+                      </TableCell>
+                      <TableCell>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="text-green-600 dark:text-green-400 gap-1"
+                          onClick={() => reactivateUserMutation.mutate(user.id)}
+                          disabled={reactivateUserMutation.isPending}
+                          data-testid={`button-reactivate-${user.id}`}
+                        >
+                          <RotateCcw className="h-4 w-4" />
+                          Reactivate
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        )}
+      </Card>
     </div>
   );
 }
