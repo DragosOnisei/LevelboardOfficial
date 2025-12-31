@@ -419,7 +419,8 @@ export default function ProfilePage() {
   };
 
   const stats = [
-    { label: "Total XP", value: (user?.totalXpLifetime || 0).toLocaleString(), icon: Zap, color: "text-amber-500" },
+    // Owners don't participate in point/XP system
+    ...(user?.role !== "owner" ? [{ label: "Total XP", value: (user?.totalXpLifetime || 0).toLocaleString(), icon: Zap, color: "text-amber-500" }] : []),
     { label: "Current Level", value: user?.currentLevel || 1, icon: TrendingUp, color: "text-blue-500" },
     { label: "Badges Earned", value: achievements.length, icon: Award, color: "text-purple-500" },
     { label: "Tenure", value: getTenure(user?.createdAt), icon: Calendar, color: "text-green-500" },
@@ -516,14 +517,16 @@ export default function ProfilePage() {
                 <p className="text-sm mt-2">{user?.bio || ""}</p>
               </div>
 
-              <div className="text-center p-4 rounded-lg bg-muted/30">
-                <div className="text-3xl font-bold text-primary">{currentPoints}</div>
-                <div className="text-sm text-muted-foreground">Current Points</div>
-                <div className="mt-2 w-32">
-                  <Progress value={pointsProgress} className="h-2" />
-                  <p className="text-xs text-muted-foreground mt-1">{pointsToNext} points to next level</p>
+              {user?.role !== "owner" && (
+                <div className="text-center p-4 rounded-lg bg-muted/30">
+                  <div className="text-3xl font-bold text-primary">{currentPoints}</div>
+                  <div className="text-sm text-muted-foreground">Current Points</div>
+                  <div className="mt-2 w-32">
+                    <Progress value={pointsProgress} className="h-2" />
+                    <p className="text-xs text-muted-foreground mt-1">{pointsToNext} points to next level</p>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           </CardContent>
         </Card>
