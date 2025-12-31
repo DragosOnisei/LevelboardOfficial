@@ -76,6 +76,52 @@ export async function registerRoutes(
     }
   });
 
+  // Suspend user (keeps data, blocks login)
+  app.post("/api/users/:id/suspend", async (req, res) => {
+    try {
+      const userId = req.params.id;
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+      if (user.role === "owner") {
+        return res.status(403).json({ error: "Cannot suspend an owner account" });
+      }
+      const suspendedBy = (req.user as any)?.id || "system";
+      const suspended = await storage.suspendUser(userId, suspendedBy);
+      res.json({ success: true, user: suspended, message: "Employee suspended successfully" });
+    } catch (error) {
+      console.error("Error suspending user:", error);
+      res.status(500).json({ error: "Failed to suspend user" });
+    }
+  });
+
+  // Reactivate suspended user
+  app.post("/api/users/:id/reactivate", async (req, res) => {
+    try {
+      const userId = req.params.id;
+      const reactivated = await storage.reactivateUser(userId);
+      if (!reactivated) {
+        return res.status(404).json({ error: "User not found" });
+      }
+      res.json({ success: true, user: reactivated, message: "Employee reactivated successfully" });
+    } catch (error) {
+      console.error("Error reactivating user:", error);
+      res.status(500).json({ error: "Failed to reactivate user" });
+    }
+  });
+
+  // Get suspended users
+  app.get("/api/users/suspended", async (req, res) => {
+    try {
+      const suspendedUsers = await storage.getSuspendedUsers();
+      res.json(suspendedUsers);
+    } catch (error) {
+      console.error("Error fetching suspended users:", error);
+      res.status(500).json({ error: "Failed to fetch suspended users" });
+    }
+  });
+
   // Update user (avatar, displayName, etc.)
   app.patch("/api/users/:id", async (req, res) => {
     const { avatar, displayName, role, currentRank, bio, titleLabel, level } = req.body;
