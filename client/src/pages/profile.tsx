@@ -74,12 +74,25 @@ function getTenure(startDate: Date | string | null | undefined): string {
   if (!startDate) return "New member";
   const start = new Date(startDate);
   const now = new Date();
+  
+  // Calculate days difference
+  const diffTime = now.getTime() - start.getTime();
+  const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+  
+  // Less than a month - show days
+  if (diffDays < 30) {
+    if (diffDays === 0) return "Today";
+    if (diffDays === 1) return "1 day";
+    return `${diffDays} days`;
+  }
+  
+  // Calculate months and years
   const months = (now.getFullYear() - start.getFullYear()) * 12 + (now.getMonth() - start.getMonth());
   const years = Math.floor(months / 12);
   const remainingMonths = months % 12;
   
   if (years === 0) {
-    return remainingMonths <= 1 ? "1 month" : `${remainingMonths} months`;
+    return remainingMonths === 1 ? "1 month" : `${remainingMonths} months`;
   }
   if (remainingMonths === 0) {
     return years === 1 ? "1 year" : `${years} years`;
