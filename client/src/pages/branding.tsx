@@ -1,7 +1,7 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { motion } from "framer-motion";
 import { 
-  Palette, Upload, Check, RotateCcw, Image, ZoomIn, ZoomOut, Crop
+  Palette, Upload, Check, RotateCcw, Image, ZoomIn, ZoomOut, Crop, RefreshCw
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -84,6 +84,7 @@ export default function BrandingPage() {
   const [initialLogo, setInitialLogo] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [cropModalOpen, setCropModalOpen] = useState(false);
   const [imageToCrop, setImageToCrop] = useState<string | null>(null);
   const [crop, setCrop] = useState<Point>({ x: 0, y: 0 });
@@ -101,6 +102,7 @@ export default function BrandingPage() {
       const croppedImage = await getCroppedImg(imageToCrop, croppedAreaPixels);
       updateSetting("logo", croppedImage);
       setCropModalOpen(false);
+      URL.revokeObjectURL(imageToCrop);
       setImageToCrop(null);
       setCrop({ x: 0, y: 0 });
       setZoom(1);
@@ -119,7 +121,13 @@ export default function BrandingPage() {
   
   const handleCropCancel = () => {
     setCropModalOpen(false);
-    setImageToCrop(null);
+    if (imageToCrop) {
+      URL.revokeObjectURL(imageToCrop);
+      setImageToCrop(null);
+    }
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
     setCrop({ x: 0, y: 0 });
     setZoom(1);
   };
@@ -205,22 +213,23 @@ export default function BrandingPage() {
       return;
     }
 
-    // Convert to base64
-    const reader = new FileReader();
-    reader.onload = () => {
-      const base64 = reader.result as string;
-      
-      // SVG files are vector, no need to crop
-      if (file.type === "image/svg+xml") {
+    // SVG files are vector, no need to crop - just convert to base64
+    if (file.type === "image/svg+xml") {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const base64 = reader.result as string;
         updateSetting("logo", base64);
-        return;
-      }
-      
-      // For PNG/JPEG, open the crop modal
-      setImageToCrop(base64);
-      setCropModalOpen(true);
-    };
-    reader.readAsDataURL(file);
+      };
+      reader.readAsDataURL(file);
+      return;
+    }
+    
+    // For PNG/JPEG, open the crop modal with object URL
+    const url = URL.createObjectURL(file);
+    setImageToCrop(url);
+    setCropModalOpen(true);
+    setCrop({ x: 0, y: 0 });
+    setZoom(1);
   };
 
   // Handle logo file upload from input
@@ -404,6 +413,14 @@ export default function BrandingPage() {
 
               <div className="space-y-4">
                 <Label>Company Logo</Label>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/svg+xml"
+                  className="hidden"
+                  onChange={handleLogoUpload}
+                  data-testid="input-logo-upload"
+                />
                 <div 
                   className={`border-2 border-dashed rounded-lg p-8 text-center transition-colors ${
                     isDragging ? "border-primary bg-primary/5" : "border-muted-foreground/25"
@@ -413,16 +430,30 @@ export default function BrandingPage() {
                   onDrop={handleDrop}
                 >
                   {settings.logo ? (
-                    <div className="space-y-2">
+                    <div className="space-y-3">
                       <img src={settings.logo} alt="Logo" className="h-16 mx-auto object-contain" />
-                      <Button 
-                        variant="outline" 
-                        size="sm" 
-                        onClick={() => updateSetting("logo", null)}
-                        data-testid="button-remove-logo"
-                      >
-                        Remove
-                      </Button>
+                      <div className="flex items-center justify-center gap-2">
+                        <Button 
+                          variant="outline" 
+                          size="sm" 
+                          onClick={() => fileInputRef.current?.click()}
+                          data-testid="button-change-logo"
+                        >
+                          <RefreshCw className="h-4 w-4 mr-2" />
+                          Change
+                        </Button>
+                        <Button 
+                          variant="outline" 
+                          size="sm" 
+                          onClick={() => updateSetting("logo", null)}
+                          data-testid="button-remove-logo"
+                        >
+                          Remove
+                        </Button>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        Recommended: {LOGO_SIZE}x{LOGO_SIZE} pixels
+                      </p>
                     </div>
                   ) : (
                     <div className="space-y-2">
@@ -430,24 +461,17 @@ export default function BrandingPage() {
                       <p className="text-sm text-muted-foreground">
                         Drag & drop or click to upload
                       </p>
-                      <label htmlFor="logo-upload">
-                        <input
-                          id="logo-upload"
-                          type="file"
-                          accept="image/png,image/jpeg,image/svg+xml"
-                          className="hidden"
-                          onChange={handleLogoUpload}
-                          data-testid="input-logo-upload"
-                        />
-                        <Button variant="outline" size="sm" asChild>
-                          <span>
-                            <Upload className="h-4 w-4 mr-2" />
-                            Upload Logo
-                          </span>
-                        </Button>
-                      </label>
+                      <Button 
+                        variant="outline" 
+                        size="sm" 
+                        onClick={() => fileInputRef.current?.click()}
+                        data-testid="button-upload-logo"
+                      >
+                        <Upload className="h-4 w-4 mr-2" />
+                        Upload Logo
+                      </Button>
                       <p className="text-xs text-muted-foreground">
-                        PNG, SVG or JPG (max 2MB)
+                        PNG, JPG, or SVG (max 2MB). Recommended: {LOGO_SIZE}x{LOGO_SIZE}px
                       </p>
                     </div>
                   )}
