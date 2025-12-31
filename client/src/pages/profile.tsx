@@ -419,10 +419,10 @@ export default function ProfilePage() {
   };
 
   const stats = [
-    // Owners don't participate in point/XP system
+    // Owners don't participate in point/XP/badge system
     ...(user?.role !== "owner" ? [{ label: "Total XP", value: (user?.totalXpLifetime || 0).toLocaleString(), icon: Zap, color: "text-amber-500" }] : []),
     { label: "Current Level", value: user?.currentLevel || 1, icon: TrendingUp, color: "text-blue-500" },
-    { label: "Badges Earned", value: achievements.length, icon: Award, color: "text-purple-500" },
+    ...(user?.role !== "owner" ? [{ label: "Badges Earned", value: achievements.length, icon: Award, color: "text-purple-500" }] : []),
     { label: "Tenure", value: getTenure(user?.createdAt), icon: Calendar, color: "text-green-500" },
   ];
 
@@ -630,11 +630,13 @@ export default function ProfilePage() {
         </motion.div>
       )}
 
-      <Tabs defaultValue="achievements" className="space-y-6">
+      <Tabs defaultValue={user?.role === "owner" ? "activity" : "achievements"} className="space-y-6">
         <TabsList>
-          <TabsTrigger value="achievements" data-testid="tab-achievements">
-            Achievements ({achievements.length})
-          </TabsTrigger>
+          {user?.role !== "owner" && (
+            <TabsTrigger value="achievements" data-testid="tab-achievements">
+              Achievements ({achievements.length})
+            </TabsTrigger>
+          )}
           <TabsTrigger value="activity" data-testid="tab-activity">
             Recent Activity
           </TabsTrigger>
@@ -645,54 +647,56 @@ export default function ProfilePage() {
           )}
         </TabsList>
 
-        <TabsContent value="achievements" className="space-y-4">
-          {achievements.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {achievements.map((achievement, index) => (
-                <motion.div
-                  key={achievement.id}
-                  initial={{ opacity: 0, x: -20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: index * 0.1 }}
-                >
-                  <Card data-testid={`achievement-${achievement.id}`}>
-                    <CardContent className="p-4">
-                      <div className="flex items-start gap-4">
-                        <div className="p-3 rounded-lg bg-primary/10">
-                          <Award className="h-6 w-6 text-primary" />
-                        </div>
-                        <div className="flex-1">
-                          <div className="flex items-center justify-between">
-                            <h3 className="font-semibold">{achievement.name}</h3>
-                            <Badge variant="secondary" className="gap-1">
-                              <Zap className="h-3 w-3" />
-                              +{achievement.xpReward}
-                            </Badge>
+        {user?.role !== "owner" && (
+          <TabsContent value="achievements" className="space-y-4">
+            {achievements.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {achievements.map((achievement, index) => (
+                  <motion.div
+                    key={achievement.id}
+                    initial={{ opacity: 0, x: -20 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: index * 0.1 }}
+                  >
+                    <Card data-testid={`achievement-${achievement.id}`}>
+                      <CardContent className="p-4">
+                        <div className="flex items-start gap-4">
+                          <div className="p-3 rounded-lg bg-primary/10">
+                            <Award className="h-6 w-6 text-primary" />
                           </div>
-                          <p className="text-sm text-muted-foreground mt-1">
-                            {achievement.description}
-                          </p>
-                          <p className="text-xs text-muted-foreground mt-2 flex items-center gap-1">
-                            <Calendar className="h-3 w-3" />
-                            Earned {achievement.earnedAt.toLocaleDateString()}
-                          </p>
+                          <div className="flex-1">
+                            <div className="flex items-center justify-between">
+                              <h3 className="font-semibold">{achievement.name}</h3>
+                              <Badge variant="secondary" className="gap-1">
+                                <Zap className="h-3 w-3" />
+                                +{achievement.xpReward}
+                              </Badge>
+                            </div>
+                            <p className="text-sm text-muted-foreground mt-1">
+                              {achievement.description}
+                            </p>
+                            <p className="text-xs text-muted-foreground mt-2 flex items-center gap-1">
+                              <Calendar className="h-3 w-3" />
+                              Earned {achievement.earnedAt.toLocaleDateString()}
+                            </p>
+                          </div>
                         </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                </motion.div>
-              ))}
-            </div>
-          ) : (
-            <Card>
-              <CardContent className="py-8 text-center">
-                <Award className="h-12 w-12 mx-auto text-muted-foreground/50 mb-3" />
-                <p className="text-muted-foreground">No badges earned yet.</p>
-                <p className="text-sm text-muted-foreground mt-1">Complete tutorials and quests to earn badges!</p>
-              </CardContent>
-            </Card>
-          )}
-        </TabsContent>
+                      </CardContent>
+                    </Card>
+                  </motion.div>
+                ))}
+              </div>
+            ) : (
+              <Card>
+                <CardContent className="py-8 text-center">
+                  <Award className="h-12 w-12 mx-auto text-muted-foreground/50 mb-3" />
+                  <p className="text-muted-foreground">No badges earned yet.</p>
+                  <p className="text-sm text-muted-foreground mt-1">Complete tutorials and quests to earn badges!</p>
+                </CardContent>
+              </Card>
+            )}
+          </TabsContent>
+        )}
 
         <TabsContent value="activity" className="space-y-4">
           <Card>
