@@ -40,6 +40,7 @@ export default function BrandingPage() {
   const [hasChanges, setHasChanges] = useState(false);
   const [initialCompanyName, setInitialCompanyName] = useState<string>("");
   const [initialLogo, setInitialLogo] = useState<string | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
 
   // Fetch company data
   const { data: company } = useQuery<{ 
@@ -100,26 +101,23 @@ export default function BrandingPage() {
     root.style.setProperty("--accent", hexToHsl(settings.accentColor));
   }, [settings.primaryColor, settings.accentColor]);
 
-  // Handle logo file upload
-  const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    
-    // Validate file size (2MB max)
-    if (file.size > 2 * 1024 * 1024) {
-      toast({
-        title: "File too large",
-        description: "Logo must be smaller than 2MB",
-        variant: "destructive",
-      });
-      return;
-    }
-
+  // Process logo file (shared between input and drag-drop)
+  const processLogoFile = (file: File) => {
     // Validate file type
     if (!["image/png", "image/jpeg", "image/svg+xml"].includes(file.type)) {
       toast({
         title: "Invalid file type",
         description: "Logo must be PNG, JPG, or SVG",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Validate file size (2MB max)
+    if (file.size > 2 * 1024 * 1024) {
+      toast({
+        title: "File too large",
+        description: "Logo must be smaller than 2MB",
         variant: "destructive",
       });
       return;
@@ -132,6 +130,38 @@ export default function BrandingPage() {
       updateSetting("logo", base64);
     };
     reader.readAsDataURL(file);
+  };
+
+  // Handle logo file upload from input
+  const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    processLogoFile(file);
+  };
+
+  // Drag and drop handlers
+  const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(true);
+  };
+
+  const handleDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+
+    const files = e.dataTransfer.files;
+    if (files.length === 0) return;
+
+    const file = files[0];
+    processLogoFile(file);
   };
 
   // Mutation to save company changes
@@ -283,7 +313,14 @@ export default function BrandingPage() {
 
               <div className="space-y-4">
                 <Label>Company Logo</Label>
-                <div className="border-2 border-dashed rounded-lg p-8 text-center">
+                <div 
+                  className={`border-2 border-dashed rounded-lg p-8 text-center transition-colors ${
+                    isDragging ? "border-primary bg-primary/5" : "border-muted-foreground/25"
+                  }`}
+                  onDragOver={handleDragOver}
+                  onDragLeave={handleDragLeave}
+                  onDrop={handleDrop}
+                >
                   {settings.logo ? (
                     <div className="space-y-2">
                       <img src={settings.logo} alt="Logo" className="h-16 mx-auto object-contain" />
