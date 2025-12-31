@@ -229,13 +229,18 @@ export default function DepartmentsPage() {
           </h1>
           <p className="text-muted-foreground">Manage your organization structure</p>
         </div>
-        <Dialog open={isAddDeptOpen} onOpenChange={setIsAddDeptOpen}>
-          <DialogTrigger asChild>
-            <Button className="gap-2" data-testid="button-add-department">
-              <Plus className="h-4 w-4" />
-              Add Department
-            </Button>
-          </DialogTrigger>
+        <div className="flex items-center gap-2 flex-wrap">
+          <Button className="gap-2" onClick={() => setIsAddHouseOpen(true)} data-testid="button-add-house">
+            <Plus className="h-4 w-4" />
+            Add House
+          </Button>
+          <Dialog open={isAddDeptOpen} onOpenChange={setIsAddDeptOpen}>
+            <DialogTrigger asChild>
+              <Button className="gap-2" data-testid="button-add-department">
+                <Plus className="h-4 w-4" />
+                Add Department
+              </Button>
+            </DialogTrigger>
           <DialogContent aria-describedby="add-dept-description">
             <DialogHeader>
               <DialogTitle>Add Department</DialogTitle>
@@ -264,7 +269,8 @@ export default function DepartmentsPage() {
               </Button>
             </DialogFooter>
           </DialogContent>
-        </Dialog>
+          </Dialog>
+        </div>
       </motion.div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
@@ -376,21 +382,14 @@ export default function DepartmentsPage() {
         )}
       </div>
 
-      {/* Houses Section (Harry Potter-style competition groups) */}
+      {/* Houses Section */}
       <div className="space-y-4">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold flex items-center gap-2">
-            <Trophy className="h-5 w-5 text-amber-500" />
-            Houses
-            <span className="text-sm font-normal text-muted-foreground">(Competition Groups)</span>
-          </h2>
-          <Button variant="outline" size="sm" onClick={() => setIsAddHouseOpen(true)} data-testid="button-add-house">
-            <Plus className="h-4 w-4 mr-2" />
-            Add House
-          </Button>
-        </div>
+        <h2 className="text-lg font-semibold flex items-center gap-2">
+          <Trophy className="h-5 w-5 text-amber-500" />
+          Houses
+        </h2>
         {houses.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="space-y-3">
             {houses.map((house, index) => {
               const houseColors: Record<string, string> = {
                 blue: "bg-blue-500/10 text-blue-500",
@@ -407,16 +406,16 @@ export default function DepartmentsPage() {
               return (
                 <motion.div
                   key={house.id}
-                  initial={{ opacity: 0, scale: 0.95 }}
-                  animate={{ opacity: 1, scale: 1 }}
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: index * 0.05 }}
                 >
-                  <Card className="hover-elevate">
+                  <Card>
                     <CardContent className="p-4">
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-3">
                           <div className={`p-2 rounded-lg ${colorClass.split(" ")[0]}`}>
-                            <Home className={`h-5 w-5 ${colorClass.split(" ")[1]}`} />
+                            <Home className={`h-4 w-4 ${colorClass.split(" ")[1]}`} />
                           </div>
                           <div>
                             <p className="font-medium">{house.name}</p>
@@ -460,9 +459,9 @@ export default function DepartmentsPage() {
             <p className="text-sm text-muted-foreground mb-3">
               Create houses for friendly competition. Points earned by members aggregate to their house.
             </p>
-            <Button variant="outline" onClick={() => setIsAddHouseOpen(true)} data-testid="button-add-first-house">
+            <Button onClick={() => setIsAddHouseOpen(true)} data-testid="button-add-first-house">
               <Plus className="h-4 w-4 mr-2" />
-              Create First House
+              Add House
             </Button>
           </Card>
         )}
