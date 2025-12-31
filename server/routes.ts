@@ -1912,7 +1912,70 @@ export async function registerRoutes(
       const { name, logo, primaryColor, accentColor } = req.body;
       const updates: { name?: string; logo?: string | null; primaryColor?: string; accentColor?: string } = {};
       if (name !== undefined) updates.name = name;
-      if (logo !== undefined) updates.logo = logo;
+      
+      // Validate logo if provided (security: check magic bytes)
+      if (logo !== undefined) {
+        if (logo === null) {
+          updates.logo = null;
+        } else if (typeof logo === "string" && logo.startsWith("data:image/")) {
+          // Extract base64 data from data URL
+          const matches = logo.match(/^data:image\/(png|jpeg|jpg|svg\+xml);base64,(.+)$/);
+          if (!matches) {
+            return res.status(400).json({ error: "Invalid image format. Must be PNG, JPG, or SVG." });
+          }
+          
+          const base64Data = matches[2];
+          const buffer = Buffer.from(base64Data, "base64");
+          
+          // Check file size (2MB max)
+          if (buffer.length > 2 * 1024 * 1024) {
+            return res.status(400).json({ error: "Image too large. Maximum size is 2MB." });
+          }
+          
+          // Validate magic bytes using file-type
+          const { fileTypeFromBuffer } = await import("file-type");
+          const fileType = await fileTypeFromBuffer(buffer);
+          
+          // SVG files don't have magic bytes, check if it's valid XML
+          const declaredType = matches[1];
+          if (declaredType === "svg+xml") {
+            // For SVG, check that it starts with valid SVG content
+            const svgContent = buffer.toString("utf8").trim();
+            if (!svgContent.includes("<svg") || !svgContent.includes("</svg>")) {
+              return res.status(400).json({ error: "Invalid SVG file." });
+            }
+            // Check for potential script injection in SVG
+            if (svgContent.includes("<script") || svgContent.includes("javascript:") || svgContent.includes("on")) {
+              // More thorough check for event handlers
+              const eventHandlerPattern = /\s(on\w+)\s*=/i;
+              if (eventHandlerPattern.test(svgContent)) {
+                return res.status(400).json({ error: "SVG files with scripts or event handlers are not allowed." });
+              }
+            }
+          } else {
+            // For PNG/JPEG, verify magic bytes match declared type
+            if (!fileType) {
+              return res.status(400).json({ error: "Invalid image file. Could not detect file type." });
+            }
+            
+            const allowedMimes = ["image/png", "image/jpeg"];
+            if (!allowedMimes.includes(fileType.mime)) {
+              return res.status(400).json({ error: `Invalid file type detected: ${fileType.mime}. Only PNG, JPG, and SVG are allowed.` });
+            }
+            
+            // Verify the declared type matches the actual type
+            const declaredMime = `image/${declaredType === "jpg" ? "jpeg" : declaredType}`;
+            if (fileType.mime !== declaredMime) {
+              return res.status(400).json({ error: "File type mismatch. The file content doesn't match its declared type." });
+            }
+          }
+          
+          updates.logo = logo;
+        } else {
+          return res.status(400).json({ error: "Invalid logo format." });
+        }
+      }
+      
       if (primaryColor !== undefined) updates.primaryColor = primaryColor;
       if (accentColor !== undefined) updates.accentColor = accentColor;
 
