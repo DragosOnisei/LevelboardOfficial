@@ -138,17 +138,32 @@ export default function ProfilePage() {
   
   // Fetch the user's current house assignment (for both own profile and viewing others)
   const houseUserId = isViewingOther ? viewingUserId : currentUser?.id;
-  const { data: userHouses = [] } = useQuery<House[]>({
-    queryKey: ["/api/users", houseUserId, "houses"],
+  const { data: currentHouse } = useQuery<House | null>({
+    queryKey: ["/api/users", houseUserId, "house"],
     queryFn: async () => {
-      const response = await fetch(`/api/users/${houseUserId}/houses?roleScope=employee`);
-      if (!response.ok) throw new Error("Failed to fetch user houses");
+      const response = await fetch(`/api/users/${houseUserId}/house?roleScope=employee`);
+      if (!response.ok) throw new Error("Failed to fetch user house");
       return response.json();
     },
     enabled: !!houseUserId,
   });
   
-  const currentHouse = userHouses[0];
+  // Fetch house leaderboard to get stats (totalPoints, memberCount)
+  type HouseWithStats = { house: House; totalPoints: number; memberCount: number };
+  const { data: houseLeaderboard = [] } = useQuery<HouseWithStats[]>({
+    queryKey: ["/api/houses/leaderboard", { roleScope: "employee" }],
+    queryFn: async () => {
+      const response = await fetch("/api/houses/leaderboard?roleScope=employee");
+      if (!response.ok) throw new Error("Failed to fetch house leaderboard");
+      return response.json();
+    },
+    enabled: !!currentHouse,
+  });
+  
+  // Find the current house's stats from the leaderboard
+  const currentHouseStats = currentHouse 
+    ? houseLeaderboard.find(h => h.house.id === currentHouse.id) 
+    : null;
   
   // Fetch department info
   const { data: department } = useQuery<Department>({
@@ -597,12 +612,12 @@ export default function ProfilePage() {
                 <div className="flex gap-4">
                   <div className="text-center p-3 rounded-lg bg-muted/30">
                     <Trophy className="h-5 w-5 mx-auto mb-1 text-amber-500" />
-                    <p className="text-lg font-bold">{currentHouse.totalPoints || 0}</p>
+                    <p className="text-lg font-bold">{currentHouseStats?.totalPoints || 0}</p>
                     <p className="text-xs text-muted-foreground">House Points</p>
                   </div>
                   <div className="text-center p-3 rounded-lg bg-muted/30">
                     <Users className="h-5 w-5 mx-auto mb-1 text-blue-500" />
-                    <p className="text-lg font-bold">{currentHouse.memberCount || 1}</p>
+                    <p className="text-lg font-bold">{currentHouseStats?.memberCount || 1}</p>
                     <p className="text-xs text-muted-foreground">Members</p>
                   </div>
                 </div>
