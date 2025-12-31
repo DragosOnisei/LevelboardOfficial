@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
   DialogContent,
@@ -24,16 +25,42 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { useQuery } from "@tanstack/react-query";
-import type { Department, House } from "@shared/schema";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { queryClient, apiRequest } from "@/lib/queryClient";
+import type { Department, House, User } from "@shared/schema";
+
+const HOUSE_COLORS = [
+  { value: "blue", label: "Blue", class: "bg-blue-500" },
+  { value: "green", label: "Green", class: "bg-green-500" },
+  { value: "purple", label: "Purple", class: "bg-purple-500" },
+  { value: "orange", label: "Orange", class: "bg-orange-500" },
+  { value: "red", label: "Red", class: "bg-red-500" },
+  { value: "teal", label: "Teal", class: "bg-teal-500" },
+  { value: "pink", label: "Pink", class: "bg-pink-500" },
+  { value: "amber", label: "Amber", class: "bg-amber-500" },
+];
 
 export default function DepartmentsPage() {
   const { toast } = useToast();
   const [isAddDeptOpen, setIsAddDeptOpen] = useState(false);
   const [isAddHouseOpen, setIsAddHouseOpen] = useState(false);
+  const [isEditHouseOpen, setIsEditHouseOpen] = useState(false);
+  const [isDeleteHouseOpen, setIsDeleteHouseOpen] = useState(false);
+  const [isManageMembersOpen, setIsManageMembersOpen] = useState(false);
+  const [selectedHouse, setSelectedHouse] = useState<House | null>(null);
   const [newDeptName, setNewDeptName] = useState("");
   const [newHouseName, setNewHouseName] = useState("");
+  const [editHouseName, setEditHouseName] = useState("");
+  const [editHouseDescription, setEditHouseDescription] = useState("");
+  const [editHouseColor, setEditHouseColor] = useState("blue");
 
   const { data: departments = [], isLoading: depsLoading } = useQuery<Department[]>({
     queryKey: ["/api/departments"],
@@ -43,11 +70,80 @@ export default function DepartmentsPage() {
     queryKey: ["/api/houses"],
   });
 
-  const { data: users = [] } = useQuery<{ id: string; role: string }[]>({
+  const { data: users = [] } = useQuery<User[]>({
     queryKey: ["/api/users"],
   });
 
+  const { data: houseMembersRaw = [] } = useQuery<{ user: User }[]>({
+    queryKey: ["/api/houses", selectedHouse?.id, "members"],
+    enabled: !!selectedHouse && isManageMembersOpen,
+  });
+
+  const houseMembers = houseMembersRaw.map((m) => m.user).filter(Boolean);
+
   const isLoading = depsLoading || housesLoading;
+
+  const updateHouseMutation = useMutation({
+    mutationFn: async (data: { id: string; name: string; description: string; color: string }) => {
+      return apiRequest("PATCH", `/api/houses/${data.id}`, {
+        name: data.name,
+        description: data.description,
+        color: data.color,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/houses"] });
+      toast({ title: "House Updated", description: "House details have been saved." });
+      setIsEditHouseOpen(false);
+      setSelectedHouse(null);
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update house.", variant: "destructive" });
+    },
+  });
+
+  const deleteHouseMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return apiRequest("DELETE", `/api/houses/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/houses"] });
+      toast({ title: "House Deleted", description: "The house has been removed." });
+      setIsDeleteHouseOpen(false);
+      setSelectedHouse(null);
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to delete house.", variant: "destructive" });
+    },
+  });
+
+  const assignMemberMutation = useMutation({
+    mutationFn: async ({ houseId, userId }: { houseId: string; userId: string }) => {
+      return apiRequest("POST", `/api/houses/${houseId}/assign`, { userId });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/houses", selectedHouse?.id, "members"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+      toast({ title: "Member Added", description: "Employee has been assigned to this house." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to assign member.", variant: "destructive" });
+    },
+  });
+
+  const removeMemberMutation = useMutation({
+    mutationFn: async ({ houseId, userId }: { houseId: string; userId: string }) => {
+      return apiRequest("DELETE", `/api/houses/${houseId}/members/${userId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/houses", selectedHouse?.id, "members"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+      toast({ title: "Member Removed", description: "Employee has been removed from this house." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to remove member.", variant: "destructive" });
+    },
+  });
 
   const handleAddDepartment = () => {
     if (!newDeptName.trim()) return;
@@ -68,6 +164,43 @@ export default function DepartmentsPage() {
     setNewHouseName("");
     setIsAddHouseOpen(false);
   };
+
+  const openEditHouse = (house: House) => {
+    setSelectedHouse(house);
+    setEditHouseName(house.name);
+    setEditHouseDescription(house.description || "");
+    setEditHouseColor(house.color || "blue");
+    setIsEditHouseOpen(true);
+  };
+
+  const openDeleteHouse = (house: House) => {
+    setSelectedHouse(house);
+    setIsDeleteHouseOpen(true);
+  };
+
+  const openManageMembers = (house: House) => {
+    setSelectedHouse(house);
+    setIsManageMembersOpen(true);
+  };
+
+  const handleUpdateHouse = () => {
+    if (!selectedHouse || !editHouseName.trim()) return;
+    updateHouseMutation.mutate({
+      id: selectedHouse.id,
+      name: editHouseName,
+      description: editHouseDescription,
+      color: editHouseColor,
+    });
+  };
+
+  const handleDeleteHouse = () => {
+    if (!selectedHouse) return;
+    deleteHouseMutation.mutate(selectedHouse.id);
+  };
+
+  const availableEmployees = users.filter(
+    (u) => u.role === "employee" && !houseMembers.some((m) => m.id === u.id)
+  );
 
   if (isLoading) {
     return (
@@ -299,15 +432,15 @@ export default function DepartmentsPage() {
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
-                            <DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => openEditHouse(house)}>
                               <Pencil className="h-4 w-4 mr-2" />
                               Edit House
                             </DropdownMenuItem>
-                            <DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => openManageMembers(house)}>
                               <UserPlus className="h-4 w-4 mr-2" />
                               Add Members
                             </DropdownMenuItem>
-                            <DropdownMenuItem className="text-destructive">
+                            <DropdownMenuItem className="text-destructive" onClick={() => openDeleteHouse(house)}>
                               <Trash2 className="h-4 w-4 mr-2" />
                               Delete
                             </DropdownMenuItem>
@@ -361,6 +494,172 @@ export default function DepartmentsPage() {
             </Button>
             <Button onClick={handleAddHouse} data-testid="button-confirm-add-house">
               Create House
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit House Dialog */}
+      <Dialog open={isEditHouseOpen} onOpenChange={setIsEditHouseOpen}>
+        <DialogContent aria-describedby="edit-house-description">
+          <DialogHeader>
+            <DialogTitle>Edit House</DialogTitle>
+            <DialogDescription id="edit-house-description">
+              Update the house name, description, and color.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="edit-house-name">House Name</Label>
+              <Input
+                id="edit-house-name"
+                value={editHouseName}
+                onChange={(e) => setEditHouseName(e.target.value)}
+                placeholder="e.g., Phoenix House"
+                data-testid="input-edit-house-name"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-house-description">Description</Label>
+              <Textarea
+                id="edit-house-description"
+                value={editHouseDescription}
+                onChange={(e) => setEditHouseDescription(e.target.value)}
+                placeholder="A brief description of the house"
+                data-testid="input-edit-house-description"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>House Color</Label>
+              <Select value={editHouseColor} onValueChange={setEditHouseColor}>
+                <SelectTrigger data-testid="select-house-color">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {HOUSE_COLORS.map((color) => (
+                    <SelectItem key={color.value} value={color.value}>
+                      <div className="flex items-center gap-2">
+                        <div className={`w-3 h-3 rounded-full ${color.class}`} />
+                        {color.label}
+                      </div>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsEditHouseOpen(false)}>
+              Cancel
+            </Button>
+            <Button 
+              onClick={handleUpdateHouse} 
+              disabled={updateHouseMutation.isPending}
+              data-testid="button-save-house"
+            >
+              {updateHouseMutation.isPending ? "Saving..." : "Save Changes"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete House Dialog */}
+      <Dialog open={isDeleteHouseOpen} onOpenChange={setIsDeleteHouseOpen}>
+        <DialogContent aria-describedby="delete-house-description">
+          <DialogHeader>
+            <DialogTitle>Delete House</DialogTitle>
+            <DialogDescription id="delete-house-description">
+              Are you sure you want to delete "{selectedHouse?.name}"? This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsDeleteHouseOpen(false)}>
+              Cancel
+            </Button>
+            <Button 
+              variant="destructive" 
+              onClick={handleDeleteHouse}
+              disabled={deleteHouseMutation.isPending}
+              data-testid="button-confirm-delete-house"
+            >
+              {deleteHouseMutation.isPending ? "Deleting..." : "Delete House"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Manage Members Dialog */}
+      <Dialog open={isManageMembersOpen} onOpenChange={setIsManageMembersOpen}>
+        <DialogContent className="max-w-lg" aria-describedby="manage-members-description">
+          <DialogHeader>
+            <DialogTitle>Manage Members - {selectedHouse?.name}</DialogTitle>
+            <DialogDescription id="manage-members-description">
+              Add or remove employees from this house.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4 max-h-[400px] overflow-y-auto">
+            {/* Current Members */}
+            <div className="space-y-2">
+              <Label className="text-sm font-medium">Current Members ({houseMembers.length})</Label>
+              {houseMembers.length > 0 ? (
+                <div className="space-y-2">
+                  {houseMembers.map((member) => (
+                    <div key={member.id} className="flex items-center justify-between p-2 rounded-lg bg-muted/50">
+                      <div className="flex items-center gap-2">
+                        <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
+                          <span className="text-sm font-medium">{member.displayName?.charAt(0) || "?"}</span>
+                        </div>
+                        <span className="text-sm">{member.displayName || member.email}</span>
+                      </div>
+                      <Button 
+                        variant="ghost" 
+                        size="sm"
+                        onClick={() => selectedHouse && removeMemberMutation.mutate({ houseId: selectedHouse.id, userId: member.id })}
+                        disabled={removeMemberMutation.isPending}
+                        data-testid={`button-remove-member-${member.id}`}
+                      >
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">No members in this house yet.</p>
+              )}
+            </div>
+
+            {/* Add Members */}
+            {availableEmployees.length > 0 && (
+              <div className="space-y-2">
+                <Label className="text-sm font-medium">Add Employees</Label>
+                <div className="space-y-2">
+                  {availableEmployees.map((employee) => (
+                    <div key={employee.id} className="flex items-center justify-between p-2 rounded-lg border">
+                      <div className="flex items-center gap-2">
+                        <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center">
+                          <span className="text-sm font-medium">{employee.displayName?.charAt(0) || "?"}</span>
+                        </div>
+                        <span className="text-sm">{employee.displayName || employee.email}</span>
+                      </div>
+                      <Button 
+                        variant="outline" 
+                        size="sm"
+                        onClick={() => selectedHouse && assignMemberMutation.mutate({ houseId: selectedHouse.id, userId: employee.id })}
+                        disabled={assignMemberMutation.isPending}
+                        data-testid={`button-add-member-${employee.id}`}
+                      >
+                        <Plus className="h-4 w-4 mr-1" />
+                        Add
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsManageMembersOpen(false)}>
+              Done
             </Button>
           </DialogFooter>
         </DialogContent>
