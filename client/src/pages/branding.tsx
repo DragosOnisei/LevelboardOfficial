@@ -1,16 +1,58 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { motion } from "framer-motion";
 import { 
-  Palette, Upload, Check, RotateCcw, Image
+  Palette, Upload, Check, RotateCcw, Image, ZoomIn, ZoomOut, Crop
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { Slider } from "@/components/ui/slider";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import Cropper from "react-easy-crop";
+import type { Area, Point } from "react-easy-crop";
+
+const LOGO_SIZE = 256;
+
+async function getCroppedImg(imageSrc: string, pixelCrop: Area): Promise<string> {
+  const image = await createImage(imageSrc);
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+  
+  if (!ctx) {
+    throw new Error("No 2d context");
+  }
+  
+  canvas.width = LOGO_SIZE;
+  canvas.height = LOGO_SIZE;
+  
+  ctx.drawImage(
+    image,
+    pixelCrop.x,
+    pixelCrop.y,
+    pixelCrop.width,
+    pixelCrop.height,
+    0,
+    0,
+    LOGO_SIZE,
+    LOGO_SIZE
+  );
+  
+  return canvas.toDataURL("image/png");
+}
+
+function createImage(url: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const image = new window.Image();
+    image.addEventListener("load", () => resolve(image));
+    image.addEventListener("error", (error) => reject(error));
+    image.src = url;
+  });
+}
 
 interface BrandSettings {
   companyName: string;
@@ -41,6 +83,46 @@ export default function BrandingPage() {
   const [initialCompanyName, setInitialCompanyName] = useState<string>("");
   const [initialLogo, setInitialLogo] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
+  
+  const [cropModalOpen, setCropModalOpen] = useState(false);
+  const [imageToCrop, setImageToCrop] = useState<string | null>(null);
+  const [crop, setCrop] = useState<Point>({ x: 0, y: 0 });
+  const [zoom, setZoom] = useState(1);
+  const [croppedAreaPixels, setCroppedAreaPixels] = useState<Area | null>(null);
+  
+  const onCropComplete = useCallback((_croppedArea: Area, croppedAreaPixels: Area) => {
+    setCroppedAreaPixels(croppedAreaPixels);
+  }, []);
+  
+  const handleCropConfirm = async () => {
+    if (!imageToCrop || !croppedAreaPixels) return;
+    
+    try {
+      const croppedImage = await getCroppedImg(imageToCrop, croppedAreaPixels);
+      updateSetting("logo", croppedImage);
+      setCropModalOpen(false);
+      setImageToCrop(null);
+      setCrop({ x: 0, y: 0 });
+      setZoom(1);
+      toast({
+        title: "Logo cropped",
+        description: `Your logo has been resized to ${LOGO_SIZE}x${LOGO_SIZE} pixels.`,
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to crop the image. Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
+  
+  const handleCropCancel = () => {
+    setCropModalOpen(false);
+    setImageToCrop(null);
+    setCrop({ x: 0, y: 0 });
+    setZoom(1);
+  };
 
   // Fetch company data
   const { data: company } = useQuery<{ 
@@ -127,7 +209,16 @@ export default function BrandingPage() {
     const reader = new FileReader();
     reader.onload = () => {
       const base64 = reader.result as string;
-      updateSetting("logo", base64);
+      
+      // SVG files are vector, no need to crop
+      if (file.type === "image/svg+xml") {
+        updateSetting("logo", base64);
+        return;
+      }
+      
+      // For PNG/JPEG, open the crop modal
+      setImageToCrop(base64);
+      setCropModalOpen(true);
     };
     reader.readAsDataURL(file);
   };
@@ -476,6 +567,67 @@ export default function BrandingPage() {
           </Card>
         </TabsContent>
       </Tabs>
+      
+      <Dialog open={cropModalOpen} onOpenChange={(open) => !open && handleCropCancel()}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Crop className="h-5 w-5" />
+              Crop Your Logo
+            </DialogTitle>
+            <DialogDescription>
+              Position and resize your image to fit the recommended size of {LOGO_SIZE}x{LOGO_SIZE} pixels for best results.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4">
+            <div className="relative h-64 w-full bg-muted rounded-lg overflow-hidden">
+              {imageToCrop && (
+                <Cropper
+                  image={imageToCrop}
+                  crop={crop}
+                  zoom={zoom}
+                  aspect={1}
+                  onCropChange={setCrop}
+                  onCropComplete={onCropComplete}
+                  onZoomChange={setZoom}
+                  cropShape="rect"
+                  showGrid
+                />
+              )}
+            </div>
+            
+            <div className="space-y-2">
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <ZoomOut className="h-4 w-4" />
+                <Slider
+                  value={[zoom]}
+                  onValueChange={(value) => setZoom(value[0])}
+                  min={1}
+                  max={3}
+                  step={0.1}
+                  className="flex-1"
+                  data-testid="slider-zoom"
+                />
+                <ZoomIn className="h-4 w-4" />
+              </div>
+              <p className="text-xs text-muted-foreground text-center">
+                Drag to position, use slider to zoom
+              </p>
+            </div>
+          </div>
+          
+          <DialogFooter className="flex gap-2">
+            <Button variant="outline" onClick={handleCropCancel} data-testid="button-cancel-crop">
+              Cancel
+            </Button>
+            <Button onClick={handleCropConfirm} data-testid="button-confirm-crop">
+              <Check className="h-4 w-4 mr-2" />
+              Apply Crop
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
