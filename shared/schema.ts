@@ -135,6 +135,9 @@ export const users = pgTable("users", {
   titleLabel: text("title_label").default("Video Editor"),
   careerPathId: varchar("career_path_id"),
   createdAt: timestamp("created_at").defaultNow(),
+  status: text("status").notNull().default("active"), // active, suspended
+  suspendedAt: timestamp("suspended_at"),
+  suspendedBy: varchar("suspended_by"),
 });
 
 // Notifications table

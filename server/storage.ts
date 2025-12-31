@@ -78,9 +78,12 @@ export interface IStorage {
   getUsersByTeam(teamId: string): Promise<User[]>;
   getUsersByDepartment(departmentId: string): Promise<User[]>;
   getAllUsers(): Promise<User[]>;
+  getSuspendedUsers(): Promise<User[]>;
   createUser(user: InsertUser, explicitId?: string): Promise<User>;
   updateUser(id: string, updates: Partial<User>): Promise<User | undefined>;
   deleteUser(id: string, blockedBy?: string): Promise<boolean>;
+  suspendUser(id: string, suspendedBy: string): Promise<User | undefined>;
+  reactivateUser(id: string): Promise<User | undefined>;
 
   // Blocked Emails
   blockEmail(email: string, blockedBy: string, companyId?: string, reason?: string): Promise<BlockedEmail>;
@@ -403,7 +406,44 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getAllUsers(): Promise<User[]> {
-    return await db!.select().from(users);
+    return await db!.select().from(users).where(
+      or(eq(users.status, "active"), isNull(users.status))
+    );
+  }
+
+  async getSuspendedUsers(): Promise<User[]> {
+    return await db!.select().from(users).where(eq(users.status, "suspended"));
+  }
+
+  async suspendUser(id: string, suspendedBy: string): Promise<User | undefined> {
+    const user = await this.getUser(id);
+    if (!user) return undefined;
+    
+    await db!.update(users).set({
+      status: "suspended",
+      suspendedAt: new Date(),
+      suspendedBy,
+    }).where(eq(users.id, id));
+    
+    await this.blockEmail(user.email, suspendedBy, undefined, "suspended");
+    
+    return await this.getUser(id);
+  }
+
+  async reactivateUser(id: string): Promise<User | undefined> {
+    const result = await db!.select().from(users).where(eq(users.id, id));
+    const user = result[0];
+    if (!user) return undefined;
+    
+    await db!.update(users).set({
+      status: "active",
+      suspendedAt: null,
+      suspendedBy: null,
+    }).where(eq(users.id, id));
+    
+    await this.unblockEmail(user.email);
+    
+    return (await db!.select().from(users).where(eq(users.id, id)))[0];
   }
 
   async createUser(user: InsertUser, explicitId?: string): Promise<User> {
@@ -2624,9 +2664,41 @@ export class MemStorage implements IStorage {
   }
 
   async getAllUsers(): Promise<User[]> {
-    const memUsers = Array.from(this.usersMap.values());
+    const memUsers = Array.from(this.usersMap.values()).filter(u => u.status !== "suspended");
     await this.syncAvatarsFromDb(memUsers);
     return memUsers;
+  }
+
+  async getSuspendedUsers(): Promise<User[]> {
+    return Array.from(this.usersMap.values()).filter(u => u.status === "suspended");
+  }
+
+  async suspendUser(id: string, suspendedBy: string): Promise<User | undefined> {
+    const user = this.usersMap.get(id);
+    if (!user) return undefined;
+    
+    user.status = "suspended";
+    user.suspendedAt = new Date();
+    user.suspendedBy = suspendedBy;
+    this.usersMap.set(id, user);
+    
+    await this.blockEmail(user.email, suspendedBy, undefined, "suspended");
+    
+    return user;
+  }
+
+  async reactivateUser(id: string): Promise<User | undefined> {
+    const user = this.usersMap.get(id);
+    if (!user) return undefined;
+    
+    user.status = "active";
+    user.suspendedAt = null;
+    user.suspendedBy = null;
+    this.usersMap.set(id, user);
+    
+    await this.unblockEmail(user.email);
+    
+    return user;
   }
   
   private async syncAvatarsFromDb(memUsers: User[]): Promise<void> {
