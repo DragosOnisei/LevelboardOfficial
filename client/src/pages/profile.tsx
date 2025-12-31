@@ -4,7 +4,7 @@ import { useParams } from "wouter";
 import { 
   User, Mail, Calendar, Award, TrendingUp, Edit2,
   Camera, Save, Trophy, Zap, Star, Clock, Target, ZoomIn, ZoomOut, Home,
-  Building2, Users
+  Building2, Users, Shield, Crown
 } from "lucide-react";
 import Cropper from "react-easy-crop";
 import type { Area, Point } from "react-easy-crop";
@@ -532,6 +532,85 @@ export default function ProfilePage() {
           </motion.div>
         ))}
       </div>
+
+      {/* House Pride Section */}
+      {currentHouse && (
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.2 }}
+          data-testid="section-house"
+        >
+          <Card className="overflow-hidden">
+            <div 
+              className={`h-2 ${
+                currentHouse.color === 'blue' ? 'bg-blue-500' :
+                currentHouse.color === 'green' ? 'bg-green-500' :
+                currentHouse.color === 'red' ? 'bg-red-500' :
+                currentHouse.color === 'purple' ? 'bg-purple-500' :
+                currentHouse.color === 'orange' ? 'bg-orange-500' :
+                currentHouse.color === 'yellow' ? 'bg-yellow-500' : 'bg-primary'
+              }`}
+            />
+            <CardContent className="p-6">
+              <div className="flex flex-col sm:flex-row items-center gap-6">
+                <div 
+                  className={`p-4 rounded-xl ${
+                    currentHouse.color === 'blue' ? 'bg-blue-500/10' :
+                    currentHouse.color === 'green' ? 'bg-green-500/10' :
+                    currentHouse.color === 'red' ? 'bg-red-500/10' :
+                    currentHouse.color === 'purple' ? 'bg-purple-500/10' :
+                    currentHouse.color === 'orange' ? 'bg-orange-500/10' :
+                    currentHouse.color === 'yellow' ? 'bg-yellow-500/10' : 'bg-primary/10'
+                  }`}
+                >
+                  <Shield 
+                    className={`h-12 w-12 ${
+                      currentHouse.color === 'blue' ? 'text-blue-500' :
+                      currentHouse.color === 'green' ? 'text-green-500' :
+                      currentHouse.color === 'red' ? 'text-red-500' :
+                      currentHouse.color === 'purple' ? 'text-purple-500' :
+                      currentHouse.color === 'orange' ? 'text-orange-500' :
+                      currentHouse.color === 'yellow' ? 'text-yellow-500' : 'text-primary'
+                    }`}
+                  />
+                </div>
+                <div className="flex-1 text-center sm:text-left">
+                  <p className="text-sm text-muted-foreground mb-1">Proud Member of</p>
+                  <h2 
+                    className={`text-2xl font-bold ${
+                      currentHouse.color === 'blue' ? 'text-blue-600 dark:text-blue-400' :
+                      currentHouse.color === 'green' ? 'text-green-600 dark:text-green-400' :
+                      currentHouse.color === 'red' ? 'text-red-600 dark:text-red-400' :
+                      currentHouse.color === 'purple' ? 'text-purple-600 dark:text-purple-400' :
+                      currentHouse.color === 'orange' ? 'text-orange-600 dark:text-orange-400' :
+                      currentHouse.color === 'yellow' ? 'text-yellow-600 dark:text-yellow-400' : 'text-primary'
+                    }`}
+                    data-testid="text-house-name"
+                  >
+                    {currentHouse.name}
+                  </h2>
+                  <p className="text-sm text-muted-foreground mt-2">
+                    Compete with your house members to earn points and climb the leaderboard!
+                  </p>
+                </div>
+                <div className="flex gap-4">
+                  <div className="text-center p-3 rounded-lg bg-muted/30">
+                    <Trophy className="h-5 w-5 mx-auto mb-1 text-amber-500" />
+                    <p className="text-lg font-bold">{currentHouse.totalPoints || 0}</p>
+                    <p className="text-xs text-muted-foreground">House Points</p>
+                  </div>
+                  <div className="text-center p-3 rounded-lg bg-muted/30">
+                    <Users className="h-5 w-5 mx-auto mb-1 text-blue-500" />
+                    <p className="text-lg font-bold">{currentHouse.memberCount || 1}</p>
+                    <p className="text-xs text-muted-foreground">Members</p>
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </motion.div>
+      )}
 
       <Tabs defaultValue="achievements" className="space-y-6">
         <TabsList>
