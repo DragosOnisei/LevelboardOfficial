@@ -3088,5 +3088,52 @@ export async function registerRoutes(
     }
   });
 
+  // Tour Status Endpoints
+  // Get tour status by email
+  app.get("/api/tour-status", async (req, res) => {
+    try {
+      const authUser = (req as any).user;
+      if (!authUser?.email) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const status = await storage.getTourStatusByEmail(authUser.email);
+      if (!status) {
+        return res.json({
+          employeeTourCompleted: false,
+          managerTourCompleted: false,
+          ownerTourCompleted: false,
+        });
+      }
+      res.json(status);
+    } catch (error) {
+      console.error("Get tour status error:", error);
+      res.status(500).json({ error: "Failed to get tour status" });
+    }
+  });
+
+  // Mark tour as completed
+  app.post("/api/tour-status", async (req, res) => {
+    try {
+      const authUser = (req as any).user;
+      if (!authUser?.email) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const { employeeTourCompleted, managerTourCompleted, ownerTourCompleted } = req.body;
+      
+      const status = await storage.createOrUpdateTourStatus(authUser.email, {
+        employeeTourCompleted,
+        managerTourCompleted,
+        ownerTourCompleted,
+      });
+      
+      res.json(status);
+    } catch (error) {
+      console.error("Update tour status error:", error);
+      res.status(500).json({ error: "Failed to update tour status" });
+    }
+  });
+
   return httpServer;
 }
