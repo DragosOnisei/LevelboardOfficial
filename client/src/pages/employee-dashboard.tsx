@@ -172,19 +172,20 @@ export default function EmployeeDashboard() {
                   const progress = Math.min((currentXp / xpNeeded) * 100, 100);
                   const remaining = Math.max(xpNeeded - currentXp, 0);
                   
-                  // Format deadline as months and days from levelDeadline (calculated from join date)
+                  // Format deadline in weeks (primary) with days for precision
                   const formatDeadline = () => {
                     if (!levelDeadline) return "Max level reached";
                     if (levelDeadline.isOverdue) return "Overdue";
                     const days = levelDeadline.remainingDays;
-                    const months = Math.floor(days / 30);
-                    const remainingDaysInMonth = days % 30;
-                    if (months > 0 && remainingDaysInMonth > 0) {
-                      return `${months} month${months > 1 ? 's' : ''}, ${remainingDaysInMonth} day${remainingDaysInMonth > 1 ? 's' : ''} remaining`;
-                    } else if (months > 0) {
-                      return `${months} month${months > 1 ? 's' : ''} remaining`;
+                    const weeks = Math.floor(days / 7);
+                    const remainingDays = days % 7;
+                    
+                    if (weeks > 0 && remainingDays > 0) {
+                      return `${weeks} week${weeks > 1 ? 's' : ''}, ${remainingDays} day${remainingDays > 1 ? 's' : ''} remaining`;
+                    } else if (weeks > 0) {
+                      return `${weeks} week${weeks > 1 ? 's' : ''} remaining`;
                     } else {
-                      return `${remainingDaysInMonth} day${remainingDaysInMonth > 1 ? 's' : ''} remaining`;
+                      return `${days} day${days !== 1 ? 's' : ''} remaining`;
                     }
                   };
                   
