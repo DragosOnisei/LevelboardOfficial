@@ -393,9 +393,9 @@ export default function TeamMembersPage() {
     );
   }
 
-  const getPointsProgress = (member: User) => {
-    const pointsForNextLevel = 500;
-    return ((member.currentPoints || 0) % pointsForNextLevel) / pointsForNextLevel * 100;
+  const getXpProgress = (member: User) => {
+    const xpForNextLevel = 500;
+    return ((member.totalXpLifetime || 0) % xpForNextLevel) / xpForNextLevel * 100;
   };
 
   const getTenure = (startDate: Date | string | null | undefined) => {
@@ -564,8 +564,8 @@ export default function TeamMembersPage() {
                         size="sm"
                       />
                       <div className="text-right">
-                        <p className="text-lg font-bold">{(member.currentPoints || 0).toLocaleString()}</p>
-                        <p className="text-xs text-muted-foreground">Current Points</p>
+                        <p className="text-lg font-bold">{(member.totalXpLifetime || 0).toLocaleString()}</p>
+                        <p className="text-xs text-muted-foreground">Career XP</p>
                       </div>
                     </div>
 
@@ -662,15 +662,15 @@ export default function TeamMembersPage() {
                 </div>
                 <div className="text-center p-4 rounded-lg bg-muted/30">
                   <p className="text-2xl font-bold text-primary">
-                    {filteredMembers.reduce((sum, m) => sum + (m.currentPoints || 0), 0).toLocaleString()}
+                    {filteredMembers.reduce((sum, m) => sum + (m.totalXpLifetime || 0), 0).toLocaleString()}
                   </p>
-                  <p className="text-sm text-muted-foreground">Total Points</p>
+                  <p className="text-sm text-muted-foreground">Total XP</p>
                 </div>
                 <div className="text-center p-4 rounded-lg bg-muted/30">
                   <p className="text-2xl font-bold text-primary">
-                    {Math.round(filteredMembers.reduce((sum, m) => sum + (m.currentPoints || 0), 0) / filteredMembers.length).toLocaleString()}
+                    {Math.round(filteredMembers.reduce((sum, m) => sum + (m.totalXpLifetime || 0), 0) / filteredMembers.length).toLocaleString()}
                   </p>
-                  <p className="text-sm text-muted-foreground">Avg Points</p>
+                  <p className="text-sm text-muted-foreground">Avg XP</p>
                 </div>
                 <div className="text-center p-4 rounded-lg bg-muted/30">
                   <p className="text-2xl font-bold text-primary">{uniqueRanks.length}</p>
@@ -691,12 +691,12 @@ export default function TeamMembersPage() {
               ) : (
                 <Award className="h-5 w-5 text-primary" />
               )}
-              {isDeducting ? "Deduct Points" : `Award ${selectedMember?.displayName}`}
+              {isDeducting ? "Deduct House Points" : `Award ${selectedMember?.displayName}`}
             </DialogTitle>
             <DialogDescription>
               {isDeducting 
-                ? `Deduct points from ${selectedMember?.displayName}`
-                : "Award points or badges to recognize achievements"
+                ? `Deduct House Points from ${selectedMember?.displayName}`
+                : "Award House Points or badges to recognize achievements"
               }
             </DialogDescription>
           </DialogHeader>
@@ -706,7 +706,7 @@ export default function TeamMembersPage() {
               <TabsList className="grid w-full grid-cols-2">
                 <TabsTrigger value="points" data-testid="tab-points">
                   <Star className="h-4 w-4 mr-2" />
-                  Points
+                  House Points
                 </TabsTrigger>
                 <TabsTrigger value="badges" data-testid="tab-badges">
                   <Award className="h-4 w-4 mr-2" />
@@ -720,13 +720,13 @@ export default function TeamMembersPage() {
                     <Star className="h-4 w-4 text-amber-500" />
                     <div className="text-sm">
                       <span className="font-medium">{dailyLimit.remainingLimit}</span>
-                      <span className="text-muted-foreground"> of {dailyLimit.dailyLimit} points remaining today</span>
+                      <span className="text-muted-foreground"> of {dailyLimit.dailyLimit} House Points remaining today</span>
                     </div>
                   </div>
                 )}
 
                 <div className="space-y-2">
-                  <Label htmlFor="amount">Points Amount</Label>
+                  <Label htmlFor="amount">House Points Amount</Label>
                   <Input
                     id="amount"
                     type="text"
@@ -917,13 +917,13 @@ export default function TeamMembersPage() {
                     <Star className="h-4 w-4 text-amber-500" />
                     <div className="text-sm">
                       <span className="font-medium">{dailyLimit.remainingLimit}</span>
-                      <span className="text-muted-foreground"> of {dailyLimit.dailyLimit} points remaining today</span>
+                      <span className="text-muted-foreground"> of {dailyLimit.dailyLimit} House Points remaining today</span>
                     </div>
                   </div>
                 )}
 
                 <div className="space-y-2">
-                  <Label htmlFor="amount">Points Amount</Label>
+                  <Label htmlFor="amount">House Points Amount</Label>
                   <Input
                     id="amount"
                     type="text"

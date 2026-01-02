@@ -80,10 +80,10 @@ const tourSteps: Step[] = [
       <div>
         <div className="flex items-center gap-2 mb-2">
           <Zap className="h-5 w-5 text-primary" />
-          <h3 className="font-semibold">Award Points</h3>
+          <h3 className="font-semibold">Award House Points</h3>
         </div>
         <p className="text-sm text-muted-foreground">
-          Your most powerful tool! Award points to team members for great work. Points help them level up and contribute to House competitions.
+          Your most powerful tool! Award House Points to team members for great work. House Points contribute to House competitions for rewards and bonuses.
         </p>
       </div>
     ),

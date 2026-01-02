@@ -151,18 +151,15 @@ export default function ManagerDashboard() {
       setAwardReason("");
       setSelectedEmployee(null);
       
-      const leveledUp = data?.leveledUp;
       toast({
-        title: leveledUp ? "Level Up!" : "Points Awarded",
-        description: leveledUp 
-          ? `${selectedEmployee?.displayName} reached Level ${data?.user?.currentLevel}!`
-          : `${awardAmount} points awarded to ${selectedEmployee?.displayName}`,
+        title: "House Points Awarded",
+        description: `${awardAmount} House Points awarded to ${selectedEmployee?.displayName}`,
       });
     },
     onError: () => {
       toast({
         title: "Error",
-        description: "Failed to award points. Please try again.",
+        description: "Failed to award House Points. Please try again.",
         variant: "destructive",
       });
     },
@@ -234,7 +231,7 @@ export default function ManagerDashboard() {
             data-testid="manager-award-button"
           >
             <Zap className="h-4 w-4" />
-            Award Points
+            Award House Points
           </Button>
           <Select value={timeRange} onValueChange={setTimeRange}>
             <SelectTrigger className="w-36" data-testid="select-date-range">
@@ -478,21 +475,21 @@ export default function ManagerDashboard() {
         </Card>
       </motion.div>
 
-      {/* Award Points Dialog */}
+      {/* Award House Points Dialog */}
       <Dialog open={awardDialogOpen} onOpenChange={setAwardDialogOpen}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Zap className="h-5 w-5 text-amber-500" />
-              Award Points
+              Award House Points
             </DialogTitle>
             <DialogDescription>
-              Award points to {selectedEmployee?.displayName} for their achievements
+              Award House Points to {selectedEmployee?.displayName} for their achievements
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label htmlFor="amount">Points Amount</Label>
+              <Label htmlFor="amount">House Points Amount</Label>
               <Input
                 id="amount"
                 type="number"
@@ -517,7 +514,7 @@ export default function ManagerDashboard() {
             {selectedEmployee && (
               <div className="p-3 rounded-lg bg-muted/50 text-sm">
                 <p className="text-muted-foreground">
-                  Current progress: <span className="font-medium text-foreground">{selectedEmployee.currentPoints || 0} points</span>
+                  Current XP: <span className="font-medium text-foreground">{selectedEmployee.totalXpLifetime || 0} XP</span>
                 </p>
                 <p className="text-muted-foreground">
                   {selectedEmployee.currentRank} Level {selectedEmployee.currentLevel}
@@ -534,7 +531,7 @@ export default function ManagerDashboard() {
               disabled={!awardAmount || !awardReason || awardPointsMutation.isPending}
               data-testid="button-confirm-award"
             >
-              {awardPointsMutation.isPending ? "Awarding..." : "Award Points"}
+              {awardPointsMutation.isPending ? "Awarding..." : "Award House Points"}
             </Button>
           </DialogFooter>
         </DialogContent>

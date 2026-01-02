@@ -218,7 +218,7 @@ export default function SkillTreePage() {
           </Select>
           <Badge variant="secondary" className="gap-1">
             <Zap className="h-3 w-3" />
-            {user?.currentPoints || 0} XP Available
+            {user?.totalXpLifetime || 0} XP Earned
           </Badge>
         </div>
       </motion.div>

@@ -258,7 +258,7 @@ export function HouseLeaderboard({
           {title}
         </CardTitle>
         <p className="text-sm text-muted-foreground">
-          Points earned by house members
+          House Points earned by members
         </p>
       </CardHeader>
       <CardContent>

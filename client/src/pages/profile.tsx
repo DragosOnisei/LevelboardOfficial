@@ -382,11 +382,11 @@ export default function ProfilePage() {
 
   const rank = (user?.currentRank || "Entry") as Rank;
   const level = user?.currentLevel || 1;
-  const currentPoints = user?.currentPoints || 0;
+  const currentXp = user?.totalXpLifetime || 0;
   const thresholds = RANK_POINT_THRESHOLDS[rank] || RANK_POINT_THRESHOLDS.Entry;
-  const pointsForNextLevel = thresholds[level - 1] || 500;
-  const pointsProgress = Math.min((currentPoints / pointsForNextLevel) * 100, 100);
-  const pointsToNext = Math.max(pointsForNextLevel - currentPoints, 0);
+  const xpForNextLevel = thresholds[level] || thresholds[level - 1] || 500;
+  const xpProgress = Math.min((currentXp / xpForNextLevel) * 100, 100);
+  const xpToNext = Math.max(xpForNextLevel - currentXp, 0);
 
   const updateProfileMutation = useMutation({
     mutationFn: async (data: { displayName: string; bio: string }) => {
@@ -519,11 +519,11 @@ export default function ProfilePage() {
 
               {user?.role !== "owner" && (
                 <div className="text-center p-4 rounded-lg bg-muted/30">
-                  <div className="text-3xl font-bold text-primary">{currentPoints}</div>
-                  <div className="text-sm text-muted-foreground">Current Points</div>
+                  <div className="text-3xl font-bold text-primary">{currentXp}</div>
+                  <div className="text-sm text-muted-foreground">Career XP</div>
                   <div className="mt-2 w-32">
-                    <Progress value={pointsProgress} className="h-2" />
-                    <p className="text-xs text-muted-foreground mt-1">{pointsToNext} points to next level</p>
+                    <Progress value={xpProgress} className="h-2" />
+                    <p className="text-xs text-muted-foreground mt-1">{xpToNext} XP to next level</p>
                   </div>
                 </div>
               )}

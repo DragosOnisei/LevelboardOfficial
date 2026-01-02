@@ -142,6 +142,23 @@ Each role has a comprehensive step-by-step tutorial tour using react-joyride:
 - When promotion occurs, the appropriate tour is triggered
 - localStorage keys: `levelboard_show_[role]_tour`, `levelboard_[role]_tour_completed`, `levelboard_user_role`
 
+## XP vs House Points Architecture
+**Critical Distinction**:
+- **XP (Experience Points)**: Drives career progression (rank/level advancement). Earned from tutorials, skills, and learning activities. Stored in `totalXpLifetime` field.
+- **House Points**: Manager-awarded rewards for achievements/bonuses. Used for house competition only, NOT career progression. Stored in `lifetimePoints` field.
+
+### Career Progression System
+- XP thresholds are defined in `RANK_XP_THRESHOLDS` for each rank (Entry, Junior, Mid, Senior, Lead, Principal, Staff, Distinguished)
+- Each rank has 5 levels with cumulative XP thresholds
+- Level up occurs when `totalXpLifetime` exceeds the threshold for the next level
+- Rank up occurs when employee reaches Level 5 and has enough XP for the next rank
+
+### House Competition
+- Managers award House Points to employees for achievements
+- House Points aggregate to the employee's assigned house
+- Monthly/quarterly/yearly competitions based on total House Points per house
+- Owners do NOT participate in the point/badge system
+
 ## Recent Changes
 - December 2024: Initial implementation with three role-based dashboards
 - Connected all dashboards to backend APIs with real data fetching
@@ -154,6 +171,10 @@ Each role has a comprehensive step-by-step tutorial tour using react-joyride:
   - Public invite page (/invite/:token) for invited employees
   - Google OAuth integration with email validation
   - returnTo redirect support for seamless onboarding flow
+- January 2025: Separated XP from House Points for career progression
+  - XP (from tutorials/skills) now drives career leveling
+  - House Points (manager-awarded) are for rewards/competition only
+  - Updated UI terminology to clearly distinguish XP vs House Points
 
 ## User Preferences
 - Design follows guidelines in design_guidelines.md

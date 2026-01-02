@@ -714,41 +714,18 @@ export class DatabaseStorage implements IStorage {
       reason,
     });
 
-    let currentPoints = (user.currentPoints || 0) + amount;
-    let lifetimePoints = (user.lifetimePoints || 0) + amount;
-    let currentLevel = user.currentLevel || 1;
-    let currentRank = user.currentRank as Rank || "Entry";
-    let leveledUp = false;
-
-    const rankIndex = RANKS.indexOf(currentRank);
-    const thresholds = RANK_POINT_THRESHOLDS[currentRank];
-    const levelThreshold = thresholds[currentLevel - 1];
-
-    if (currentPoints >= levelThreshold) {
-      leveledUp = true;
-      currentPoints = currentPoints - levelThreshold;
-
-      if (currentLevel < 5) {
-        currentLevel += 1;
-      } else {
-        if (rankIndex < RANKS.length - 1) {
-          currentRank = RANKS[rankIndex + 1];
-          currentLevel = 1;
-        }
-      }
-    }
+    // House Points are for rewards/bonuses only - they do NOT affect career progression
+    // Career progression is driven by XP from tutorials and skill completions
+    const lifetimePoints = (user.lifetimePoints || 0) + amount;
 
     const updatedUser = await this.updateUser(userId, {
-      currentPoints,
       lifetimePoints,
-      currentLevel,
-      currentRank,
     });
 
     return {
       user: updatedUser!,
       event,
-      leveledUp,
+      leveledUp: false, // House Points never cause level ups - only XP does
     };
   }
 
@@ -3040,49 +3017,19 @@ export class MemStorage implements IStorage {
       reason,
     });
 
-    // Update user's points
-    let currentPoints = (user.currentPoints || 0) + amount;
-    let lifetimePoints = (user.lifetimePoints || 0) + amount;
-    let currentLevel = user.currentLevel || 1;
-    let currentRank = user.currentRank as Rank || "Entry";
-    let leveledUp = false;
-
-    // Check if threshold is reached
-    const rankIndex = RANKS.indexOf(currentRank);
-    const thresholds = RANK_POINT_THRESHOLDS[currentRank];
-    
-    // Level is 1-indexed, array is 0-indexed, so level 1 uses threshold at index 0
-    const levelThreshold = thresholds[currentLevel - 1];
-
-    if (currentPoints >= levelThreshold) {
-      leveledUp = true;
-      currentPoints = currentPoints - levelThreshold; // Carry over excess points
-
-      if (currentLevel < 5) {
-        // Level up within the same rank
-        currentLevel += 1;
-      } else {
-        // Level 5 completed - rank up if possible
-        if (rankIndex < RANKS.length - 1) {
-          currentRank = RANKS[rankIndex + 1];
-          currentLevel = 1;
-        }
-        // If already at max rank (Supervisor), stay at level 5
-      }
-    }
+    // House Points are for rewards/bonuses only - they do NOT affect career progression
+    // Career progression is driven by XP from tutorials and skill completions
+    const lifetimePoints = (user.lifetimePoints || 0) + amount;
 
     // Update user
     const updatedUser = await this.updateUser(userId, {
-      currentPoints,
       lifetimePoints,
-      currentLevel,
-      currentRank,
     });
 
     return {
       user: updatedUser!,
       event,
-      leveledUp,
+      leveledUp: false, // House Points never cause level ups - only XP does
     };
   }
 

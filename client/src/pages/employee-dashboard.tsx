@@ -121,21 +121,21 @@ export default function EmployeeDashboard() {
                 {(() => {
                   const rank = user.currentRank as Rank;
                   const level = user.currentLevel || 1;
-                  const currentPoints = user.currentPoints || 0;
+                  const currentXp = user.totalXpLifetime || 0;
                   const thresholds = RANK_POINT_THRESHOLDS[rank] || RANK_POINT_THRESHOLDS.Entry;
-                  const pointsNeeded = thresholds[level - 1] || 1000;
-                  const progress = Math.min((currentPoints / pointsNeeded) * 100, 100);
-                  const remaining = Math.max(pointsNeeded - currentPoints, 0);
+                  const xpNeeded = thresholds[level] || thresholds[level - 1] || 1000;
+                  const progress = Math.min((currentXp / xpNeeded) * 100, 100);
+                  const remaining = Math.max(xpNeeded - currentXp, 0);
                   
                   return (
                     <div className="space-y-2">
                       <div className="flex items-center justify-between text-sm">
-                        <span className="text-muted-foreground">Points to next level</span>
-                        <span className="font-medium">{currentPoints.toLocaleString()} / {pointsNeeded.toLocaleString()}</span>
+                        <span className="text-muted-foreground">XP to next level</span>
+                        <span className="font-medium">{currentXp.toLocaleString()} / {xpNeeded.toLocaleString()}</span>
                       </div>
                       <Progress value={progress} className="h-3" />
                       <p className="text-sm text-muted-foreground">
-                        {remaining.toLocaleString()} more points needed from manager
+                        {remaining.toLocaleString()} more XP needed
                       </p>
                     </div>
                   );

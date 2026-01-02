@@ -457,7 +457,7 @@ export default function DepartmentsPage() {
             <Trophy className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
             <h3 className="font-medium mb-1">No houses yet</h3>
             <p className="text-sm text-muted-foreground mb-3">
-              Create houses for friendly competition. Points earned by members aggregate to their house.
+              Create houses for friendly competition. House Points earned by members aggregate to their house.
             </p>
             <Button onClick={() => setIsAddHouseOpen(true)} data-testid="button-add-first-house">
               <Plus className="h-4 w-4 mr-2" />
@@ -472,7 +472,7 @@ export default function DepartmentsPage() {
           <DialogHeader>
             <DialogTitle>Add House</DialogTitle>
             <DialogDescription id="add-house-description">
-              Create a new house for friendly competition. Members earn points that aggregate to their house.
+              Create a new house for friendly competition. Members earn House Points that aggregate to their house.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">

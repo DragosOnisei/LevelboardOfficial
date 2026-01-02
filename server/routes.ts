@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertNotificationSchema, insertXpEventSchema, insertUserSettingsSchema, insertTutorialSchema, insertXpRuleSchema, insertPointEventSchema, insertTutorialRequirementSchema, insertAssignmentSchema, insertAssignmentQuestionSchema, insertDepartmentSchema, RANK_THRESHOLDS, getMaxLevelForRank, getTierForRank } from "@shared/schema";
+import { insertNotificationSchema, insertXpEventSchema, insertUserSettingsSchema, insertTutorialSchema, insertXpRuleSchema, insertPointEventSchema, insertTutorialRequirementSchema, insertAssignmentSchema, insertAssignmentQuestionSchema, insertDepartmentSchema, RANK_THRESHOLDS, RANKS, RANK_XP_THRESHOLDS, getMaxLevelForRank, getTierForRank } from "@shared/schema";
 import { z } from "zod";
 import { setupGoogleAuth } from "./auth/googleAuth";
 
@@ -436,17 +436,66 @@ export async function registerRoutes(
   });
 
   // Create XP event (for tutorial/skill completions - adds to totalXpLifetime)
+  // XP drives career progression (leveling up), NOT House Points
   app.post("/api/xp-events", async (req, res) => {
     try {
       const data = insertXpEventSchema.parse(req.body);
       const event = await storage.createXpEvent(data);
       
-      // Update user's lifetime XP (XP from tutorials/skills accumulates forever)
+      // Update user's lifetime XP and check for level up
       const user = await storage.getUser(data.userId);
       if (user) {
-        await storage.updateUser(data.userId, {
-          totalXpLifetime: (user.totalXpLifetime || 0) + data.amount,
-        });
+        const newTotalXp = (user.totalXpLifetime || 0) + data.amount;
+        let currentLevel = user.currentLevel || 1;
+        let currentRank = user.currentRank as typeof RANKS[number] || "Entry";
+        let leveledUp = false;
+        let rankedUp = false;
+        
+        // XP thresholds are cumulative - check if user has enough XP to level up
+        const xpThresholds = RANK_XP_THRESHOLDS[currentRank];
+        
+        // Check for level up within current rank (max 5 levels per rank)
+        while (currentLevel < 5 && xpThresholds[currentLevel] && newTotalXp >= xpThresholds[currentLevel]) {
+          currentLevel++;
+          leveledUp = true;
+        }
+        
+        // Check for rank up if at max level for current rank
+        if (currentLevel >= 5) {
+          const rankIndex = RANKS.indexOf(currentRank);
+          if (rankIndex < RANKS.length - 1) {
+            const nextRank = RANKS[rankIndex + 1];
+            const nextRankThresholds = RANK_XP_THRESHOLDS[nextRank];
+            // Check if user has enough XP for next rank's level 1
+            if (nextRankThresholds && newTotalXp >= (nextRankThresholds[1] || 0)) {
+              currentRank = nextRank;
+              currentLevel = 1;
+              rankedUp = true;
+              leveledUp = true;
+            }
+          }
+        }
+        
+        // Update user with new XP and potentially new level/rank
+        const updates: any = { totalXpLifetime: newTotalXp };
+        if (leveledUp) {
+          updates.currentLevel = currentLevel;
+          updates.currentRank = currentRank;
+          
+          // Create level up notification
+          await storage.createNotification({
+            userId: data.userId,
+            type: "level_up",
+            title: rankedUp ? "Rank Up!" : "Level Up!",
+            message: rankedUp 
+              ? `Congratulations! You've advanced to ${currentRank} Level ${currentLevel}!`
+              : `You've reached Level ${currentLevel}!`,
+            data: { currentRank, currentLevel, totalXp: newTotalXp },
+            read: false,
+          });
+        }
+        
+        await storage.updateUser(data.userId, updates);
       }
       
       res.status(201).json(event);
@@ -543,19 +592,16 @@ export async function registerRoutes(
 
       const result = await storage.awardPoints(req.params.userId, managerId, amount, reason);
       
-      // Create notification for the user
+      // Create notification for the user - House Points don't cause level ups (only XP does)
       const notificationData = {
         userId: req.params.userId,
-        type: result.leveledUp ? "level_up" : (isDeduction ? "points_deducted" : "points_earned"),
-        title: result.leveledUp ? "Level Up!" : (isDeduction ? "Points Deducted" : "Points Earned!"),
-        message: result.leveledUp 
-          ? `Congratulations! You've reached Level ${result.user.currentLevel} in ${result.user.currentRank} rank!`
-          : (isDeduction 
-            ? `${Math.abs(amount)} points were deducted: ${reason}`
-            : `You earned ${amount} points: ${reason}`),
+        type: isDeduction ? "points_deducted" : "points_earned",
+        title: isDeduction ? "House Points Deducted" : "House Points Earned!",
+        message: isDeduction 
+          ? `${Math.abs(amount)} House Points were deducted: ${reason}`
+          : `You earned ${amount} House Points: ${reason}`,
         data: { 
           amount, 
-          leveledUp: result.leveledUp,
           newLevel: result.user.currentLevel,
           rank: result.user.currentRank 
         },
@@ -605,15 +651,15 @@ export async function registerRoutes(
         // Actually apply the points
         const result = await storage.awardPoints(approval.userId, approval.managerId, approval.amount, approval.reason);
         
-        // Notify the user
+        // Notify the user - House Points don't cause level ups (only XP does)
         const isDeduction = approval.amount < 0;
         await storage.createNotification({
           userId: approval.userId,
-          type: result.leveledUp ? "level_up" : (isDeduction ? "system" : "xp_gain"),
-          title: result.leveledUp ? "Level Up!" : (isDeduction ? "Points Deducted" : "Points Earned!"),
+          type: isDeduction ? "points_deducted" : "points_earned",
+          title: isDeduction ? "House Points Deducted" : "House Points Earned!",
           message: isDeduction 
-            ? `${Math.abs(approval.amount)} points were deducted: ${approval.reason}`
-            : `You earned ${approval.amount} points: ${approval.reason}`,
+            ? `${Math.abs(approval.amount)} House Points were deducted: ${approval.reason}`
+            : `You earned ${approval.amount} House Points: ${approval.reason}`,
           data: { amount: approval.amount },
           read: false,
         });
@@ -623,7 +669,7 @@ export async function registerRoutes(
           userId: approval.managerId,
           type: "system",
           title: "Point Request Approved",
-          message: `Your request to ${approval.amount > 0 ? 'award' : 'deduct'} ${Math.abs(approval.amount)} points was approved.`,
+          message: `Your request to ${approval.amount > 0 ? 'award' : 'deduct'} ${Math.abs(approval.amount)} House Points was approved.`,
           data: { approvalId: approval.id },
           read: false,
         });
@@ -633,7 +679,7 @@ export async function registerRoutes(
           userId: approval.managerId,
           type: "system",
           title: "Point Request Denied",
-          message: `Your request to ${approval.amount > 0 ? 'award' : 'deduct'} ${Math.abs(approval.amount)} points was denied.`,
+          message: `Your request to ${approval.amount > 0 ? 'award' : 'deduct'} ${Math.abs(approval.amount)} House Points was denied.`,
           data: { approvalId: approval.id },
           read: false,
         });
