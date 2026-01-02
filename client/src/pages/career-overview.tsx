@@ -198,7 +198,7 @@ export default function CareerOverviewPage() {
                           {!isCurrent && (
                             <div className="flex items-center gap-4 mt-2 text-xs text-muted-foreground">
                               <span>{thresholds.length} Levels</span>
-                              <span>Points per level: {thresholds[0]?.toLocaleString()} - {thresholds[thresholds.length - 1]?.toLocaleString()}</span>
+                              <span>XP per level: {thresholds[0]?.toLocaleString()} - {thresholds[thresholds.length - 1]?.toLocaleString()}</span>
                             </div>
                           )}
                         </div>
@@ -245,7 +245,7 @@ export default function CareerOverviewPage() {
                                     )}
                                   </div>
                                   <span className="text-xs text-muted-foreground">
-                                    {pointsNeeded.toLocaleString()} Points to level up
+                                    {pointsNeeded.toLocaleString()} XP to level up
                                   </span>
                                 </div>
                               </div>
