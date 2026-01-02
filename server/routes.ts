@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertNotificationSchema, insertXpEventSchema, insertUserSettingsSchema, insertTutorialSchema, insertXpRuleSchema, insertPointEventSchema, insertTutorialRequirementSchema, insertAssignmentSchema, insertAssignmentQuestionSchema, insertDepartmentSchema, RANK_THRESHOLDS, RANKS, RANK_XP_THRESHOLDS, getMaxLevelForRank, getTierForRank } from "@shared/schema";
+import { insertNotificationSchema, insertXpEventSchema, insertUserSettingsSchema, insertTutorialSchema, insertXpRuleSchema, insertPointEventSchema, insertTutorialRequirementSchema, insertAssignmentSchema, insertAssignmentQuestionSchema, insertDepartmentSchema, RANK_THRESHOLDS, RANKS, RANK_XP_THRESHOLDS, getMaxLevelForRank, getTierForRank, calculateLevelDeadline } from "@shared/schema";
 import { z } from "zod";
 import { setupGoogleAuth } from "./auth/googleAuth";
 
@@ -1669,6 +1669,190 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Delete career template error:", error);
       res.status(500).json({ error: "Failed to delete career template" });
+    }
+  });
+
+  // ============ LEVEL PROGRESS ROUTES (Time-based XP requirements) ============
+
+  // Get active level progress for a user
+  app.get("/api/users/:userId/level-progress", async (req, res) => {
+    try {
+      const { userId } = req.params;
+      const progress = await storage.getActiveLevelProgress(userId);
+      
+      if (!progress) {
+        return res.json(null);
+      }
+      
+      // Calculate current progress percentages
+      const user = await storage.getUser(userId);
+      const now = new Date();
+      const startTime = new Date(progress.startedAt).getTime();
+      const deadlineTime = new Date(progress.deadlineAt).getTime();
+      const totalTime = deadlineTime - startTime;
+      const elapsedTime = now.getTime() - startTime;
+      
+      const timePercent = Math.min(100, Math.max(0, (elapsedTime / totalTime) * 100));
+      const currentXpInLevel = user ? (user.totalXpLifetime - progress.xpAtStart) : 0;
+      const xpPercent = Math.min(100, Math.max(0, (currentXpInLevel / progress.xpRequired) * 100));
+      
+      // Calculate remaining time
+      const remainingMs = deadlineTime - now.getTime();
+      const remainingDays = Math.max(0, Math.floor(remainingMs / (1000 * 60 * 60 * 24)));
+      const remainingWeeks = Math.floor(remainingDays / 7);
+      
+      // Determine warning status
+      let warningLevel: "none" | "warning" | "urgent" | "overdue" = "none";
+      if (timePercent >= 100) {
+        warningLevel = "overdue";
+      } else if (timePercent >= 80 && xpPercent < 80) {
+        warningLevel = "urgent";
+      } else if (timePercent >= 50 && xpPercent < 50) {
+        warningLevel = "warning";
+      }
+      
+      res.json({
+        ...progress,
+        timePercent,
+        xpPercent,
+        currentXpInLevel,
+        remainingDays,
+        remainingWeeks,
+        warningLevel,
+      });
+    } catch (error) {
+      console.error("Get level progress error:", error);
+      res.status(500).json({ error: "Failed to get level progress" });
+    }
+  });
+
+  // Get level progress history for a user
+  app.get("/api/users/:userId/level-progress/history", async (req, res) => {
+    try {
+      const history = await storage.getLevelProgressHistory(req.params.userId);
+      res.json(history);
+    } catch (error) {
+      console.error("Get level progress history error:", error);
+      res.status(500).json({ error: "Failed to get level progress history" });
+    }
+  });
+
+  // Start/initialize level progress for a user (called when user joins or levels up)
+  app.post("/api/users/:userId/level-progress/start", async (req, res) => {
+    try {
+      const { userId } = req.params;
+      const user = await storage.getUser(userId);
+      
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+      
+      // Close any existing active progress
+      const existingProgress = await storage.getActiveLevelProgress(userId);
+      if (existingProgress) {
+        await storage.completeLevelProgress(existingProgress.id);
+      }
+      
+      // Calculate deadline based on current level
+      const { deadlineWeeks, graceWeeks } = calculateLevelDeadline(user.currentLevel);
+      
+      // If level 5 (max level), no deadline needed
+      if (deadlineWeeks === 0) {
+        return res.json({ message: "No deadline for max level", progress: null });
+      }
+      
+      const now = new Date();
+      const deadlineAt = new Date(now.getTime() + (deadlineWeeks * 7 * 24 * 60 * 60 * 1000));
+      const graceEndsAt = new Date(deadlineAt.getTime() + (graceWeeks * 7 * 24 * 60 * 60 * 1000));
+      
+      const progress = await storage.createLevelProgress({
+        userId,
+        rank: user.currentRank,
+        level: user.currentLevel,
+        startedAt: now,
+        deadlineAt,
+        graceEndsAt,
+        xpAtStart: user.totalXpLifetime,
+        xpRequired: 100, // Each level requires 100 XP
+        status: "active",
+      });
+      
+      res.json(progress);
+    } catch (error) {
+      console.error("Start level progress error:", error);
+      res.status(500).json({ error: "Failed to start level progress" });
+    }
+  });
+
+  // Check all users for deadline warnings (scheduled job endpoint)
+  app.post("/api/level-progress/check-deadlines", async (req, res) => {
+    try {
+      const activeProgress = await storage.getAllActiveLevelProgress();
+      const now = new Date();
+      const results = { warnings: 0, urgent: 0, overdue: 0, houseHeadNotified: 0 };
+      
+      for (const progress of activeProgress) {
+        const user = await storage.getUser(progress.userId);
+        if (!user) continue;
+        
+        const startTime = new Date(progress.startedAt).getTime();
+        const deadlineTime = new Date(progress.deadlineAt).getTime();
+        const totalTime = deadlineTime - startTime;
+        const elapsedTime = now.getTime() - startTime;
+        const timePercent = (elapsedTime / totalTime) * 100;
+        
+        const currentXpInLevel = user.totalXpLifetime - progress.xpAtStart;
+        const xpPercent = (currentXpInLevel / progress.xpRequired) * 100;
+        
+        // Check for warning thresholds and send notifications
+        if (timePercent >= 100 && !progress.houseHeadNotifiedAt) {
+          // Overdue - notify house head
+          const houseMembers = user.teamId ? await storage.getHouseMembers(user.teamId) : [];
+          // Find house head and notify
+          // For now, create notification for the user
+          await storage.createNotification({
+            userId: progress.userId,
+            type: "deadline_overdue",
+            title: "Level Up Deadline Passed",
+            message: `Your deadline to reach Level ${progress.level + 1} has passed. Please meet with your house head immediately.`,
+            data: { progressId: progress.id, rank: progress.rank, level: progress.level },
+          });
+          
+          await storage.updateLevelProgress(progress.id, {
+            houseHeadNotifiedAt: now,
+            status: "grace_period",
+          });
+          results.overdue++;
+          results.houseHeadNotified++;
+        } else if (timePercent >= 80 && xpPercent < 80 && !progress.urgentNotifiedAt) {
+          // Urgent warning
+          await storage.createNotification({
+            userId: progress.userId,
+            type: "deadline_urgent",
+            title: "Level Up Deadline Approaching - Urgent!",
+            message: `Only ${Math.ceil((100 - timePercent) * totalTime / 100 / (1000 * 60 * 60 * 24))} days left to earn ${Math.ceil(progress.xpRequired - currentXpInLevel)} more XP for Level ${progress.level + 1}.`,
+            data: { progressId: progress.id, timePercent, xpPercent },
+          });
+          await storage.updateLevelProgress(progress.id, { urgentNotifiedAt: now });
+          results.urgent++;
+        } else if (timePercent >= 50 && xpPercent < 50 && !progress.warningNotifiedAt) {
+          // Warning
+          await storage.createNotification({
+            userId: progress.userId,
+            type: "deadline_warning",
+            title: "Level Up Progress Check",
+            message: `You're halfway through your deadline but behind on XP. Keep working toward Level ${progress.level + 1}!`,
+            data: { progressId: progress.id, timePercent, xpPercent },
+          });
+          await storage.updateLevelProgress(progress.id, { warningNotifiedAt: now });
+          results.warnings++;
+        }
+      }
+      
+      res.json({ checked: activeProgress.length, ...results });
+    } catch (error) {
+      console.error("Check deadlines error:", error);
+      res.status(500).json({ error: "Failed to check deadlines" });
     }
   });
 
