@@ -267,7 +267,7 @@ export default function CareerOverviewPage() {
                                     )}
                                   </div>
                                   <span className="text-xs text-muted-foreground">
-                                    {xpNeeded.toLocaleString()} XP to level up
+                                    {nextThreshold.toLocaleString()} XP needed
                                   </span>
                                 </div>
                               </div>
