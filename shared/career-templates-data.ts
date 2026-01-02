@@ -6,6 +6,18 @@ export interface RankConfig {
   levelUpBonus: string;
   salaryRaisePercent: number;
   color: string;
+  levelDeadlineWeeks?: number[]; // Weeks allowed per level (e.g., [12, 8, 4, 4] for L1→L2, L2→L3, etc.)
+}
+
+// Default deadline weeks per level (L1→L2: 12 weeks, L2→L3: 8 weeks, L3→L4: 4 weeks, L4→L5: 4 weeks)
+export const DEFAULT_LEVEL_DEADLINE_WEEKS = [12, 8, 4, 4];
+
+// Helper to get deadline weeks for a level, with fallback to last value
+export function getDeadlineWeeksForLevel(levelDeadlineWeeks: number[] | undefined, levelIndex: number): number {
+  if (!levelDeadlineWeeks || levelDeadlineWeeks.length === 0) {
+    return DEFAULT_LEVEL_DEADLINE_WEEKS[Math.min(levelIndex, DEFAULT_LEVEL_DEADLINE_WEEKS.length - 1)] || 4;
+  }
+  return levelDeadlineWeeks[Math.min(levelIndex, levelDeadlineWeeks.length - 1)] || 4;
 }
 
 export interface PreBuiltTemplate {
