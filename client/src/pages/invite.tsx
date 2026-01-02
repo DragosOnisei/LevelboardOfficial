@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useParams, useLocation } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -76,6 +77,17 @@ export default function InvitePage() {
     retry: false,
     enabled: !!token,
   });
+
+  // Clear localStorage when invitation is not found/invalid/expired
+  // This prevents redirect loops when the database is cleared
+  useEffect(() => {
+    if (isError) {
+      const errorStatus = (error as Error & { status?: number })?.status;
+      if (errorStatus === 404 || errorStatus === 410) {
+        localStorage.removeItem(PENDING_INVITATION_KEY);
+      }
+    }
+  }, [isError, error]);
 
   const handleGoogleLogin = () => {
     // Store token in localStorage before OAuth redirect (session may not persist)
