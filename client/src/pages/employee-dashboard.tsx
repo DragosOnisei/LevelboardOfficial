@@ -36,6 +36,36 @@ export default function EmployeeDashboard() {
     enabled: !!user,
   });
 
+  // Fetch level progress with deadline info
+  interface LevelProgress {
+    id: string;
+    userId: string;
+    rank: string;
+    level: number;
+    startedAt: string;
+    deadlineAt: string;
+    graceEndsAt: string;
+    xpAtStart: number;
+    xpRequired: number;
+    status: string;
+    timePercent: number;
+    xpPercent: number;
+    currentXpInLevel: number;
+    remainingDays: number;
+    remainingWeeks: number;
+    warningLevel: "none" | "warning" | "urgent" | "overdue";
+  }
+
+  const { data: levelProgress } = useQuery<LevelProgress | null>({
+    queryKey: ["/api/users", user?.id, "level-progress"],
+    queryFn: async () => {
+      const response = await fetch(`/api/users/${user?.id}/level-progress`);
+      if (!response.ok) return null;
+      return response.json();
+    },
+    enabled: !!user?.id,
+  });
+
   if (!user) return null;
 
   if (isLoading) {
@@ -127,6 +157,22 @@ export default function EmployeeDashboard() {
                   const progress = Math.min((currentXp / xpNeeded) * 100, 100);
                   const remaining = Math.max(xpNeeded - currentXp, 0);
                   
+                  // Format deadline as months and days
+                  const formatDeadline = () => {
+                    if (!levelProgress) return null;
+                    const days = levelProgress.remainingDays;
+                    if (days <= 0) return "Overdue";
+                    const months = Math.floor(days / 30);
+                    const remainingDays = days % 30;
+                    if (months > 0 && remainingDays > 0) {
+                      return `${months} month${months > 1 ? 's' : ''}, ${remainingDays} day${remainingDays > 1 ? 's' : ''} remaining`;
+                    } else if (months > 0) {
+                      return `${months} month${months > 1 ? 's' : ''} remaining`;
+                    } else {
+                      return `${remainingDays} day${remainingDays > 1 ? 's' : ''} remaining`;
+                    }
+                  };
+                  
                   return (
                     <div className="space-y-2">
                       <div className="flex items-center justify-between text-sm">
@@ -134,9 +180,12 @@ export default function EmployeeDashboard() {
                         <span className="font-medium">{currentXp.toLocaleString()} / {xpNeeded.toLocaleString()}</span>
                       </div>
                       <Progress value={progress} className="h-3" />
-                      <p className="text-sm text-muted-foreground">
-                        {remaining.toLocaleString()} more XP needed
-                      </p>
+                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <Clock className="h-3 w-3" />
+                        <span>
+                          {levelProgress ? formatDeadline() : `${remaining.toLocaleString()} more XP needed`}
+                        </span>
+                      </div>
                     </div>
                   );
                 })()}
