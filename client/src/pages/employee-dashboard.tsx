@@ -116,23 +116,71 @@ export default function EmployeeDashboard() {
   // Returns array of XP needed for each level transition (L1→L2, L2→L3, etc.)
   // For a rank with N levels, there are N-1 transitions
   const getXpPerLevelArray = (rankConfig: RankConfig): number[] => {
-    const numTransitions = Math.max((rankConfig.levels || 5) - 1, 0);
-    
-    // New format: levelXpRequired array (e.g., [100, 150, 200, 250] for 5 levels)
-    if (rankConfig.levelXpRequired && rankConfig.levelXpRequired.length > 0) {
-      return rankConfig.levelXpRequired.slice(0, numTransitions);
+    return getXpPerLevelArrayStatic(rankConfig);
+  };
+
+  // Determines the user's rank index and level within that rank based on total XP
+  // This is the central calculation that all other helpers should use
+  const getRankAndLevelFromTotalXp = (totalXp: number): { rankIndex: number; level: number } => {
+    if (!careerTemplate?.ranks || !Array.isArray(careerTemplate.ranks) || careerTemplate.ranks.length === 0) {
+      // Fallback: use generic rank thresholds
+      const genericRanks: Rank[] = ['Entry', 'Junior', 'Mid', 'Senior', 'Lead', 'Supervisor'];
+      for (let ri = 0; ri < genericRanks.length; ri++) {
+        const thresholds = RANK_XP_THRESHOLDS[genericRanks[ri]];
+        const rankStartXp = thresholds[0];
+        const rankEndXp = thresholds[thresholds.length - 1];
+        if (totalXp >= rankStartXp && totalXp < rankEndXp) {
+          // Find level within this rank
+          for (let li = 0; li < thresholds.length - 1; li++) {
+            if (totalXp >= thresholds[li] && totalXp < thresholds[li + 1]) {
+              return { rankIndex: ri, level: li + 1 };
+            }
+          }
+        }
+      }
+      return { rankIndex: 0, level: 1 }; // Default fallback
     }
-    // Old format: xpPerLevel as a uniform value for all level transitions
-    const xpValue = rankConfig.xpPerLevel || 100;
-    return Array(numTransitions).fill(xpValue);
+
+    let cumulativeXp = 0;
+    
+    for (let ri = 0; ri < careerTemplate.ranks.length; ri++) {
+      const rank = careerTemplate.ranks[ri];
+      const xpArray = getXpPerLevelArray(rank);
+      const numLevels = rank.levels || 5;
+      
+      // Check each level within this rank
+      for (let li = 0; li < numLevels; li++) {
+        if (li < numLevels - 1) {
+          // Not at max level for this rank, check if XP falls within this level
+          const xpForNextLevel = xpArray[li] || 100;
+          if (totalXp < cumulativeXp + xpForNextLevel) {
+            return { rankIndex: ri, level: li + 1 };
+          }
+          cumulativeXp += xpForNextLevel;
+        } else {
+          // At max level for this rank (last level before rank-up)
+          if (ri === careerTemplate.ranks.length - 1) {
+            // Last rank overall, user stays here
+            return { rankIndex: ri, level: numLevels };
+          }
+          // Otherwise move to next rank in next loop iteration
+        }
+      }
+    }
+    
+    // Maxed out all ranks
+    const lastRankIndex = careerTemplate.ranks.length - 1;
+    return { rankIndex: lastRankIndex, level: careerTemplate.ranks[lastRankIndex].levels || 5 };
   };
 
   // Helper to get XP thresholds for current level from career template
   // Returns { levelStartXp, levelTargetXp } for calculating progress
-  const getXpThresholdsForLevel = (currentRank: string, level: number): { levelStartXp: number; levelTargetXp: number } => {
+  // Uses totalXp to determine rank/level instead of matching by rank name
+  const getXpThresholdsForLevel = (totalXp: number): { levelStartXp: number; levelTargetXp: number } => {
     if (careerTemplate?.ranks && Array.isArray(careerTemplate.ranks)) {
-      const rankIndex = careerTemplate.ranks.findIndex(r => r.name === currentRank);
-      if (rankIndex >= 0) {
+      const { rankIndex, level } = getRankAndLevelFromTotalXp(totalXp);
+      
+      if (rankIndex >= 0 && rankIndex < careerTemplate.ranks.length) {
         let cumulativeXp = 0;
         
         // Sum up XP for all previous ranks (all levels)
@@ -160,24 +208,30 @@ export default function EmployeeDashboard() {
         return { levelStartXp, levelTargetXp };
       }
     }
-    // Fallback to default thresholds
-    const thresholds = RANK_XP_THRESHOLDS[currentRank as Rank] || RANK_XP_THRESHOLDS.Entry;
+    // Fallback to default thresholds using generic rank
+    const { rankIndex, level } = getRankAndLevelFromTotalXp(totalXp);
+    const genericRanks: Rank[] = ['Entry', 'Junior', 'Mid', 'Senior', 'Lead', 'Supervisor'];
+    const rankName = genericRanks[rankIndex] || 'Entry';
+    const thresholds = RANK_XP_THRESHOLDS[rankName] || RANK_XP_THRESHOLDS.Entry;
     const levelStartXp = thresholds[level - 1] || 0;
     const levelTargetXp = thresholds[level] || 100;
     return { levelStartXp, levelTargetXp };
   };
 
   // Helper to get deadline weeks for current level from career template
-  const getDeadlineWeeksForLevel = (currentRank: string, level: number): number => {
+  // Uses totalXp to determine rank/level instead of matching by rank name
+  const getDeadlineWeeksForLevel = (totalXp: number): number => {
     if (careerTemplate?.ranks && Array.isArray(careerTemplate.ranks)) {
-      const rankConfig = careerTemplate.ranks.find(r => r.name === currentRank);
-      if (rankConfig) {
+      const { rankIndex, level } = getRankAndLevelFromTotalXp(totalXp);
+      if (rankIndex >= 0 && rankIndex < careerTemplate.ranks.length) {
+        const rankConfig = careerTemplate.ranks[rankIndex];
         const deadlineWeeks = rankConfig.levelDeadlineWeeks || [12, 8, 4, 4];
         // level 1 means L1→L2 transition, so use index 0
         return deadlineWeeks[level - 1] || 4;
       }
     }
     // Fallback defaults: L1→L2=12w, L2→L3=8w, L3→L4=4w, L4→L5=4w
+    const { level } = getRankAndLevelFromTotalXp(totalXp);
     const defaults: Record<number, number> = { 1: 12, 2: 8, 3: 4, 4: 4, 5: 0 };
     return defaults[level] || 4;
   };
@@ -185,12 +239,13 @@ export default function EmployeeDashboard() {
   if (!user) return null;
 
   // Calculate total weeks elapsed including previous ranks
-  const getTotalWeeksToCurrentLevel = (currentRank: string, currentLevel: number): number => {
+  // Uses totalXp to determine rank/level instead of matching by rank name
+  const getTotalWeeksToCurrentLevel = (totalXp: number): number => {
     let totalWeeks = 0;
+    const { rankIndex, level } = getRankAndLevelFromTotalXp(totalXp);
     
     if (careerTemplate?.ranks && Array.isArray(careerTemplate.ranks)) {
-      const rankIndex = careerTemplate.ranks.findIndex(r => r.name === currentRank);
-      if (rankIndex >= 0) {
+      if (rankIndex >= 0 && rankIndex < careerTemplate.ranks.length) {
         // Sum weeks for all previous ranks (all level transitions)
         for (let i = 0; i < rankIndex; i++) {
           const prevRank = careerTemplate.ranks[i];
@@ -203,7 +258,7 @@ export default function EmployeeDashboard() {
         // Add weeks for levels within current rank up to current level
         const rankConfig = careerTemplate.ranks[rankIndex];
         const deadlines = rankConfig.levelDeadlineWeeks || [12, 8, 4, 4];
-        for (let i = 0; i < currentLevel - 1; i++) {
+        for (let i = 0; i < level - 1; i++) {
           totalWeeks += deadlines[i] || 4;
         }
         return totalWeeks;
@@ -212,7 +267,7 @@ export default function EmployeeDashboard() {
     
     // Fallback defaults
     const defaults: Record<number, number> = { 1: 12, 2: 8, 3: 4, 4: 4 };
-    for (let i = 1; i < currentLevel; i++) {
+    for (let i = 1; i < level; i++) {
       totalWeeks += defaults[i] || 4;
     }
     return totalWeeks;
@@ -223,16 +278,15 @@ export default function EmployeeDashboard() {
     const userData = stats?.user;
     if (!userData) return null;
     
-    const currentLevel = userData.currentLevel || 1;
-    const currentRank = userData.currentRank || "Entry";
+    const totalXp = userData.totalXpLifetime || 0;
     const joinDate = userData.createdAt ? new Date(userData.createdAt) : new Date();
     
-    // Get deadline weeks from career template or use defaults
-    const deadlineWeeks = getDeadlineWeeksForLevel(currentRank, currentLevel);
+    // Get deadline weeks from career template or use defaults (using XP-based calculation)
+    const deadlineWeeks = getDeadlineWeeksForLevel(totalXp);
     if (deadlineWeeks === 0) return null; // Max level, no deadline
     
     // Calculate cumulative weeks from start including all previous ranks and levels
-    const totalWeeksToCurrentLevel = getTotalWeeksToCurrentLevel(currentRank, currentLevel);
+    const totalWeeksToCurrentLevel = getTotalWeeksToCurrentLevel(totalXp);
     
     // Deadline for current level = join date + cumulative weeks + deadline for this level
     const levelStartDate = new Date(joinDate.getTime() + totalWeeksToCurrentLevel * 7 * 24 * 60 * 60 * 1000);
@@ -334,11 +388,9 @@ export default function EmployeeDashboard() {
                 </div>
                 {/* Points Progress Bar */}
                 {(() => {
-                  const rank = user.currentRank as Rank;
-                  const level = user.currentLevel || 1;
                   const currentXp = user.totalXpLifetime || 0;
-                  // Use career template XP requirements if available
-                  const { levelStartXp, levelTargetXp } = getXpThresholdsForLevel(rank, level);
+                  // Use career template XP requirements if available (XP-based calculation)
+                  const { levelStartXp, levelTargetXp } = getXpThresholdsForLevel(currentXp);
                   const xpInLevel = Math.max(currentXp - levelStartXp, 0);
                   const xpNeededForLevel = Math.max(levelTargetXp - levelStartXp, 1); // Guard against divide by zero
                   const progress = Math.min((xpInLevel / xpNeededForLevel) * 100, 100);
