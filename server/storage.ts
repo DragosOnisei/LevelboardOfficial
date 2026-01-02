@@ -66,7 +66,8 @@ import {
   type BlockedEmail, type InsertBlockedEmail,
   type LevelProgressEvent, type InsertLevelProgressEvent,
   levelProgressEvents,
-  LEVEL_DEADLINE_WEEKS, GRACE_PERIOD_WEEKS, calculateLevelDeadline
+  LEVEL_DEADLINE_WEEKS, GRACE_PERIOD_WEEKS, calculateLevelDeadline,
+  userTourStatus, type UserTourStatus
 } from "@shared/schema";
 import { authUsers } from "@shared/models/auth";
 import { randomUUID } from "crypto";
@@ -287,6 +288,10 @@ export interface IStorage {
   completeLevelProgress(id: string): Promise<LevelProgressEvent | undefined>;
   getAllActiveLevelProgress(): Promise<LevelProgressEvent[]>;
   getOverdueLevelProgress(): Promise<LevelProgressEvent[]>;
+
+  // Tour Status (database-based tour tracking)
+  getTourStatusByEmail(email: string): Promise<UserTourStatus | undefined>;
+  createOrUpdateTourStatus(email: string, updates: { employeeTourCompleted?: boolean; managerTourCompleted?: boolean; ownerTourCompleted?: boolean }): Promise<UserTourStatus>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2093,6 +2098,43 @@ export class DatabaseStorage implements IStorage {
           lte(levelProgressEvents.deadlineAt, now)
         )
       );
+  }
+
+  // Tour Status
+  async getTourStatusByEmail(email: string): Promise<UserTourStatus | undefined> {
+    const [result] = await db!.select()
+      .from(userTourStatus)
+      .where(eq(userTourStatus.email, email))
+      .limit(1);
+    return result;
+  }
+
+  async createOrUpdateTourStatus(
+    email: string, 
+    updates: { employeeTourCompleted?: boolean; managerTourCompleted?: boolean; ownerTourCompleted?: boolean }
+  ): Promise<UserTourStatus> {
+    const existing = await this.getTourStatusByEmail(email);
+    
+    if (existing) {
+      const [updated] = await db!.update(userTourStatus)
+        .set({
+          ...updates,
+          updatedAt: new Date(),
+        })
+        .where(eq(userTourStatus.email, email))
+        .returning();
+      return updated;
+    }
+    
+    const [created] = await db!.insert(userTourStatus)
+      .values({
+        email,
+        employeeTourCompleted: updates.employeeTourCompleted ?? false,
+        managerTourCompleted: updates.managerTourCompleted ?? false,
+        ownerTourCompleted: updates.ownerTourCompleted ?? false,
+      })
+      .returning();
+    return created;
   }
 }
 
@@ -4373,6 +4415,30 @@ export class MemStorage implements IStorage {
 
   async getOverdueLevelProgress(): Promise<LevelProgressEvent[]> {
     return await db!.select().from(levelProgressEvents).where(and(eq(levelProgressEvents.status, "active"), lte(levelProgressEvents.deadlineAt, new Date())));
+  }
+
+  // Tour Status (MemStorage uses database for these since it requires persistence)
+  async getTourStatusByEmail(email: string): Promise<UserTourStatus | undefined> {
+    const [result] = await db!.select().from(userTourStatus).where(eq(userTourStatus.email, email)).limit(1);
+    return result;
+  }
+
+  async createOrUpdateTourStatus(
+    email: string, 
+    updates: { employeeTourCompleted?: boolean; managerTourCompleted?: boolean; ownerTourCompleted?: boolean }
+  ): Promise<UserTourStatus> {
+    const existing = await this.getTourStatusByEmail(email);
+    if (existing) {
+      const [updated] = await db!.update(userTourStatus).set({ ...updates, updatedAt: new Date() }).where(eq(userTourStatus.email, email)).returning();
+      return updated;
+    }
+    const [created] = await db!.insert(userTourStatus).values({
+      email,
+      employeeTourCompleted: updates.employeeTourCompleted ?? false,
+      managerTourCompleted: updates.managerTourCompleted ?? false,
+      ownerTourCompleted: updates.ownerTourCompleted ?? false,
+    }).returning();
+    return created;
   }
 }
 

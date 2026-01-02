@@ -722,5 +722,24 @@ export function calculateLevelDeadline(level: number): { deadlineWeeks: number; 
   return { deadlineWeeks, graceWeeks: GRACE_PERIOD_WEEKS };
 }
 
+// Tour status tracking - persists whether users have completed their role-specific tours
+export const userTourStatus = pgTable("user_tour_status", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  email: text("email").notNull().unique(),
+  employeeTourCompleted: boolean("employee_tour_completed").notNull().default(false),
+  managerTourCompleted: boolean("manager_tour_completed").notNull().default(false),
+  ownerTourCompleted: boolean("owner_tour_completed").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertUserTourStatusSchema = createInsertSchema(userTourStatus).omit({ 
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export type UserTourStatus = typeof userTourStatus.$inferSelect;
+export type InsertUserTourStatus = z.infer<typeof insertUserTourStatusSchema>;
+
 // Export auth models
 export * from "./models/auth";
