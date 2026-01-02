@@ -1133,19 +1133,30 @@ export async function registerRoutes(
     const teamIdParam = req.query.teamId as string | undefined;
     
     // Use authenticated user if available, otherwise fall back to demo IDs
-    let userId: string;
     const authUser = req.user as any;
-    if (authUser?.id) {
-      userId = authUser.id;
-    } else {
-      // Fallback for demo/testing
-      userId = role === "owner" ? "own-1" : role === "manager" ? "mgr-1" : "emp-1";
+    let user;
+    
+    if (authUser?.email) {
+      // Look up by email (preferred - works for all authenticated users)
+      user = await storage.getUserByEmail(authUser.email);
     }
     
-    const user = await storage.getUser(userId);
+    if (!user && authUser?.id) {
+      // Fallback: try direct ID lookup
+      user = await storage.getUser(authUser.id);
+    }
+    
+    if (!user) {
+      // Final fallback for demo/testing
+      const userId = role === "owner" ? "own-1" : role === "manager" ? "mgr-1" : "emp-1";
+      user = await storage.getUser(userId);
+    }
+    
     if (!user) {
       return res.status(404).json({ error: "User not found" });
     }
+    
+    const userId = user.id;
 
     if (role === "employee") {
       const badges = await storage.getUserBadges(userId);

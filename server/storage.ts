@@ -76,6 +76,7 @@ import { eq, and, desc, sql, gte, lte, or, isNull, inArray } from "drizzle-orm";
 export interface IStorage {
   // Users
   getUser(id: string): Promise<User | undefined>;
+  getUserByEmail(email: string): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
   getUsersByRole(role: UserRole): Promise<User[]>;
   getUsersByTeam(teamId: string): Promise<User[]>;
@@ -400,6 +401,11 @@ export class DatabaseStorage implements IStorage {
   // Users
   async getUser(id: string): Promise<User | undefined> {
     const result = await db!.select().from(users).where(eq(users.id, id));
+    return result[0];
+  }
+
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    const result = await db!.select().from(users).where(eq(users.email, email.toLowerCase()));
     return result[0];
   }
 
@@ -2699,6 +2705,12 @@ export class MemStorage implements IStorage {
   async getUserByUsername(username: string): Promise<User | undefined> {
     return Array.from(this.usersMap.values()).find(
       (user) => user.username === username,
+    );
+  }
+
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    return Array.from(this.usersMap.values()).find(
+      (user) => user.email?.toLowerCase() === email.toLowerCase(),
     );
   }
 
