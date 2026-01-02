@@ -571,25 +571,32 @@ export type Rank = typeof RANKS[number];
 export const MANAGER_RANKS = ["Team Lead", "Manager", "Senior Manager", "Director", "Senior Director", "VP"] as const;
 export type ManagerRank = typeof MANAGER_RANKS[number];
 
-// XP Thresholds - cumulative XP from tutorials/skills (for lifetime progression tracking)
+// XP Thresholds - CUMULATIVE XP across all ranks (XP never resets)
+// Each array contains [L1 threshold, L2 threshold, L3 threshold, L4 threshold, L5 threshold, next rank threshold]
+// Entry: 0 - 3,600 XP to complete all 5 levels
+// Junior: 3,600 - 10,800 XP
+// Mid: 10,800 - 32,000 XP
+// Senior: 32,000 - 88,000 XP
+// Lead: 88,000 - 220,000 XP
+// Supervisor: 220,000 - 525,000 XP
 export const RANK_XP_THRESHOLDS: Record<Rank, number[]> = {
-  Entry: [0, 50, 150, 400, 800, 1500],
-  Junior: [0, 500, 1200, 2500, 4500, 7500],
-  Mid: [0, 1000, 2500, 5000, 9000, 15000],
-  Senior: [0, 2000, 5000, 10000, 18000, 30000],
-  Lead: [0, 4000, 10000, 20000, 36000, 60000],
-  Supervisor: [0, 8000, 20000, 40000, 72000, 120000],
-  Owner: [0, 0], // Owners have max level 2, no XP progression needed
+  Entry: [0, 500, 1100, 1800, 2600, 3600],           // Entry L1-L5, ends at 3,600
+  Junior: [3600, 4800, 6400, 8400, 10800, 14000],     // Junior L1-L5, starts at 3,600
+  Mid: [14000, 17000, 21000, 26000, 32000, 40000],    // Mid L1-L5, starts at 14,000
+  Senior: [40000, 49000, 60000, 73000, 88000, 108000], // Senior L1-L5, starts at 40,000
+  Lead: [108000, 130000, 155000, 185000, 220000, 265000], // Lead L1-L5, starts at 108,000
+  Supervisor: [265000, 315000, 375000, 445000, 525000, 525000], // Supervisor L1-L5 (max rank)
+  Owner: [0, 0, 0, 0, 0, 0], // Owners have max level 2, no XP progression needed
 };
 
-// Manager XP Thresholds
+// Manager XP Thresholds - CUMULATIVE XP across all ranks
 export const MANAGER_RANK_XP_THRESHOLDS: Record<ManagerRank, number[]> = {
-  "Team Lead": [0, 1000, 2500, 5000, 9000, 15000],
-  "Manager": [0, 2000, 5000, 10000, 18000, 30000],
-  "Senior Manager": [0, 4000, 10000, 20000, 36000, 60000],
-  "Director": [0, 8000, 20000, 40000, 72000, 120000],
-  "Senior Director": [0, 15000, 35000, 70000, 130000, 200000],
-  "VP": [0, 25000, 60000, 120000, 220000, 350000],
+  "Team Lead": [0, 2000, 5000, 9000, 15000, 22000],
+  "Manager": [22000, 32000, 45000, 62000, 82000, 110000],
+  "Senior Manager": [110000, 145000, 190000, 250000, 320000, 400000],
+  "Director": [400000, 500000, 620000, 770000, 950000, 1150000],
+  "Senior Director": [1150000, 1400000, 1700000, 2050000, 2450000, 2900000],
+  "VP": [2900000, 3400000, 4000000, 4700000, 5500000, 5500000],
 };
 
 // Point Thresholds - points needed to level up (resets to 0 at each level)

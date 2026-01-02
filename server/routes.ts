@@ -435,6 +435,28 @@ export async function registerRoutes(
     res.json(events);
   });
 
+  // Helper function to calculate rank and level from cumulative XP
+  function getRankAndLevelFromXp(totalXp: number): { rank: typeof RANKS[number]; level: number } {
+    // Iterate through ranks from highest to lowest to find where the user belongs
+    for (let i = RANKS.length - 1; i >= 0; i--) {
+      const rank = RANKS[i];
+      if (rank === "Owner") continue; // Skip Owner rank
+      
+      const thresholds = RANK_XP_THRESHOLDS[rank];
+      // Check if XP is at or above this rank's starting threshold
+      if (totalXp >= thresholds[0]) {
+        // Find the level within this rank
+        for (let level = 5; level >= 1; level--) {
+          if (totalXp >= thresholds[level - 1]) {
+            return { rank, level };
+          }
+        }
+      }
+    }
+    // Default to Entry Level 1
+    return { rank: "Entry", level: 1 };
+  }
+
   // Create XP event (for tutorial/skill completions - adds to totalXpLifetime)
   // XP drives career progression (leveling up), NOT House Points
   app.post("/api/xp-events", async (req, res) => {
@@ -445,42 +467,22 @@ export async function registerRoutes(
       // Update user's lifetime XP and check for level up
       const user = await storage.getUser(data.userId);
       if (user) {
-        const newTotalXp = (user.totalXpLifetime || 0) + data.amount;
-        let currentLevel = user.currentLevel || 1;
-        let currentRank = user.currentRank as typeof RANKS[number] || "Entry";
-        let leveledUp = false;
-        let rankedUp = false;
+        const oldTotalXp = user.totalXpLifetime || 0;
+        const newTotalXp = oldTotalXp + data.amount;
+        const oldLevel = user.currentLevel || 1;
+        const oldRank = user.currentRank as typeof RANKS[number] || "Entry";
         
-        // XP thresholds are cumulative - check if user has enough XP to level up
-        const xpThresholds = RANK_XP_THRESHOLDS[currentRank];
+        // Calculate new rank and level based on cumulative XP
+        const { rank: newRank, level: newLevel } = getRankAndLevelFromXp(newTotalXp);
         
-        // Check for level up within current rank (max 5 levels per rank)
-        while (currentLevel < 5 && xpThresholds[currentLevel] && newTotalXp >= xpThresholds[currentLevel]) {
-          currentLevel++;
-          leveledUp = true;
-        }
-        
-        // Check for rank up if at max level for current rank
-        if (currentLevel >= 5) {
-          const rankIndex = RANKS.indexOf(currentRank);
-          if (rankIndex < RANKS.length - 1) {
-            const nextRank = RANKS[rankIndex + 1];
-            const nextRankThresholds = RANK_XP_THRESHOLDS[nextRank];
-            // Check if user has enough XP for next rank's level 1
-            if (nextRankThresholds && newTotalXp >= (nextRankThresholds[1] || 0)) {
-              currentRank = nextRank;
-              currentLevel = 1;
-              rankedUp = true;
-              leveledUp = true;
-            }
-          }
-        }
+        const leveledUp = newLevel !== oldLevel || newRank !== oldRank;
+        const rankedUp = newRank !== oldRank;
         
         // Update user with new XP and potentially new level/rank
         const updates: any = { totalXpLifetime: newTotalXp };
         if (leveledUp) {
-          updates.currentLevel = currentLevel;
-          updates.currentRank = currentRank;
+          updates.currentLevel = newLevel;
+          updates.currentRank = newRank;
           
           // Create level up notification
           await storage.createNotification({
@@ -488,9 +490,9 @@ export async function registerRoutes(
             type: "level_up",
             title: rankedUp ? "Rank Up!" : "Level Up!",
             message: rankedUp 
-              ? `Congratulations! You've advanced to ${currentRank} Level ${currentLevel}!`
-              : `You've reached Level ${currentLevel}!`,
-            data: { currentRank, currentLevel, totalXp: newTotalXp },
+              ? `Congratulations! You've advanced to ${newRank} Level ${newLevel}!`
+              : `You've reached Level ${newLevel}!`,
+            data: { currentRank: newRank, currentLevel: newLevel, totalXp: newTotalXp },
             read: false,
           });
         }

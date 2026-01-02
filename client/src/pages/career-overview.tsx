@@ -6,9 +6,9 @@ import { useAuth } from "@/lib/auth-context";
 import { useQuery } from "@tanstack/react-query";
 import { 
   RANKS, 
-  RANK_POINT_THRESHOLDS, 
+  RANK_XP_THRESHOLDS,
   MANAGER_RANKS, 
-  MANAGER_RANK_POINT_THRESHOLDS,
+  MANAGER_RANK_XP_THRESHOLDS,
   type Rank,
   type ManagerRank,
   type CareerTemplate
@@ -74,7 +74,8 @@ export default function CareerOverviewPage() {
   const currentRank = user.currentRank || (hasCustomCareer ? customRankNames[0] : (isManager ? "Team Lead" : "Entry"));
   const currentRankIndex = ranks.indexOf(currentRank);
 
-  const getPointThresholds = (rankName: string): number[] => {
+  // Get cumulative XP thresholds for a rank (first 5 values are L1-L5 thresholds)
+  const getXpThresholds = (rankName: string): number[] => {
     if (hasCustomCareer) {
       const rank = customRanks.find(r => r.name === rankName);
       if (rank) {
@@ -82,9 +83,25 @@ export default function CareerOverviewPage() {
       }
     }
     if (isManager) {
-      return MANAGER_RANK_POINT_THRESHOLDS[rankName as ManagerRank] || [1000, 1200, 1400, 1600, 2000];
+      const thresholds = MANAGER_RANK_XP_THRESHOLDS[rankName as ManagerRank];
+      return thresholds ? thresholds.slice(0, 5) : [0, 2000, 5000, 9000, 15000];
     }
-    return RANK_POINT_THRESHOLDS[rankName as Rank] || [500, 800, 1000, 1200, 1600];
+    const thresholds = RANK_XP_THRESHOLDS[rankName as Rank];
+    return thresholds ? thresholds.slice(0, 5) : [0, 500, 1100, 1800, 2600];
+  };
+
+  // Get the XP range for a rank (start - end)
+  const getRankXpRange = (rankName: string): { start: number; end: number } => {
+    if (isManager) {
+      const thresholds = MANAGER_RANK_XP_THRESHOLDS[rankName as ManagerRank];
+      return thresholds 
+        ? { start: thresholds[0], end: thresholds[5] } 
+        : { start: 0, end: 22000 };
+    }
+    const thresholds = RANK_XP_THRESHOLDS[rankName as Rank];
+    return thresholds 
+      ? { start: thresholds[0], end: thresholds[5] } 
+      : { start: 0, end: 3600 };
   };
 
   const getDescriptionForRank = (rankName: string, index: number): string => {
@@ -135,7 +152,8 @@ export default function CareerOverviewPage() {
               const isCompleted = index < currentRankIndex;
               const isCurrent = index === currentRankIndex;
               const isLocked = index > currentRankIndex;
-              const thresholds = getPointThresholds(rank);
+              const thresholds = getXpThresholds(rank);
+              const xpRange = getRankXpRange(rank);
               const stepDescription = getDescriptionForRank(rank, index);
               const rankColors = RANK_COLOR_PROGRESSION[index % RANK_COLOR_PROGRESSION.length];
 
@@ -198,7 +216,7 @@ export default function CareerOverviewPage() {
                           {!isCurrent && (
                             <div className="flex items-center gap-4 mt-2 text-xs text-muted-foreground">
                               <span>{thresholds.length} Levels</span>
-                              <span>XP per level: {thresholds[0]?.toLocaleString()} - {thresholds[thresholds.length - 1]?.toLocaleString()}</span>
+                              <span>XP: {xpRange.start.toLocaleString()} - {xpRange.end.toLocaleString()}</span>
                             </div>
                           )}
                         </div>
@@ -206,11 +224,13 @@ export default function CareerOverviewPage() {
 
                       {isCurrent && (
                         <div className="mt-4 ml-[4.5rem] space-y-2">
-                          {thresholds.map((pointsNeeded, levelIndex) => {
+                          {thresholds.map((xpThreshold, levelIndex) => {
                             const level = levelIndex + 1;
                             const levelCompleted = level < currentLevel;
                             const levelCurrent = level === currentLevel;
                             const levelLocked = level > currentLevel;
+                            const nextThreshold = level < 5 ? thresholds[levelIndex + 1] : xpRange.end;
+                            const xpNeeded = nextThreshold - xpThreshold;
 
                             return (
                               <div 
@@ -245,7 +265,7 @@ export default function CareerOverviewPage() {
                                     )}
                                   </div>
                                   <span className="text-xs text-muted-foreground">
-                                    {pointsNeeded.toLocaleString()} XP to level up
+                                    {xpNeeded.toLocaleString()} XP to level up
                                   </span>
                                 </div>
                               </div>
