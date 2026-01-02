@@ -7,10 +7,12 @@ interface TourStatus {
   ownerTourCompleted: boolean;
 }
 
-export function useTourStatus() {
+export function useTourStatus(enabled: boolean = true) {
   const { data: tourStatus, isLoading } = useQuery<TourStatus>({
     queryKey: ["/api/tour-status"],
     staleTime: 1000 * 60 * 5,
+    enabled,
+    retry: false,
   });
 
   const updateTourStatusMutation = useMutation({

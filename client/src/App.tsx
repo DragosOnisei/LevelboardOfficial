@@ -123,7 +123,7 @@ function AppContent() {
     markEmployeeTourCompleted, 
     markManagerTourCompleted, 
     markOwnerTourCompleted 
-  } = useTourStatus();
+  } = useTourStatus(isAuthenticated && !!authUser?.email);
   
   // Check if we should show the owner tour after onboarding
   useEffect(() => {
