@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
-  Award, Plus, ChevronRight, ChevronDown, Pencil, Trash2, Copy,
+  Award, Plus, ChevronRight, ChevronDown, ChevronUp, Pencil, Trash2, Copy,
   MoreVertical, ArrowUp, Target, Zap,
   Check, ChevronLeft, Loader2,
   Film, ClipboardList, Camera, Megaphone, Server,
@@ -544,17 +544,40 @@ export default function CareerTemplatesPage() {
                                 </div>
                                 <div className="space-y-2">
                                   <Label>Number of Levels</Label>
-                                  <Input
-                                    type="text"
-                                    inputMode="numeric"
-                                    pattern="[0-9]*"
-                                    value={rank.levels}
-                                    onChange={(e) => {
-                                      const val = e.target.value.replace(/\D/g, '');
-                                      updateRank(index, "levels", Math.min(10, Math.max(1, parseInt(val) || 1)));
-                                    }}
-                                    data-testid={`input-rank-levels-${index}`}
-                                  />
+                                  <div className="flex items-center gap-2">
+                                    <Button
+                                      type="button"
+                                      size="icon"
+                                      variant="outline"
+                                      onClick={() => updateRank(index, "levels", Math.max(1, rank.levels - 1))}
+                                      disabled={rank.levels <= 1}
+                                      data-testid={`button-levels-decrease-${index}`}
+                                    >
+                                      <ChevronDown className="h-4 w-4" />
+                                    </Button>
+                                    <Input
+                                      type="text"
+                                      inputMode="numeric"
+                                      pattern="[0-9]*"
+                                      value={rank.levels}
+                                      onChange={(e) => {
+                                        const val = e.target.value.replace(/\D/g, '');
+                                        updateRank(index, "levels", Math.min(5, Math.max(1, parseInt(val) || 1)));
+                                      }}
+                                      className="w-16 text-center"
+                                      data-testid={`input-rank-levels-${index}`}
+                                    />
+                                    <Button
+                                      type="button"
+                                      size="icon"
+                                      variant="outline"
+                                      onClick={() => updateRank(index, "levels", Math.min(5, rank.levels + 1))}
+                                      disabled={rank.levels >= 5}
+                                      data-testid={`button-levels-increase-${index}`}
+                                    >
+                                      <ChevronUp className="h-4 w-4" />
+                                    </Button>
+                                  </div>
                                 </div>
                                 {/* XP Required per Level Section */}
                                 <div className="col-span-2 space-y-2 pt-2 border-t">
