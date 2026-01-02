@@ -832,7 +832,7 @@ export default function CareerTemplatesPage() {
         <CollapsibleTrigger asChild>
           <div className="flex items-center gap-2 cursor-pointer hover-elevate p-2 -m-2 rounded-lg">
             <Sparkles className="h-5 w-5 text-amber-500" />
-            <h2 className="text-lg font-semibold">Pre-Built Career Templates</h2>
+            <h2 className="text-lg font-semibold">Pre-Built Career Paths</h2>
             <Badge variant="secondary" className="ml-2">
               {PRE_BUILT_TEMPLATES.reduce((sum, cat) => sum + cat.templates.length, 0)} available
             </Badge>
@@ -1185,7 +1185,7 @@ export default function CareerTemplatesPage() {
       <AlertDialog open={!!templateToDelete} onOpenChange={(open) => !open && setTemplateToDelete(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete Career Template</AlertDialogTitle>
+            <AlertDialogTitle>Delete Career Path</AlertDialogTitle>
             <AlertDialogDescription>
               Are you sure you want to delete "{templateToDelete?.name}"? This action cannot be undone. 
               {templateToDelete?.status === "active" && " This template is currently active and may be in use."}

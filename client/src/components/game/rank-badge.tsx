@@ -8,6 +8,7 @@ interface RankBadgeProps {
   size?: "sm" | "md" | "lg";
   showLevel?: boolean;
   animated?: boolean;
+  displayName?: string;
 }
 
 const rankIcons: Record<Rank, typeof Shield> = {
@@ -58,7 +59,7 @@ const rankColors: Record<Rank, { bg: string; text: string; border: string }> = {
   },
 };
 
-export function RankBadge({ rank, level, size = "md", showLevel = true, animated = true }: RankBadgeProps) {
+export function RankBadge({ rank, level, size = "md", showLevel = true, animated = true, displayName }: RankBadgeProps) {
   const Icon = rankIcons[rank] || Shield;
   const colors = rankColors[rank] || rankColors.Entry;
 
@@ -86,7 +87,7 @@ export function RankBadge({ rank, level, size = "md", showLevel = true, animated
       data-testid="rank-badge"
     >
       <Icon className={iconSizes[size]} />
-      <span>{rank}</span>
+      <span>{displayName || rank}</span>
       {showLevel && (
         <span className="opacity-70">L{level}</span>
       )}

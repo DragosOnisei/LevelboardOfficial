@@ -84,7 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           currentPoints: 0,
           totalXpLifetime: 0,
           lifetimePoints: 0,
-          titleLabel: isOwner ? `Owner Level ${authUser.ownerLevel}` : "New Employee",
+          titleLabel: isOwner ? `Owner Level ${authUser.ownerLevel}` : null,
           careerPathId: null,
           createdAt: new Date(),
         });

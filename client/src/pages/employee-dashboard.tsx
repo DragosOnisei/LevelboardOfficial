@@ -17,7 +17,7 @@ import { StatCard } from "@/components/game/stat-card";
 import { ActivityTimeline } from "@/components/game/activity-timeline";
 import { BadgeDisplay } from "@/components/game/badge-display";
 import type { Rank, Badge as BadgeType, XpEvent } from "@shared/schema";
-import { RANK_XP_THRESHOLDS } from "@shared/schema";
+import { RANK_XP_THRESHOLDS, RANKS } from "@shared/schema";
 
 interface DashboardStats {
   user: any;
@@ -45,6 +45,19 @@ interface CareerTemplate {
   description: string | null;
   ranks: RankConfig[];
   status: string;
+}
+
+function getActualRankName(genericRank: string, careerTemplate: CareerTemplate | undefined): string {
+  if (!careerTemplate?.ranks || !Array.isArray(careerTemplate.ranks) || careerTemplate.ranks.length === 0) {
+    return genericRank;
+  }
+  
+  const genericRankIndex = RANKS.indexOf(genericRank as Rank);
+  if (genericRankIndex >= 0 && genericRankIndex < careerTemplate.ranks.length) {
+    return careerTemplate.ranks[genericRankIndex].name;
+  }
+  
+  return genericRank;
 }
 
 export default function EmployeeDashboard() {
@@ -276,7 +289,8 @@ export default function EmployeeDashboard() {
                   <RankBadge 
                     rank={user.currentRank as Rank} 
                     level={user.currentLevel} 
-                    size="lg" 
+                    size="lg"
+                    displayName={getActualRankName(user.currentRank, careerTemplate)}
                   />
                 </div>
               </div>
