@@ -627,9 +627,19 @@ export default function ProfilePage() {
                 level={levelProgress.level}
               />
               <p className="text-sm text-muted-foreground mt-4 text-center">
-                Earn {levelProgress.xpRequired - levelProgress.currentXpInLevel} more XP to advance from{" "}
-                <span className="font-medium">{levelProgress.rank} Level {levelProgress.level}</span> to{" "}
-                <span className="font-medium">Level {levelProgress.level + 1}</span>
+                {levelProgress.xpRequired - levelProgress.currentXpInLevel > 0 ? (
+                  <>
+                    Earn {levelProgress.xpRequired - levelProgress.currentXpInLevel} more XP to advance from{" "}
+                    <span className="font-medium">{levelProgress.rank} Level {levelProgress.level}</span> to{" "}
+                    <span className="font-medium">Level {levelProgress.level + 1}</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="text-green-600 dark:text-green-400 font-medium">
+                      Ready to advance to Level {levelProgress.level + 1}!
+                    </span>
+                  </>
+                )}
               </p>
             </CardContent>
           </Card>
