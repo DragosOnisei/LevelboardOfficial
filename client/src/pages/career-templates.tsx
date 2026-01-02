@@ -57,6 +57,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/lib/auth-context";
 import { 
   PRE_BUILT_CAREER_TEMPLATES, 
+  DEFAULT_LEVEL_DEADLINE_WEEKS,
   type RankConfig, 
   type PreBuiltTemplate, 
   type DepartmentCategory 
@@ -92,6 +93,7 @@ const defaultRank: RankConfig = {
   levelUpBonus: "Recognition badge",
   salaryRaisePercent: 5,
   color: "#94a3b8",
+  levelDeadlineWeeks: [...DEFAULT_LEVEL_DEADLINE_WEEKS],
 };
 
 const PRE_BUILT_TEMPLATES: DepartmentCategory[] = PRE_BUILT_CAREER_TEMPLATES;
@@ -130,11 +132,11 @@ export default function CareerTemplatesPage() {
   const [newTemplateName, setNewTemplateName] = useState("");
   const [newTemplateDesc, setNewTemplateDesc] = useState("");
   const [newTemplateRanks, setNewTemplateRanks] = useState<RankConfig[]>([
-    { name: "Entry", levels: 5, xpPerLevel: 100, xpToRankUp: 500, levelUpBonus: "Recognition badge", salaryRaisePercent: 3, color: "#94a3b8" },
-    { name: "Junior", levels: 5, xpPerLevel: 100, xpToRankUp: 500, levelUpBonus: "Skill certificate", salaryRaisePercent: 5, color: "#22c55e" },
-    { name: "Mid", levels: 5, xpPerLevel: 100, xpToRankUp: 500, levelUpBonus: "Project opportunity", salaryRaisePercent: 8, color: "#3b82f6" },
-    { name: "Senior", levels: 5, xpPerLevel: 100, xpToRankUp: 500, levelUpBonus: "Mentorship role", salaryRaisePercent: 12, color: "#a855f7" },
-    { name: "Lead", levels: 5, xpPerLevel: 100, xpToRankUp: 0, levelUpBonus: "Executive training", salaryRaisePercent: 15, color: "#f59e0b" },
+    { name: "Entry", levels: 5, xpPerLevel: 100, xpToRankUp: 500, levelUpBonus: "Recognition badge", salaryRaisePercent: 3, color: "#94a3b8", levelDeadlineWeeks: [12, 8, 4, 4] },
+    { name: "Junior", levels: 5, xpPerLevel: 100, xpToRankUp: 500, levelUpBonus: "Skill certificate", salaryRaisePercent: 5, color: "#22c55e", levelDeadlineWeeks: [12, 8, 4, 4] },
+    { name: "Mid", levels: 5, xpPerLevel: 100, xpToRankUp: 500, levelUpBonus: "Project opportunity", salaryRaisePercent: 8, color: "#3b82f6", levelDeadlineWeeks: [12, 8, 4, 4] },
+    { name: "Senior", levels: 5, xpPerLevel: 100, xpToRankUp: 500, levelUpBonus: "Mentorship role", salaryRaisePercent: 12, color: "#a855f7", levelDeadlineWeeks: [12, 8, 4, 4] },
+    { name: "Lead", levels: 5, xpPerLevel: 100, xpToRankUp: 0, levelUpBonus: "Executive training", salaryRaisePercent: 15, color: "#f59e0b", levelDeadlineWeeks: [12, 8, 4, 4] },
   ]);
 
   const { data: templates = [], isLoading } = useQuery<CareerTemplate[]>({
@@ -216,11 +218,11 @@ export default function CareerTemplatesPage() {
     setNewTemplateDesc("");
     setEditingTemplateId(null);
     setNewTemplateRanks([
-      { name: "Entry", levels: 5, xpPerLevel: 100, xpToRankUp: 500, levelUpBonus: "Recognition badge", salaryRaisePercent: 3, color: "#94a3b8" },
-      { name: "Junior", levels: 5, xpPerLevel: 100, xpToRankUp: 500, levelUpBonus: "Skill certificate", salaryRaisePercent: 5, color: "#22c55e" },
-      { name: "Mid", levels: 5, xpPerLevel: 100, xpToRankUp: 500, levelUpBonus: "Project opportunity", salaryRaisePercent: 8, color: "#3b82f6" },
-      { name: "Senior", levels: 5, xpPerLevel: 100, xpToRankUp: 500, levelUpBonus: "Mentorship role", salaryRaisePercent: 12, color: "#a855f7" },
-      { name: "Lead", levels: 5, xpPerLevel: 100, xpToRankUp: 0, levelUpBonus: "Executive training", salaryRaisePercent: 15, color: "#f59e0b" },
+      { name: "Entry", levels: 5, xpPerLevel: 100, xpToRankUp: 500, levelUpBonus: "Recognition badge", salaryRaisePercent: 3, color: "#94a3b8", levelDeadlineWeeks: [12, 8, 4, 4] },
+      { name: "Junior", levels: 5, xpPerLevel: 100, xpToRankUp: 500, levelUpBonus: "Skill certificate", salaryRaisePercent: 5, color: "#22c55e", levelDeadlineWeeks: [12, 8, 4, 4] },
+      { name: "Mid", levels: 5, xpPerLevel: 100, xpToRankUp: 500, levelUpBonus: "Project opportunity", salaryRaisePercent: 8, color: "#3b82f6", levelDeadlineWeeks: [12, 8, 4, 4] },
+      { name: "Senior", levels: 5, xpPerLevel: 100, xpToRankUp: 500, levelUpBonus: "Mentorship role", salaryRaisePercent: 12, color: "#a855f7", levelDeadlineWeeks: [12, 8, 4, 4] },
+      { name: "Lead", levels: 5, xpPerLevel: 100, xpToRankUp: 0, levelUpBonus: "Executive training", salaryRaisePercent: 15, color: "#f59e0b", levelDeadlineWeeks: [12, 8, 4, 4] },
     ]);
   };
 
@@ -229,8 +231,13 @@ export default function CareerTemplatesPage() {
     setNewTemplateName(template.name);
     setNewTemplateDesc(template.description || "");
     const ranks = Array.isArray(template.ranks) ? template.ranks as RankConfig[] : [];
-    setNewTemplateRanks(ranks.length > 0 ? ranks : [
-      { name: "Entry", levels: 5, xpPerLevel: 100, xpToRankUp: 500, levelUpBonus: "Recognition badge", salaryRaisePercent: 3, color: "#94a3b8" },
+    // Ensure all ranks have levelDeadlineWeeks
+    const ranksWithDeadlines = ranks.map(rank => ({
+      ...rank,
+      levelDeadlineWeeks: rank.levelDeadlineWeeks || [...DEFAULT_LEVEL_DEADLINE_WEEKS],
+    }));
+    setNewTemplateRanks(ranksWithDeadlines.length > 0 ? ranksWithDeadlines : [
+      { name: "Entry", levels: 5, xpPerLevel: 100, xpToRankUp: 500, levelUpBonus: "Recognition badge", salaryRaisePercent: 3, color: "#94a3b8", levelDeadlineWeeks: [12, 8, 4, 4] },
     ]);
     setWizardStep(1);
     setIsCreateOpen(true);
@@ -312,6 +319,21 @@ export default function CareerTemplatesPage() {
   const updateRank = (index: number, field: keyof RankConfig, value: string | number) => {
     setNewTemplateRanks(ranks => 
       ranks.map((rank, i) => i === index ? { ...rank, [field]: value } : rank)
+    );
+  };
+
+  const updateDeadlineWeeks = (rankIndex: number, levelIndex: number, weeks: number) => {
+    setNewTemplateRanks(ranks => 
+      ranks.map((rank, i) => {
+        if (i !== rankIndex) return rank;
+        const newDeadlines = [...(rank.levelDeadlineWeeks || DEFAULT_LEVEL_DEADLINE_WEEKS)];
+        // Ensure array is long enough
+        while (newDeadlines.length <= levelIndex) {
+          newDeadlines.push(4);
+        }
+        newDeadlines[levelIndex] = weeks;
+        return { ...rank, levelDeadlineWeeks: newDeadlines };
+      })
     );
   };
 
@@ -542,6 +564,42 @@ export default function CareerTemplatesPage() {
                                       : "No next rank (set to 0)"}
                                   </p>
                                 </div>
+                                
+                                {/* Level Deadline Weeks Section */}
+                                <div className="col-span-2 space-y-2 pt-2 border-t">
+                                  <Label className="flex items-center gap-2">
+                                    Time Limits per Level
+                                    <Badge variant="outline" className="text-xs font-normal">weeks</Badge>
+                                  </Label>
+                                  <p className="text-xs text-muted-foreground mb-2">
+                                    Set the number of weeks employees have to complete each level before triggering notifications
+                                  </p>
+                                  <div className="grid grid-cols-4 gap-2">
+                                    {Array.from({ length: Math.min(rank.levels - 1, 4) }, (_, levelIdx) => {
+                                      const deadlines = rank.levelDeadlineWeeks || DEFAULT_LEVEL_DEADLINE_WEEKS;
+                                      const weeks = deadlines[levelIdx] ?? DEFAULT_LEVEL_DEADLINE_WEEKS[Math.min(levelIdx, DEFAULT_LEVEL_DEADLINE_WEEKS.length - 1)] ?? 4;
+                                      return (
+                                        <div key={levelIdx} className="space-y-1">
+                                          <Label className="text-xs text-muted-foreground">
+                                            L{levelIdx + 1} to L{levelIdx + 2}
+                                          </Label>
+                                          <Input
+                                            type="text"
+                                            inputMode="numeric"
+                                            pattern="[0-9]*"
+                                            value={weeks}
+                                            onChange={(e) => {
+                                              const val = e.target.value.replace(/\D/g, '');
+                                              updateDeadlineWeeks(index, levelIdx, Math.max(1, parseInt(val) || 1));
+                                            }}
+                                            data-testid={`input-deadline-weeks-${index}-${levelIdx}`}
+                                          />
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                                
                                 <div className="space-y-2">
                                   <Label>Level Up Bonus</Label>
                                   <Input
