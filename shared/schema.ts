@@ -572,53 +572,48 @@ export const MANAGER_RANKS = ["Team Lead", "Manager", "Senior Manager", "Directo
 export type ManagerRank = typeof MANAGER_RANKS[number];
 
 // XP Thresholds - CUMULATIVE XP across all ranks (XP never resets)
+// Each level requires exactly 1000 XP
 // Each array contains [L1 threshold, L2 threshold, L3 threshold, L4 threshold, L5 threshold, next rank threshold]
-// Entry: 0 - 3,600 XP to complete all 5 levels
-// Junior: 3,600 - 10,800 XP
-// Mid: 10,800 - 32,000 XP
-// Senior: 32,000 - 88,000 XP
-// Lead: 88,000 - 220,000 XP
-// Supervisor: 220,000 - 525,000 XP
 export const RANK_XP_THRESHOLDS: Record<Rank, number[]> = {
-  Entry: [0, 500, 1100, 1800, 2600, 3600],           // Entry L1-L5, ends at 3,600
-  Junior: [3600, 4800, 6400, 8400, 10800, 14000],     // Junior L1-L5, starts at 3,600
-  Mid: [14000, 17000, 21000, 26000, 32000, 40000],    // Mid L1-L5, starts at 14,000
-  Senior: [40000, 49000, 60000, 73000, 88000, 108000], // Senior L1-L5, starts at 40,000
-  Lead: [108000, 130000, 155000, 185000, 220000, 265000], // Lead L1-L5, starts at 108,000
-  Supervisor: [265000, 315000, 375000, 445000, 525000, 525000], // Supervisor L1-L5 (max rank)
+  Entry: [0, 1000, 2000, 3000, 4000, 5000],           // Entry L1-L5: 0-5000 XP
+  Junior: [5000, 6000, 7000, 8000, 9000, 10000],      // Junior L1-L5: 5000-10000 XP
+  Mid: [10000, 11000, 12000, 13000, 14000, 15000],    // Mid L1-L5: 10000-15000 XP
+  Senior: [15000, 16000, 17000, 18000, 19000, 20000], // Senior L1-L5: 15000-20000 XP
+  Lead: [20000, 21000, 22000, 23000, 24000, 25000],   // Lead L1-L5: 20000-25000 XP
+  Supervisor: [25000, 26000, 27000, 28000, 29000, 30000], // Supervisor L1-L5: 25000-30000 XP (max rank)
   Owner: [0, 0, 0, 0, 0, 0], // Owners have max level 2, no XP progression needed
 };
 
-// Manager XP Thresholds - CUMULATIVE XP across all ranks
+// Manager XP Thresholds - CUMULATIVE XP across all ranks (1000 XP per level)
 export const MANAGER_RANK_XP_THRESHOLDS: Record<ManagerRank, number[]> = {
-  "Team Lead": [0, 2000, 5000, 9000, 15000, 22000],
-  "Manager": [22000, 32000, 45000, 62000, 82000, 110000],
-  "Senior Manager": [110000, 145000, 190000, 250000, 320000, 400000],
-  "Director": [400000, 500000, 620000, 770000, 950000, 1150000],
-  "Senior Director": [1150000, 1400000, 1700000, 2050000, 2450000, 2900000],
-  "VP": [2900000, 3400000, 4000000, 4700000, 5500000, 5500000],
+  "Team Lead": [0, 1000, 2000, 3000, 4000, 5000],
+  "Manager": [5000, 6000, 7000, 8000, 9000, 10000],
+  "Senior Manager": [10000, 11000, 12000, 13000, 14000, 15000],
+  "Director": [15000, 16000, 17000, 18000, 19000, 20000],
+  "Senior Director": [20000, 21000, 22000, 23000, 24000, 25000],
+  "VP": [25000, 26000, 27000, 28000, 29000, 30000],
 };
 
-// Point Thresholds - points needed to level up (resets to 0 at each level)
-// Array index = current level (1-5), value = points needed to reach next level
+// Point Thresholds - points needed to level up (House Points, separate from XP)
+// Each level requires 1000 points
 export const RANK_POINT_THRESHOLDS: Record<Rank, number[]> = {
-  Entry: [500, 600, 700, 800, 1000],
-  Junior: [800, 1000, 1200, 1400, 1600],
-  Mid: [1200, 1400, 1600, 1800, 2000],
-  Senior: [1600, 1800, 2000, 2200, 2500],
-  Lead: [2000, 2200, 2500, 2800, 3000],
-  Supervisor: [2500, 2800, 3000, 3500, 4000],
+  Entry: [1000, 1000, 1000, 1000, 1000],
+  Junior: [1000, 1000, 1000, 1000, 1000],
+  Mid: [1000, 1000, 1000, 1000, 1000],
+  Senior: [1000, 1000, 1000, 1000, 1000],
+  Lead: [1000, 1000, 1000, 1000, 1000],
+  Supervisor: [1000, 1000, 1000, 1000, 1000],
   Owner: [0, 0], // Owners have max level 2, no point progression needed
 };
 
-// Manager Point Thresholds
+// Manager Point Thresholds (1000 points per level)
 export const MANAGER_RANK_POINT_THRESHOLDS: Record<ManagerRank, number[]> = {
-  "Team Lead": [1000, 1200, 1400, 1600, 2000],
-  "Manager": [1500, 1800, 2100, 2400, 3000],
-  "Senior Manager": [2000, 2400, 2800, 3200, 4000],
-  "Director": [2500, 3000, 3500, 4000, 5000],
-  "Senior Director": [3000, 3600, 4200, 4800, 6000],
-  "VP": [4000, 4800, 5600, 6400, 8000],
+  "Team Lead": [1000, 1000, 1000, 1000, 1000],
+  "Manager": [1000, 1000, 1000, 1000, 1000],
+  "Senior Manager": [1000, 1000, 1000, 1000, 1000],
+  "Director": [1000, 1000, 1000, 1000, 1000],
+  "Senior Director": [1000, 1000, 1000, 1000, 1000],
+  "VP": [1000, 1000, 1000, 1000, 1000],
 };
 
 // Employee Invitations - secure invitation links for onboarding
