@@ -669,5 +669,58 @@ export const blockedEmails = pgTable("blocked_emails", {
 export type BlockedEmail = typeof blockedEmails.$inferSelect;
 export type InsertBlockedEmail = typeof blockedEmails.$inferInsert;
 
+// Level Progress Events - tracks time-based XP requirements per level
+// Deadline pattern per rank: L1→L2 (12 weeks), L2→L3 (8 weeks), L3→L4 (4 weeks), L4→L5 (4 weeks)
+export const LEVEL_DEADLINE_WEEKS = {
+  1: 12, // Level 1 to Level 2: 12 weeks (3 months)
+  2: 8,  // Level 2 to Level 3: 8 weeks (2 months)
+  3: 4,  // Level 3 to Level 4: 4 weeks (1 month)
+  4: 4,  // Level 4 to Level 5: 4 weeks (1 month)
+  5: 0,  // Level 5 is max, no deadline (or waiting for rank-up)
+} as const;
+
+// Grace period after deadline before escalation to house head
+export const GRACE_PERIOD_WEEKS = 2;
+
+// Warning thresholds (percentage of time elapsed vs XP earned)
+export const DEADLINE_WARNING_THRESHOLDS = {
+  warning: { timePercent: 50, xpPercent: 50 },   // 50% time used but less than 50% XP
+  urgent: { timePercent: 80, xpPercent: 80 },    // 80% time used but less than 80% XP
+  overdue: { timePercent: 100, xpPercent: 100 }, // 100% time used - deadline passed
+} as const;
+
+export const levelProgressEvents = pgTable("level_progress_events", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  rank: text("rank").notNull(),           // e.g., "Entry", "Junior", "Mid"
+  level: integer("level").notNull(),       // Current level (1-5)
+  startedAt: timestamp("started_at").notNull().defaultNow(),
+  deadlineAt: timestamp("deadline_at").notNull(),
+  graceEndsAt: timestamp("grace_ends_at").notNull(), // Deadline + grace period
+  xpAtStart: integer("xp_at_start").notNull().default(0), // XP when level started
+  xpRequired: integer("xp_required").notNull().default(100), // XP needed to level up
+  status: text("status").notNull().default("active"), // active, completed, failed, grace_period
+  warningNotifiedAt: timestamp("warning_notified_at"),      // When 50% warning was sent
+  urgentNotifiedAt: timestamp("urgent_notified_at"),        // When 80% urgent warning was sent
+  houseHeadNotifiedAt: timestamp("house_head_notified_at"), // When house head was alerted
+  completedAt: timestamp("completed_at"),                   // When level was achieved
+});
+
+export const insertLevelProgressEventSchema = createInsertSchema(levelProgressEvents).omit({ 
+  id: true, 
+  warningNotifiedAt: true,
+  urgentNotifiedAt: true,
+  houseHeadNotifiedAt: true,
+  completedAt: true,
+});
+export type LevelProgressEvent = typeof levelProgressEvents.$inferSelect;
+export type InsertLevelProgressEvent = z.infer<typeof insertLevelProgressEventSchema>;
+
+// Helper function to calculate deadline for a level
+export function calculateLevelDeadline(level: number): { deadlineWeeks: number; graceWeeks: number } {
+  const deadlineWeeks = LEVEL_DEADLINE_WEEKS[level as keyof typeof LEVEL_DEADLINE_WEEKS] || 4;
+  return { deadlineWeeks, graceWeeks: GRACE_PERIOD_WEEKS };
+}
+
 // Export auth models
 export * from "./models/auth";

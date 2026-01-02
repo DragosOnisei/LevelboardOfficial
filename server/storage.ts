@@ -63,7 +63,10 @@ import {
   careerPathTransitions,
   employeeInvitations,
   blockedEmails,
-  type BlockedEmail, type InsertBlockedEmail
+  type BlockedEmail, type InsertBlockedEmail,
+  type LevelProgressEvent, type InsertLevelProgressEvent,
+  levelProgressEvents,
+  LEVEL_DEADLINE_WEEKS, GRACE_PERIOD_WEEKS, calculateLevelDeadline
 } from "@shared/schema";
 import { authUsers } from "@shared/models/auth";
 import { randomUUID } from "crypto";
@@ -274,6 +277,15 @@ export interface IStorage {
   acceptEmployeeInvitation(token: string, userId: string): Promise<EmployeeInvitation | undefined>;
   revokeEmployeeInvitation(id: string): Promise<boolean>;
   getEmployeeInvitationByEmail(email: string, companyId: string): Promise<EmployeeInvitation | undefined>;
+
+  // Level Progress Events (Time-based XP requirements)
+  getActiveLevelProgress(userId: string): Promise<LevelProgressEvent | undefined>;
+  getLevelProgressHistory(userId: string): Promise<LevelProgressEvent[]>;
+  createLevelProgress(event: InsertLevelProgressEvent): Promise<LevelProgressEvent>;
+  updateLevelProgress(id: string, updates: Partial<LevelProgressEvent>): Promise<LevelProgressEvent | undefined>;
+  completeLevelProgress(id: string): Promise<LevelProgressEvent | undefined>;
+  getAllActiveLevelProgress(): Promise<LevelProgressEvent[]>;
+  getOverdueLevelProgress(): Promise<LevelProgressEvent[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2009,6 +2021,72 @@ export class DatabaseStorage implements IStorage {
         )
       );
     return result;
+  }
+
+  // Level Progress Events (Time-based XP requirements)
+  async getActiveLevelProgress(userId: string): Promise<LevelProgressEvent | undefined> {
+    const [result] = await db!.select()
+      .from(levelProgressEvents)
+      .where(
+        and(
+          eq(levelProgressEvents.userId, userId),
+          eq(levelProgressEvents.status, "active")
+        )
+      )
+      .orderBy(desc(levelProgressEvents.startedAt))
+      .limit(1);
+    return result;
+  }
+
+  async getLevelProgressHistory(userId: string): Promise<LevelProgressEvent[]> {
+    return await db!.select()
+      .from(levelProgressEvents)
+      .where(eq(levelProgressEvents.userId, userId))
+      .orderBy(desc(levelProgressEvents.startedAt));
+  }
+
+  async createLevelProgress(event: InsertLevelProgressEvent): Promise<LevelProgressEvent> {
+    const [result] = await db!.insert(levelProgressEvents)
+      .values(event)
+      .returning();
+    return result;
+  }
+
+  async updateLevelProgress(id: string, updates: Partial<LevelProgressEvent>): Promise<LevelProgressEvent | undefined> {
+    const [result] = await db!.update(levelProgressEvents)
+      .set(updates)
+      .where(eq(levelProgressEvents.id, id))
+      .returning();
+    return result;
+  }
+
+  async completeLevelProgress(id: string): Promise<LevelProgressEvent | undefined> {
+    const [result] = await db!.update(levelProgressEvents)
+      .set({
+        status: "completed",
+        completedAt: new Date(),
+      })
+      .where(eq(levelProgressEvents.id, id))
+      .returning();
+    return result;
+  }
+
+  async getAllActiveLevelProgress(): Promise<LevelProgressEvent[]> {
+    return await db!.select()
+      .from(levelProgressEvents)
+      .where(eq(levelProgressEvents.status, "active"));
+  }
+
+  async getOverdueLevelProgress(): Promise<LevelProgressEvent[]> {
+    const now = new Date();
+    return await db!.select()
+      .from(levelProgressEvents)
+      .where(
+        and(
+          eq(levelProgressEvents.status, "active"),
+          lte(levelProgressEvents.deadlineAt, now)
+        )
+      );
   }
 }
 
@@ -4246,6 +4324,43 @@ export class MemStorage implements IStorage {
         )
       );
     return result[0];
+  }
+
+  // Level Progress Events (stubs - MemStorage uses database for these)
+  async getActiveLevelProgress(userId: string): Promise<LevelProgressEvent | undefined> {
+    const [result] = await db!.select()
+      .from(levelProgressEvents)
+      .where(and(eq(levelProgressEvents.userId, userId), eq(levelProgressEvents.status, "active")))
+      .orderBy(desc(levelProgressEvents.startedAt))
+      .limit(1);
+    return result;
+  }
+
+  async getLevelProgressHistory(userId: string): Promise<LevelProgressEvent[]> {
+    return await db!.select().from(levelProgressEvents).where(eq(levelProgressEvents.userId, userId)).orderBy(desc(levelProgressEvents.startedAt));
+  }
+
+  async createLevelProgress(event: InsertLevelProgressEvent): Promise<LevelProgressEvent> {
+    const [result] = await db!.insert(levelProgressEvents).values(event).returning();
+    return result;
+  }
+
+  async updateLevelProgress(id: string, updates: Partial<LevelProgressEvent>): Promise<LevelProgressEvent | undefined> {
+    const [result] = await db!.update(levelProgressEvents).set(updates).where(eq(levelProgressEvents.id, id)).returning();
+    return result;
+  }
+
+  async completeLevelProgress(id: string): Promise<LevelProgressEvent | undefined> {
+    const [result] = await db!.update(levelProgressEvents).set({ status: "completed", completedAt: new Date() }).where(eq(levelProgressEvents.id, id)).returning();
+    return result;
+  }
+
+  async getAllActiveLevelProgress(): Promise<LevelProgressEvent[]> {
+    return await db!.select().from(levelProgressEvents).where(eq(levelProgressEvents.status, "active"));
+  }
+
+  async getOverdueLevelProgress(): Promise<LevelProgressEvent[]> {
+    return await db!.select().from(levelProgressEvents).where(and(eq(levelProgressEvents.status, "active"), lte(levelProgressEvents.deadlineAt, new Date())));
   }
 }
 
