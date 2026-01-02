@@ -1683,7 +1683,7 @@ export async function registerRoutes(
               type: "career_update",
               title: "Career Path Updated",
               message: `Your ${template.name} career path has been updated with new XP requirements or time limits. Check your dashboard for the latest details.`,
-              metadata: {
+              data: {
                 careerTemplateId: template.id,
                 careerTemplateName: template.name,
               },

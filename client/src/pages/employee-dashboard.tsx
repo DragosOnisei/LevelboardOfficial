@@ -68,14 +68,18 @@ export default function EmployeeDashboard() {
   });
 
   // Helper to get XP per level from career template - handles both old and new formats
+  // Returns array of XP needed for each level transition (L1→L2, L2→L3, etc.)
+  // For a rank with N levels, there are N-1 transitions
   const getXpPerLevelArray = (rankConfig: RankConfig): number[] => {
-    // New format: levelXpRequired array (e.g., [100, 150, 200, 250])
+    const numTransitions = Math.max((rankConfig.levels || 5) - 1, 0);
+    
+    // New format: levelXpRequired array (e.g., [100, 150, 200, 250] for 5 levels)
     if (rankConfig.levelXpRequired && rankConfig.levelXpRequired.length > 0) {
-      return rankConfig.levelXpRequired;
+      return rankConfig.levelXpRequired.slice(0, numTransitions);
     }
-    // Old format: xpPerLevel as a uniform value for all levels
+    // Old format: xpPerLevel as a uniform value for all level transitions
     const xpValue = rankConfig.xpPerLevel || 100;
-    return Array(rankConfig.levels || 5).fill(xpValue);
+    return Array(numTransitions).fill(xpValue);
   };
 
   // Helper to get XP thresholds for current level from career template
