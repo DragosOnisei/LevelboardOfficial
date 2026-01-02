@@ -69,7 +69,8 @@ export default function CareerOverviewPage() {
   const customRanks: CareerRank[] = hasCustomCareer ? (careerTemplate.ranks as CareerRank[]) : [];
   const customRankNames = customRanks.map(r => r.name);
 
-  const ranks: string[] = hasCustomCareer ? customRankNames : (isManager ? [...MANAGER_RANKS] : [...RANKS]);
+  // Filter out "Owner" rank - it's not part of the career progression ladder
+  const ranks: string[] = hasCustomCareer ? customRankNames : (isManager ? [...MANAGER_RANKS] : [...RANKS].filter(r => r !== "Owner"));
   const rankDescriptions = isManager ? MANAGER_RANK_DESCRIPTIONS : RANK_DESCRIPTIONS;
 
   const currentRank = user.currentRank || (hasCustomCareer ? customRankNames[0] : (isManager ? "Team Lead" : "Entry"));
