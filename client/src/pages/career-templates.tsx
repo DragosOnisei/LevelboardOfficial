@@ -130,11 +130,11 @@ export default function CareerTemplatesPage() {
   const [newTemplateName, setNewTemplateName] = useState("");
   const [newTemplateDesc, setNewTemplateDesc] = useState("");
   const [newTemplateRanks, setNewTemplateRanks] = useState<RankConfig[]>([
-    { name: "Entry", levels: 5, xpPerLevel: 500, xpToRankUp: 2500, levelUpBonus: "Recognition badge", salaryRaisePercent: 3, color: "#94a3b8" },
-    { name: "Junior", levels: 5, xpPerLevel: 750, xpToRankUp: 3750, levelUpBonus: "Skill certificate", salaryRaisePercent: 5, color: "#22c55e" },
-    { name: "Mid", levels: 5, xpPerLevel: 1000, xpToRankUp: 5000, levelUpBonus: "Project opportunity", salaryRaisePercent: 8, color: "#3b82f6" },
-    { name: "Senior", levels: 5, xpPerLevel: 1500, xpToRankUp: 7500, levelUpBonus: "Mentorship role", salaryRaisePercent: 12, color: "#a855f7" },
-    { name: "Lead", levels: 5, xpPerLevel: 2000, xpToRankUp: 0, levelUpBonus: "Executive training", salaryRaisePercent: 15, color: "#f59e0b" },
+    { name: "Entry", levels: 5, xpPerLevel: 100, xpToRankUp: 500, levelUpBonus: "Recognition badge", salaryRaisePercent: 3, color: "#94a3b8" },
+    { name: "Junior", levels: 5, xpPerLevel: 100, xpToRankUp: 500, levelUpBonus: "Skill certificate", salaryRaisePercent: 5, color: "#22c55e" },
+    { name: "Mid", levels: 5, xpPerLevel: 100, xpToRankUp: 500, levelUpBonus: "Project opportunity", salaryRaisePercent: 8, color: "#3b82f6" },
+    { name: "Senior", levels: 5, xpPerLevel: 100, xpToRankUp: 500, levelUpBonus: "Mentorship role", salaryRaisePercent: 12, color: "#a855f7" },
+    { name: "Lead", levels: 5, xpPerLevel: 100, xpToRankUp: 0, levelUpBonus: "Executive training", salaryRaisePercent: 15, color: "#f59e0b" },
   ]);
 
   const { data: templates = [], isLoading } = useQuery<CareerTemplate[]>({
@@ -216,11 +216,11 @@ export default function CareerTemplatesPage() {
     setNewTemplateDesc("");
     setEditingTemplateId(null);
     setNewTemplateRanks([
-      { name: "Entry", levels: 5, xpPerLevel: 500, xpToRankUp: 2500, levelUpBonus: "Recognition badge", salaryRaisePercent: 3, color: "#94a3b8" },
-      { name: "Junior", levels: 5, xpPerLevel: 750, xpToRankUp: 3750, levelUpBonus: "Skill certificate", salaryRaisePercent: 5, color: "#22c55e" },
-      { name: "Mid", levels: 5, xpPerLevel: 1000, xpToRankUp: 5000, levelUpBonus: "Project opportunity", salaryRaisePercent: 8, color: "#3b82f6" },
-      { name: "Senior", levels: 5, xpPerLevel: 1500, xpToRankUp: 7500, levelUpBonus: "Mentorship role", salaryRaisePercent: 12, color: "#a855f7" },
-      { name: "Lead", levels: 5, xpPerLevel: 2000, xpToRankUp: 0, levelUpBonus: "Executive training", salaryRaisePercent: 15, color: "#f59e0b" },
+      { name: "Entry", levels: 5, xpPerLevel: 100, xpToRankUp: 500, levelUpBonus: "Recognition badge", salaryRaisePercent: 3, color: "#94a3b8" },
+      { name: "Junior", levels: 5, xpPerLevel: 100, xpToRankUp: 500, levelUpBonus: "Skill certificate", salaryRaisePercent: 5, color: "#22c55e" },
+      { name: "Mid", levels: 5, xpPerLevel: 100, xpToRankUp: 500, levelUpBonus: "Project opportunity", salaryRaisePercent: 8, color: "#3b82f6" },
+      { name: "Senior", levels: 5, xpPerLevel: 100, xpToRankUp: 500, levelUpBonus: "Mentorship role", salaryRaisePercent: 12, color: "#a855f7" },
+      { name: "Lead", levels: 5, xpPerLevel: 100, xpToRankUp: 0, levelUpBonus: "Executive training", salaryRaisePercent: 15, color: "#f59e0b" },
     ]);
   };
 
@@ -230,7 +230,7 @@ export default function CareerTemplatesPage() {
     setNewTemplateDesc(template.description || "");
     const ranks = Array.isArray(template.ranks) ? template.ranks as RankConfig[] : [];
     setNewTemplateRanks(ranks.length > 0 ? ranks : [
-      { name: "Entry", levels: 5, xpPerLevel: 500, xpToRankUp: 2500, levelUpBonus: "Recognition badge", salaryRaisePercent: 3, color: "#94a3b8" },
+      { name: "Entry", levels: 5, xpPerLevel: 100, xpToRankUp: 500, levelUpBonus: "Recognition badge", salaryRaisePercent: 3, color: "#94a3b8" },
     ]);
     setWizardStep(1);
     setIsCreateOpen(true);

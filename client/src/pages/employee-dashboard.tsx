@@ -17,7 +17,7 @@ import { StatCard } from "@/components/game/stat-card";
 import { ActivityTimeline } from "@/components/game/activity-timeline";
 import { BadgeDisplay } from "@/components/game/badge-display";
 import type { Rank, Badge as BadgeType, XpEvent } from "@shared/schema";
-import { RANK_POINT_THRESHOLDS } from "@shared/schema";
+import { RANK_XP_THRESHOLDS } from "@shared/schema";
 
 interface DashboardStats {
   user: any;
@@ -122,8 +122,8 @@ export default function EmployeeDashboard() {
                   const rank = user.currentRank as Rank;
                   const level = user.currentLevel || 1;
                   const currentXp = user.totalXpLifetime || 0;
-                  const thresholds = RANK_POINT_THRESHOLDS[rank] || RANK_POINT_THRESHOLDS.Entry;
-                  const xpNeeded = thresholds[level] || thresholds[level - 1] || 1000;
+                  const thresholds = RANK_XP_THRESHOLDS[rank] || RANK_XP_THRESHOLDS.Entry;
+                  const xpNeeded = thresholds[level] || thresholds[level - 1] || 100;
                   const progress = Math.min((currentXp / xpNeeded) * 100, 100);
                   const remaining = Math.max(xpNeeded - currentXp, 0);
                   

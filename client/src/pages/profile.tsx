@@ -32,7 +32,7 @@ import { RankBadge } from "@/components/game/rank-badge";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import type { Rank, User as UserType, House, Department, Team, Badge as BadgeType, UserBadge } from "@shared/schema";
-import { RANK_POINT_THRESHOLDS } from "@shared/schema";
+import { RANK_XP_THRESHOLDS } from "@shared/schema";
 import {
   Select,
   SelectContent,
@@ -383,8 +383,8 @@ export default function ProfilePage() {
   const rank = (user?.currentRank || "Entry") as Rank;
   const level = user?.currentLevel || 1;
   const currentXp = user?.totalXpLifetime || 0;
-  const thresholds = RANK_POINT_THRESHOLDS[rank] || RANK_POINT_THRESHOLDS.Entry;
-  const xpForNextLevel = thresholds[level] || thresholds[level - 1] || 500;
+  const thresholds = RANK_XP_THRESHOLDS[rank] || RANK_XP_THRESHOLDS.Entry;
+  const xpForNextLevel = thresholds[level] || thresholds[level - 1] || 100;
   const xpProgress = Math.min((currentXp / xpForNextLevel) * 100, 100);
   const xpToNext = Math.max(xpForNextLevel - currentXp, 0);
 
