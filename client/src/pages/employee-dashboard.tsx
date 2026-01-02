@@ -36,6 +36,8 @@ export default function EmployeeDashboard() {
     enabled: !!user,
   });
 
+  if (!user) return null;
+
   // Fetch level progress with deadline info
   interface LevelProgress {
     id: string;
@@ -56,17 +58,17 @@ export default function EmployeeDashboard() {
     warningLevel: "none" | "warning" | "urgent" | "overdue";
   }
 
+  // Use stats.user.id which we know is valid since stats loaded
+  const dashboardUserId = stats?.user?.id;
   const { data: levelProgress } = useQuery<LevelProgress | null>({
-    queryKey: ["/api/users", user?.id, "level-progress"],
+    queryKey: ["/api/users", dashboardUserId, "level-progress"],
     queryFn: async () => {
-      const response = await fetch(`/api/users/${user?.id}/level-progress`);
+      const response = await fetch(`/api/users/${dashboardUserId}/level-progress`);
       if (!response.ok) return null;
       return response.json();
     },
-    enabled: !!user?.id,
+    enabled: !!dashboardUserId,
   });
-
-  if (!user) return null;
 
   if (isLoading) {
     return (
