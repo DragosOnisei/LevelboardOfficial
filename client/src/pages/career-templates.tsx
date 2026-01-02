@@ -87,8 +87,8 @@ const RANK_COLORS = [
 const defaultRank: RankConfig = {
   name: "",
   levels: 5,
-  xpPerLevel: 500,
-  xpToRankUp: 2500,
+  xpPerLevel: 100,
+  xpToRankUp: 100,
   levelUpBonus: "Recognition badge",
   salaryRaisePercent: 5,
   color: "#94a3b8",
