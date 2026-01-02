@@ -94,7 +94,12 @@ export default function EmployeeDashboard() {
   }
 
   // Calculate after stats is loaded
+  console.log('DEBUG stats:', stats);
+  console.log('DEBUG stats.user:', stats?.user);
+  console.log('DEBUG stats.user.currentLevel:', stats?.user?.currentLevel);
+  console.log('DEBUG stats.user.createdAt:', stats?.user?.createdAt);
   const levelDeadline = calculateDeadlineFromJoinDate();
+  console.log('DEBUG levelDeadline:', levelDeadline);
 
   const displayBadges = stats?.badges?.map((b, i) => ({
     id: b.id || String(i),
