@@ -31,6 +31,7 @@ const RANK_DESCRIPTIONS: Record<Rank, string> = {
   Senior: "Expert level. Drive major initiatives and shape team direction.",
   Lead: "Team leadership. Guide teams and influence organizational decisions.",
   Supervisor: "Executive level. Strategic oversight and company-wide impact.",
+  Owner: "Company ownership. Full organizational leadership and vision.",
 };
 
 const MANAGER_RANK_DESCRIPTIONS: Record<ManagerRank, string> = {
@@ -84,10 +85,10 @@ export default function CareerOverviewPage() {
     }
     if (isManager) {
       const thresholds = MANAGER_RANK_XP_THRESHOLDS[rankName as ManagerRank];
-      return thresholds ? thresholds.slice(0, 5) : [0, 2000, 5000, 9000, 15000];
+      return thresholds ? thresholds.slice(0, 5) : [0, 1000, 2000, 3000, 4000];
     }
     const thresholds = RANK_XP_THRESHOLDS[rankName as Rank];
-    return thresholds ? thresholds.slice(0, 5) : [0, 500, 1100, 1800, 2600];
+    return thresholds ? thresholds.slice(0, 5) : [0, 1000, 2000, 3000, 4000];
   };
 
   // Get the XP range for a rank (start - end)
@@ -96,12 +97,12 @@ export default function CareerOverviewPage() {
       const thresholds = MANAGER_RANK_XP_THRESHOLDS[rankName as ManagerRank];
       return thresholds 
         ? { start: thresholds[0], end: thresholds[5] } 
-        : { start: 0, end: 22000 };
+        : { start: 0, end: 5000 };
     }
     const thresholds = RANK_XP_THRESHOLDS[rankName as Rank];
     return thresholds 
       ? { start: thresholds[0], end: thresholds[5] } 
-      : { start: 0, end: 3600 };
+      : { start: 0, end: 5000 };
   };
 
   const getDescriptionForRank = (rankName: string, index: number): string => {
