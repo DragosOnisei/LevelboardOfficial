@@ -41,6 +41,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { HouseBadge } from "@/components/game/house-badge";
+import { XpDeadlineBar } from "@/components/game/xp-deadline-bar";
 
 async function getCroppedImg(imageSrc: string, pixelCrop: Area): Promise<string> {
   const image = new Image();
@@ -239,6 +240,36 @@ export default function ProfilePage() {
   const { data: userBadges = [] } = useQuery<(UserBadge & { badge: BadgeType })[]>({
     queryKey: ["/api/users", profileUserId, "badges"],
     enabled: !!profileUserId,
+  });
+  
+  // Fetch level progress (time-based XP deadlines) - only for employees
+  interface LevelProgress {
+    id: string;
+    userId: string;
+    rank: string;
+    level: number;
+    startedAt: string;
+    deadlineAt: string;
+    graceEndsAt: string;
+    xpAtStart: number;
+    xpRequired: number;
+    status: string;
+    timePercent: number;
+    xpPercent: number;
+    currentXpInLevel: number;
+    remainingDays: number;
+    remainingWeeks: number;
+    warningLevel: "none" | "warning" | "urgent" | "overdue";
+  }
+  
+  const { data: levelProgress } = useQuery<LevelProgress | null>({
+    queryKey: ["/api/users", profileUserId, "level-progress"],
+    queryFn: async () => {
+      const response = await fetch(`/api/users/${profileUserId}/level-progress`);
+      if (!response.ok) return null;
+      return response.json();
+    },
+    enabled: !!profileUserId && user?.role !== "owner",
   });
   
   // Transform badges into achievement-like objects for display
@@ -550,6 +581,60 @@ export default function ProfilePage() {
           </motion.div>
         ))}
       </div>
+
+      {/* Level Progress Deadline Section - Time vs XP Racing Bar */}
+      {levelProgress && user?.role !== "owner" && (
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.15 }}
+          data-testid="section-level-deadline"
+        >
+          <Card>
+            <CardHeader className="pb-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Target className="h-5 w-5 text-primary" />
+                  <CardTitle className="text-lg">Level Progress Deadline</CardTitle>
+                </div>
+                <Badge 
+                  variant={
+                    levelProgress.warningLevel === "overdue" ? "destructive" :
+                    levelProgress.warningLevel === "urgent" ? "destructive" :
+                    levelProgress.warningLevel === "warning" ? "secondary" : "outline"
+                  }
+                  className={
+                    levelProgress.warningLevel === "warning" ? "bg-amber-500/10 text-amber-600 border-amber-500/30" : ""
+                  }
+                >
+                  {levelProgress.warningLevel === "none" && "On Track"}
+                  {levelProgress.warningLevel === "warning" && "Behind Schedule"}
+                  {levelProgress.warningLevel === "urgent" && "Urgent"}
+                  {levelProgress.warningLevel === "overdue" && "Overdue"}
+                </Badge>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <XpDeadlineBar
+                timePercent={levelProgress.timePercent}
+                xpPercent={levelProgress.xpPercent}
+                currentXpInLevel={levelProgress.currentXpInLevel}
+                xpRequired={levelProgress.xpRequired}
+                remainingDays={levelProgress.remainingDays}
+                remainingWeeks={levelProgress.remainingWeeks}
+                warningLevel={levelProgress.warningLevel}
+                rank={levelProgress.rank}
+                level={levelProgress.level}
+              />
+              <p className="text-sm text-muted-foreground mt-4 text-center">
+                Earn {levelProgress.xpRequired - levelProgress.currentXpInLevel} more XP to advance from{" "}
+                <span className="font-medium">{levelProgress.rank} Level {levelProgress.level}</span> to{" "}
+                <span className="font-medium">Level {levelProgress.level + 1}</span>
+              </p>
+            </CardContent>
+          </Card>
+        </motion.div>
+      )}
 
       {/* House Pride Section */}
       {currentHouse && (
