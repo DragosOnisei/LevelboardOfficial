@@ -129,6 +129,7 @@ export default function CareerTemplatesPage() {
   const [selectedTemplate, setSelectedTemplate] = useState<CareerTemplate | null>(null);
   const [editingTemplateId, setEditingTemplateId] = useState<string | null>(null);
   const [templateToDelete, setTemplateToDelete] = useState<CareerTemplate | null>(null);
+  const [pendingEditTemplate, setPendingEditTemplate] = useState<CareerTemplate | null>(null);
   
   const [wizardStep, setWizardStep] = useState(1);
   const [newTemplateName, setNewTemplateName] = useState("");
@@ -229,6 +230,15 @@ export default function CareerTemplatesPage() {
   };
 
   const handleEditTemplate = (template: CareerTemplate) => {
+    // If the template is active, show a warning first
+    if (template.status === "active") {
+      setPendingEditTemplate(template);
+      return;
+    }
+    proceedWithEdit(template);
+  };
+
+  const proceedWithEdit = (template: CareerTemplate) => {
     setEditingTemplateId(template.id);
     setNewTemplateName(template.name);
     setNewTemplateDesc(template.description || "");
@@ -244,6 +254,7 @@ export default function CareerTemplatesPage() {
     ]);
     setWizardStep(1);
     setIsCreateOpen(true);
+    setPendingEditTemplate(null);
   };
 
   const handleSaveTemplate = () => {
@@ -1187,6 +1198,32 @@ export default function CareerTemplatesPage() {
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Warning dialog for editing active career path */}
+      <AlertDialog open={!!pendingEditTemplate} onOpenChange={(open) => !open && setPendingEditTemplate(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Edit Active Career Path</AlertDialogTitle>
+            <AlertDialogDescription className="space-y-2">
+              <p>
+                You are about to edit an active career path: <strong>{pendingEditTemplate?.name}</strong>
+              </p>
+              <p className="text-warning-foreground bg-warning/10 p-3 rounded-md border border-warning/20">
+                Changes you make will immediately affect all employees currently on this career path. This includes XP requirements, time limits, and progression settings.
+              </p>
+              <p>Are you sure you want to continue?</p>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={() => pendingEditTemplate && proceedWithEdit(pendingEditTemplate)}
+            >
+              Continue Editing
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
