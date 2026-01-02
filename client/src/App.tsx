@@ -13,6 +13,7 @@ import { Header } from "@/components/layout/header";
 import { OwnerTour } from "@/components/tutorial/owner-tour";
 import { ManagerTour } from "@/components/tutorial/manager-tour";
 import { EmployeeTour } from "@/components/tutorial/employee-tour";
+import { useTourStatus } from "@/hooks/use-tour-status";
 import NotFound from "@/pages/not-found";
 import LandingPage from "@/pages/landing";
 import EmployeeDashboard from "@/pages/employee-dashboard";
@@ -116,25 +117,32 @@ function AppContent() {
   const [showManagerTour, setShowManagerTour] = useState(false);
   const [showEmployeeTour, setShowEmployeeTour] = useState(false);
   
+  const { 
+    tourStatus, 
+    isLoading: tourStatusLoading,
+    markEmployeeTourCompleted, 
+    markManagerTourCompleted, 
+    markOwnerTourCompleted 
+  } = useTourStatus();
+  
   // Check if we should show the owner tour after onboarding
   useEffect(() => {
     const shouldShowTour = localStorage.getItem("levelboard_show_owner_tour");
-    const tourCompleted = localStorage.getItem("levelboard_owner_tour_completed");
     const isOwner = authUser?.ownerLevel && authUser.ownerLevel > 0;
     
     // Only proceed if user data is fully loaded (not just authenticated)
-    if (!authUser || isLoading) return;
+    if (!authUser || isLoading || tourStatusLoading) return;
     
     if (shouldShowTour === "true" && isAuthenticated && isOwner) {
       // Clear the trigger flag
       localStorage.removeItem("levelboard_show_owner_tour");
-      // Only show tour if it hasn't been completed before
-      if (tourCompleted !== "true") {
+      // Only show tour if it hasn't been completed before (check database)
+      if (!tourStatus.ownerTourCompleted) {
         // Show tour after a brief delay for UI to settle
         setTimeout(() => setShowOwnerTour(true), 800);
       }
     }
-  }, [isAuthenticated, authUser, isLoading]);
+  }, [isAuthenticated, authUser, isLoading, tourStatus, tourStatusLoading]);
 
   // Handle ?invitation_accepted=true from OAuth callback (auto-accepted invitation)
   useEffect(() => {
@@ -181,56 +189,54 @@ function AppContent() {
   // Check if we should show the manager tour after promotion
   useEffect(() => {
     const shouldShowManagerTour = localStorage.getItem("levelboard_show_manager_tour");
-    const managerTourCompleted = localStorage.getItem("levelboard_manager_tour_completed");
     
     // Only proceed if user data is fully loaded and user is a manager
-    if (!user || isLoading) return;
+    if (!user || isLoading || tourStatusLoading) return;
     const isManager = user.role === "manager";
     
     if (shouldShowManagerTour === "true" && isAuthenticated && isManager) {
       // Clear the trigger flag
       localStorage.removeItem("levelboard_show_manager_tour");
-      // Only show tour if it hasn't been completed before
-      if (managerTourCompleted !== "true") {
+      // Only show tour if it hasn't been completed before (check database)
+      if (!tourStatus.managerTourCompleted) {
         // Show tour after a brief delay for UI to settle
         setTimeout(() => setShowManagerTour(true), 800);
       }
     }
-  }, [isAuthenticated, user, isLoading]);
+  }, [isAuthenticated, user, isLoading, tourStatus, tourStatusLoading]);
 
   // Check if we should show the employee tour after invitation acceptance
   useEffect(() => {
     const shouldShowEmployeeTour = localStorage.getItem("levelboard_show_employee_tour");
-    const employeeTourCompleted = localStorage.getItem("levelboard_employee_tour_completed");
     
     // Only proceed if user data is fully loaded and user is an employee (not owner)
-    if (!authUser || isLoading) return;
+    if (!authUser || isLoading || tourStatusLoading) return;
     const isEmployee = !authUser.ownerLevel || authUser.ownerLevel === 0;
     
     if (shouldShowEmployeeTour === "true" && isAuthenticated && isEmployee) {
       // Clear the trigger flag
       localStorage.removeItem("levelboard_show_employee_tour");
-      // Only show tour if it hasn't been completed before
-      if (employeeTourCompleted !== "true") {
+      // Only show tour if it hasn't been completed before (check database)
+      if (!tourStatus.employeeTourCompleted) {
         // Show tour after a brief delay for UI to settle
         setTimeout(() => setShowEmployeeTour(true), 800);
       }
     }
-  }, [isAuthenticated, authUser, isLoading]);
+  }, [isAuthenticated, authUser, isLoading, tourStatus, tourStatusLoading]);
 
   const handleOwnerTourComplete = () => {
     setShowOwnerTour(false);
-    localStorage.setItem("levelboard_owner_tour_completed", "true");
+    markOwnerTourCompleted();
   };
 
   const handleEmployeeTourComplete = () => {
     setShowEmployeeTour(false);
-    localStorage.setItem("levelboard_employee_tour_completed", "true");
+    markEmployeeTourCompleted();
   };
 
   const handleManagerTourComplete = () => {
     setShowManagerTour(false);
-    localStorage.setItem("levelboard_manager_tour_completed", "true");
+    markManagerTourCompleted();
   };
   
   // Fetch company branding colors
