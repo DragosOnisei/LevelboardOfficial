@@ -1131,7 +1131,16 @@ export async function registerRoutes(
   app.get("/api/dashboard/stats", async (req, res) => {
     const role = req.query.role as string || "employee";
     const teamIdParam = req.query.teamId as string | undefined;
-    const userId = role === "owner" ? "own-1" : role === "manager" ? "mgr-1" : "emp-1";
+    
+    // Use authenticated user if available, otherwise fall back to demo IDs
+    let userId: string;
+    const authUser = req.user as any;
+    if (authUser?.id) {
+      userId = authUser.id;
+    } else {
+      // Fallback for demo/testing
+      userId = role === "owner" ? "own-1" : role === "manager" ? "mgr-1" : "emp-1";
+    }
     
     const user = await storage.getUser(userId);
     if (!user) {
