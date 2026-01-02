@@ -128,12 +128,11 @@ function AppContent() {
     if (shouldShowTour === "true" && isAuthenticated && isOwner) {
       // Clear the trigger flag
       localStorage.removeItem("levelboard_show_owner_tour");
-      // If tour was previously completed, reset it for fresh onboarding
-      if (tourCompleted === "true") {
-        localStorage.removeItem("levelboard_owner_tour_completed");
+      // Only show tour if it hasn't been completed before
+      if (tourCompleted !== "true") {
+        // Show tour after a brief delay for UI to settle
+        setTimeout(() => setShowOwnerTour(true), 800);
       }
-      // Show tour after a brief delay for UI to settle
-      setTimeout(() => setShowOwnerTour(true), 800);
     }
   }, [isAuthenticated, authUser, isLoading]);
 
@@ -191,12 +190,11 @@ function AppContent() {
     if (shouldShowManagerTour === "true" && isAuthenticated && isManager) {
       // Clear the trigger flag
       localStorage.removeItem("levelboard_show_manager_tour");
-      // If tour was previously completed, reset it for fresh promotion
-      if (managerTourCompleted === "true") {
-        localStorage.removeItem("levelboard_manager_tour_completed");
+      // Only show tour if it hasn't been completed before
+      if (managerTourCompleted !== "true") {
+        // Show tour after a brief delay for UI to settle
+        setTimeout(() => setShowManagerTour(true), 800);
       }
-      // Show tour after a brief delay for UI to settle
-      setTimeout(() => setShowManagerTour(true), 800);
     }
   }, [isAuthenticated, user, isLoading]);
 
@@ -212,12 +210,11 @@ function AppContent() {
     if (shouldShowEmployeeTour === "true" && isAuthenticated && isEmployee) {
       // Clear the trigger flag
       localStorage.removeItem("levelboard_show_employee_tour");
-      // If tour was previously completed, reset it for fresh employees
-      if (employeeTourCompleted === "true") {
-        localStorage.removeItem("levelboard_employee_tour_completed");
+      // Only show tour if it hasn't been completed before
+      if (employeeTourCompleted !== "true") {
+        // Show tour after a brief delay for UI to settle
+        setTimeout(() => setShowEmployeeTour(true), 800);
       }
-      // Show tour after a brief delay for UI to settle
-      setTimeout(() => setShowEmployeeTour(true), 800);
     }
   }, [isAuthenticated, authUser, isLoading]);
 
