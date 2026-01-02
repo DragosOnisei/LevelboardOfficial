@@ -176,15 +176,18 @@ export default function EmployeeDashboard() {
                   return (
                     <div className="space-y-2">
                       <div className="flex items-center justify-between text-sm">
-                        <span className="text-muted-foreground">XP to next level</span>
-                        <span className="font-medium">{currentXp.toLocaleString()} / {xpNeeded.toLocaleString()}</span>
+                        <div className="flex items-center gap-1 text-muted-foreground">
+                          <Clock className="h-3 w-3" />
+                          <span>Time to complete</span>
+                        </div>
+                        <span className="font-medium">
+                          {levelProgress ? formatDeadline() : "Loading..."}
+                        </span>
                       </div>
                       <Progress value={progress} className="h-3" />
-                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                        <Clock className="h-3 w-3" />
-                        <span>
-                          {levelProgress ? formatDeadline() : `${remaining.toLocaleString()} more XP needed`}
-                        </span>
+                      <div className="flex items-center justify-between text-sm text-muted-foreground">
+                        <span>{remaining > 0 ? `${remaining.toLocaleString()} XP needed` : "Ready for next level!"}</span>
+                        <span>{currentXp.toLocaleString()} / {xpNeeded.toLocaleString()} XP</span>
                       </div>
                     </div>
                   );
