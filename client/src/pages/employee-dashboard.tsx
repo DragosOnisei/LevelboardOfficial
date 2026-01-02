@@ -38,37 +38,49 @@ export default function EmployeeDashboard() {
 
   if (!user) return null;
 
-  // Fetch level progress with deadline info
-  interface LevelProgress {
-    id: string;
-    userId: string;
-    rank: string;
-    level: number;
-    startedAt: string;
-    deadlineAt: string;
-    graceEndsAt: string;
-    xpAtStart: number;
-    xpRequired: number;
-    status: string;
-    timePercent: number;
-    xpPercent: number;
-    currentXpInLevel: number;
-    remainingDays: number;
-    remainingWeeks: number;
-    warningLevel: "none" | "warning" | "urgent" | "overdue";
-  }
+  // Calculate deadline directly from user join date - no extra API call needed
+  // Deadline pattern: L1→L2 (12 weeks), L2→L3 (8 weeks), L3→L4 (4 weeks), L4→L5 (4 weeks)
+  const calculateDeadlineFromJoinDate = () => {
+    const dashboardUser = stats?.user;
+    if (!dashboardUser) return null;
+    
+    const currentLevel = dashboardUser.currentLevel || 1;
+    const joinDate = dashboardUser.createdAt ? new Date(dashboardUser.createdAt) : new Date();
+    
+    // Deadline weeks based on level: L1→L2=12w, L2→L3=8w, L3→L4=4w, L4→L5=4w
+    const deadlineWeeksByLevel: Record<number, number> = {
+      1: 12, // 12 weeks to go from level 1 to 2
+      2: 8,  // 8 weeks to go from level 2 to 3
+      3: 4,  // 4 weeks to go from level 3 to 4
+      4: 4,  // 4 weeks to go from level 4 to 5
+      5: 0,  // Max level, no deadline
+    };
+    
+    // Calculate cumulative weeks from start
+    let totalWeeksToCurrentLevel = 0;
+    for (let i = 1; i < currentLevel; i++) {
+      totalWeeksToCurrentLevel += deadlineWeeksByLevel[i] || 0;
+    }
+    
+    // Deadline for current level = join date + cumulative weeks + deadline for this level
+    const deadlineWeeks = deadlineWeeksByLevel[currentLevel] || 0;
+    if (deadlineWeeks === 0) return null; // Max level, no deadline
+    
+    const levelStartDate = new Date(joinDate.getTime() + totalWeeksToCurrentLevel * 7 * 24 * 60 * 60 * 1000);
+    const deadlineDate = new Date(levelStartDate.getTime() + deadlineWeeks * 7 * 24 * 60 * 60 * 1000);
+    
+    const now = new Date();
+    const remainingMs = deadlineDate.getTime() - now.getTime();
+    const remainingDays = Math.max(0, Math.ceil(remainingMs / (1000 * 60 * 60 * 24)));
+    
+    return {
+      remainingDays,
+      deadlineDate,
+      isOverdue: remainingDays <= 0,
+    };
+  };
 
-  // Use stats.user.id which we know is valid since stats loaded
-  const dashboardUserId = stats?.user?.id;
-  const { data: levelProgress } = useQuery<LevelProgress | null>({
-    queryKey: ["/api/users", dashboardUserId, "level-progress"],
-    queryFn: async () => {
-      const response = await fetch(`/api/users/${dashboardUserId}/level-progress`);
-      if (!response.ok) return null;
-      return response.json();
-    },
-    enabled: !!dashboardUserId,
-  });
+  const levelDeadline = calculateDeadlineFromJoinDate();
 
   if (isLoading) {
     return (
@@ -159,19 +171,19 @@ export default function EmployeeDashboard() {
                   const progress = Math.min((currentXp / xpNeeded) * 100, 100);
                   const remaining = Math.max(xpNeeded - currentXp, 0);
                   
-                  // Format deadline as months and days
+                  // Format deadline as months and days from levelDeadline (calculated from join date)
                   const formatDeadline = () => {
-                    if (!levelProgress) return null;
-                    const days = levelProgress.remainingDays;
-                    if (days <= 0) return "Overdue";
+                    if (!levelDeadline) return "Max level reached";
+                    if (levelDeadline.isOverdue) return "Overdue";
+                    const days = levelDeadline.remainingDays;
                     const months = Math.floor(days / 30);
-                    const remainingDays = days % 30;
-                    if (months > 0 && remainingDays > 0) {
-                      return `${months} month${months > 1 ? 's' : ''}, ${remainingDays} day${remainingDays > 1 ? 's' : ''} remaining`;
+                    const remainingDaysInMonth = days % 30;
+                    if (months > 0 && remainingDaysInMonth > 0) {
+                      return `${months} month${months > 1 ? 's' : ''}, ${remainingDaysInMonth} day${remainingDaysInMonth > 1 ? 's' : ''} remaining`;
                     } else if (months > 0) {
                       return `${months} month${months > 1 ? 's' : ''} remaining`;
                     } else {
-                      return `${remainingDays} day${remainingDays > 1 ? 's' : ''} remaining`;
+                      return `${remainingDaysInMonth} day${remainingDaysInMonth > 1 ? 's' : ''} remaining`;
                     }
                   };
                   
@@ -183,7 +195,7 @@ export default function EmployeeDashboard() {
                           <span>Time to complete</span>
                         </div>
                         <span className="font-medium">
-                          {levelProgress ? formatDeadline() : "Loading..."}
+                          {formatDeadline()}
                         </span>
                       </div>
                       <Progress value={progress} className="h-3" />
