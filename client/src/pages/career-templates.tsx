@@ -330,7 +330,7 @@ export default function CareerTemplatesPage() {
     ranks.reduce((sum, r) => sum + r.levels, 0);
 
   const getTotalXpRequired = (ranks: RankConfig[]) =>
-    ranks.reduce((sum, r) => sum + (r.levels * r.xpPerLevel) + r.xpToRankUp, 0);
+    ranks.reduce((sum, r) => sum + (r.levels * r.xpPerLevel), 0);
 
   const getTotalSalaryRaise = (ranks: RankConfig[]) =>
     ranks.reduce((sum, r) => sum + r.salaryRaisePercent, 0);
