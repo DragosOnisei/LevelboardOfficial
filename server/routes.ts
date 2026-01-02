@@ -1671,6 +1671,34 @@ export async function registerRoutes(
         }
       }
       
+      // Notify employees assigned to this career path about the changes
+      if (ranks !== undefined && template.status === "active") {
+        try {
+          const allUsers = await storage.getAllUsers();
+          const affectedEmployees = allUsers.filter(u => u.careerPathId === req.params.id && u.role === "employee");
+          
+          for (const employee of affectedEmployees) {
+            await storage.createNotification({
+              userId: employee.id,
+              type: "career_update",
+              title: "Career Path Updated",
+              message: `Your ${template.name} career path has been updated with new XP requirements or time limits. Check your dashboard for the latest details.`,
+              metadata: {
+                careerTemplateId: template.id,
+                careerTemplateName: template.name,
+              },
+            });
+          }
+          
+          if (affectedEmployees.length > 0) {
+            console.log(`Notified ${affectedEmployees.length} employees about career template update`);
+          }
+        } catch (notifyError) {
+          console.error("Error notifying employees about career template update:", notifyError);
+          // Don't fail the request if notifications fail
+        }
+      }
+      
       res.json(template);
     } catch (error) {
       console.error("Update career template error:", error);

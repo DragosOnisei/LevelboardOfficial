@@ -67,6 +67,17 @@ export default function EmployeeDashboard() {
     enabled: !!careerPathId,
   });
 
+  // Helper to get XP per level from career template - handles both old and new formats
+  const getXpPerLevelArray = (rankConfig: RankConfig): number[] => {
+    // New format: levelXpRequired array (e.g., [100, 150, 200, 250])
+    if (rankConfig.levelXpRequired && rankConfig.levelXpRequired.length > 0) {
+      return rankConfig.levelXpRequired;
+    }
+    // Old format: xpPerLevel as a uniform value for all levels
+    const xpValue = rankConfig.xpPerLevel || 100;
+    return Array(rankConfig.levels || 5).fill(xpValue);
+  };
+
   // Helper to get XP thresholds for current level from career template
   // Returns { levelStartXp, levelTargetXp } for calculating progress
   const getXpThresholdsForLevel = (currentRank: string, level: number): { levelStartXp: number; levelTargetXp: number } => {
@@ -78,14 +89,14 @@ export default function EmployeeDashboard() {
         // Sum up XP for all previous ranks (all levels)
         for (let i = 0; i < rankIndex; i++) {
           const prevRank = careerTemplate.ranks[i];
-          const prevLevelXp = prevRank.levelXpRequired || [100, 100, 100, 100];
+          const prevLevelXp = getXpPerLevelArray(prevRank);
           for (let j = 0; j < (prevRank.levels - 1); j++) {
             cumulativeXp += prevLevelXp[j] || 100;
           }
         }
         
         const rankConfig = careerTemplate.ranks[rankIndex];
-        const levelXpRequired = rankConfig.levelXpRequired || [100, 100, 100, 100];
+        const levelXpRequired = getXpPerLevelArray(rankConfig);
         
         // Add XP for levels within current rank up to current level (start threshold)
         let levelStartXp = cumulativeXp;
@@ -256,7 +267,7 @@ export default function EmployeeDashboard() {
                   </div>
                 </motion.div>
                 <div className="space-y-2">
-                  <p className="text-sm text-muted-foreground">{user.titleLabel}</p>
+                  <p className="text-sm text-muted-foreground">{careerTemplate?.name || user.titleLabel || "Employee"}</p>
                   <p className="text-2xl font-semibold">{user.displayName}</p>
                   <RankBadge 
                     rank={user.currentRank as Rank} 
