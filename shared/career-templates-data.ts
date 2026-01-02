@@ -1,16 +1,20 @@
 export interface RankConfig {
   name: string;
   levels: number;
-  xpPerLevel: number;
-  xpToRankUp: number;
+  xpPerLevel: number; // Deprecated - use levelXpRequired instead
+  xpToRankUp: number; // Deprecated - calculated from levelXpRequired
   levelUpBonus: string;
   salaryRaisePercent: number;
   color: string;
   levelDeadlineWeeks?: number[]; // Weeks allowed per level (e.g., [12, 8, 4, 4] for L1→L2, L2→L3, etc.)
+  levelXpRequired?: number[]; // XP required per level (e.g., [100, 100, 100, 100] for L1→L2, L2→L3, etc.)
 }
 
 // Default deadline weeks per level (L1→L2: 12 weeks, L2→L3: 8 weeks, L3→L4: 4 weeks, L4→L5: 4 weeks)
 export const DEFAULT_LEVEL_DEADLINE_WEEKS = [12, 8, 4, 4];
+
+// Default XP required per level (100 XP for each level transition)
+export const DEFAULT_LEVEL_XP_REQUIRED = [100, 100, 100, 100];
 
 // Helper to get deadline weeks for a level, with fallback to last value
 export function getDeadlineWeeksForLevel(levelDeadlineWeeks: number[] | undefined, levelIndex: number): number {
@@ -18,6 +22,14 @@ export function getDeadlineWeeksForLevel(levelDeadlineWeeks: number[] | undefine
     return DEFAULT_LEVEL_DEADLINE_WEEKS[Math.min(levelIndex, DEFAULT_LEVEL_DEADLINE_WEEKS.length - 1)] || 4;
   }
   return levelDeadlineWeeks[Math.min(levelIndex, levelDeadlineWeeks.length - 1)] || 4;
+}
+
+// Helper to get XP required for a level, with fallback to 100
+export function getXpRequiredForLevel(levelXpRequired: number[] | undefined, levelIndex: number): number {
+  if (!levelXpRequired || levelXpRequired.length === 0) {
+    return DEFAULT_LEVEL_XP_REQUIRED[Math.min(levelIndex, DEFAULT_LEVEL_XP_REQUIRED.length - 1)] || 100;
+  }
+  return levelXpRequired[Math.min(levelIndex, levelXpRequired.length - 1)] || 100;
 }
 
 export interface PreBuiltTemplate {

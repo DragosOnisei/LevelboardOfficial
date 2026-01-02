@@ -58,6 +58,7 @@ import { useAuth } from "@/lib/auth-context";
 import { 
   PRE_BUILT_CAREER_TEMPLATES, 
   DEFAULT_LEVEL_DEADLINE_WEEKS,
+  DEFAULT_LEVEL_XP_REQUIRED,
   type RankConfig, 
   type PreBuiltTemplate, 
   type DepartmentCategory 
@@ -94,6 +95,7 @@ const defaultRank: RankConfig = {
   salaryRaisePercent: 5,
   color: "#94a3b8",
   levelDeadlineWeeks: [...DEFAULT_LEVEL_DEADLINE_WEEKS],
+  levelXpRequired: [...DEFAULT_LEVEL_XP_REQUIRED],
 };
 
 const PRE_BUILT_TEMPLATES: DepartmentCategory[] = PRE_BUILT_CAREER_TEMPLATES;
@@ -132,11 +134,11 @@ export default function CareerTemplatesPage() {
   const [newTemplateName, setNewTemplateName] = useState("");
   const [newTemplateDesc, setNewTemplateDesc] = useState("");
   const [newTemplateRanks, setNewTemplateRanks] = useState<RankConfig[]>([
-    { name: "Entry", levels: 5, xpPerLevel: 100, xpToRankUp: 500, levelUpBonus: "Recognition badge", salaryRaisePercent: 3, color: "#94a3b8", levelDeadlineWeeks: [12, 8, 4, 4] },
-    { name: "Junior", levels: 5, xpPerLevel: 100, xpToRankUp: 500, levelUpBonus: "Skill certificate", salaryRaisePercent: 5, color: "#22c55e", levelDeadlineWeeks: [12, 8, 4, 4] },
-    { name: "Mid", levels: 5, xpPerLevel: 100, xpToRankUp: 500, levelUpBonus: "Project opportunity", salaryRaisePercent: 8, color: "#3b82f6", levelDeadlineWeeks: [12, 8, 4, 4] },
-    { name: "Senior", levels: 5, xpPerLevel: 100, xpToRankUp: 500, levelUpBonus: "Mentorship role", salaryRaisePercent: 12, color: "#a855f7", levelDeadlineWeeks: [12, 8, 4, 4] },
-    { name: "Lead", levels: 5, xpPerLevel: 100, xpToRankUp: 0, levelUpBonus: "Executive training", salaryRaisePercent: 15, color: "#f59e0b", levelDeadlineWeeks: [12, 8, 4, 4] },
+    { name: "Entry", levels: 5, xpPerLevel: 100, xpToRankUp: 500, levelUpBonus: "Recognition badge", salaryRaisePercent: 3, color: "#94a3b8", levelDeadlineWeeks: [12, 8, 4, 4], levelXpRequired: [100, 100, 100, 100] },
+    { name: "Junior", levels: 5, xpPerLevel: 100, xpToRankUp: 500, levelUpBonus: "Skill certificate", salaryRaisePercent: 5, color: "#22c55e", levelDeadlineWeeks: [12, 8, 4, 4], levelXpRequired: [100, 100, 100, 100] },
+    { name: "Mid", levels: 5, xpPerLevel: 100, xpToRankUp: 500, levelUpBonus: "Project opportunity", salaryRaisePercent: 8, color: "#3b82f6", levelDeadlineWeeks: [12, 8, 4, 4], levelXpRequired: [100, 100, 100, 100] },
+    { name: "Senior", levels: 5, xpPerLevel: 100, xpToRankUp: 500, levelUpBonus: "Mentorship role", salaryRaisePercent: 12, color: "#a855f7", levelDeadlineWeeks: [12, 8, 4, 4], levelXpRequired: [100, 100, 100, 100] },
+    { name: "Lead", levels: 5, xpPerLevel: 100, xpToRankUp: 0, levelUpBonus: "Executive training", salaryRaisePercent: 15, color: "#f59e0b", levelDeadlineWeeks: [12, 8, 4, 4], levelXpRequired: [100, 100, 100, 100] },
   ]);
 
   const { data: templates = [], isLoading } = useQuery<CareerTemplate[]>({
@@ -218,11 +220,11 @@ export default function CareerTemplatesPage() {
     setNewTemplateDesc("");
     setEditingTemplateId(null);
     setNewTemplateRanks([
-      { name: "Entry", levels: 5, xpPerLevel: 100, xpToRankUp: 500, levelUpBonus: "Recognition badge", salaryRaisePercent: 3, color: "#94a3b8", levelDeadlineWeeks: [12, 8, 4, 4] },
-      { name: "Junior", levels: 5, xpPerLevel: 100, xpToRankUp: 500, levelUpBonus: "Skill certificate", salaryRaisePercent: 5, color: "#22c55e", levelDeadlineWeeks: [12, 8, 4, 4] },
-      { name: "Mid", levels: 5, xpPerLevel: 100, xpToRankUp: 500, levelUpBonus: "Project opportunity", salaryRaisePercent: 8, color: "#3b82f6", levelDeadlineWeeks: [12, 8, 4, 4] },
-      { name: "Senior", levels: 5, xpPerLevel: 100, xpToRankUp: 500, levelUpBonus: "Mentorship role", salaryRaisePercent: 12, color: "#a855f7", levelDeadlineWeeks: [12, 8, 4, 4] },
-      { name: "Lead", levels: 5, xpPerLevel: 100, xpToRankUp: 0, levelUpBonus: "Executive training", salaryRaisePercent: 15, color: "#f59e0b", levelDeadlineWeeks: [12, 8, 4, 4] },
+      { name: "Entry", levels: 5, xpPerLevel: 100, xpToRankUp: 500, levelUpBonus: "Recognition badge", salaryRaisePercent: 3, color: "#94a3b8", levelDeadlineWeeks: [12, 8, 4, 4], levelXpRequired: [100, 100, 100, 100] },
+      { name: "Junior", levels: 5, xpPerLevel: 100, xpToRankUp: 500, levelUpBonus: "Skill certificate", salaryRaisePercent: 5, color: "#22c55e", levelDeadlineWeeks: [12, 8, 4, 4], levelXpRequired: [100, 100, 100, 100] },
+      { name: "Mid", levels: 5, xpPerLevel: 100, xpToRankUp: 500, levelUpBonus: "Project opportunity", salaryRaisePercent: 8, color: "#3b82f6", levelDeadlineWeeks: [12, 8, 4, 4], levelXpRequired: [100, 100, 100, 100] },
+      { name: "Senior", levels: 5, xpPerLevel: 100, xpToRankUp: 500, levelUpBonus: "Mentorship role", salaryRaisePercent: 12, color: "#a855f7", levelDeadlineWeeks: [12, 8, 4, 4], levelXpRequired: [100, 100, 100, 100] },
+      { name: "Lead", levels: 5, xpPerLevel: 100, xpToRankUp: 0, levelUpBonus: "Executive training", salaryRaisePercent: 15, color: "#f59e0b", levelDeadlineWeeks: [12, 8, 4, 4], levelXpRequired: [100, 100, 100, 100] },
     ]);
   };
 
@@ -231,13 +233,14 @@ export default function CareerTemplatesPage() {
     setNewTemplateName(template.name);
     setNewTemplateDesc(template.description || "");
     const ranks = Array.isArray(template.ranks) ? template.ranks as RankConfig[] : [];
-    // Ensure all ranks have levelDeadlineWeeks
-    const ranksWithDeadlines = ranks.map(rank => ({
+    // Ensure all ranks have levelDeadlineWeeks and levelXpRequired
+    const ranksWithDefaults = ranks.map(rank => ({
       ...rank,
       levelDeadlineWeeks: rank.levelDeadlineWeeks || [...DEFAULT_LEVEL_DEADLINE_WEEKS],
+      levelXpRequired: rank.levelXpRequired || [...DEFAULT_LEVEL_XP_REQUIRED],
     }));
-    setNewTemplateRanks(ranksWithDeadlines.length > 0 ? ranksWithDeadlines : [
-      { name: "Entry", levels: 5, xpPerLevel: 100, xpToRankUp: 500, levelUpBonus: "Recognition badge", salaryRaisePercent: 3, color: "#94a3b8", levelDeadlineWeeks: [12, 8, 4, 4] },
+    setNewTemplateRanks(ranksWithDefaults.length > 0 ? ranksWithDefaults : [
+      { name: "Entry", levels: 5, xpPerLevel: 100, xpToRankUp: 500, levelUpBonus: "Recognition badge", salaryRaisePercent: 3, color: "#94a3b8", levelDeadlineWeeks: [12, 8, 4, 4], levelXpRequired: [100, 100, 100, 100] },
     ]);
     setWizardStep(1);
     setIsCreateOpen(true);
@@ -337,6 +340,21 @@ export default function CareerTemplatesPage() {
     );
   };
 
+  const updateXpRequired = (rankIndex: number, levelIndex: number, xp: number) => {
+    setNewTemplateRanks(ranks => 
+      ranks.map((rank, i) => {
+        if (i !== rankIndex) return rank;
+        const newXpRequired = [...(rank.levelXpRequired || DEFAULT_LEVEL_XP_REQUIRED)];
+        // Ensure array is long enough
+        while (newXpRequired.length <= levelIndex) {
+          newXpRequired.push(100);
+        }
+        newXpRequired[levelIndex] = xp;
+        return { ...rank, levelXpRequired: newXpRequired };
+      })
+    );
+  };
+
   const addRank = () => {
     const nextColor = RANK_COLORS[newTemplateRanks.length % RANK_COLORS.length];
     setNewTemplateRanks([...newTemplateRanks, { ...defaultRank, color: nextColor }]);
@@ -352,7 +370,15 @@ export default function CareerTemplatesPage() {
     ranks.reduce((sum, r) => sum + r.levels, 0);
 
   const getTotalXpRequired = (ranks: RankConfig[]) =>
-    ranks.reduce((sum, r) => sum + (r.levels * r.xpPerLevel), 0);
+    ranks.reduce((sum, r) => {
+      const xpRequired = r.levelXpRequired || DEFAULT_LEVEL_XP_REQUIRED;
+      // Sum XP for all level transitions (levels - 1)
+      let rankTotal = 0;
+      for (let i = 0; i < r.levels - 1; i++) {
+        rankTotal += xpRequired[Math.min(i, xpRequired.length - 1)] || 100;
+      }
+      return sum + rankTotal;
+    }, 0);
 
   const getTotalSalaryRaise = (ranks: RankConfig[]) =>
     ranks.reduce((sum, r) => sum + r.salaryRaisePercent, 0);
@@ -530,39 +556,39 @@ export default function CareerTemplatesPage() {
                                     data-testid={`input-rank-levels-${index}`}
                                   />
                                 </div>
-                                <div className="space-y-2">
-                                  <Label>Points per Level</Label>
-                                  <Input
-                                    type="text"
-                                    inputMode="numeric"
-                                    pattern="[0-9]*"
-                                    value={rank.xpPerLevel}
-                                    onChange={(e) => {
-                                      const val = e.target.value.replace(/\D/g, '');
-                                      updateRank(index, "xpPerLevel", parseInt(val) || 100);
-                                    }}
-                                    data-testid={`input-rank-xp-per-level-${index}`}
-                                  />
-                                  <p className="text-xs text-muted-foreground">Points needed to level up within this rank</p>
-                                </div>
-                                <div className="space-y-2">
-                                  <Label>XP to Rank Up</Label>
-                                  <Input
-                                    type="text"
-                                    inputMode="numeric"
-                                    pattern="[0-9]*"
-                                    value={rank.xpToRankUp}
-                                    onChange={(e) => {
-                                      const val = e.target.value.replace(/\D/g, '');
-                                      updateRank(index, "xpToRankUp", parseInt(val) || 0);
-                                    }}
-                                    data-testid={`input-rank-xp-to-rankup-${index}`}
-                                  />
-                                  <p className="text-xs text-muted-foreground">
-                                    {index < newTemplateRanks.length - 1 
-                                      ? "Total XP needed to advance to next rank" 
-                                      : "No next rank (set to 0)"}
+                                {/* XP Required per Level Section */}
+                                <div className="col-span-2 space-y-2 pt-2 border-t">
+                                  <Label className="flex items-center gap-2">
+                                    XP Required per Level
+                                    <Badge variant="outline" className="text-xs font-normal">XP</Badge>
+                                  </Label>
+                                  <p className="text-xs text-muted-foreground mb-2">
+                                    Set the XP needed to advance through each level
                                   </p>
+                                  <div className="grid grid-cols-4 gap-2">
+                                    {Array.from({ length: Math.min(rank.levels - 1, 4) }, (_, levelIdx) => {
+                                      const xpRequired = rank.levelXpRequired || DEFAULT_LEVEL_XP_REQUIRED;
+                                      const xp = xpRequired[levelIdx] ?? DEFAULT_LEVEL_XP_REQUIRED[Math.min(levelIdx, DEFAULT_LEVEL_XP_REQUIRED.length - 1)] ?? 100;
+                                      return (
+                                        <div key={levelIdx} className="space-y-1">
+                                          <Label className="text-xs text-muted-foreground">
+                                            L{levelIdx + 1} to L{levelIdx + 2}
+                                          </Label>
+                                          <Input
+                                            type="text"
+                                            inputMode="numeric"
+                                            pattern="[0-9]*"
+                                            value={xp}
+                                            onChange={(e) => {
+                                              const val = e.target.value.replace(/\D/g, '');
+                                              updateXpRequired(index, levelIdx, Math.max(1, parseInt(val) || 100));
+                                            }}
+                                            data-testid={`input-xp-required-${index}-${levelIdx}`}
+                                          />
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
                                 </div>
                                 
                                 {/* Level Deadline Weeks Section */}
