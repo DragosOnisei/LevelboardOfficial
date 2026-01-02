@@ -33,6 +33,29 @@ shared/
 └── schema.ts            # Data models and types (Drizzle table definitions)
 ```
 
+## Terminology Hierarchy (IMPORTANT)
+The app uses a strict hierarchy for organizational structure:
+
+1. **Department** = Organizational division (e.g., "Post-Production", "Pre-Production", "Marketing")
+   - Stored in `users.departmentId` and `departments` table
+   - Represents business units within the company
+
+2. **Career Path** = Job track/role within a department (e.g., "Video Editor", "Colorist", "VFX Artist")
+   - Stored in `users.careerPathId` and `careerTemplates` table
+   - Each career path has its own progression structure with custom ranks
+
+3. **Rank** = Progression levels within a career path (e.g., "Assistant Editor", "Junior Editor", "Editor", "Senior Editor", "Lead Editor")
+   - Stored in the `ranks` array within each career template
+   - Each rank can have multiple levels (default 5 levels per rank)
+   - Generic fallback ranks: Entry, Junior, Mid, Senior, Lead, Supervisor
+
+**Example:** An employee in the "Post-Production" department, on the "Video Editor" career path, at the "Junior Editor" rank, Level 3.
+
+**UI Display Rules:**
+- Employee dashboard shows career path name (from careerTemplate.name) and actual rank name (from careerTemplate.ranks)
+- The RankBadge component accepts a `displayName` prop to show career-specific rank names while maintaining generic styling
+- When no career template is assigned, fallback to generic ranks (Entry, Junior, etc.)
+
 ## Key Features
 
 ### Role-Based Dashboards
@@ -178,6 +201,10 @@ Each role has a comprehensive step-by-step tutorial tour using react-joyride:
   - XP (from tutorials/skills) now drives career leveling
   - House Points (manager-awarded) are for rewards/competition only
   - Updated UI terminology to clearly distinguish XP vs House Points
+- January 2025: Fixed terminology consistency across the app
+  - Clarified Department > Career Path > Rank hierarchy
+  - RankBadge now displays actual rank names from career templates (e.g., "Assistant Editor" instead of "Entry")
+  - Updated labels to say "Career Path" instead of "Career Template" in user-facing UI
 
 ## User Preferences
 - Design follows guidelines in design_guidelines.md

@@ -47,17 +47,49 @@ interface CareerTemplate {
   status: string;
 }
 
-function getActualRankName(genericRank: string, careerTemplate: CareerTemplate | undefined): string {
+// Helper to get XP per level from a rank config - handles both old and new formats
+// Moved outside component so it can be used by getActualRankNameFromXp
+function getXpPerLevelArrayStatic(rankConfig: RankConfig): number[] {
+  const numTransitions = Math.max((rankConfig.levels || 5) - 1, 0);
+  
+  // New format: levelXpRequired array (e.g., [100, 150, 200, 250] for 5 levels)
+  if (rankConfig.levelXpRequired && rankConfig.levelXpRequired.length > 0) {
+    return rankConfig.levelXpRequired.slice(0, numTransitions);
+  }
+  // Old format: xpPerLevel as a uniform value for all level transitions
+  const xpValue = rankConfig.xpPerLevel || 100;
+  return Array(numTransitions).fill(xpValue);
+}
+
+// Gets the actual rank name from career template based on user's total XP
+// Uses XP-based calculation to determine which rank the user is in
+function getActualRankNameFromXp(
+  totalXp: number, 
+  careerTemplate: CareerTemplate | undefined,
+  genericRankFallback: string
+): string {
   if (!careerTemplate?.ranks || !Array.isArray(careerTemplate.ranks) || careerTemplate.ranks.length === 0) {
-    return genericRank;
+    return genericRankFallback;
   }
   
-  const genericRankIndex = RANKS.indexOf(genericRank as Rank);
-  if (genericRankIndex >= 0 && genericRankIndex < careerTemplate.ranks.length) {
-    return careerTemplate.ranks[genericRankIndex].name;
+  let cumulativeXp = 0;
+  
+  for (let i = 0; i < careerTemplate.ranks.length; i++) {
+    const rank = careerTemplate.ranks[i];
+    // Use the proper helper that handles both xpPerLevel and levelXpRequired
+    const xpArray = getXpPerLevelArrayStatic(rank);
+    const xpForRank = xpArray.reduce((sum, xp) => sum + xp, 0);
+    
+    // Check if user is within this rank's XP range
+    if (totalXp < cumulativeXp + xpForRank || i === careerTemplate.ranks.length - 1) {
+      return rank.name;
+    }
+    
+    cumulativeXp += xpForRank;
   }
   
-  return genericRank;
+  // Should not reach here, but fallback to last rank
+  return careerTemplate.ranks[careerTemplate.ranks.length - 1].name;
 }
 
 export default function EmployeeDashboard() {
@@ -290,7 +322,7 @@ export default function EmployeeDashboard() {
                     rank={user.currentRank as Rank} 
                     level={user.currentLevel} 
                     size="lg"
-                    displayName={getActualRankName(user.currentRank, careerTemplate)}
+                    displayName={getActualRankNameFromXp(user.totalXpLifetime || 0, careerTemplate, user.currentRank)}
                   />
                 </div>
               </div>

@@ -572,9 +572,9 @@ export default function TeamMembersPage() {
                     <div className="space-y-1">
                       <div className="flex justify-between text-xs text-muted-foreground">
                         <span>Level Progress</span>
-                        <span>{Math.round(getPointsProgress(member))}%</span>
+                        <span>{Math.round(getXpProgress(member))}%</span>
                       </div>
-                      <Progress value={getPointsProgress(member)} className="h-2" />
+                      <Progress value={getXpProgress(member)} className="h-2" />
                     </div>
 
                     <div className="flex items-center gap-1 text-sm text-muted-foreground mb-3">
@@ -1157,7 +1157,7 @@ export default function TeamMembersPage() {
                 <SelectContent>
                   {activeCareerTemplates.length === 0 ? (
                     <div className="px-2 py-4 text-sm text-muted-foreground text-center">
-                      No career templates available. Create one first.
+                      No career paths available. Create one first.
                     </div>
                   ) : (
                     activeCareerTemplates.map(template => (

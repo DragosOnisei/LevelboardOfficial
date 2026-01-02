@@ -155,7 +155,7 @@ export default function CareerTemplatesPage() {
       if (variables.status === "active") {
         queryClient.invalidateQueries({ queryKey: ["/api/departments"] });
       }
-      toast({ title: "Template Created", description: "Your career template has been saved." });
+      toast({ title: "Career Path Created", description: "Your career path has been saved." });
       resetWizard();
       setIsCreateOpen(false);
     },
@@ -206,7 +206,7 @@ export default function CareerTemplatesPage() {
       if (variables.status === "active") {
         queryClient.invalidateQueries({ queryKey: ["/api/departments"] });
       }
-      toast({ title: "Template Updated", description: "Your career template has been updated." });
+      toast({ title: "Career Path Updated", description: "Your career path has been updated." });
       resetWizard();
       setIsCreateOpen(false);
     },
