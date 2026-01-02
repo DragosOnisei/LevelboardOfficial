@@ -86,10 +86,10 @@ export default function CareerOverviewPage() {
     }
     if (isManager) {
       const thresholds = MANAGER_RANK_XP_THRESHOLDS[rankName as ManagerRank];
-      return thresholds ? thresholds.slice(0, 5) : [0, 1000, 2000, 3000, 4000];
+      return thresholds ? thresholds.slice(0, 5) : [0, 100, 200, 300, 400];
     }
     const thresholds = RANK_XP_THRESHOLDS[rankName as Rank];
-    return thresholds ? thresholds.slice(0, 5) : [0, 1000, 2000, 3000, 4000];
+    return thresholds ? thresholds.slice(0, 5) : [0, 100, 200, 300, 400];
   };
 
   // Get the XP range for a rank (start - end)
@@ -98,12 +98,12 @@ export default function CareerOverviewPage() {
       const thresholds = MANAGER_RANK_XP_THRESHOLDS[rankName as ManagerRank];
       return thresholds 
         ? { start: thresholds[0], end: thresholds[5] } 
-        : { start: 0, end: 5000 };
+        : { start: 0, end: 500 };
     }
     const thresholds = RANK_XP_THRESHOLDS[rankName as Rank];
     return thresholds 
       ? { start: thresholds[0], end: thresholds[5] } 
-      : { start: 0, end: 5000 };
+      : { start: 0, end: 500 };
   };
 
   const getDescriptionForRank = (rankName: string, index: number): string => {
