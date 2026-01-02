@@ -147,11 +147,12 @@ Each role has a comprehensive step-by-step tutorial tour using react-joyride:
 - **XP (Experience Points)**: Drives career progression (rank/level advancement). Earned from tutorials, skills, and learning activities. Stored in `totalXpLifetime` field. XP is NEVER reset - it's fully cumulative across the entire career.
 - **House Points**: Manager-awarded rewards for achievements/bonuses. Used for house competition only, NOT career progression. Stored in `lifetimePoints` field.
 
-### Career Progression System
-- XP thresholds are defined in `RANK_XP_THRESHOLDS` for each rank (Entry, Junior, Mid, Senior, Lead, Supervisor)
-- Each rank has 5 levels with **cumulative XP thresholds** (XP never resets when leveling up)
-- Thresholds example: Entry (0-3,600), Junior (3,600-14,000), Mid (14,000-40,000), Senior (40,000-108,000)
-- Level/rank calculated from totalXpLifetime using `getRankAndLevelFromXp()` helper function
+### Career Progression System (Simplified 1000 XP Per Level)
+- **Every level requires exactly 1000 XP** - simple and consistent across all ranks and career templates
+- Each rank has 5 levels = 5000 XP total per rank
+- XP thresholds: Entry (0-5000), Junior (5000-10000), Mid (10000-15000), Senior (15000-20000), Lead (20000-25000), Supervisor (25000-30000)
+- XP is **cumulative across entire career** - never resets when ranking up
+- Level/rank calculated from `totalXpLifetime` using `getRankAndLevelFromXp()` helper function
 - Level up occurs when `totalXpLifetime` exceeds the cumulative threshold for the next level
 - Rank up occurs automatically when employee exceeds the final threshold for current rank
 
