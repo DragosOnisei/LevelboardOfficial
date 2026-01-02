@@ -579,75 +579,79 @@ export default function CareerTemplatesPage() {
                                     </Button>
                                   </div>
                                 </div>
-                                {/* XP Required per Level Section */}
-                                <div className="col-span-2 space-y-2 pt-2 border-t">
-                                  <Label className="flex items-center gap-2">
-                                    XP Required per Level
-                                    <Badge variant="outline" className="text-xs font-normal">XP</Badge>
-                                  </Label>
-                                  <p className="text-xs text-muted-foreground mb-2">
-                                    Set the XP needed to advance through each level
-                                  </p>
-                                  <div className="grid grid-cols-4 gap-2">
-                                    {Array.from({ length: Math.min(rank.levels - 1, 4) }, (_, levelIdx) => {
-                                      const xpRequired = rank.levelXpRequired || DEFAULT_LEVEL_XP_REQUIRED;
-                                      const xp = xpRequired[levelIdx] ?? DEFAULT_LEVEL_XP_REQUIRED[Math.min(levelIdx, DEFAULT_LEVEL_XP_REQUIRED.length - 1)] ?? 100;
-                                      return (
-                                        <div key={levelIdx} className="space-y-1">
-                                          <Label className="text-xs text-muted-foreground">
-                                            L{levelIdx + 1} to L{levelIdx + 2}
-                                          </Label>
-                                          <Input
-                                            type="text"
-                                            inputMode="numeric"
-                                            pattern="[0-9]*"
-                                            value={xp}
-                                            onChange={(e) => {
-                                              const val = e.target.value.replace(/\D/g, '');
-                                              updateXpRequired(index, levelIdx, Math.max(1, parseInt(val) || 100));
-                                            }}
-                                            data-testid={`input-xp-required-${index}-${levelIdx}`}
-                                          />
-                                        </div>
-                                      );
-                                    })}
+                                {/* XP Required per Level Section - only show if more than 1 level */}
+                                {rank.levels > 1 && (
+                                  <div className="col-span-2 space-y-2 pt-2 border-t">
+                                    <Label className="flex items-center gap-2">
+                                      XP Required per Level
+                                      <Badge variant="outline" className="text-xs font-normal">XP</Badge>
+                                    </Label>
+                                    <p className="text-xs text-muted-foreground mb-2">
+                                      Set the XP needed to advance through each level
+                                    </p>
+                                    <div className="grid grid-cols-4 gap-2">
+                                      {Array.from({ length: Math.min(rank.levels - 1, 4) }, (_, levelIdx) => {
+                                        const xpRequired = rank.levelXpRequired || DEFAULT_LEVEL_XP_REQUIRED;
+                                        const xp = xpRequired[levelIdx] ?? DEFAULT_LEVEL_XP_REQUIRED[Math.min(levelIdx, DEFAULT_LEVEL_XP_REQUIRED.length - 1)] ?? 100;
+                                        return (
+                                          <div key={levelIdx} className="space-y-1">
+                                            <Label className="text-xs text-muted-foreground">
+                                              L{levelIdx + 1} to L{levelIdx + 2}
+                                            </Label>
+                                            <Input
+                                              type="text"
+                                              inputMode="numeric"
+                                              pattern="[0-9]*"
+                                              value={xp}
+                                              onChange={(e) => {
+                                                const val = e.target.value.replace(/\D/g, '');
+                                                updateXpRequired(index, levelIdx, Math.max(1, parseInt(val) || 100));
+                                              }}
+                                              data-testid={`input-xp-required-${index}-${levelIdx}`}
+                                            />
+                                          </div>
+                                        );
+                                      })}
+                                    </div>
                                   </div>
-                                </div>
+                                )}
                                 
-                                {/* Level Deadline Weeks Section */}
-                                <div className="col-span-2 space-y-2 pt-2 border-t">
-                                  <Label className="flex items-center gap-2">
-                                    Time Limits per Level
-                                    <Badge variant="outline" className="text-xs font-normal">weeks</Badge>
-                                  </Label>
-                                  <p className="text-xs text-muted-foreground mb-2">
-                                    Set the number of weeks employees have to complete each level before triggering notifications
-                                  </p>
-                                  <div className="grid grid-cols-4 gap-2">
-                                    {Array.from({ length: Math.min(rank.levels - 1, 4) }, (_, levelIdx) => {
-                                      const deadlines = rank.levelDeadlineWeeks || DEFAULT_LEVEL_DEADLINE_WEEKS;
-                                      const weeks = deadlines[levelIdx] ?? DEFAULT_LEVEL_DEADLINE_WEEKS[Math.min(levelIdx, DEFAULT_LEVEL_DEADLINE_WEEKS.length - 1)] ?? 4;
-                                      return (
-                                        <div key={levelIdx} className="space-y-1">
-                                          <Label className="text-xs text-muted-foreground">
-                                            L{levelIdx + 1} to L{levelIdx + 2}
-                                          </Label>
-                                          <Input
-                                            type="text"
-                                            inputMode="numeric"
-                                            pattern="[0-9]*"
-                                            value={weeks}
-                                            onChange={(e) => {
-                                              const val = e.target.value.replace(/\D/g, '');
-                                              updateDeadlineWeeks(index, levelIdx, Math.max(1, parseInt(val) || 1));
-                                            }}
-                                            data-testid={`input-deadline-weeks-${index}-${levelIdx}`}
-                                          />
-                                        </div>
-                                      );
-                                    })}
+                                {/* Level Deadline Weeks Section - only show if more than 1 level */}
+                                {rank.levels > 1 && (
+                                  <div className="col-span-2 space-y-2 pt-2 border-t">
+                                    <Label className="flex items-center gap-2">
+                                      Time Limits per Level
+                                      <Badge variant="outline" className="text-xs font-normal">weeks</Badge>
+                                    </Label>
+                                    <p className="text-xs text-muted-foreground mb-2">
+                                      Set the number of weeks employees have to complete each level before triggering notifications
+                                    </p>
+                                    <div className="grid grid-cols-4 gap-2">
+                                      {Array.from({ length: Math.min(rank.levels - 1, 4) }, (_, levelIdx) => {
+                                        const deadlines = rank.levelDeadlineWeeks || DEFAULT_LEVEL_DEADLINE_WEEKS;
+                                        const weeks = deadlines[levelIdx] ?? DEFAULT_LEVEL_DEADLINE_WEEKS[Math.min(levelIdx, DEFAULT_LEVEL_DEADLINE_WEEKS.length - 1)] ?? 4;
+                                        return (
+                                          <div key={levelIdx} className="space-y-1">
+                                            <Label className="text-xs text-muted-foreground">
+                                              L{levelIdx + 1} to L{levelIdx + 2}
+                                            </Label>
+                                            <Input
+                                              type="text"
+                                              inputMode="numeric"
+                                              pattern="[0-9]*"
+                                              value={weeks}
+                                              onChange={(e) => {
+                                                const val = e.target.value.replace(/\D/g, '');
+                                                updateDeadlineWeeks(index, levelIdx, Math.max(1, parseInt(val) || 1));
+                                              }}
+                                              data-testid={`input-deadline-weeks-${index}-${levelIdx}`}
+                                            />
+                                          </div>
+                                        );
+                                      })}
+                                    </div>
                                   </div>
-                                </div>
+                                )}
                                 
                                 <div className="space-y-2">
                                   <Label>Level Up Bonus</Label>
