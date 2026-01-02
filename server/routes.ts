@@ -1674,14 +1674,42 @@ export async function registerRoutes(
 
   // ============ LEVEL PROGRESS ROUTES (Time-based XP requirements) ============
 
-  // Get active level progress for a user
+  // Get active level progress for a user (auto-creates if none exists)
   app.get("/api/users/:userId/level-progress", async (req, res) => {
     try {
       const { userId } = req.params;
-      const progress = await storage.getActiveLevelProgress(userId);
+      let progress = await storage.getActiveLevelProgress(userId);
       
+      // Auto-create level progress if none exists
       if (!progress) {
-        return res.json(null);
+        const user = await storage.getUser(userId);
+        if (!user || user.role === "owner") {
+          return res.json(null);
+        }
+        
+        // Calculate deadline based on current level
+        const { deadlineWeeks, graceWeeks } = calculateLevelDeadline(user.currentLevel);
+        
+        // If level 5 (max level), no deadline needed
+        if (deadlineWeeks === 0) {
+          return res.json(null);
+        }
+        
+        const now = new Date();
+        const deadlineAt = new Date(now.getTime() + (deadlineWeeks * 7 * 24 * 60 * 60 * 1000));
+        const graceEndsAt = new Date(deadlineAt.getTime() + (graceWeeks * 7 * 24 * 60 * 60 * 1000));
+        
+        progress = await storage.createLevelProgress({
+          userId,
+          rank: user.currentRank,
+          level: user.currentLevel,
+          startedAt: now,
+          deadlineAt,
+          graceEndsAt,
+          xpAtStart: user.totalXpLifetime || 0,
+          xpRequired: 100,
+          status: "active",
+        });
       }
       
       // Calculate current progress percentages
