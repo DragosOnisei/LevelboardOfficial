@@ -80,8 +80,6 @@ export default function EmployeeDashboard() {
     };
   };
 
-  const levelDeadline = calculateDeadlineFromJoinDate();
-
   if (isLoading) {
     return (
       <div className="p-6 space-y-6 max-w-7xl mx-auto">
@@ -94,6 +92,9 @@ export default function EmployeeDashboard() {
       </div>
     );
   }
+
+  // Calculate after stats is loaded
+  const levelDeadline = calculateDeadlineFromJoinDate();
 
   const displayBadges = stats?.badges?.map((b, i) => ({
     id: b.id || String(i),
