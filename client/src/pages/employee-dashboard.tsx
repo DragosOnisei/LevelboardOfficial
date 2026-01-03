@@ -47,18 +47,25 @@ interface CareerTemplate {
   status: string;
 }
 
-// Helper to get XP per level from a rank config - handles both old and new formats
+// Helper to get XP per level transition from a rank config - handles both old and new formats
 // Moved outside component so it can be used by getActualRankNameFromXp
+// Default pattern: First level-up costs 200 XP, subsequent level-ups cost 100 XP each
+// For 5 levels: [200, 100, 100, 100] (4 transitions)
 function getXpPerLevelArrayStatic(rankConfig: RankConfig): number[] {
-  const numTransitions = Math.max((rankConfig.levels || 5) - 1, 0);
+  const numLevels = rankConfig.levels || 5;
+  const numTransitions = Math.max(numLevels - 1, 0);
   
-  // New format: levelXpRequired array (e.g., [100, 150, 200, 250] for 5 levels)
+  // Custom format: levelXpRequired array (e.g., [200, 100, 100, 100] for 5 levels)
   if (rankConfig.levelXpRequired && rankConfig.levelXpRequired.length > 0) {
     return rankConfig.levelXpRequired.slice(0, numTransitions);
   }
-  // Old format: xpPerLevel as a uniform value for all level transitions
-  const xpValue = rankConfig.xpPerLevel || 100;
-  return Array(numTransitions).fill(xpValue);
+  
+  // Default pattern: first level-up costs 200, rest cost 100
+  const result: number[] = [];
+  for (let i = 0; i < numTransitions; i++) {
+    result.push(i === 0 ? 200 : 100);
+  }
+  return result;
 }
 
 // Gets the actual rank name from career template based on user's total XP
