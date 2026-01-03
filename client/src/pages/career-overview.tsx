@@ -73,8 +73,37 @@ export default function CareerOverviewPage() {
   const ranks: string[] = hasCustomCareer ? customRankNames : (isManager ? [...MANAGER_RANKS] : [...RANKS].filter(r => r !== "Owner"));
   const rankDescriptions = isManager ? MANAGER_RANK_DESCRIPTIONS : RANK_DESCRIPTIONS;
 
-  const currentRank = user.currentRank || (hasCustomCareer ? customRankNames[0] : (isManager ? "Team Lead" : "Entry"));
-  const currentRankIndex = ranks.indexOf(currentRank);
+  // Calculate current rank index based on total XP for custom career templates
+  const getCurrentRankIndexFromXp = (): number => {
+    if (!hasCustomCareer) {
+      // For generic ranks, use the stored currentRank value
+      const genericRank = user.currentRank || (isManager ? "Team Lead" : "Entry");
+      const idx = ranks.indexOf(genericRank);
+      return idx >= 0 ? idx : 0;
+    }
+    
+    // For custom career templates, calculate based on total XP
+    const totalXp = user.totalXpLifetime || 0;
+    let cumulativeXp = 0;
+    
+    for (let i = 0; i < customRanks.length; i++) {
+      const rank = customRanks[i];
+      const numLevels = rank.levels || 5;
+      const xpPerLevel = rank.xpPerLevel || 100;
+      const xpForRank = xpPerLevel * numLevels;
+      
+      if (totalXp < cumulativeXp + xpForRank) {
+        return i;
+      }
+      cumulativeXp += xpForRank;
+    }
+    
+    // Maxed out - return last rank
+    return customRanks.length - 1;
+  };
+
+  const currentRankIndex = getCurrentRankIndexFromXp();
+  const currentRank = ranks[currentRankIndex] || ranks[0];
 
   // Get cumulative XP thresholds for a rank (first 5 values are L1-L5 thresholds)
   const getXpThresholds = (rankName: string): number[] => {
@@ -93,7 +122,24 @@ export default function CareerOverviewPage() {
   };
 
   // Get the XP range for a rank (start - end)
-  const getRankXpRange = (rankName: string): { start: number; end: number } => {
+  const getRankXpRange = (rankName: string, rankIndex: number): { start: number; end: number } => {
+    if (hasCustomCareer) {
+      // Calculate cumulative XP range for custom career templates
+      let cumulativeXp = 0;
+      for (let i = 0; i < rankIndex; i++) {
+        const rank = customRanks[i];
+        const numLevels = rank.levels || 5;
+        const xpPerLevel = rank.xpPerLevel || 100;
+        cumulativeXp += xpPerLevel * numLevels;
+      }
+      const rank = customRanks[rankIndex];
+      if (rank) {
+        const numLevels = rank.levels || 5;
+        const xpPerLevel = rank.xpPerLevel || 100;
+        return { start: cumulativeXp, end: cumulativeXp + (xpPerLevel * numLevels) };
+      }
+      return { start: 0, end: 500 };
+    }
     if (isManager) {
       const thresholds = MANAGER_RANK_XP_THRESHOLDS[rankName as ManagerRank];
       return thresholds 
@@ -135,14 +181,14 @@ export default function CareerOverviewPage() {
       <div>
         <h1 className="text-2xl font-bold flex items-center gap-2" data-testid="text-career-title">
           <TrendingUp className="h-6 w-6 text-primary" />
-          Career Overview
+          Career Path
         </h1>
         <p className="text-muted-foreground mt-1">
           Your journey from {firstRank} to {lastRank}
         </p>
         {hasCustomCareer && careerTemplate && (
           <p className="text-sm text-muted-foreground mt-1">
-            Career Path: {String(careerTemplate.name)}
+            Career Path: {(careerTemplate as { name: string }).name}
           </p>
         )}
       </div>
@@ -155,7 +201,7 @@ export default function CareerOverviewPage() {
               const isCurrent = index === currentRankIndex;
               const isLocked = index > currentRankIndex;
               const thresholds = getXpThresholds(rank);
-              const xpRange = getRankXpRange(rank);
+              const xpRange = getRankXpRange(rank, index);
               const stepDescription = getDescriptionForRank(rank, index);
               const rankColors = RANK_COLOR_PROGRESSION[index % RANK_COLOR_PROGRESSION.length];
 

@@ -34,7 +34,7 @@ interface NavItem {
 
 const employeeNavItems: NavItem[] = [
   { title: "Dashboard", url: "/", icon: LayoutDashboard },
-  { title: "Career Overview", url: "/career", icon: TrendingUp },
+  { title: "Career Path", url: "/career", icon: TrendingUp },
   { title: "Skill Tree", url: "/skill-tree", icon: Target },
   { title: "Tutorials", url: "/tutorials", icon: BookOpen },
   { title: "Assignments", url: "/assignments", icon: ClipboardCheck },
@@ -45,7 +45,7 @@ const employeeNavItems: NavItem[] = [
 
 const managerNavItems: NavItem[] = [
   { title: "Dashboard", url: "/", icon: LayoutDashboard },
-  { title: "Career Overview", url: "/career", icon: TrendingUp },
+  { title: "Career Path", url: "/career", icon: TrendingUp },
   { title: "Team Analytics", url: "/team-analytics", icon: BarChart3 },
   { title: "Leaderboard", url: "/leaderboard", icon: Trophy },
   { title: "XP Rules", url: "/xp-rules", icon: Target },
