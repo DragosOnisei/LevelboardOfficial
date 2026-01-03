@@ -436,9 +436,9 @@ export default function EmployeeDashboard() {
           color="info"
         />
         <StatCard
-          title="Current Quest"
-          value={stats?.tutorialsCompleted ? "In Progress" : "None"}
-          subtitle={stats?.tutorialsCompleted ? "Keep going!" : "Start a tutorial"}
+          title="Total House Points"
+          value={user.lifetimePoints || 0}
+          subtitle="House competition score"
           icon={Target}
           color="success"
         />

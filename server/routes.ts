@@ -1185,7 +1185,7 @@ export async function registerRoutes(
         },
         badges: badges.map(ub => ub.badge),
         recentActivity: xpEvents,
-        tutorialsCompleted: 8,
+        tutorialsCompleted: 0, // TODO: Implement tutorial progress tracking per user
         tutorialsAvailable: tutorials.length,
       });
     } else if (role === "manager") {
