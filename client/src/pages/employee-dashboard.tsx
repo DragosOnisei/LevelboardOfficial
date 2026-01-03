@@ -2,7 +2,7 @@ import { motion } from "framer-motion";
 import { useLocation } from "wouter";
 import { 
   Sparkles, BookOpen, Award, Target, ChevronRight, 
-  TrendingUp, Zap, Clock 
+  TrendingUp, Zap, Clock, Route, Shield, Layers, Home
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -354,85 +354,53 @@ export default function EmployeeDashboard() {
       >
         <Card className="overflow-visible bg-gradient-to-br from-primary/5 via-background to-chart-2/5">
           <CardContent className="p-8">
-            <div className="flex flex-col lg:flex-row lg:items-center gap-8">
-              {/* Level Display */}
-              <div className="flex items-center gap-6">
-                <motion.div
-                  className="relative flex items-center justify-center"
-                  initial={{ scale: 0.8, opacity: 0 }}
-                  animate={{ scale: 1, opacity: 1 }}
-                  transition={{ delay: 0.2, type: "spring", stiffness: 200 }}
-                >
-                  <div className="absolute inset-0 bg-gradient-to-br from-primary/20 to-chart-2/20 rounded-full blur-xl" />
-                  <div className="relative flex flex-col items-center justify-center h-28 w-28 rounded-full bg-gradient-to-br from-primary to-chart-2 text-primary-foreground">
-                    <span className="text-4xl font-bold">{user.currentLevel}</span>
-                    <span className="text-xs uppercase tracking-wider opacity-80">Level</span>
-                  </div>
-                </motion.div>
-                <div className="space-y-2">
-                  <p className="text-sm text-muted-foreground">{careerTemplate?.name || user.titleLabel || "Employee"}</p>
-                  <p className="text-2xl font-semibold">{user.displayName}</p>
-                  <RankBadge 
-                    rank={user.currentRank as Rank} 
-                    level={user.currentLevel} 
-                    size="lg"
-                    displayName={getActualRankNameFromXp(user.totalXpLifetime || 0, careerTemplate, user.currentRank)}
-                  />
-                </div>
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-lg font-semibold">Level Progress</h3>
               </div>
-
-              {/* Points Progress (for leveling) */}
-              <div className="flex-1 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-lg font-semibold">Level Progress</h3>
-                </div>
-                {/* Points Progress Bar */}
-                {(() => {
-                  const currentXp = user.totalXpLifetime || 0;
-                  // Use career template XP requirements if available (XP-based calculation)
-                  const { levelStartXp, levelTargetXp } = getXpThresholdsForLevel(currentXp);
-                  const xpInLevel = Math.max(currentXp - levelStartXp, 0);
-                  const xpNeededForLevel = Math.max(levelTargetXp - levelStartXp, 1); // Guard against divide by zero
-                  const progress = Math.min((xpInLevel / xpNeededForLevel) * 100, 100);
-                  const remaining = Math.max(xpNeededForLevel - xpInLevel, 0);
+              {(() => {
+                const currentXp = user.totalXpLifetime || 0;
+                const { levelStartXp, levelTargetXp } = getXpThresholdsForLevel(currentXp);
+                const xpInLevel = Math.max(currentXp - levelStartXp, 0);
+                const xpNeededForLevel = Math.max(levelTargetXp - levelStartXp, 1);
+                const progress = Math.min((xpInLevel / xpNeededForLevel) * 100, 100);
+                const remaining = Math.max(xpNeededForLevel - xpInLevel, 0);
+                
+                const formatDeadline = () => {
+                  if (!levelDeadline) return "Max level reached";
+                  if (levelDeadline.isOverdue) return "Overdue";
+                  const days = levelDeadline.remainingDays;
+                  const months = Math.floor(days / 30);
+                  const remainingDays = days % 30;
                   
-                  // Format deadline in months and days for readability
-                  const formatDeadline = () => {
-                    if (!levelDeadline) return "Max level reached";
-                    if (levelDeadline.isOverdue) return "Overdue";
-                    const days = levelDeadline.remainingDays;
-                    const months = Math.floor(days / 30);
-                    const remainingDays = days % 30;
-                    
-                    if (months > 0 && remainingDays > 0) {
-                      return `${months} month${months > 1 ? 's' : ''}, ${remainingDays} day${remainingDays > 1 ? 's' : ''} remaining`;
-                    } else if (months > 0) {
-                      return `${months} month${months > 1 ? 's' : ''} remaining`;
-                    } else {
-                      return `${days} day${days !== 1 ? 's' : ''} remaining`;
-                    }
-                  };
-                  
-                  return (
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between text-sm">
-                        <div className="flex items-center gap-1 text-muted-foreground">
-                          <Clock className="h-3 w-3" />
-                          <span>Time to complete</span>
-                        </div>
-                        <span className="font-medium">
-                          {formatDeadline()}
-                        </span>
+                  if (months > 0 && remainingDays > 0) {
+                    return `${months} month${months > 1 ? 's' : ''}, ${remainingDays} day${remainingDays > 1 ? 's' : ''} remaining`;
+                  } else if (months > 0) {
+                    return `${months} month${months > 1 ? 's' : ''} remaining`;
+                  } else {
+                    return `${days} day${days !== 1 ? 's' : ''} remaining`;
+                  }
+                };
+                
+                return (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-sm">
+                      <div className="flex items-center gap-1 text-muted-foreground">
+                        <Clock className="h-3 w-3" />
+                        <span>Time to complete</span>
                       </div>
-                      <Progress value={progress} className="h-3" />
-                      <div className="flex items-center justify-between text-sm text-muted-foreground">
-                        <span>{remaining > 0 ? `${remaining.toLocaleString()} XP needed` : "Ready for next level!"}</span>
-                        <span>{xpInLevel.toLocaleString()} / {xpNeededForLevel.toLocaleString()} XP</span>
-                      </div>
+                      <span className="font-medium">
+                        {formatDeadline()}
+                      </span>
                     </div>
-                  );
-                })()}
-              </div>
+                    <Progress value={progress} className="h-3" />
+                    <div className="flex items-center justify-between text-sm text-muted-foreground">
+                      <span>{remaining > 0 ? `${remaining.toLocaleString()} XP needed` : "Ready for next level!"}</span>
+                      <span>{xpInLevel.toLocaleString()} / {xpNeededForLevel.toLocaleString()} XP</span>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           </CardContent>
         </Card>
@@ -472,6 +440,44 @@ export default function EmployeeDashboard() {
           value={stats?.tutorialsCompleted ? "In Progress" : "None"}
           subtitle={stats?.tutorialsCompleted ? "Keep going!" : "Start a tutorial"}
           icon={Target}
+          color="success"
+        />
+      </motion.div>
+
+      {/* Career Info Grid */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, delay: 0.15 }}
+        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+        data-testid="career-info-section"
+      >
+        <StatCard
+          title="Career Path"
+          value={careerTemplate?.name || user.titleLabel || "Not assigned"}
+          subtitle={stats?.user?.departmentName || "Department"}
+          icon={Route}
+          color="primary"
+        />
+        <StatCard
+          title="Rank"
+          value={getActualRankNameFromXp(user.totalXpLifetime || 0, careerTemplate, user.currentRank)}
+          subtitle={`${careerTemplate?.ranks?.length || 6} ranks total`}
+          icon={Shield}
+          color="warning"
+        />
+        <StatCard
+          title="Level"
+          value={`L${user.currentLevel}`}
+          subtitle={`${(careerTemplate?.ranks?.[0]?.levels || 5)} levels per rank`}
+          icon={Layers}
+          color="info"
+        />
+        <StatCard
+          title="House"
+          value={stats?.user?.houseName || "Not assigned"}
+          subtitle="Team competition"
+          icon={Home}
           color="success"
         />
       </motion.div>

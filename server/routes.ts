@@ -1163,8 +1163,26 @@ export async function registerRoutes(
       const xpEvents = await storage.getXpEvents(userId, 10);
       const tutorials = await storage.getAllTutorials();
       
+      // Get house name if user is in a house
+      let houseName: string | null = null;
+      const userHouse = await storage.getUserHouse(userId, "employee");
+      if (userHouse) {
+        houseName = userHouse.name;
+      }
+      
+      // Get department name if user has a department
+      let departmentName: string | null = null;
+      if (user.departmentId) {
+        const department = await storage.getDepartment(user.departmentId);
+        departmentName = department?.name || null;
+      }
+      
       res.json({
-        user,
+        user: {
+          ...user,
+          houseName,
+          departmentName,
+        },
         badges: badges.map(ub => ub.badge),
         recentActivity: xpEvents,
         tutorialsCompleted: 8,
