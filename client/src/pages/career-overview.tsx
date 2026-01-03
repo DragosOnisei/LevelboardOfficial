@@ -96,6 +96,8 @@ export default function CareerOverviewPage() {
   const rankDescriptions = isManager ? MANAGER_RANK_DESCRIPTIONS : RANK_DESCRIPTIONS;
 
   // Calculate current rank index based on total XP for custom career templates
+  // Global rule: First level-up EVER costs 200 XP, ALL subsequent cost 100 XP
+  // Total XP: Rank 0 = 200 + (N-1)*100, Rank 1+ = N*100
   const getCurrentRankIndexFromXp = (): number => {
     if (!hasCustomCareer) {
       // For generic ranks, use the stored currentRank value
@@ -105,14 +107,17 @@ export default function CareerOverviewPage() {
     }
     
     // For custom career templates, calculate based on total XP
-    // Total XP per rank = 200 + (numLevels - 1) * 100 = 100 + numLevels * 100
     const totalXp = totalXpLifetime;
     let cumulativeXp = 0;
     
     for (let i = 0; i < customRanks.length; i++) {
       const rank = customRanks[i];
       const numLevels = rank.levels || 5;
-      const xpForRank = 100 + numLevels * 100; // First level-up costs 200, rest cost 100 each
+      // Rank 0: 200 + (N-1)*100 = 600 for 5 levels
+      // Rank 1+: N*100 = 500 for 5 levels
+      const xpForRank = i === 0 
+        ? 200 + (numLevels - 1) * 100 
+        : numLevels * 100;
       
       if (totalXp < cumulativeXp + xpForRank) {
         return i;
@@ -128,22 +133,31 @@ export default function CareerOverviewPage() {
   const currentRank = ranks[currentRankIndex] || ranks[0];
 
   // Helper to calculate cumulative XP thresholds for levels within a rank
-  // Pattern: L1=0, L2=200, L3=300, L4=400, L5=500 (first level-up costs 200, subsequent cost 100)
-  const calculateLevelThresholds = (numLevels: number, rankStartXp: number): number[] => {
+  // Global rule: First level-up EVER costs 200 XP, ALL subsequent level-ups cost 100 XP
+  // - Rank 0: L1=0, L2=200, L3=300, L4=400, L5=500 (first level-up costs 200)
+  // - Rank 1+: L1=600, L2=700, L3=800, L4=900, L5=1000 (all level-ups cost 100)
+  const calculateLevelThresholds = (numLevels: number, rankStartXp: number, rankIndex: number): number[] => {
     const thresholds: number[] = [];
     for (let i = 0; i < numLevels; i++) {
       if (i === 0) {
         thresholds.push(rankStartXp); // L1 starts at rank's beginning
-      } else if (i === 1) {
-        thresholds.push(rankStartXp + 200); // L2 requires 200 XP from L1
+      } else if (rankIndex === 0 && i === 1) {
+        thresholds.push(rankStartXp + 200); // Only rank 0 L2 requires 200 XP
       } else {
-        thresholds.push(rankStartXp + 200 + (i - 1) * 100); // L3+ require 100 XP each
+        // For rank 0: L3+ are at 200 + (i-1)*100 from start
+        // For rank 1+: all levels are at i*100 from start
+        if (rankIndex === 0) {
+          thresholds.push(rankStartXp + 200 + (i - 1) * 100);
+        } else {
+          thresholds.push(rankStartXp + i * 100);
+        }
       }
     }
     return thresholds;
   };
 
   // Calculate cumulative rank start XP based on previous ranks
+  // Total XP per rank: Rank 0 = 200 + (N-1)*100, Rank 1+ = N*100
   const getRankStartXp = (rankIndex: number): number => {
     if (!hasCustomCareer) return 0; // Generic ranks use absolute thresholds
     
@@ -151,8 +165,13 @@ export default function CareerOverviewPage() {
     for (let i = 0; i < rankIndex; i++) {
       const rank = customRanks[i];
       const numLevels = rank.levels || 5;
-      // Total XP for a rank = 200 + (numLevels - 1) * 100 = 100 + numLevels * 100
-      cumulativeXp += 100 + numLevels * 100;
+      // Rank 0: 200 + (N-1)*100 = N*100 + 100
+      // Rank 1+: N*100
+      if (i === 0) {
+        cumulativeXp += 200 + (numLevels - 1) * 100; // 600 for 5 levels
+      } else {
+        cumulativeXp += numLevels * 100; // 500 for 5 levels
+      }
     }
     return cumulativeXp;
   };
@@ -163,7 +182,7 @@ export default function CareerOverviewPage() {
       const rank = customRanks.find(r => r.name === rankName);
       if (rank) {
         const rankStartXp = getRankStartXp(rankIndex);
-        return calculateLevelThresholds(rank.levels || 5, rankStartXp);
+        return calculateLevelThresholds(rank.levels || 5, rankStartXp, rankIndex);
       }
     }
     if (isManager) {
@@ -175,14 +194,17 @@ export default function CareerOverviewPage() {
   };
 
   // Get the XP range for a rank (start - end)
+  // Total XP: Rank 0 = 200 + (N-1)*100 = 600 for 5 levels, Rank 1+ = N*100 = 500 for 5 levels
   const getRankXpRange = (rankName: string, rankIndex: number): { start: number; end: number } => {
     if (hasCustomCareer) {
       const rankStart = getRankStartXp(rankIndex);
       const rank = customRanks[rankIndex];
       if (rank) {
         const numLevels = rank.levels || 5;
-        // Total XP for a rank = 200 + (numLevels - 1) * 100 = 100 + numLevels * 100
-        const totalXpForRank = 100 + numLevels * 100;
+        // Rank 0: 200 + (N-1)*100, Rank 1+: N*100
+        const totalXpForRank = rankIndex === 0 
+          ? 200 + (numLevels - 1) * 100  // 600 for 5 levels
+          : numLevels * 100;              // 500 for 5 levels
         return { start: rankStart, end: rankStart + totalXpForRank };
       }
       return { start: 0, end: 600 };

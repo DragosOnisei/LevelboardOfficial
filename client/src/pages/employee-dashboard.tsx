@@ -49,9 +49,10 @@ interface CareerTemplate {
 
 // Helper to get XP per level transition from a rank config - handles both old and new formats
 // Moved outside component so it can be used by getActualRankNameFromXp
-// Default pattern: First level-up costs 200 XP, subsequent level-ups cost 100 XP each
-// For 5 levels: [200, 100, 100, 100] (4 transitions)
-function getXpPerLevelArrayStatic(rankConfig: RankConfig): number[] {
+// Global XP rule: First level-up EVER costs 200 XP, ALL subsequent level-ups cost 100 XP
+// - Rank 0 (first rank): [200, 100, 100, 100] for 5 levels
+// - Rank 1+ (subsequent ranks): [100, 100, 100, 100, 100] for 5 levels
+function getXpPerLevelArrayStatic(rankConfig: RankConfig, rankIndex: number = 0): number[] {
   const numLevels = rankConfig.levels || 5;
   const numTransitions = Math.max(numLevels - 1, 0);
   
@@ -60,10 +61,11 @@ function getXpPerLevelArrayStatic(rankConfig: RankConfig): number[] {
     return rankConfig.levelXpRequired.slice(0, numTransitions);
   }
   
-  // Default pattern: first level-up costs 200, rest cost 100
+  // Default pattern: first level-up EVER costs 200, all others cost 100
+  // Only rank 0 has the 200 XP first level-up; all other ranks use 100 XP per level
   const result: number[] = [];
   for (let i = 0; i < numTransitions; i++) {
-    result.push(i === 0 ? 200 : 100);
+    result.push((rankIndex === 0 && i === 0) ? 200 : 100);
   }
   return result;
 }
@@ -84,7 +86,8 @@ function getActualRankNameFromXp(
   for (let i = 0; i < careerTemplate.ranks.length; i++) {
     const rank = careerTemplate.ranks[i];
     // Use the proper helper that handles both xpPerLevel and levelXpRequired
-    const xpArray = getXpPerLevelArrayStatic(rank);
+    // Pass rankIndex to apply correct XP pattern (200 for first level-up only in rank 0)
+    const xpArray = getXpPerLevelArrayStatic(rank, i);
     const xpForRank = xpArray.reduce((sum, xp) => sum + xp, 0);
     
     // Check if user is within this rank's XP range
@@ -122,8 +125,9 @@ export default function EmployeeDashboard() {
   // Helper to get XP per level from career template - handles both old and new formats
   // Returns array of XP needed for each level transition (L1→L2, L2→L3, etc.)
   // For a rank with N levels, there are N-1 transitions
-  const getXpPerLevelArray = (rankConfig: RankConfig): number[] => {
-    return getXpPerLevelArrayStatic(rankConfig);
+  // rankIndex is required to apply correct XP pattern (200 only for first level-up in rank 0)
+  const getXpPerLevelArray = (rankConfig: RankConfig, rankIndex: number): number[] => {
+    return getXpPerLevelArrayStatic(rankConfig, rankIndex);
   };
 
   // Determines the user's rank index and level within that rank based on total XP
@@ -152,7 +156,7 @@ export default function EmployeeDashboard() {
     
     for (let ri = 0; ri < careerTemplate.ranks.length; ri++) {
       const rank = careerTemplate.ranks[ri];
-      const xpArray = getXpPerLevelArray(rank);
+      const xpArray = getXpPerLevelArray(rank, ri);
       const numLevels = rank.levels || 5;
       
       // Check each level within this rank
@@ -193,14 +197,14 @@ export default function EmployeeDashboard() {
         // Sum up XP for all previous ranks (all levels)
         for (let i = 0; i < rankIndex; i++) {
           const prevRank = careerTemplate.ranks[i];
-          const prevLevelXp = getXpPerLevelArray(prevRank);
+          const prevLevelXp = getXpPerLevelArray(prevRank, i);
           for (let j = 0; j < (prevRank.levels - 1); j++) {
             cumulativeXp += prevLevelXp[j] || 100;
           }
         }
         
         const rankConfig = careerTemplate.ranks[rankIndex];
-        const levelXpRequired = getXpPerLevelArray(rankConfig);
+        const levelXpRequired = getXpPerLevelArray(rankConfig, rankIndex);
         
         // Add XP for levels within current rank up to current level (start threshold)
         let levelStartXp = cumulativeXp;
