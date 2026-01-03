@@ -51,18 +51,40 @@ const RANK_COLOR_PROGRESSION = [
   { bg: "bg-amber-500/10", border: "border-amber-500/30", text: "text-amber-500", badgeBg: "bg-amber-500/10", badgeText: "text-amber-500" },
 ];
 
+interface DashboardStats {
+  user: {
+    id: string;
+    careerPathId?: string;
+    totalXpLifetime?: number;
+    currentRank?: string;
+    currentLevel?: number;
+    role?: string;
+  };
+}
+
 export default function CareerOverviewPage() {
   const { user } = useAuth();
 
+  // Fetch dashboard stats to get the actual user data including careerPathId
+  const { data: stats, isLoading: isLoadingStats } = useQuery<DashboardStats>({
+    queryKey: [`/api/dashboard/stats?role=${user?.role || 'employee'}`],
+    enabled: !!user,
+  });
+
+  const dashboardUser = stats?.user;
+  const careerPathId = dashboardUser?.careerPathId as string | undefined;
+
   const { data: careerTemplate, isLoading: isLoadingCareer } = useQuery<CareerTemplate>({
-    queryKey: ['/api/career-templates', user?.careerPathId],
-    enabled: !!user?.careerPathId,
+    queryKey: ['/api/career-templates', careerPathId],
+    enabled: !!careerPathId,
   });
 
   if (!user) return null;
 
   const isManager = user.role === "manager";
-  const currentLevel = user.currentLevel;
+  // Use dashboardUser data when available, fallback to auth user
+  const currentLevel = dashboardUser?.currentLevel || user.currentLevel;
+  const totalXpLifetime = dashboardUser?.totalXpLifetime || user.totalXpLifetime || 0;
 
   const hasCustomCareer = !!careerTemplate && careerTemplate.ranks && Array.isArray(careerTemplate.ranks) && careerTemplate.ranks.length > 0;
   
@@ -83,7 +105,7 @@ export default function CareerOverviewPage() {
     }
     
     // For custom career templates, calculate based on total XP
-    const totalXp = user.totalXpLifetime || 0;
+    const totalXp = totalXpLifetime;
     let cumulativeXp = 0;
     
     for (let i = 0; i < customRanks.length; i++) {
@@ -165,7 +187,7 @@ export default function CareerOverviewPage() {
     return (rankDescriptions as Record<string, string>)[rankName] || "Progress through this rank.";
   };
 
-  if (isLoadingCareer && user.careerPathId) {
+  if (isLoadingStats || (isLoadingCareer && careerPathId)) {
     return (
       <div className="p-6 flex items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
