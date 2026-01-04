@@ -150,7 +150,7 @@ export async function registerRoutes(
   // Promote user to a new role/rank with automatic point adjustment
   app.post("/api/users/:id/promote", async (req, res) => {
     try {
-      const { role, currentRank, currentLevel, promotedBy } = req.body;
+      const { role, currentRank, currentLevel, promotedBy, careerPathId } = req.body;
       
       if (!role || !currentRank) {
         return res.status(400).json({ error: "Role and rank are required" });
@@ -173,37 +173,89 @@ export async function registerRoutes(
         return res.status(404).json({ error: "User not found" });
       }
 
-      // Get the threshold for the new rank
-      const threshold = RANK_THRESHOLDS[currentRank as keyof typeof RANK_THRESHOLDS];
-      if (!threshold) {
-        return res.status(400).json({ error: `Unknown rank: ${currentRank}` });
+      // Calculate minimum XP for the new position
+      // First check if it's a corporate title
+      let minXpRequired = 0;
+      let minPointsRequired = 0;
+      let targetCareerPathId = careerPathId || existingUser.careerPathId;
+      
+      const corporateThreshold = RANK_THRESHOLDS[currentRank as keyof typeof RANK_THRESHOLDS];
+      
+      if (corporateThreshold) {
+        // Corporate title - use corporate thresholds
+        minXpRequired = corporateThreshold.minXp;
+        minPointsRequired = corporateThreshold.minLifetimePoints;
+      } else {
+        // Career path specific rank - search all career templates
+        const allTemplates = await storage.getCareerTemplates();
+        let foundTemplate = null;
+        let rankIndex = -1;
+        
+        for (const template of allTemplates) {
+          const ranks = Array.isArray(template.ranks) ? template.ranks : [];
+          const idx = ranks.findIndex((r: any) => r.name === currentRank);
+          if (idx !== -1) {
+            foundTemplate = template;
+            rankIndex = idx;
+            targetCareerPathId = template.id;
+            break;
+          }
+        }
+        
+        if (!foundTemplate || rankIndex === -1) {
+          return res.status(400).json({ error: `Unknown rank: ${currentRank}. Please ensure the career path is activated.` });
+        }
+        
+        // Auto-activate the career template if it's in draft status
+        if (foundTemplate.status === "draft") {
+          await storage.updateCareerTemplate(foundTemplate.id, { 
+            name: foundTemplate.name,
+            description: foundTemplate.description,
+            ranks: foundTemplate.ranks,
+            createdBy: foundTemplate.createdBy,
+            status: "active" 
+          });
+          console.log(`Auto-activated career template: ${foundTemplate.name}`);
+        }
+        
+        // Calculate minimum XP: each rank requires 500 XP (5 levels * 100 XP per level)
+        // Plus additional XP for the target level within the rank
+        const xpPerRank = 500; // 5 levels * 100 XP
+        const xpPerLevel = 100;
+        minXpRequired = (rankIndex * xpPerRank) + ((requestedLevel - 1) * xpPerLevel);
+        minPointsRequired = 0; // House points are separate from XP
       }
 
-      const targetLevel = currentLevel || threshold.startLevel;
+      const targetLevel = currentLevel || 1;
 
-      // Calculate points to add if user doesn't have enough
-      const pointsNeeded = Math.max(0, threshold.minLifetimePoints - existingUser.lifetimePoints);
+      // Calculate XP to add if user doesn't have enough
+      const xpNeeded = Math.max(0, minXpRequired - existingUser.totalXpLifetime);
 
-      // Update the user with new role, rank, level, and adjusted points
-      const updates = {
+      // Update the user with new role, rank, level, and adjusted XP
+      const updates: any = {
         role,
         currentRank,
         currentLevel: targetLevel,
         currentPoints: 0, // Reset current points for new rank
-        lifetimePoints: Math.max(existingUser.lifetimePoints, threshold.minLifetimePoints),
-        totalXpLifetime: Math.max(existingUser.totalXpLifetime, threshold.minXp),
+        lifetimePoints: Math.max(existingUser.lifetimePoints, minPointsRequired),
+        totalXpLifetime: Math.max(existingUser.totalXpLifetime, minXpRequired),
       };
+      
+      // Update career path if it changed
+      if (targetCareerPathId && targetCareerPathId !== existingUser.careerPathId) {
+        updates.careerPathId = targetCareerPathId;
+      }
 
       const updatedUser = await storage.updateUser(req.params.id, updates);
 
-      // If points were added, log it as a point event
-      if (pointsNeeded > 0 && promotedBy) {
-        await storage.createPointEvent({
+      // If XP was added, log it as an XP event
+      if (xpNeeded > 0 && promotedBy) {
+        await storage.createXpEvent({
           userId: req.params.id,
-          managerId: promotedBy,
-          amount: pointsNeeded,
-          reason: `Promotion adjustment to ${currentRank}`,
-          metadata: { type: "promotion", newRank: currentRank, newRole: role },
+          amount: xpNeeded,
+          source: "promotion",
+          reason: `Position adjustment to ${currentRank} Level ${targetLevel}`,
+          metadata: { promotedBy, type: "position_change" },
         });
       }
 
