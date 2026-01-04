@@ -56,7 +56,7 @@ import {
 import { HouseBadge } from "@/components/game/house-badge";
 import { ManageHousesList, AssignHouseDialog } from "@/components/game/house-management";
 import { HouseLeaderboard } from "@/components/game/house-leaderboard";
-import type { Department, Team, User, House, CareerPathState, CareerPathTransition } from "@shared/schema";
+import type { Department, Team, User, House, CareerPathState, CareerPathTransition, CareerTemplate } from "@shared/schema";
 import { CORPORATE_TITLES, ROLE_TIERS, type RoleTier, getTierFromTitle, legacyRoleToTier } from "@shared/schema";
 
 // Helper to determine a user's tier
@@ -315,6 +315,8 @@ export default function OwnerDashboard() {
   const [selectedTitleKey, setSelectedTitleKey] = useState("junior");
   const [selectedLevel, setSelectedLevel] = useState(1);
   const [changeReason, setChangeReason] = useState("");
+  const [selectedCareerPath, setSelectedCareerPath] = useState("");
+  const [selectedHouse, setSelectedHouse] = useState("");
   
   // Department management state
   const [manageDepartmentsOpen, setManageDepartmentsOpen] = useState(false);
@@ -368,6 +370,18 @@ export default function OwnerDashboard() {
   // Fetch all users for rank distribution chart
   const { data: allUsers = [] } = useQuery<User[]>({
     queryKey: ["/api/users"],
+  });
+
+  // Fetch career templates for staff position changes
+  const { data: careerTemplates = [] } = useQuery<CareerTemplate[]>({
+    queryKey: ["/api/career-templates"],
+    enabled: !!user,
+  });
+
+  // Fetch houses for staff position changes
+  const { data: houses = [] } = useQuery<House[]>({
+    queryKey: ["/api/houses"],
+    enabled: !!user,
   });
   
   // Fetch deletion schedule
@@ -486,17 +500,25 @@ export default function OwnerDashboard() {
   };
 
   const promoteMutation = useMutation({
-    mutationFn: async ({ userId, tier, titleKey, level }: { userId: string; tier: RoleTier; titleKey: string; level: number }) => {
+    mutationFn: async ({ 
+      userId, tier, titleKey, level, careerPathId, houseId, departmentId 
+    }: { 
+      userId: string; tier: RoleTier; titleKey: string; level: number; 
+      careerPathId?: string; houseId?: string; departmentId?: string;
+    }) => {
       const titleInfo = CORPORATE_TITLES[tier].find(t => t.key === titleKey);
       const legacyRole = tier === "governance" || tier === "executive" ? "owner" 
         : tier === "management" ? "manager" : "employee";
       const response = await apiRequest("POST", `/api/users/${userId}/promote`, {
         role: legacyRole,
-        currentRank: titleInfo?.label || titleKey,
+        currentRank: tier === "staff" && careerPathId ? titleKey : (titleInfo?.label || titleKey),
         currentLevel: level,
         promotedBy: user?.id,
         tier,
         titleKey,
+        careerPathId,
+        houseId,
+        departmentId,
       });
       return response.json();
     },
@@ -533,11 +555,15 @@ export default function OwnerDashboard() {
       });
       return;
     }
+    const selectedEmployee = [...employees, ...managers].find(e => e.id === selectedEmployeeToPromote);
     promoteMutation.mutate({
       userId: selectedEmployeeToPromote,
       tier: selectedTier,
       titleKey: selectedTitleKey,
       level: selectedLevel,
+      careerPathId: selectedTier === "staff" ? (selectedCareerPath || undefined) : undefined,
+      houseId: selectedTier === "staff" ? (selectedHouse || undefined) : undefined,
+      departmentId: selectedDepartment || selectedEmployee?.departmentId || undefined,
     });
   };
 
@@ -764,6 +790,8 @@ export default function OwnerDashboard() {
           setSelectedTitleKey("junior");
           setSelectedLevel(1);
           setChangeReason("");
+          setSelectedCareerPath("");
+          setSelectedHouse("");
         }
       }}>
         <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
@@ -848,88 +876,216 @@ export default function OwnerDashboard() {
 
             {selectedEmployeeToPromote && (
               <>
+                {/* Position Tier Selection */}
                 <div className="space-y-2">
-                  <Label htmlFor="change-department">Department</Label>
+                  <Label htmlFor="change-tier">Position Type</Label>
                   <Select 
-                    value={selectedDepartment || [...employees, ...managers].find(e => e.id === selectedEmployeeToPromote)?.departmentId || ""} 
-                    onValueChange={setSelectedDepartment}
+                    value={selectedTier} 
+                    onValueChange={(v: RoleTier) => {
+                      setSelectedTier(v);
+                      const firstTitle = CORPORATE_TITLES[v][0];
+                      setSelectedTitleKey(firstTitle?.key || "");
+                      setSelectedLevel(1);
+                      setSelectedCareerPath("");
+                    }}
                   >
-                    <SelectTrigger id="change-department" data-testid="select-change-department">
-                      <SelectValue placeholder="Select department" />
+                    <SelectTrigger id="change-tier" data-testid="select-change-tier">
+                      <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {departments.map((dept) => (
-                        <SelectItem key={dept.id} value={dept.id}>
-                          {dept.name}
+                      {ROLE_TIERS.map((tier) => (
+                        <SelectItem key={tier} value={tier}>
+                          {tierLabels[tier]}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <div className="space-y-2">
-                    <Label htmlFor="change-tier">Position</Label>
-                    <Select 
-                      value={selectedTier} 
-                      onValueChange={(v: RoleTier) => {
-                        setSelectedTier(v);
-                        const firstTitle = CORPORATE_TITLES[v][0];
-                        setSelectedTitleKey(firstTitle?.key || "");
-                        setSelectedLevel(1);
-                      }}
-                    >
-                      <SelectTrigger id="change-tier" data-testid="select-change-tier">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {ROLE_TIERS.map((tier) => (
-                          <SelectItem key={tier} value={tier}>
-                            {tierLabels[tier]}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="change-title">Rank</Label>
-                    <Select value={selectedTitleKey} onValueChange={(v) => {
-                      setSelectedTitleKey(v);
-                      if (v === "owner" || v === "board_member") {
-                        setSelectedLevel(1);
-                      }
-                    }}>
-                      <SelectTrigger id="change-title" data-testid="select-change-title">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {CORPORATE_TITLES[selectedTier].map((title) => (
-                          <SelectItem key={title.key} value={title.key}>
-                            {title.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="change-level">Level</Label>
-                    <Select value={String(selectedLevel)} onValueChange={(v) => setSelectedLevel(Number(v))}>
-                      <SelectTrigger id="change-level" data-testid="select-change-level">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {(selectedTitleKey === "owner" || selectedTitleKey === "board_member" 
-                          ? [1] 
-                          : [1, 2, 3, 4, 5]
-                        ).map((level) => (
-                          <SelectItem key={level} value={String(level)}>
-                            Level {level}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
+                {/* Staff-specific fields: Department, Career Path, Rank, Level, House */}
+                {selectedTier === "staff" && (
+                  <>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="space-y-2">
+                        <Label htmlFor="change-department">Department</Label>
+                        <Select 
+                          value={selectedDepartment || [...employees, ...managers].find(e => e.id === selectedEmployeeToPromote)?.departmentId || ""} 
+                          onValueChange={(v) => {
+                            setSelectedDepartment(v);
+                            setSelectedCareerPath("");
+                            setSelectedTitleKey("");
+                          }}
+                        >
+                          <SelectTrigger id="change-department" data-testid="select-change-department">
+                            <SelectValue placeholder="Select department" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {departments.map((dept) => (
+                              <SelectItem key={dept.id} value={dept.id}>
+                                {dept.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="change-career-path">Career Path</Label>
+                        <Select 
+                          value={selectedCareerPath} 
+                          onValueChange={(v) => {
+                            setSelectedCareerPath(v);
+                            const template = careerTemplates.find(t => t.id === v);
+                            if (template) {
+                              const ranks = template.ranks as Array<{ name: string }>;
+                              setSelectedTitleKey(ranks[0]?.name || "");
+                            }
+                          }}
+                        >
+                          <SelectTrigger id="change-career-path" data-testid="select-change-career-path">
+                            <SelectValue placeholder="Select career path" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {careerTemplates
+                              .filter(t => t.status === "active" || t.status === "draft")
+                              .map((template) => (
+                                <SelectItem key={template.id} value={template.id}>
+                                  {template.name}
+                                </SelectItem>
+                              ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="space-y-2">
+                        <Label htmlFor="change-title">Rank</Label>
+                        <Select value={selectedTitleKey} onValueChange={setSelectedTitleKey}>
+                          <SelectTrigger id="change-title" data-testid="select-change-title">
+                            <SelectValue placeholder="Select rank" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {selectedCareerPath ? (
+                              (careerTemplates.find(t => t.id === selectedCareerPath)?.ranks as Array<{ name: string }> || [])
+                                .map((rank, idx) => (
+                                  <SelectItem key={idx} value={rank.name}>
+                                    {rank.name}
+                                  </SelectItem>
+                                ))
+                            ) : (
+                              CORPORATE_TITLES.staff.map((title) => (
+                                <SelectItem key={title.key} value={title.label}>
+                                  {title.label}
+                                </SelectItem>
+                              ))
+                            )}
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="change-level">Level</Label>
+                        <Select value={String(selectedLevel)} onValueChange={(v) => setSelectedLevel(Number(v))}>
+                          <SelectTrigger id="change-level" data-testid="select-change-level">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {[1, 2, 3, 4, 5].map((level) => (
+                              <SelectItem key={level} value={String(level)}>
+                                Level {level}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="change-house">House</Label>
+                        <Select 
+                          value={selectedHouse} 
+                          onValueChange={setSelectedHouse}
+                        >
+                          <SelectTrigger id="change-house" data-testid="select-change-house">
+                            <SelectValue placeholder="Select house" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {houses.map((house) => (
+                              <SelectItem key={house.id} value={house.id}>
+                                {house.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                {/* Non-staff fields: Department, Rank, Level */}
+                {selectedTier !== "staff" && (
+                  <>
+                    <div className="space-y-2">
+                      <Label htmlFor="change-department">Department</Label>
+                      <Select 
+                        value={selectedDepartment || [...employees, ...managers].find(e => e.id === selectedEmployeeToPromote)?.departmentId || ""} 
+                        onValueChange={setSelectedDepartment}
+                      >
+                        <SelectTrigger id="change-department" data-testid="select-change-department">
+                          <SelectValue placeholder="Select department" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {departments.map((dept) => (
+                            <SelectItem key={dept.id} value={dept.id}>
+                              {dept.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-2">
+                        <Label htmlFor="change-title">Rank</Label>
+                        <Select value={selectedTitleKey} onValueChange={(v) => {
+                          setSelectedTitleKey(v);
+                          if (v === "owner" || v === "board_member") {
+                            setSelectedLevel(1);
+                          }
+                        }}>
+                          <SelectTrigger id="change-title" data-testid="select-change-title">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {CORPORATE_TITLES[selectedTier].map((title) => (
+                              <SelectItem key={title.key} value={title.key}>
+                                {title.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="change-level">Level</Label>
+                        <Select value={String(selectedLevel)} onValueChange={(v) => setSelectedLevel(Number(v))}>
+                          <SelectTrigger id="change-level" data-testid="select-change-level">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {(selectedTitleKey === "owner" || selectedTitleKey === "board_member" 
+                              ? [1] 
+                              : [1, 2, 3, 4, 5]
+                            ).map((level) => (
+                              <SelectItem key={level} value={String(level)}>
+                                Level {level}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                  </>
+                )}
 
                 <div className="space-y-2">
                   <Label htmlFor="change-reason">Reason for Change (optional)</Label>
@@ -950,15 +1106,35 @@ export default function OwnerDashboard() {
                     </span>{" "}
                     will be moved to{" "}
                     <span className="font-medium text-foreground">
-                      {CORPORATE_TITLES[selectedTier].find(t => t.key === selectedTitleKey)?.label || selectedTitleKey}
-                      {" Level "}{selectedLevel}
+                      {selectedTier === "staff" && selectedCareerPath 
+                        ? `${selectedTitleKey} Level ${selectedLevel}`
+                        : `${CORPORATE_TITLES[selectedTier].find(t => t.key === selectedTitleKey)?.label || selectedTitleKey} Level ${selectedLevel}`
+                      }
                     </span>
-                    {selectedDepartment && (
+                    {(selectedDepartment || [...employees, ...managers].find(e => e.id === selectedEmployeeToPromote)?.departmentId) && (
                       <>
                         {" in "}
                         <span className="font-medium text-foreground">
-                          {departments.find(d => d.id === selectedDepartment)?.name}
+                          {departments.find(d => d.id === (selectedDepartment || [...employees, ...managers].find(e => e.id === selectedEmployeeToPromote)?.departmentId))?.name}
                         </span>
+                      </>
+                    )}
+                    {selectedTier === "staff" && selectedCareerPath && (
+                      <>
+                        {" on the "}
+                        <span className="font-medium text-foreground">
+                          {careerTemplates.find(t => t.id === selectedCareerPath)?.name}
+                        </span>
+                        {" career path"}
+                      </>
+                    )}
+                    {selectedTier === "staff" && selectedHouse && (
+                      <>
+                        {" in "}
+                        <span className="font-medium text-foreground">
+                          {houses.find(h => h.id === selectedHouse)?.name}
+                        </span>
+                        {" house"}
                       </>
                     )}.
                   </p>

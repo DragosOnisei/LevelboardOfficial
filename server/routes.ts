@@ -150,7 +150,7 @@ export async function registerRoutes(
   // Promote user to a new role/rank with automatic point adjustment
   app.post("/api/users/:id/promote", async (req, res) => {
     try {
-      const { role, currentRank, currentLevel, promotedBy, careerPathId } = req.body;
+      const { role, currentRank, currentLevel, promotedBy, careerPathId, houseId, departmentId } = req.body;
       
       if (!role || !currentRank) {
         return res.status(400).json({ error: "Role and rank are required" });
@@ -246,7 +246,21 @@ export async function registerRoutes(
         updates.careerPathId = targetCareerPathId;
       }
 
+      // Update department if specified
+      if (departmentId && departmentId !== existingUser.departmentId) {
+        updates.departmentId = departmentId;
+      }
+
       const updatedUser = await storage.updateUser(req.params.id, updates);
+
+      // Update house assignment if specified for staff tier
+      if (houseId) {
+        try {
+          await storage.assignUserToHouse(req.params.id, houseId, promotedBy || null);
+        } catch (e) {
+          console.error("Failed to assign house during promotion:", e);
+        }
+      }
 
       // If XP was added, log it as an XP event
       if (xpNeeded > 0 && promotedBy) {
