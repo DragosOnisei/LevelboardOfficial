@@ -96,8 +96,8 @@ export default function CareerOverviewPage() {
   const rankDescriptions = isManager ? MANAGER_RANK_DESCRIPTIONS : RANK_DESCRIPTIONS;
 
   // Calculate current rank index based on total XP for custom career templates
-  // Global rule: First level-up EVER costs 200 XP, ALL subsequent cost 100 XP
-  // Total XP: Rank 0 = 200 + (N-1)*100, Rank 1+ = N*100
+  // Simple rule: Every level requires exactly 100 XP
+  // Total XP per rank = numLevels * 100 (500 XP for 5 levels)
   const getCurrentRankIndexFromXp = (): number => {
     if (!hasCustomCareer) {
       // For generic ranks, use the stored currentRank value
@@ -113,11 +113,7 @@ export default function CareerOverviewPage() {
     for (let i = 0; i < customRanks.length; i++) {
       const rank = customRanks[i];
       const numLevels = rank.levels || 5;
-      // Rank 0: 200 + (N-1)*100 = 600 for 5 levels
-      // Rank 1+: N*100 = 500 for 5 levels
-      const xpForRank = i === 0 
-        ? 200 + (numLevels - 1) * 100 
-        : numLevels * 100;
+      const xpForRank = numLevels * 100; // 500 XP for 5 levels
       
       if (totalXp < cumulativeXp + xpForRank) {
         return i;
@@ -133,31 +129,18 @@ export default function CareerOverviewPage() {
   const currentRank = ranks[currentRankIndex] || ranks[0];
 
   // Helper to calculate cumulative XP thresholds for levels within a rank
-  // Global rule: First level-up EVER costs 200 XP, ALL subsequent level-ups cost 100 XP
-  // - Rank 0: L1=0, L2=200, L3=300, L4=400, L5=500 (first level-up costs 200)
-  // - Rank 1+: L1=600, L2=700, L3=800, L4=900, L5=1000 (all level-ups cost 100)
-  const calculateLevelThresholds = (numLevels: number, rankStartXp: number, rankIndex: number): number[] => {
+  // Simple rule: Every level requires exactly 100 XP
+  // L1=0, L2=100, L3=200, L4=300, L5=400 (relative to rank start)
+  const calculateLevelThresholds = (numLevels: number, rankStartXp: number): number[] => {
     const thresholds: number[] = [];
     for (let i = 0; i < numLevels; i++) {
-      if (i === 0) {
-        thresholds.push(rankStartXp); // L1 starts at rank's beginning
-      } else if (rankIndex === 0 && i === 1) {
-        thresholds.push(rankStartXp + 200); // Only rank 0 L2 requires 200 XP
-      } else {
-        // For rank 0: L3+ are at 200 + (i-1)*100 from start
-        // For rank 1+: all levels are at i*100 from start
-        if (rankIndex === 0) {
-          thresholds.push(rankStartXp + 200 + (i - 1) * 100);
-        } else {
-          thresholds.push(rankStartXp + i * 100);
-        }
-      }
+      thresholds.push(rankStartXp + i * 100);
     }
     return thresholds;
   };
 
   // Calculate cumulative rank start XP based on previous ranks
-  // Total XP per rank: Rank 0 = 200 + (N-1)*100, Rank 1+ = N*100
+  // Simple rule: Total XP per rank = numLevels * 100 (500 XP for 5 levels)
   const getRankStartXp = (rankIndex: number): number => {
     if (!hasCustomCareer) return 0; // Generic ranks use absolute thresholds
     
@@ -165,60 +148,52 @@ export default function CareerOverviewPage() {
     for (let i = 0; i < rankIndex; i++) {
       const rank = customRanks[i];
       const numLevels = rank.levels || 5;
-      // Rank 0: 200 + (N-1)*100 = N*100 + 100
-      // Rank 1+: N*100
-      if (i === 0) {
-        cumulativeXp += 200 + (numLevels - 1) * 100; // 600 for 5 levels
-      } else {
-        cumulativeXp += numLevels * 100; // 500 for 5 levels
-      }
+      cumulativeXp += numLevels * 100; // 500 XP for 5 levels
     }
     return cumulativeXp;
   };
 
   // Get cumulative XP thresholds for a rank (L1-LN thresholds)
+  // Simple rule: Each level is 100 XP (L1=0, L2=100, L3=200, L4=300, L5=400 relative to rank start)
   const getXpThresholds = (rankName: string, rankIndex: number): number[] => {
     if (hasCustomCareer) {
       const rank = customRanks.find(r => r.name === rankName);
       if (rank) {
         const rankStartXp = getRankStartXp(rankIndex);
-        return calculateLevelThresholds(rank.levels || 5, rankStartXp, rankIndex);
+        return calculateLevelThresholds(rank.levels || 5, rankStartXp);
       }
     }
     if (isManager) {
       const thresholds = MANAGER_RANK_XP_THRESHOLDS[rankName as ManagerRank];
-      return thresholds ? thresholds.slice(0, 5) : [0, 200, 300, 400, 500];
+      return thresholds ? thresholds.slice(0, 5) : [0, 100, 200, 300, 400];
     }
     const thresholds = RANK_XP_THRESHOLDS[rankName as Rank];
-    return thresholds ? thresholds.slice(0, 5) : [0, 200, 300, 400, 500];
+    return thresholds ? thresholds.slice(0, 5) : [0, 100, 200, 300, 400];
   };
 
   // Get the XP range for a rank (start - end)
-  // Total XP: Rank 0 = 200 + (N-1)*100 = 600 for 5 levels, Rank 1+ = N*100 = 500 for 5 levels
+  // Simple rule: Total XP per rank = numLevels * 100 (500 XP for 5 levels)
   const getRankXpRange = (rankName: string, rankIndex: number): { start: number; end: number } => {
     if (hasCustomCareer) {
       const rankStart = getRankStartXp(rankIndex);
       const rank = customRanks[rankIndex];
       if (rank) {
         const numLevels = rank.levels || 5;
-        // Rank 0: 200 + (N-1)*100, Rank 1+: N*100
-        const totalXpForRank = rankIndex === 0 
-          ? 200 + (numLevels - 1) * 100  // 600 for 5 levels
-          : numLevels * 100;              // 500 for 5 levels
+        const totalXpForRank = numLevels * 100; // 500 XP for 5 levels
         return { start: rankStart, end: rankStart + totalXpForRank };
       }
-      return { start: 0, end: 600 };
+      return { start: 0, end: 500 };
     }
     if (isManager) {
       const thresholds = MANAGER_RANK_XP_THRESHOLDS[rankName as ManagerRank];
       return thresholds 
         ? { start: thresholds[0], end: thresholds[5] } 
-        : { start: 0, end: 600 };
+        : { start: 0, end: 500 };
     }
     const thresholds = RANK_XP_THRESHOLDS[rankName as Rank];
     return thresholds 
       ? { start: thresholds[0], end: thresholds[5] } 
-      : { start: 0, end: 600 };
+      : { start: 0, end: 500 };
   };
 
   const getDescriptionForRank = (rankName: string, index: number): string => {
