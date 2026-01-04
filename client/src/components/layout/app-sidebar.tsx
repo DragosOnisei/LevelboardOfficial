@@ -34,11 +34,10 @@ interface NavItem {
 
 const employeeNavItems: NavItem[] = [
   { title: "Dashboard", url: "/", icon: LayoutDashboard },
-  { title: "Career Path", url: "/career", icon: TrendingUp },
-  { title: "Skill Tree", url: "/skill-tree", icon: Target },
-  { title: "Tutorials", url: "/tutorials", icon: BookOpen },
-  { title: "Assignments", url: "/assignments", icon: ClipboardCheck },
   { title: "House", url: "/team", icon: Home },
+  { title: "Skill Tree", url: "/skill-tree", icon: Target },
+  { title: "Assignments", url: "/assignments", icon: ClipboardCheck },
+  { title: "Career Path", url: "/career", icon: TrendingUp },
   { title: "Profile", url: "/profile", icon: User },
   { title: "Settings", url: "/settings", icon: Settings },
 ];
