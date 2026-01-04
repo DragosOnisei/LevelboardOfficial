@@ -352,10 +352,18 @@ export default function EmployeeDashboard() {
               {(() => {
                 const currentXp = dashboardUser?.totalXpLifetime || user.totalXpLifetime || 0;
                 const { levelStartXp, levelTargetXp } = getXpThresholdsForLevel(currentXp);
+                const { rankIndex, level } = getRankAndLevelFromTotalXp(currentXp);
+                
+                // Calculate progress as percentage from level start to next level
                 const xpInLevel = Math.max(currentXp - levelStartXp, 0);
-                const xpNeededForLevel = Math.max(levelTargetXp - levelStartXp, 1);
-                const progress = Math.min((xpInLevel / xpNeededForLevel) * 100, 100);
-                const remaining = Math.max(xpNeededForLevel - xpInLevel, 0);
+                const xpRangeForLevel = Math.max(levelTargetXp - levelStartXp, 1);
+                const progress = Math.min((xpInLevel / xpRangeForLevel) * 100, 100);
+                
+                // Get next level number
+                const currentRankConfig = careerTemplate?.ranks?.[rankIndex];
+                const maxLevelInRank = currentRankConfig?.levels || 5;
+                const isMaxLevel = level >= maxLevelInRank && rankIndex >= ((careerTemplate?.ranks?.length || 1) - 1);
+                const nextLevel = level + 1;
                 
                 const formatDeadline = () => {
                   if (!levelDeadline) return "Max level reached";
@@ -386,8 +394,12 @@ export default function EmployeeDashboard() {
                     </div>
                     <Progress value={progress} className="h-3" />
                     <div className="flex items-center justify-between text-sm text-muted-foreground">
-                      <span>{remaining > 0 ? `${remaining.toLocaleString()} XP needed for next level` : "Ready for next level!"}</span>
-                      <span>{currentXp.toLocaleString()} XP total ({xpInLevel.toLocaleString()} / {xpNeededForLevel.toLocaleString()} this level)</span>
+                      <span>
+                        {isMaxLevel 
+                          ? "Max level reached!" 
+                          : `${currentXp.toLocaleString()} / ${levelTargetXp.toLocaleString()} XP needed for Level ${nextLevel}`
+                        }
+                      </span>
                     </div>
                   </div>
                 );
