@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { motion } from "framer-motion";
 import { 
   Building2, Users, TrendingUp, TrendingDown, Activity, ChevronRight,
@@ -450,6 +450,16 @@ export default function OwnerDashboard() {
     },
     enabled: managers.length > 0,
   });
+
+  // Initialize department when an employee is selected for promotion
+  useEffect(() => {
+    if (selectedEmployeeToPromote) {
+      const employee = [...employees, ...managers].find(e => e.id === selectedEmployeeToPromote);
+      if (employee) {
+        setSelectedDepartment(employee.departmentId || "");
+      }
+    }
+  }, [selectedEmployeeToPromote, employees, managers]);
 
   const addManagerMutation = useMutation({
     mutationFn: async (data: { email: string; displayName: string; teamId: string }) => {
@@ -1010,6 +1020,7 @@ export default function OwnerDashboard() {
                             <SelectValue placeholder="Select house" />
                           </SelectTrigger>
                           <SelectContent>
+                            <SelectItem value="none">No house</SelectItem>
                             {houses.map((house) => (
                               <SelectItem key={house.id} value={house.id}>
                                 {house.name}
@@ -1128,7 +1139,7 @@ export default function OwnerDashboard() {
                         {" career path"}
                       </>
                     )}
-                    {selectedTier === "staff" && selectedHouse && (
+                    {selectedTier === "staff" && selectedHouse && selectedHouse !== "none" && (
                       <>
                         {" in "}
                         <span className="font-medium text-foreground">

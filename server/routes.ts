@@ -246,19 +246,33 @@ export async function registerRoutes(
         updates.careerPathId = targetCareerPathId;
       }
 
-      // Update department if specified
-      if (departmentId && departmentId !== existingUser.departmentId) {
-        updates.departmentId = departmentId;
+      // Update department if specified, or preserve existing department
+      if (departmentId) {
+        if (departmentId !== existingUser.departmentId) {
+          updates.departmentId = departmentId;
+        }
+      } else if (existingUser.departmentId) {
+        // Preserve existing department if none provided
+        updates.departmentId = existingUser.departmentId;
       }
 
       const updatedUser = await storage.updateUser(req.params.id, updates);
 
-      // Update house assignment if specified for staff tier
-      if (houseId) {
+      // Handle house assignment for staff tier
+      if (houseId !== undefined) {
         try {
-          await storage.assignUserToHouse(req.params.id, houseId, promotedBy || null);
+          // Get user's current house first
+          const currentHouse = await storage.getUserHouse(req.params.id, "employee");
+          
+          if (houseId && houseId !== "" && houseId !== "none") {
+            // Assign to a new house (this will also handle removing from old house if needed)
+            await storage.assignUserToHouse(req.params.id, houseId, promotedBy || null);
+          } else if (currentHouse) {
+            // Remove from current house if houseId is empty/none
+            await storage.removeUserFromHouse(currentHouse.id, req.params.id);
+          }
         } catch (e) {
-          console.error("Failed to assign house during promotion:", e);
+          console.error("Failed to update house assignment during promotion:", e);
         }
       }
 
