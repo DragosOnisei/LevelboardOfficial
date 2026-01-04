@@ -34,7 +34,7 @@ const tourSteps: Step[] = [
           <h3 className="font-semibold">Your Navigation</h3>
         </div>
         <p className="text-sm text-muted-foreground">
-          Use the sidebar to navigate between your dashboard, career path, skill tree, tutorials, and more. Everything you need is just a click away.
+          Use the sidebar to navigate between your dashboard, house, skill tree, assignments, career path, and more. Everything you need is just a click away.
         </p>
       </div>
     ),
@@ -106,7 +106,7 @@ const tourSteps: Step[] = [
     disableBeacon: true,
   },
   {
-    target: '[data-testid="nav-team"]',
+    target: '[data-testid="nav-house"]',
     placement: "right",
     content: (
       <div>
@@ -115,7 +115,7 @@ const tourSteps: Step[] = [
           <h3 className="font-semibold">Your House</h3>
         </div>
         <p className="text-sm text-muted-foreground">
-          You're part of a House that competes with others. Visit the Team page to see your housemates and how your House is performing!
+          You're part of a House that competes with others. Visit the House page to see your housemates and how your House is performing!
         </p>
       </div>
     ),
