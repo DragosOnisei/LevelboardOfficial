@@ -386,8 +386,8 @@ export default function EmployeeDashboard() {
                     </div>
                     <Progress value={progress} className="h-3" />
                     <div className="flex items-center justify-between text-sm text-muted-foreground">
-                      <span>{remaining > 0 ? `${remaining.toLocaleString()} XP needed` : "Ready for next level!"}</span>
-                      <span>{xpInLevel.toLocaleString()} / {xpNeededForLevel.toLocaleString()} XP</span>
+                      <span>{remaining > 0 ? `${remaining.toLocaleString()} XP needed for next level` : "Ready for next level!"}</span>
+                      <span>{currentXp.toLocaleString()} XP total ({xpInLevel.toLocaleString()} / {xpNeededForLevel.toLocaleString()} this level)</span>
                     </div>
                   </div>
                 );
