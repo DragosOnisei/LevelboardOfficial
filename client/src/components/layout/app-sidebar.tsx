@@ -59,14 +59,14 @@ const managerNavItems: NavItem[] = [
 
 const ownerNavItems: NavItem[] = [
   { title: "Dashboard", url: "/", icon: LayoutDashboard },
-  { title: "Departments & Houses", url: "/departments", icon: Building2 },
-  { title: "All Analytics", url: "/analytics", icon: BarChart3 },
+  { title: "Employee Management", url: "/users", icon: Shield },
   { title: "Career Paths", url: "/templates", icon: Award },
+  { title: "Departments & Houses", url: "/departments", icon: Building2 },
+  { title: "Global Rewards", url: "/rewards", icon: Gift },
+  { title: "All Analytics", url: "/analytics", icon: BarChart3 },
+  { title: "Audit Logs", url: "/audit-logs", icon: FileText },
   { title: "Integrations", url: "/integrations", icon: Link2 },
   { title: "Branding", url: "/branding", icon: Palette },
-  { title: "Global Rewards", url: "/rewards", icon: Gift },
-  { title: "Audit Logs", url: "/audit-logs", icon: FileText },
-  { title: "Employee Management", url: "/users", icon: Shield },
   { title: "Settings", url: "/settings", icon: Settings },
 ];
 
