@@ -42,7 +42,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     queryKey: ["/api/auth/user"],
     queryFn: fetchAuthUser,
     retry: false,
-    staleTime: 1000 * 60 * 5,
+    staleTime: 1000 * 30, // 30 seconds - refresh more frequently
   });
 
   const isAuthenticated = !!authUser;

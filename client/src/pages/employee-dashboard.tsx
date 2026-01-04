@@ -350,7 +350,7 @@ export default function EmployeeDashboard() {
                 <h3 className="text-lg font-semibold">Level Progress</h3>
               </div>
               {(() => {
-                const currentXp = user.totalXpLifetime || 0;
+                const currentXp = dashboardUser?.totalXpLifetime || user.totalXpLifetime || 0;
                 const { levelStartXp, levelTargetXp } = getXpThresholdsForLevel(currentXp);
                 const xpInLevel = Math.max(currentXp - levelStartXp, 0);
                 const xpNeededForLevel = Math.max(levelTargetXp - levelStartXp, 1);
@@ -407,14 +407,14 @@ export default function EmployeeDashboard() {
       >
         <StatCard
           title="Lifetime Points"
-          value={user.lifetimePoints || 0}
+          value={dashboardUser?.lifetimePoints || user.lifetimePoints || 0}
           subtitle="From manager awards"
           icon={Zap}
           color="primary"
         />
         <StatCard
           title="Lifetime XP"
-          value={user.totalXpLifetime || 0}
+          value={dashboardUser?.totalXpLifetime || user.totalXpLifetime || 0}
           subtitle="From tutorials/skills"
           icon={Sparkles}
           color="warning"
@@ -428,7 +428,7 @@ export default function EmployeeDashboard() {
         />
         <StatCard
           title="Total House Points"
-          value={user.lifetimePoints || 0}
+          value={dashboardUser?.lifetimePoints || user.lifetimePoints || 0}
           subtitle="House competition score"
           icon={Target}
           color="success"
@@ -452,14 +452,14 @@ export default function EmployeeDashboard() {
         />
         <StatCard
           title="Rank"
-          value={getActualRankNameFromXp(user.totalXpLifetime || 0, careerTemplate, user.currentRank)}
+          value={getActualRankNameFromXp(dashboardUser?.totalXpLifetime || user.totalXpLifetime || 0, careerTemplate, dashboardUser?.currentRank || user.currentRank)}
           subtitle={`${careerTemplate?.ranks?.length || 6} ranks total`}
           icon={Shield}
           color="warning"
         />
         <StatCard
           title="Level"
-          value={`L${user.currentLevel}`}
+          value={`L${dashboardUser?.currentLevel || user.currentLevel}`}
           subtitle={`${(careerTemplate?.ranks?.[0]?.levels || 5)} levels per rank`}
           icon={Layers}
           color="info"
