@@ -64,6 +64,7 @@ import {
   employeeInvitations,
   blockedEmails,
   type BlockedEmail, type InsertBlockedEmail,
+  houseCupSettings, type HouseCupSettings, type InsertHouseCupSettings,
   type LevelProgressEvent, type InsertLevelProgressEvent,
   levelProgressEvents,
   LEVEL_DEADLINE_WEEKS, GRACE_PERIOD_WEEKS, calculateLevelDeadline,
@@ -180,6 +181,10 @@ export interface IStorage {
   assignUserToHouse(houseId: string, userId: string, assignedBy: string): Promise<HouseMember>;
   removeUserFromHouse(houseId: string, userId: string): Promise<boolean>;
   getHouseLeaderboard(roleScope?: string): Promise<{ house: House; totalPoints: number; memberCount: number }[]>;
+  getHouseCupDeadline(): Promise<{ deadline: Date; updatedBy: string | null }>;
+  setHouseCupDeadline(deadline: Date, updatedBy: string): Promise<HouseCupSettings>;
+  getHouseTopMembers(houseId: string, limit?: number): Promise<{ userId: string; displayName: string; avatar: string | null; lifetimePoints: number }[]>;
+  getHousePointActivity(houseId: string, limit?: number): Promise<{ event: PointEvent; user: { displayName: string; avatar: string | null } }[]>;
 
   // Assignments
   createAssignment(assignment: InsertAssignment): Promise<Assignment>;
@@ -1177,6 +1182,62 @@ export class DatabaseStorage implements IStorage {
     });
     
     return leaderboard.sort((a, b) => b.totalPoints - a.totalPoints);
+  }
+
+  async getHouseCupDeadline(): Promise<{ deadline: Date; updatedBy: string | null }> {
+    const result = await db!.select().from(houseCupSettings).orderBy(desc(houseCupSettings.updatedAt)).limit(1);
+    if (result.length > 0) {
+      return { deadline: result[0].deadline, updatedBy: result[0].updatedBy };
+    }
+    const currentYear = new Date().getFullYear();
+    const defaultDeadline = new Date(currentYear, 10, 30, 23, 59, 59);
+    return { deadline: defaultDeadline, updatedBy: null };
+  }
+
+  async setHouseCupDeadline(deadline: Date, updatedBy: string): Promise<HouseCupSettings> {
+    const existing = await db!.select().from(houseCupSettings).limit(1);
+    if (existing.length > 0) {
+      await db!.update(houseCupSettings).set({ deadline, updatedBy, updatedAt: new Date() }).where(eq(houseCupSettings.id, existing[0].id));
+      return { ...existing[0], deadline, updatedBy, updatedAt: new Date() };
+    }
+    const id = randomUUID();
+    const newSetting: HouseCupSettings = { id, deadline, updatedBy, updatedAt: new Date() };
+    await db!.insert(houseCupSettings).values(newSetting);
+    return newSetting;
+  }
+
+  async getHouseTopMembers(houseId: string, limit: number = 3): Promise<{ userId: string; displayName: string; avatar: string | null; lifetimePoints: number }[]> {
+    const members = await db!.select().from(houseMembers).where(eq(houseMembers.houseId, houseId));
+    if (members.length === 0) return [];
+    
+    const userIds = members.map(m => m.userId);
+    const memberUsers = await db!.select().from(users).where(inArray(users.id, userIds)).orderBy(desc(users.lifetimePoints)).limit(limit);
+    
+    return memberUsers.map(u => ({
+      userId: u.id,
+      displayName: u.displayName,
+      avatar: u.avatar,
+      lifetimePoints: u.lifetimePoints,
+    }));
+  }
+
+  async getHousePointActivity(houseId: string, limit: number = 10): Promise<{ event: PointEvent; user: { displayName: string; avatar: string | null } }[]> {
+    const members = await db!.select().from(houseMembers).where(eq(houseMembers.houseId, houseId));
+    if (members.length === 0) return [];
+    
+    const userIds = members.map(m => m.userId);
+    const events = await db!.select().from(pointEvents).where(inArray(pointEvents.userId, userIds)).orderBy(desc(pointEvents.createdAt)).limit(limit);
+    
+    const userMap = new Map<string, { displayName: string; avatar: string | null }>();
+    const memberUsers = await db!.select().from(users).where(inArray(users.id, userIds));
+    for (const u of memberUsers) {
+      userMap.set(u.id, { displayName: u.displayName, avatar: u.avatar });
+    }
+    
+    return events.map(event => ({
+      event,
+      user: userMap.get(event.userId) || { displayName: "Unknown", avatar: null },
+    }));
   }
 
   // Assignments
@@ -3570,6 +3631,68 @@ export class MemStorage implements IStorage {
     });
     
     return leaderboard.sort((a, b) => b.totalPoints - a.totalPoints);
+  }
+
+  async getHouseCupDeadline(): Promise<{ deadline: Date; updatedBy: string | null }> {
+    if (!db) {
+      const currentYear = new Date().getFullYear();
+      return { deadline: new Date(currentYear, 10, 30, 23, 59, 59), updatedBy: null };
+    }
+    const result = await db.select().from(houseCupSettings).orderBy(desc(houseCupSettings.updatedAt)).limit(1);
+    if (result.length > 0) {
+      return { deadline: result[0].deadline, updatedBy: result[0].updatedBy };
+    }
+    const currentYear = new Date().getFullYear();
+    return { deadline: new Date(currentYear, 10, 30, 23, 59, 59), updatedBy: null };
+  }
+
+  async setHouseCupDeadline(deadline: Date, updatedBy: string): Promise<HouseCupSettings> {
+    if (!db) throw new Error("Database not available");
+    const existing = await db.select().from(houseCupSettings).limit(1);
+    if (existing.length > 0) {
+      await db.update(houseCupSettings).set({ deadline, updatedBy, updatedAt: new Date() }).where(eq(houseCupSettings.id, existing[0].id));
+      return { ...existing[0], deadline, updatedBy, updatedAt: new Date() };
+    }
+    const id = randomUUID();
+    const newSetting: HouseCupSettings = { id, deadline, updatedBy, updatedAt: new Date() };
+    await db.insert(houseCupSettings).values(newSetting);
+    return newSetting;
+  }
+
+  async getHouseTopMembers(houseId: string, limit: number = 3): Promise<{ userId: string; displayName: string; avatar: string | null; lifetimePoints: number }[]> {
+    if (!db) return [];
+    const members = await db.select().from(houseMembers).where(eq(houseMembers.houseId, houseId));
+    if (members.length === 0) return [];
+    
+    const userIds = members.map(m => m.userId);
+    const memberUsers = await db.select().from(users).where(inArray(users.id, userIds)).orderBy(desc(users.lifetimePoints)).limit(limit);
+    
+    return memberUsers.map(u => ({
+      userId: u.id,
+      displayName: u.displayName,
+      avatar: u.avatar,
+      lifetimePoints: u.lifetimePoints,
+    }));
+  }
+
+  async getHousePointActivity(houseId: string, limit: number = 10): Promise<{ event: PointEvent; user: { displayName: string; avatar: string | null } }[]> {
+    if (!db) return [];
+    const members = await db.select().from(houseMembers).where(eq(houseMembers.houseId, houseId));
+    if (members.length === 0) return [];
+    
+    const userIds = members.map(m => m.userId);
+    const events = await db.select().from(pointEvents).where(inArray(pointEvents.userId, userIds)).orderBy(desc(pointEvents.createdAt)).limit(limit);
+    
+    const userMap = new Map<string, { displayName: string; avatar: string | null }>();
+    const memberUsers = await db.select().from(users).where(inArray(users.id, userIds));
+    for (const u of memberUsers) {
+      userMap.set(u.id, { displayName: u.displayName, avatar: u.avatar });
+    }
+    
+    return events.map(event => ({
+      event,
+      user: userMap.get(event.userId) || { displayName: "Unknown", avatar: null },
+    }));
   }
 
   // Assignments

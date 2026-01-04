@@ -1118,6 +1118,41 @@ export async function registerRoutes(
     }
   });
 
+  // Get house cup deadline
+  app.get("/api/houses/cup-deadline", async (req, res) => {
+    try {
+      const { deadline } = await storage.getHouseCupDeadline();
+      const now = new Date();
+      const daysRemaining = Math.max(0, Math.ceil((deadline.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)));
+      res.json({ deadline, daysRemaining });
+    } catch (error) {
+      console.error("Error getting house cup deadline:", error);
+      res.status(500).json({ error: "Failed to get house cup deadline" });
+    }
+  });
+
+  // Update house cup deadline (managers/owners only)
+  app.patch("/api/houses/cup-deadline", async (req, res) => {
+    try {
+      const { deadline } = req.body;
+      if (!deadline) {
+        return res.status(400).json({ error: "deadline is required" });
+      }
+      const parsedDeadline = new Date(deadline);
+      if (isNaN(parsedDeadline.getTime())) {
+        return res.status(400).json({ error: "Invalid deadline format" });
+      }
+      const updatedBy = (req.user as any)?.id || "system";
+      const result = await storage.setHouseCupDeadline(parsedDeadline, updatedBy);
+      const now = new Date();
+      const daysRemaining = Math.max(0, Math.ceil((parsedDeadline.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)));
+      res.json({ deadline: result.deadline, daysRemaining });
+    } catch (error) {
+      console.error("Error updating house cup deadline:", error);
+      res.status(500).json({ error: "Failed to update house cup deadline" });
+    }
+  });
+
   // Get house by ID
   app.get("/api/houses/:id", async (req, res) => {
     const house = await storage.getHouse(req.params.id);
@@ -1213,6 +1248,36 @@ export async function registerRoutes(
       return res.status(404).json({ error: "Member not found in house" });
     }
     res.json({ success: true });
+  });
+
+  // Get top members of a house
+  app.get("/api/houses/:houseId/top-members", async (req, res) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 3;
+      const topMembers = await storage.getHouseTopMembers(req.params.houseId, limit);
+      res.json(topMembers);
+    } catch (error) {
+      console.error("Error getting house top members:", error);
+      res.status(500).json({ error: "Failed to get house top members" });
+    }
+  });
+
+  // Get point activity for a house
+  app.get("/api/houses/:houseId/activity", async (req, res) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 10;
+      const activity = await storage.getHousePointActivity(req.params.houseId, limit);
+      // Flatten the response to include user info directly on the event object
+      const flattenedActivity = activity.map(({ event, user }) => ({
+        ...event,
+        userDisplayName: user.displayName,
+        userAvatar: user.avatar,
+      }));
+      res.json(flattenedActivity);
+    } catch (error) {
+      console.error("Error getting house activity:", error);
+      res.status(500).json({ error: "Failed to get house activity" });
+    }
   });
 
   // Get user's house (by roleScope)

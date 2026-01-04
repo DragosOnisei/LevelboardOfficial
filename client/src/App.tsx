@@ -34,6 +34,7 @@ import TeamAnalyticsPage from "@/pages/team-analytics";
 import LeaderboardPage from "@/pages/leaderboard";
 import AssignmentsPage from "@/pages/assignments";
 import TeamMembersPage from "@/pages/team-members";
+import HousesDashboard from "@/pages/houses";
 import SkillTreePage from "@/pages/skill-tree";
 import ProfilePage from "@/pages/profile";
 import CareerOverviewPage from "@/pages/career-overview";
@@ -84,6 +85,7 @@ function Router() {
       <Route path="/assignments/:id/take" component={TakeAssignmentPage} />
       <Route path="/assignments/:id/details" component={AssignmentDetailsPage} />
       <Route path="/assignments" component={AssignmentsPage} />
+      <Route path="/houses" component={HousesDashboard} />
       <Route path="/team" component={TeamMembersPage} />
       <Route path="/profile/:userId" component={ProfilePage} />
       <Route path="/profile" component={ProfilePage} />

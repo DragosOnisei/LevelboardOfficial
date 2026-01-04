@@ -474,6 +474,14 @@ export const careerTemplates = pgTable("career_templates", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// House Cup Settings (configurable deadline for house cup competition)
+export const houseCupSettings = pgTable("house_cup_settings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  deadline: timestamp("deadline").notNull(), // When the house cup is awarded
+  updatedBy: varchar("updated_by").notNull(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 // Insert schemas
 export const insertUserSchema = createInsertSchema(users).omit({ id: true, createdAt: true });
 export const insertNotificationSchema = createInsertSchema(notifications).omit({ id: true, createdAt: true });
@@ -504,6 +512,7 @@ export const insertCareerPathStateSchema = createInsertSchema(careerPathStates).
 export const insertCareerPathStateBadgeSchema = createInsertSchema(careerPathStateBadges).omit({ id: true, earnedAt: true });
 export const insertCareerPathStateSkillSchema = createInsertSchema(careerPathStateSkills).omit({ id: true, completedAt: true });
 export const insertCareerPathTransitionSchema = createInsertSchema(careerPathTransitions).omit({ id: true, createdAt: true });
+export const insertHouseCupSettingsSchema = createInsertSchema(houseCupSettings).omit({ id: true, updatedAt: true });
 
 // Types
 export type InsertUser = z.infer<typeof insertUserSchema>;
@@ -562,6 +571,8 @@ export type CareerPathStateSkill = typeof careerPathStateSkills.$inferSelect;
 export type InsertCareerPathStateSkill = z.infer<typeof insertCareerPathStateSkillSchema>;
 export type CareerPathTransition = typeof careerPathTransitions.$inferSelect;
 export type InsertCareerPathTransition = z.infer<typeof insertCareerPathTransitionSchema>;
+export type HouseCupSettings = typeof houseCupSettings.$inferSelect;
+export type InsertHouseCupSettings = z.infer<typeof insertHouseCupSettingsSchema>;
 
 // Employee Rank configuration
 export const RANKS = ["Entry", "Junior", "Mid", "Senior", "Lead", "Supervisor", "Owner"] as const;
