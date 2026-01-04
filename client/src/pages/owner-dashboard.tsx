@@ -451,15 +451,28 @@ export default function OwnerDashboard() {
     enabled: managers.length > 0,
   });
 
-  // Initialize department when an employee is selected for promotion
+  // Initialize form fields when an employee is selected for promotion
   useEffect(() => {
     if (selectedEmployeeToPromote) {
       const employee = [...employees, ...managers].find(e => e.id === selectedEmployeeToPromote);
       if (employee) {
         setSelectedDepartment(employee.departmentId || "");
+        // Initialize career path with employee's current career path
+        if (employee.careerPathId) {
+          setSelectedCareerPath(employee.careerPathId);
+          // Set the current rank based on their career path
+          const template = careerTemplates.find(t => t.id === employee.careerPathId);
+          if (template && employee.currentRank) {
+            setSelectedTitleKey(employee.currentRank);
+          }
+        }
+        // Initialize level
+        if (employee.currentLevel) {
+          setSelectedLevel(employee.currentLevel);
+        }
       }
     }
-  }, [selectedEmployeeToPromote, employees, managers]);
+  }, [selectedEmployeeToPromote, employees, managers, careerTemplates]);
 
   const addManagerMutation = useMutation({
     mutationFn: async (data: { email: string; displayName: string; teamId: string }) => {

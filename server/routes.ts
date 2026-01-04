@@ -152,6 +152,16 @@ export async function registerRoutes(
     try {
       const { role, currentRank, currentLevel, promotedBy, careerPathId, houseId, departmentId } = req.body;
       
+      console.log("[Promote] Request received:", { 
+        userId: req.params.id, 
+        role, 
+        currentRank, 
+        currentLevel, 
+        careerPathId, 
+        houseId, 
+        departmentId 
+      });
+      
       if (!role || !currentRank) {
         return res.status(400).json({ error: "Role and rank are required" });
       }
@@ -231,6 +241,14 @@ export async function registerRoutes(
       // Calculate XP to add if user doesn't have enough
       const xpNeeded = Math.max(0, minXpRequired - existingUser.totalXpLifetime);
 
+      console.log("[Promote] XP calculation:", {
+        existingXp: existingUser.totalXpLifetime,
+        minXpRequired,
+        xpNeeded,
+        existingRank: existingUser.currentRank,
+        newRank: currentRank,
+      });
+
       // Update the user with new role, rank, level, and adjusted XP
       const updates: any = {
         role,
@@ -240,6 +258,8 @@ export async function registerRoutes(
         lifetimePoints: Math.max(existingUser.lifetimePoints, minPointsRequired),
         totalXpLifetime: Math.max(existingUser.totalXpLifetime, minXpRequired),
       };
+      
+      console.log("[Promote] Updates to apply:", updates);
       
       // Update career path if it changed
       if (targetCareerPathId && targetCareerPathId !== existingUser.careerPathId) {
