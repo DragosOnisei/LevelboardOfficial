@@ -3,7 +3,7 @@ import Joyride, { CallBackProps, STATUS, ACTIONS, EVENTS, Step, Styles } from "r
 import { 
   LayoutDashboard, Users, Trophy, Link2, 
   Sparkles, Target, Settings, Building2, Palette,
-  FileText, Shield, Crown, Award
+  FileText, Shield, Crown, Award, BarChart3
 } from "lucide-react";
 
 const tourSteps: Step[] = [
@@ -35,28 +35,12 @@ const tourSteps: Step[] = [
           <h3 className="font-semibold">Owner Navigation</h3>
         </div>
         <p className="text-sm text-muted-foreground">
-          Your sidebar gives you access to every aspect of your organization: departments, houses, employees, analytics, and system settings.
+          Your sidebar gives you access to every aspect of your organization: employees, career paths, departments, analytics, and system settings.
         </p>
       </div>
     ),
     disableBeacon: true,
     spotlightClicks: false,
-  },
-  {
-    target: '[data-testid="nav-departments-&-houses"]',
-    placement: "right",
-    content: (
-      <div>
-        <div className="flex items-center gap-2 mb-2">
-          <Building2 className="h-5 w-5 text-primary" />
-          <h3 className="font-semibold">Departments & Houses</h3>
-        </div>
-        <p className="text-sm text-muted-foreground">
-          Create departments to organize your company structure. Set up Houses (like Hogwarts!) for monthly and quarterly competitions between teams.
-        </p>
-      </div>
-    ),
-    disableBeacon: true,
   },
   {
     target: '[data-testid="nav-employee-management"]',
@@ -91,6 +75,22 @@ const tourSteps: Step[] = [
     disableBeacon: true,
   },
   {
+    target: '[data-testid="nav-departments-&-houses"]',
+    placement: "right",
+    content: (
+      <div>
+        <div className="flex items-center gap-2 mb-2">
+          <Building2 className="h-5 w-5 text-primary" />
+          <h3 className="font-semibold">Departments & Houses</h3>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          Create departments to organize your company structure. Set up Houses (like Hogwarts!) for monthly and quarterly competitions between teams.
+        </p>
+      </div>
+    ),
+    disableBeacon: true,
+  },
+  {
     target: '[data-testid="nav-global-rewards"]',
     placement: "right",
     content: (
@@ -101,6 +101,38 @@ const tourSteps: Step[] = [
         </div>
         <p className="text-sm text-muted-foreground">
           Set up company-wide rewards that employees can earn. Define point thresholds, approval workflows, and reward fulfillment processes.
+        </p>
+      </div>
+    ),
+    disableBeacon: true,
+  },
+  {
+    target: '[data-testid="nav-all-analytics"]',
+    placement: "right",
+    content: (
+      <div>
+        <div className="flex items-center gap-2 mb-2">
+          <BarChart3 className="h-5 w-5 text-primary" />
+          <h3 className="font-semibold">All Analytics</h3>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          View comprehensive analytics across your entire organization. Track XP trends, employee engagement, and progression metrics.
+        </p>
+      </div>
+    ),
+    disableBeacon: true,
+  },
+  {
+    target: '[data-testid="nav-audit-logs"]',
+    placement: "right",
+    content: (
+      <div>
+        <div className="flex items-center gap-2 mb-2">
+          <FileText className="h-5 w-5 text-primary" />
+          <h3 className="font-semibold">Audit Logs</h3>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          Track every important action in your organization. See who awarded points, approved rewards, and made changes to the system.
         </p>
       </div>
     ),
@@ -133,22 +165,6 @@ const tourSteps: Step[] = [
         </div>
         <p className="text-sm text-muted-foreground">
           Customize Levelboard with your company's logo and colors. Make the platform feel like a natural extension of your brand.
-        </p>
-      </div>
-    ),
-    disableBeacon: true,
-  },
-  {
-    target: '[data-testid="nav-audit-logs"]',
-    placement: "right",
-    content: (
-      <div>
-        <div className="flex items-center gap-2 mb-2">
-          <FileText className="h-5 w-5 text-primary" />
-          <h3 className="font-semibold">Audit Logs</h3>
-        </div>
-        <p className="text-sm text-muted-foreground">
-          Track every important action in your organization. See who awarded points, approved rewards, and made changes to the system.
         </p>
       </div>
     ),
