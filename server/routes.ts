@@ -1277,6 +1277,17 @@ export async function registerRoutes(
         departmentName = department?.name || null;
       }
       
+      // Find the most recent promotion XP event to determine when current level started
+      // Get XP events and filter for promotions, then find the most recent one
+      const allXpEvents = await storage.getXpEvents(userId, 100);
+      const promotionEvents = allXpEvents.filter(e => e.source === "promotion");
+      // Sort by createdAt descending to get the most recent promotion
+      const sortedPromotions = promotionEvents.sort((a, b) => 
+        new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
+      );
+      const latestPromotionEvent = sortedPromotions[0];
+      const currentLevelStartedAt = latestPromotionEvent?.createdAt || user.createdAt;
+      
       res.json({
         user: {
           ...user,
@@ -1287,6 +1298,7 @@ export async function registerRoutes(
         recentActivity: xpEvents,
         tutorialsCompleted: 0, // TODO: Implement tutorial progress tracking per user
         tutorialsAvailable: tutorials.length,
+        currentLevelStartedAt, // Timestamp for deadline calculation
       });
     } else if (role === "manager") {
       const effectiveTeamId = teamIdParam || user.teamId || "team-1";

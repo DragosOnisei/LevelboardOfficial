@@ -264,23 +264,24 @@ export default function EmployeeDashboard() {
     return totalWeeks;
   };
 
-  // Calculate deadline directly from user join date using career template data
-  const calculateDeadlineFromJoinDate = () => {
+  // Calculate deadline based on when user reached their current level
+  // Uses currentLevelStartedAt from the stats API (server-provided promotion timestamp)
+  const calculateLevelDeadline = () => {
     const userData = stats?.user;
     if (!userData) return null;
     
     const totalXp = userData.totalXpLifetime || 0;
-    const joinDate = userData.createdAt ? new Date(userData.createdAt) : new Date();
     
     // Get deadline weeks from career template or use defaults (using XP-based calculation)
     const deadlineWeeks = getDeadlineWeeksForLevel(totalXp);
     if (deadlineWeeks === 0) return null; // Max level, no deadline
     
-    // Calculate cumulative weeks from start including all previous ranks and levels
-    const totalWeeksToCurrentLevel = getTotalWeeksToCurrentLevel(totalXp);
+    // Use server-provided currentLevelStartedAt (from promotion event or join date)
+    const levelStartDate = (stats as any)?.currentLevelStartedAt 
+      ? new Date((stats as any).currentLevelStartedAt) 
+      : new Date(userData.createdAt || Date.now());
     
-    // Deadline for current level = join date + cumulative weeks + deadline for this level
-    const levelStartDate = new Date(joinDate.getTime() + totalWeeksToCurrentLevel * 7 * 24 * 60 * 60 * 1000);
+    // Deadline = level start + deadline weeks for this level
     const deadlineDate = new Date(levelStartDate.getTime() + deadlineWeeks * 7 * 24 * 60 * 60 * 1000);
     
     const now = new Date();
@@ -290,7 +291,7 @@ export default function EmployeeDashboard() {
     return {
       remainingDays,
       deadlineDate,
-      isOverdue: remainingDays <= 0,
+      isOverdue: remainingMs < 0,
     };
   };
 
@@ -308,7 +309,7 @@ export default function EmployeeDashboard() {
   }
 
   // Calculate after stats is loaded
-  const levelDeadline = calculateDeadlineFromJoinDate();
+  const levelDeadline = calculateLevelDeadline();
 
   const displayBadges = stats?.badges?.map((b, i) => ({
     id: b.id || String(i),
@@ -359,11 +360,28 @@ export default function EmployeeDashboard() {
                 const xpRangeForLevel = Math.max(levelTargetXp - levelStartXp, 1);
                 const progress = Math.min((xpInLevel / xpRangeForLevel) * 100, 100);
                 
-                // Get next level number
+                // Get current and next level/rank info
                 const currentRankConfig = careerTemplate?.ranks?.[rankIndex];
                 const maxLevelInRank = currentRankConfig?.levels || 5;
-                const isMaxLevel = level >= maxLevelInRank && rankIndex >= ((careerTemplate?.ranks?.length || 1) - 1);
-                const nextLevel = level + 1;
+                const totalRanks = careerTemplate?.ranks?.length || 1;
+                const isMaxLevelInRank = level >= maxLevelInRank;
+                const isLastRank = rankIndex >= totalRanks - 1;
+                const isMaxLevel = isMaxLevelInRank && isLastRank;
+                
+                // Determine next milestone label
+                const getNextMilestone = (): string => {
+                  if (isMaxLevel) return "Max level reached!";
+                  
+                  if (isMaxLevelInRank && !isLastRank) {
+                    // At max level of current rank - next is Level 1 of next rank
+                    const nextRankConfig = careerTemplate?.ranks?.[rankIndex + 1];
+                    const nextRankName = nextRankConfig?.name || "Next Rank";
+                    return `${currentXp.toLocaleString()} / ${levelTargetXp.toLocaleString()} XP needed for ${nextRankName} L1`;
+                  }
+                  
+                  // Normal case - next level within current rank
+                  return `${currentXp.toLocaleString()} / ${levelTargetXp.toLocaleString()} XP needed for Level ${level + 1}`;
+                };
                 
                 const formatDeadline = () => {
                   if (!levelDeadline) return "Max level reached";
@@ -394,12 +412,7 @@ export default function EmployeeDashboard() {
                     </div>
                     <Progress value={progress} className="h-3" />
                     <div className="flex items-center justify-between text-sm text-muted-foreground">
-                      <span>
-                        {isMaxLevel 
-                          ? "Max level reached!" 
-                          : `${currentXp.toLocaleString()} / ${levelTargetXp.toLocaleString()} XP needed for Level ${nextLevel}`
-                        }
-                      </span>
+                      <span>{getNextMilestone()}</span>
                     </div>
                   </div>
                 );
