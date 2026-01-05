@@ -146,6 +146,48 @@ export async function registerRoutes(
     res.json(user);
   });
 
+  // Debug endpoint to check user state in both tables
+  app.get("/api/debug/user-lookup/:email", async (req, res) => {
+    try {
+      const email = decodeURIComponent(req.params.email);
+      const { authUsers } = await import("@shared/models/auth");
+      const { db } = await import("./db");
+      const { eq } = await import("drizzle-orm");
+      
+      // Check users table
+      const userResult = await storage.getUserByEmail(email);
+      
+      // Check auth_users table
+      const authResult = await db!.select().from(authUsers).where(eq(authUsers.email, email));
+      const authUser = authResult[0];
+      
+      // Get all users for comparison
+      const allUsers = await storage.getAllUsers();
+      
+      res.json({
+        email,
+        usersTable: userResult ? {
+          id: userResult.id,
+          displayName: userResult.displayName,
+          role: userResult.role,
+        } : null,
+        authUsersTable: authUser ? {
+          id: authUser.id,
+          email: authUser.email,
+          firstName: authUser.firstName,
+          lastName: authUser.lastName,
+          ownerLevel: authUser.ownerLevel,
+        } : null,
+        allUsersCount: allUsers.length,
+        allUserIds: allUsers.map(u => ({ id: u.id, email: u.email, displayName: u.displayName })),
+        idMatch: userResult && authUser ? userResult.id === authUser.id : null,
+      });
+    } catch (error) {
+      console.error("Debug lookup error:", error);
+      res.status(500).json({ error: "Debug lookup failed" });
+    }
+  });
+
   // Get all users
   app.get("/api/users", async (req, res) => {
     const role = req.query.role as string;
@@ -3608,10 +3650,14 @@ export async function registerRoutes(
       }
 
       // Look up the auth user's role from storage, auto-create if owner
+      console.log("POST /api/documents - Looking up sender authUser.id:", authUser.id, "ownerLevel:", authUser.ownerLevel);
       let senderUser = await storage.getUser(authUser.id);
+      console.log("Sender user found:", senderUser ? `${senderUser.displayName} (${senderUser.role})` : "NOT FOUND");
+      
       if (!senderUser) {
         // If user is an owner (has ownerLevel), create their user record
         if (authUser.ownerLevel && authUser.ownerLevel > 0) {
+          console.log("Creating owner user record for:", authUser.email);
           senderUser = await storage.createUser({
             username: authUser.email.split("@")[0] + "_owner",
             password: "oauth",
@@ -3634,8 +3680,10 @@ export async function registerRoutes(
             ptoAvailable: 0,
             employmentStartDate: null,
           });
+          console.log("Owner user record created:", senderUser?.id);
         } else {
-          return res.status(401).json({ error: "User not found" });
+          console.log("Sender not found and not an owner. authUser:", JSON.stringify(authUser));
+          return res.status(401).json({ error: "Sender user not found (not an owner)" });
         }
       }
 
