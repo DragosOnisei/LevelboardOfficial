@@ -3906,7 +3906,19 @@ export async function registerRoutes(
         documents = documents.filter(doc => doc.status === status);
       }
 
-      res.json(documents);
+      // Populate assignedByUser for each document
+      const documentsWithUsers = documents.map(doc => {
+        const assignedByUser = allUsers.find(u => u.id === doc.assignedBy);
+        return {
+          ...doc,
+          assignedByUser: assignedByUser ? {
+            id: assignedByUser.id,
+            displayName: assignedByUser.displayName || 'Unknown'
+          } : null
+        };
+      });
+
+      res.json(documentsWithUsers);
     } catch (error) {
       console.error("Get inbox documents error:", error);
       res.status(500).json({ error: "Failed to get inbox documents" });
@@ -3938,7 +3950,19 @@ export async function registerRoutes(
         documents = documents.filter(doc => doc.status === status);
       }
 
-      res.json(documents);
+      // Populate assignedToUser for each document (userId is who the document is assigned to)
+      const documentsWithUsers = documents.map(doc => {
+        const assignedToUser = allUsers.find(u => u.id === doc.userId);
+        return {
+          ...doc,
+          assignedToUser: assignedToUser ? {
+            id: assignedToUser.id,
+            displayName: assignedToUser.displayName || 'Unknown'
+          } : null
+        };
+      });
+
+      res.json(documentsWithUsers);
     } catch (error) {
       console.error("Get outbox documents error:", error);
       res.status(500).json({ error: "Failed to get outbox documents" });
