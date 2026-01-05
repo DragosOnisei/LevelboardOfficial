@@ -3719,8 +3719,9 @@ export async function registerRoutes(
       const fullAuthUser = authUserResult[0];
       console.log("POST /api/documents - Session user id:", sessionUser.id, "Full auth user ownerLevel:", fullAuthUser?.ownerLevel);
 
-      // Look up the auth user's role from storage, auto-create if owner
-      let senderUser = await storage.getUser(sessionUser.id);
+      // Look up the auth user's role from storage by email (users table ID != auth_users ID)
+      const allUsers = await storage.getAllUsers();
+      let senderUser = allUsers.find(u => u.email?.toLowerCase() === sessionUser.email?.toLowerCase());
       console.log("Sender user found:", senderUser ? `${senderUser.displayName} (${senderUser.role})` : "NOT FOUND");
       
       if (!senderUser) {
@@ -3856,7 +3857,7 @@ export async function registerRoutes(
         description: description || null,
         fileUrl: fileUrl || null,
         dueDate: dueDate ? new Date(dueDate) : null,
-        assignedBy: sessionUser.id,
+        assignedBy: senderUser.id, // Use users table ID, not Google OAuth ID
         status: "pending",
       };
 
