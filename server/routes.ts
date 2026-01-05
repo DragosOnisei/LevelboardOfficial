@@ -3641,13 +3641,19 @@ export async function registerRoutes(
       }
 
       const { userId, title, description, fileUrl, dueDate } = req.body;
+      console.log("Document assignment request - userId:", userId, "title:", title);
       if (!userId || !title) {
         return res.status(400).json({ error: "userId and title are required" });
       }
 
       // Check if recipient exists and validate role permissions
+      console.log("Looking up recipient user:", userId);
       const recipientUser = await storage.getUser(userId);
+      console.log("Recipient user found:", recipientUser ? `${recipientUser.displayName} (${recipientUser.email})` : "NOT FOUND");
       if (!recipientUser) {
+        // List all users for debugging
+        const allUsers = await storage.getAllUsers();
+        console.log("All available users:", allUsers.map(u => ({ id: u.id, displayName: u.displayName, email: u.email })));
         return res.status(404).json({ error: "Recipient user not found" });
       }
 
