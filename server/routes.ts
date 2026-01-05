@@ -3952,13 +3952,18 @@ export async function registerRoutes(
         return res.status(401).json({ error: "Not authenticated" });
       }
 
+      // Look up the user's users table ID by email
+      const allUsers = await storage.getAllUsers();
+      const userRecord = allUsers.find(u => u.email?.toLowerCase() === authUser.email?.toLowerCase());
+
       const document = await storage.getDocument(req.params.id);
       if (!document) {
         return res.status(404).json({ error: "Document not found" });
       }
 
-      // Only sender or recipient can view
-      if (document.userId !== authUser.id && document.assignedBy !== authUser.id) {
+      // Only sender or recipient can view (compare with users table ID)
+      const userId = userRecord?.id;
+      if (document.userId !== userId && document.assignedBy !== userId) {
         return res.status(403).json({ error: "You do not have permission to view this document" });
       }
 
@@ -3977,13 +3982,21 @@ export async function registerRoutes(
         return res.status(401).json({ error: "Not authenticated" });
       }
 
+      // Look up the user's users table ID by email
+      const allUsers = await storage.getAllUsers();
+      const userRecord = allUsers.find(u => u.email?.toLowerCase() === authUser.email?.toLowerCase());
+      
+      if (!userRecord) {
+        return res.status(403).json({ error: "User not found" });
+      }
+
       const document = await storage.getDocument(req.params.id);
       if (!document) {
         return res.status(404).json({ error: "Document not found" });
       }
 
-      // Only recipient can submit
-      if (document.userId !== authUser.id) {
+      // Only recipient can submit (compare with users table ID)
+      if (document.userId !== userRecord.id) {
         return res.status(403).json({ error: "Only the recipient can submit this document" });
       }
 
@@ -4021,13 +4034,21 @@ export async function registerRoutes(
         return res.status(401).json({ error: "Not authenticated" });
       }
 
+      // Look up the user's users table ID by email
+      const allUsers = await storage.getAllUsers();
+      const userRecord = allUsers.find(u => u.email?.toLowerCase() === authUser.email?.toLowerCase());
+      
+      if (!userRecord) {
+        return res.status(403).json({ error: "User not found" });
+      }
+
       const document = await storage.getDocument(req.params.id);
       if (!document) {
         return res.status(404).json({ error: "Document not found" });
       }
 
-      // Only sender can review
-      if (document.assignedBy !== authUser.id) {
+      // Only sender can review (compare with users table ID)
+      if (document.assignedBy !== userRecord.id) {
         return res.status(403).json({ error: "Only the sender can review this document" });
       }
 
