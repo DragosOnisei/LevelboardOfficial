@@ -683,9 +683,7 @@ function SettingsTab({ userId }: { userId: string }) {
 }
 
 interface DashboardStats {
-  user: UserType;
-  houseName: string | null;
-  departmentName: string | null;
+  user: UserType & { houseName?: string | null; departmentName?: string | null };
 }
 
 export default function ProfilePage() {
@@ -930,7 +928,7 @@ export default function ProfilePage() {
         <TabsContent value="overview">
           <OverviewTab 
             user={user}
-            departmentName={isViewingOther ? (department?.name || null) : (dashboardStats?.departmentName || null)}
+            departmentName={isViewingOther ? (department?.name || null) : (dashboardStats?.user?.departmentName || null)}
             currentHouse={currentHouse || null}
             careerTemplate={careerTemplate || null}
           />
