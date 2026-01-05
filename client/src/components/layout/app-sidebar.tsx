@@ -1,6 +1,6 @@
 import { useLocation, Link } from "wouter";
 import { 
-  LayoutDashboard, Users, Trophy, Settings, BookOpen, 
+  LayoutDashboard, Users, Trophy, BookOpen, 
   Target, User, Award, BarChart3, Gift, ClipboardCheck,
   Building2, Link2, FileText, Shield, Bell, Palette, TrendingUp, Home
 } from "lucide-react";
@@ -39,7 +39,6 @@ const employeeNavItems: NavItem[] = [
   { title: "Assignments", url: "/assignments", icon: ClipboardCheck },
   { title: "Career Path", url: "/career", icon: TrendingUp },
   { title: "Profile", url: "/profile", icon: User },
-  { title: "Settings", url: "/settings", icon: Settings },
 ];
 
 const managerNavItems: NavItem[] = [
@@ -53,7 +52,6 @@ const managerNavItems: NavItem[] = [
   { title: "Assignments", url: "/assignments", icon: ClipboardCheck },
   { title: "Houses", url: "/houses", icon: Home },
   { title: "Profile", url: "/profile", icon: User },
-  { title: "Settings", url: "/settings", icon: Settings },
 ];
 
 const ownerNavItems: NavItem[] = [
@@ -66,7 +64,7 @@ const ownerNavItems: NavItem[] = [
   { title: "Audit Logs", url: "/audit-logs", icon: FileText },
   { title: "Integrations", url: "/integrations", icon: Link2 },
   { title: "Branding", url: "/branding", icon: Palette },
-  { title: "Settings", url: "/settings", icon: Settings },
+  { title: "Profile", url: "/profile", icon: User },
 ];
 
 const navItemsByRole: Record<UserRole, NavItem[]> = {

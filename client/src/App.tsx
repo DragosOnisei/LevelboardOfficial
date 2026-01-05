@@ -19,7 +19,6 @@ import LandingPage from "@/pages/landing";
 import EmployeeDashboard from "@/pages/employee-dashboard";
 import ManagerDashboard from "@/pages/manager-dashboard";
 import OwnerDashboard from "@/pages/owner-dashboard";
-import SettingsPage from "@/pages/settings";
 import TutorialsPage from "@/pages/tutorials";
 import XpRulesPage from "@/pages/xp-rules";
 import RewardsPage from "@/pages/rewards";
@@ -71,9 +70,6 @@ function Router() {
     <Switch>
       {/* Main Dashboard - renders based on role */}
       <Route path="/" component={DashboardRouter} />
-      
-      {/* Settings - renders role-specific content */}
-      <Route path="/settings" component={SettingsPage} />
       
       {/* Employee Routes */}
       <Route path="/career" component={CareerOverviewPage} />
