@@ -3666,7 +3666,9 @@ export async function registerRoutes(
         status: "pending",
       };
 
+      console.log("Creating document with data:", JSON.stringify(documentData, null, 2));
       const document = await storage.createDocument(documentData);
+      console.log("Document created successfully:", document.id);
 
       // Create notification for the recipient
       await storage.createNotification({
@@ -3677,9 +3679,10 @@ export async function registerRoutes(
       });
 
       res.status(201).json(document);
-    } catch (error) {
+    } catch (error: any) {
       console.error("Create document error:", error);
-      res.status(500).json({ error: "Failed to create document" });
+      console.error("Error stack:", error?.stack);
+      res.status(500).json({ error: "Failed to create document", details: error?.message });
     }
   });
 
