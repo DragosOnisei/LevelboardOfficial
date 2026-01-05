@@ -167,18 +167,14 @@ function StatCard({
 
 function OverviewTab({ 
   user, 
-  department, 
+  departmentName, 
   currentHouse, 
   careerTemplate,
-  xpProgress,
-  xpToNext
 }: { 
   user: UserType | null; 
-  department: Department | null;
+  departmentName: string | null;
   currentHouse: House | null;
   careerTemplate: CareerTemplate | null;
-  xpProgress: number;
-  xpToNext: number;
 }) {
   if (!user) return null;
   
@@ -233,7 +229,7 @@ function OverviewTab({
               <div className="flex items-center gap-2">
                 <Building2 className="h-4 w-4 text-muted-foreground" />
                 <span className="font-medium" data-testid="text-department">
-                  {user.role === "owner" ? "Company Owner" : (department?.name || "Not assigned")}
+                  {user.role === "owner" ? "Company Owner" : (departmentName || "Not assigned")}
                 </span>
               </div>
             </div>
@@ -277,19 +273,6 @@ function OverviewTab({
             </div>
           </div>
 
-          {user.role !== "owner" && (
-            <>
-              <Separator />
-
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <p className="text-sm text-muted-foreground">XP Progress to Next Level</p>
-                  <p className="text-sm font-medium">{xpToNext} XP needed</p>
-                </div>
-                <Progress value={xpProgress} className="h-3" data-testid="progress-xp" />
-              </div>
-            </>
-          )}
         </CardContent>
       </Card>
     </div>
@@ -931,14 +914,6 @@ export default function ProfilePage() {
                 )}
               </div>
 
-              {user.role !== "owner" && (
-                <div className="text-center p-4 rounded-lg bg-muted/30">
-                  <div className="text-3xl font-bold text-primary" data-testid="text-total-xp">
-                    {currentXp.toLocaleString()}
-                  </div>
-                  <div className="text-sm text-muted-foreground">Career XP</div>
-                </div>
-              )}
             </div>
           </CardContent>
         </Card>
@@ -955,11 +930,9 @@ export default function ProfilePage() {
         <TabsContent value="overview">
           <OverviewTab 
             user={user}
-            department={department || null}
+            departmentName={isViewingOther ? (department?.name || null) : (dashboardStats?.departmentName || null)}
             currentHouse={currentHouse || null}
             careerTemplate={careerTemplate || null}
-            xpProgress={xpProgress}
-            xpToNext={xpToNext}
           />
         </TabsContent>
 
