@@ -30,6 +30,7 @@ import {
   type CareerPathTransition, type InsertCareerPathTransition,
   type CompanyDeletionSchedule, type InsertCompanyDeletionSchedule,
   type EmployeeInvitation, type InsertEmployeeInvitation,
+  type EmployeeDocument, type InsertEmployeeDocument,
   type UserRole,
   RANKS, RANK_XP_THRESHOLDS, RANK_POINT_THRESHOLDS, type Rank,
   users,
@@ -62,6 +63,7 @@ import {
   careerPathStateSkills,
   careerPathTransitions,
   employeeInvitations,
+  employeeDocuments,
   blockedEmails,
   type BlockedEmail, type InsertBlockedEmail,
   houseCupSettings, type HouseCupSettings, type InsertHouseCupSettings,
@@ -297,6 +299,13 @@ export interface IStorage {
   // Tour Status (database-based tour tracking)
   getTourStatusByEmail(email: string): Promise<UserTourStatus | undefined>;
   createOrUpdateTourStatus(email: string, updates: { employeeTourCompleted?: boolean; managerTourCompleted?: boolean; ownerTourCompleted?: boolean }): Promise<UserTourStatus>;
+
+  // Employee Documents
+  getEmployeeDocuments(userId: string): Promise<EmployeeDocument[]>;
+  getEmployeeDocument(id: string): Promise<EmployeeDocument | undefined>;
+  createEmployeeDocument(doc: InsertEmployeeDocument): Promise<EmployeeDocument>;
+  updateEmployeeDocument(id: string, updates: Partial<InsertEmployeeDocument>): Promise<EmployeeDocument | undefined>;
+  deleteEmployeeDocument(id: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2196,6 +2205,31 @@ export class DatabaseStorage implements IStorage {
       })
       .returning();
     return created;
+  }
+
+  // Employee Documents Implementation
+  async getEmployeeDocuments(userId: string): Promise<EmployeeDocument[]> {
+    return await db!.select().from(employeeDocuments).where(eq(employeeDocuments.userId, userId)).orderBy(desc(employeeDocuments.createdAt));
+  }
+
+  async getEmployeeDocument(id: string): Promise<EmployeeDocument | undefined> {
+    const [result] = await db!.select().from(employeeDocuments).where(eq(employeeDocuments.id, id));
+    return result;
+  }
+
+  async createEmployeeDocument(doc: InsertEmployeeDocument): Promise<EmployeeDocument> {
+    const [result] = await db!.insert(employeeDocuments).values(doc).returning();
+    return result;
+  }
+
+  async updateEmployeeDocument(id: string, updates: Partial<InsertEmployeeDocument>): Promise<EmployeeDocument | undefined> {
+    const [result] = await db!.update(employeeDocuments).set(updates).where(eq(employeeDocuments.id, id)).returning();
+    return result;
+  }
+
+  async deleteEmployeeDocument(id: string): Promise<boolean> {
+    await db!.delete(employeeDocuments).where(eq(employeeDocuments.id, id));
+    return true;
   }
 }
 
@@ -4562,6 +4596,31 @@ export class MemStorage implements IStorage {
       ownerTourCompleted: updates.ownerTourCompleted ?? false,
     }).returning();
     return created;
+  }
+
+  // Employee Documents Implementation
+  async getEmployeeDocuments(userId: string): Promise<EmployeeDocument[]> {
+    return await db!.select().from(employeeDocuments).where(eq(employeeDocuments.userId, userId)).orderBy(desc(employeeDocuments.createdAt));
+  }
+
+  async getEmployeeDocument(id: string): Promise<EmployeeDocument | undefined> {
+    const [result] = await db!.select().from(employeeDocuments).where(eq(employeeDocuments.id, id));
+    return result;
+  }
+
+  async createEmployeeDocument(doc: InsertEmployeeDocument): Promise<EmployeeDocument> {
+    const [result] = await db!.insert(employeeDocuments).values(doc).returning();
+    return result;
+  }
+
+  async updateEmployeeDocument(id: string, updates: Partial<InsertEmployeeDocument>): Promise<EmployeeDocument | undefined> {
+    const [result] = await db!.update(employeeDocuments).set(updates).where(eq(employeeDocuments.id, id)).returning();
+    return result;
+  }
+
+  async deleteEmployeeDocument(id: string): Promise<boolean> {
+    await db!.delete(employeeDocuments).where(eq(employeeDocuments.id, id));
+    return true;
   }
 }
 

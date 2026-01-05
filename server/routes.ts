@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertNotificationSchema, insertXpEventSchema, insertUserSettingsSchema, insertTutorialSchema, insertXpRuleSchema, insertPointEventSchema, insertTutorialRequirementSchema, insertAssignmentSchema, insertAssignmentQuestionSchema, insertDepartmentSchema, RANK_THRESHOLDS, RANKS, RANK_XP_THRESHOLDS, getMaxLevelForRank, getTierForRank, calculateLevelDeadline } from "@shared/schema";
+import { insertNotificationSchema, insertXpEventSchema, insertUserSettingsSchema, insertTutorialSchema, insertXpRuleSchema, insertPointEventSchema, insertTutorialRequirementSchema, insertAssignmentSchema, insertAssignmentQuestionSchema, insertDepartmentSchema, insertEmployeeDocumentSchema, RANK_THRESHOLDS, RANKS, RANK_XP_THRESHOLDS, getMaxLevelForRank, getTierForRank, calculateLevelDeadline } from "@shared/schema";
 import { z } from "zod";
 import { setupGoogleAuth } from "./auth/googleAuth";
 
@@ -3327,6 +3327,172 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Update tour status error:", error);
       res.status(500).json({ error: "Failed to update tour status" });
+    }
+  });
+
+  // ============ EMPLOYEE DOCUMENTS ROUTES ============
+
+  // Get all documents for a user
+  app.get("/api/users/:userId/documents", async (req, res) => {
+    try {
+      const documents = await storage.getEmployeeDocuments(req.params.userId);
+      res.json(documents);
+    } catch (error) {
+      console.error("Get documents error:", error);
+      res.status(500).json({ error: "Failed to get documents" });
+    }
+  });
+
+  // Assign a document to an employee (manager/owner only)
+  app.post("/api/users/:userId/documents", async (req, res) => {
+    try {
+      const authUser = (req as any).user;
+      if (!authUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const user = await storage.getUser(req.params.userId);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      const validation = insertEmployeeDocumentSchema.safeParse({
+        ...req.body,
+        userId: req.params.userId,
+        assignedBy: authUser.id,
+      });
+
+      if (!validation.success) {
+        return res.status(400).json({ error: "Invalid document data", details: validation.error.errors });
+      }
+
+      const document = await storage.createEmployeeDocument(validation.data);
+
+      // Create notification for the assigned employee
+      await storage.createNotification({
+        userId: req.params.userId,
+        type: "document_assigned",
+        title: "New Document Assigned",
+        message: `You have been assigned a new document: ${document.title}`,
+        data: { documentId: document.id },
+        read: false,
+      });
+
+      res.status(201).json(document);
+    } catch (error) {
+      console.error("Create document error:", error);
+      res.status(500).json({ error: "Failed to create document" });
+    }
+  });
+
+  // Update a document (mark as signed, upload signed file, etc.)
+  app.patch("/api/documents/:docId", async (req, res) => {
+    try {
+      const authUser = (req as any).user;
+      if (!authUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const document = await storage.getEmployeeDocument(req.params.docId);
+      if (!document) {
+        return res.status(404).json({ error: "Document not found" });
+      }
+
+      const { status, signedFileUrl, title, description, fileUrl, dueDate } = req.body;
+      const updates: Record<string, any> = {};
+
+      if (status !== undefined) updates.status = status;
+      if (signedFileUrl !== undefined) updates.signedFileUrl = signedFileUrl;
+      if (title !== undefined) updates.title = title;
+      if (description !== undefined) updates.description = description;
+      if (fileUrl !== undefined) updates.fileUrl = fileUrl;
+      if (dueDate !== undefined) updates.dueDate = dueDate ? new Date(dueDate) : null;
+
+      // If marking as signed, set signedAt timestamp
+      if (status === "signed") {
+        updates.signedAt = new Date();
+      }
+
+      const updated = await storage.updateEmployeeDocument(req.params.docId, updates);
+
+      // If document is signed, notify the assigner
+      if (status === "signed" && document.assignedBy) {
+        const signer = await storage.getUser(document.userId);
+        await storage.createNotification({
+          userId: document.assignedBy,
+          type: "document_signed",
+          title: "Document Signed",
+          message: `${signer?.displayName || "An employee"} has signed the document: ${document.title}`,
+          data: { documentId: document.id, signedBy: document.userId },
+          read: false,
+        });
+      }
+
+      res.json(updated);
+    } catch (error) {
+      console.error("Update document error:", error);
+      res.status(500).json({ error: "Failed to update document" });
+    }
+  });
+
+  // Delete a document (manager/owner only)
+  app.delete("/api/documents/:docId", async (req, res) => {
+    try {
+      const authUser = (req as any).user;
+      if (!authUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const document = await storage.getEmployeeDocument(req.params.docId);
+      if (!document) {
+        return res.status(404).json({ error: "Document not found" });
+      }
+
+      await storage.deleteEmployeeDocument(req.params.docId);
+      res.json({ success: true, message: "Document deleted" });
+    } catch (error) {
+      console.error("Delete document error:", error);
+      res.status(500).json({ error: "Failed to delete document" });
+    }
+  });
+
+  // ============ PTO ROUTES ============
+
+  // Update PTO days for a user
+  app.patch("/api/users/:userId/pto", async (req, res) => {
+    try {
+      const authUser = (req as any).user;
+      if (!authUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const targetUser = await storage.getUser(req.params.userId);
+      if (!targetUser) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      const { ptoDaysTotal, ptoDaysUsed } = req.body;
+      const updates: Partial<{ ptoDaysTotal: number; ptoDaysUsed: number }> = {};
+
+      // Only managers/owners can update ptoDaysTotal
+      if (ptoDaysTotal !== undefined) {
+        updates.ptoDaysTotal = ptoDaysTotal;
+      }
+
+      // Employee can update ptoDaysUsed for themselves, or manager/owner can update for anyone
+      if (ptoDaysUsed !== undefined) {
+        updates.ptoDaysUsed = ptoDaysUsed;
+      }
+
+      if (Object.keys(updates).length === 0) {
+        return res.status(400).json({ error: "No valid updates provided" });
+      }
+
+      const updated = await storage.updateUser(req.params.userId, updates);
+      res.json(updated);
+    } catch (error) {
+      console.error("Update PTO error:", error);
+      res.status(500).json({ error: "Failed to update PTO" });
     }
   });
 
