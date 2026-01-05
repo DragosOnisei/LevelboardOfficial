@@ -4116,6 +4116,47 @@ export async function registerRoutes(
     }
   });
 
+  // POST /api/documents/:id/remind - Send a reminder notification to the document recipient
+  app.post("/api/documents/:id/remind", async (req, res) => {
+    try {
+      const authUser = (req as any).user;
+      if (!authUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      // Look up the user's users table ID by email
+      const allUsers = await storage.getAllUsers();
+      const userRecord = allUsers.find(u => u.email?.toLowerCase() === authUser.email?.toLowerCase());
+      
+      if (!userRecord) {
+        return res.status(403).json({ error: "User not found" });
+      }
+
+      const document = await storage.getDocument(req.params.id);
+      if (!document) {
+        return res.status(404).json({ error: "Document not found" });
+      }
+
+      // Only sender can send reminders
+      if (document.assignedBy !== userRecord.id) {
+        return res.status(403).json({ error: "Only the sender can send reminders" });
+      }
+
+      // Create reminder notification for recipient
+      await storage.createNotification({
+        userId: document.userId,
+        type: "document_reminder",
+        title: "Document Reminder",
+        message: `Reminder: Please review and sign the document "${document.title}"${document.dueDate ? ` - Due: ${new Date(document.dueDate).toLocaleDateString()}` : ''}`,
+      });
+
+      res.json({ success: true, message: "Reminder sent" });
+    } catch (error) {
+      console.error("Send reminder error:", error);
+      res.status(500).json({ error: "Failed to send reminder" });
+    }
+  });
+
   // DELETE /api/documents/:id - Delete a document (only sender can delete)
   app.delete("/api/documents/:id", async (req, res) => {
     try {
@@ -4124,13 +4165,21 @@ export async function registerRoutes(
         return res.status(401).json({ error: "Not authenticated" });
       }
 
+      // Look up the user's users table ID by email
+      const allUsers = await storage.getAllUsers();
+      const userRecord = allUsers.find(u => u.email?.toLowerCase() === authUser.email?.toLowerCase());
+      
+      if (!userRecord) {
+        return res.status(403).json({ error: "User not found" });
+      }
+
       const document = await storage.getDocument(req.params.id);
       if (!document) {
         return res.status(404).json({ error: "Document not found" });
       }
 
       // Only sender can delete
-      if (document.assignedBy !== authUser.id) {
+      if (document.assignedBy !== userRecord.id) {
         return res.status(403).json({ error: "Only the sender can delete this document" });
       }
 

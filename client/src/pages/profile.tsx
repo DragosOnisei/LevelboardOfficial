@@ -7,7 +7,7 @@ import {
   Briefcase, FileText, Bell, Shield, Sun, Moon,
   Check, AlertCircle, ChevronRight, ChevronDown, LogOut,
   Download, Upload, Send, Eye, X, Plus, Inbox, Send as SendIcon,
-  CloudUpload
+  CloudUpload, Trash2
 } from "lucide-react";
 import { format } from "date-fns";
 import { Calendar } from "@/components/ui/calendar";
@@ -488,6 +488,47 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
     },
   });
 
+  const reminderMutation = useMutation({
+    mutationFn: async (docId: string) => {
+      const res = await apiRequest("POST", `/api/documents/${docId}/remind`);
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({
+        title: "Reminder Sent",
+        description: "A reminder notification has been sent to the employee.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to send reminder. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const cancelMutation = useMutation({
+    mutationFn: async (docId: string) => {
+      const res = await apiRequest("DELETE", `/api/documents/${docId}`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/documents/outbox"] });
+      toast({
+        title: "Document Cancelled",
+        description: "The document has been removed.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to cancel document. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>, docId: string) => {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -838,7 +879,8 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
                   </div>
                   
                   <div className="flex items-center gap-2 flex-wrap">
-                    {doc.fileUrl && (
+                    {/* Download button for inbox only */}
+                    {activeSubTab === "inbox" && doc.fileUrl && (
                       <Button 
                         asChild
                         className="bg-green-600 hover:bg-green-700 text-white border-green-600"
@@ -871,6 +913,30 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
                         >
                           <Upload className="h-4 w-4 mr-2" />
                           {uploadingDocId === doc.id ? "Uploading..." : "Upload Signed"}
+                        </Button>
+                      </>
+                    )}
+                    
+                    {/* Outbox (Sent) tab actions */}
+                    {activeSubTab === "outbox" && doc.status === "pending" && (
+                      <>
+                        <Button
+                          variant="outline"
+                          onClick={() => reminderMutation.mutate(doc.id)}
+                          disabled={reminderMutation.isPending}
+                          data-testid={`button-remind-${doc.id}`}
+                        >
+                          <Bell className="h-4 w-4 mr-2" />
+                          {reminderMutation.isPending ? "Sending..." : "Reminder"}
+                        </Button>
+                        <Button
+                          variant="destructive"
+                          onClick={() => cancelMutation.mutate(doc.id)}
+                          disabled={cancelMutation.isPending}
+                          data-testid={`button-cancel-${doc.id}`}
+                        >
+                          <Trash2 className="h-4 w-4 mr-2" />
+                          {cancelMutation.isPending ? "Cancelling..." : "Cancel"}
                         </Button>
                       </>
                     )}
