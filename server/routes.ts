@@ -550,9 +550,30 @@ export async function registerRoutes(
 
   // Get user notifications
   app.get("/api/notifications", async (req, res) => {
-    const userId = req.query.userId as string || "emp-1";
-    const notifications = await storage.getNotifications(userId);
-    res.json(notifications);
+    try {
+      const authUser = (req as any).user;
+      let userId = req.query.userId as string;
+      
+      // If an auth user is logged in, look up their users table ID by email
+      // (notifications are created with users.id, not auth_users.id)
+      if (authUser?.email) {
+        const allUsers = await storage.getAllUsers();
+        const userRecord = allUsers.find(u => u.email?.toLowerCase() === authUser.email?.toLowerCase());
+        if (userRecord) {
+          userId = userRecord.id;
+        }
+      }
+      
+      if (!userId) {
+        return res.json([]);
+      }
+      
+      const notifications = await storage.getNotifications(userId);
+      res.json(notifications);
+    } catch (error) {
+      console.error("Get notifications error:", error);
+      res.status(500).json({ error: "Failed to get notifications" });
+    }
   });
 
   // Create notification
@@ -580,16 +601,56 @@ export async function registerRoutes(
 
   // Mark all notifications as read
   app.post("/api/notifications/mark-all-read", async (req, res) => {
-    const userId = req.body.userId || "emp-1";
-    await storage.markAllNotificationsRead(userId);
-    res.json({ success: true });
+    try {
+      const authUser = (req as any).user;
+      let userId = req.body.userId as string;
+      
+      // Look up the user's users table ID by email
+      if (authUser?.email) {
+        const allUsers = await storage.getAllUsers();
+        const userRecord = allUsers.find(u => u.email?.toLowerCase() === authUser.email?.toLowerCase());
+        if (userRecord) {
+          userId = userRecord.id;
+        }
+      }
+      
+      if (!userId) {
+        return res.json({ success: true });
+      }
+      
+      await storage.markAllNotificationsRead(userId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Mark all notifications read error:", error);
+      res.status(500).json({ error: "Failed to mark all notifications as read" });
+    }
   });
 
   // Delete all notifications for a user
   app.post("/api/notifications/delete-all", async (req, res) => {
-    const userId = req.body.userId || "emp-1";
-    await storage.deleteAllNotifications(userId);
-    res.json({ success: true });
+    try {
+      const authUser = (req as any).user;
+      let userId = req.body.userId as string;
+      
+      // Look up the user's users table ID by email
+      if (authUser?.email) {
+        const allUsers = await storage.getAllUsers();
+        const userRecord = allUsers.find(u => u.email?.toLowerCase() === authUser.email?.toLowerCase());
+        if (userRecord) {
+          userId = userRecord.id;
+        }
+      }
+      
+      if (!userId) {
+        return res.json({ success: true });
+      }
+      
+      await storage.deleteAllNotifications(userId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Delete all notifications error:", error);
+      res.status(500).json({ error: "Failed to delete all notifications" });
+    }
   });
 
   // Delete notification
@@ -3827,7 +3888,16 @@ export async function registerRoutes(
         return res.status(401).json({ error: "Not authenticated" });
       }
 
-      let documents = await storage.getDocumentsByUserId(authUser.id);
+      // Look up the user's users table ID by email (documents use users.id, not auth_users.id)
+      const allUsers = await storage.getAllUsers();
+      const userRecord = allUsers.find(u => u.email?.toLowerCase() === authUser.email?.toLowerCase());
+      
+      if (!userRecord) {
+        // No users table record - return empty array
+        return res.json([]);
+      }
+
+      let documents = await storage.getDocumentsByUserId(userRecord.id);
 
       // Optional status filter
       const status = req.query.status as string;
@@ -3850,7 +3920,16 @@ export async function registerRoutes(
         return res.status(401).json({ error: "Not authenticated" });
       }
 
-      let documents = await storage.getDocumentsBySenderId(authUser.id);
+      // Look up the user's users table ID by email (documents use users.id, not auth_users.id)
+      const allUsers = await storage.getAllUsers();
+      const userRecord = allUsers.find(u => u.email?.toLowerCase() === authUser.email?.toLowerCase());
+      
+      if (!userRecord) {
+        // No users table record - return empty array
+        return res.json([]);
+      }
+
+      let documents = await storage.getDocumentsBySenderId(userRecord.id);
 
       // Optional status filter
       const status = req.query.status as string;
