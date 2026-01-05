@@ -426,7 +426,6 @@ export default function HousesDashboard() {
     );
   }
   
-  const totalPoints = leaderboard.reduce((sum, entry) => sum + entry.totalPoints, 0);
   const leadingHouse = leaderboard[0];
   
   return (
@@ -464,37 +463,6 @@ export default function HousesDashboard() {
           onEditClick={handleEditDeadlineClick}
         />
       )}
-      
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <Card>
-          <CardContent className="p-4 text-center">
-            <p className="text-3xl font-bold text-primary">{leaderboard.length}</p>
-            <p className="text-sm text-muted-foreground">Total Houses</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4 text-center">
-            <p className="text-3xl font-bold text-primary">
-              {leaderboard.reduce((sum, e) => sum + e.memberCount, 0)}
-            </p>
-            <p className="text-sm text-muted-foreground">Total Members</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4 text-center">
-            <p className="text-3xl font-bold text-primary">{totalPoints.toLocaleString()}</p>
-            <p className="text-sm text-muted-foreground">Total Points</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4 text-center">
-            <p className="text-3xl font-bold text-primary">
-              {leadingHouse ? leadingHouse.totalPoints.toLocaleString() : 0}
-            </p>
-            <p className="text-sm text-muted-foreground">Leading Score</p>
-          </CardContent>
-        </Card>
-      </div>
       
       {leaderboard.length === 0 ? (
         <Card>
