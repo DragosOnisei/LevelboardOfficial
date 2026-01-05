@@ -306,6 +306,14 @@ export interface IStorage {
   createEmployeeDocument(doc: InsertEmployeeDocument): Promise<EmployeeDocument>;
   updateEmployeeDocument(id: string, updates: Partial<InsertEmployeeDocument>): Promise<EmployeeDocument | undefined>;
   deleteEmployeeDocument(id: string): Promise<boolean>;
+
+  // Document Management (new methods for document assignments)
+  getDocumentsByUserId(userId: string): Promise<EmployeeDocument[]>;
+  getDocumentsBySenderId(senderId: string): Promise<EmployeeDocument[]>;
+  createDocument(doc: InsertEmployeeDocument): Promise<EmployeeDocument>;
+  getDocument(id: string): Promise<EmployeeDocument | undefined>;
+  updateDocument(id: string, updates: Partial<EmployeeDocument>): Promise<EmployeeDocument | undefined>;
+  deleteDocument(id: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2229,6 +2237,35 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteEmployeeDocument(id: string): Promise<boolean> {
+    await db!.delete(employeeDocuments).where(eq(employeeDocuments.id, id));
+    return true;
+  }
+
+  // Document Management Implementation
+  async getDocumentsByUserId(userId: string): Promise<EmployeeDocument[]> {
+    return await db!.select().from(employeeDocuments).where(eq(employeeDocuments.userId, userId)).orderBy(desc(employeeDocuments.createdAt));
+  }
+
+  async getDocumentsBySenderId(senderId: string): Promise<EmployeeDocument[]> {
+    return await db!.select().from(employeeDocuments).where(eq(employeeDocuments.assignedBy, senderId)).orderBy(desc(employeeDocuments.createdAt));
+  }
+
+  async createDocument(doc: InsertEmployeeDocument): Promise<EmployeeDocument> {
+    const [result] = await db!.insert(employeeDocuments).values(doc).returning();
+    return result;
+  }
+
+  async getDocument(id: string): Promise<EmployeeDocument | undefined> {
+    const [result] = await db!.select().from(employeeDocuments).where(eq(employeeDocuments.id, id));
+    return result;
+  }
+
+  async updateDocument(id: string, updates: Partial<EmployeeDocument>): Promise<EmployeeDocument | undefined> {
+    const [result] = await db!.update(employeeDocuments).set(updates).where(eq(employeeDocuments.id, id)).returning();
+    return result;
+  }
+
+  async deleteDocument(id: string): Promise<boolean> {
     await db!.delete(employeeDocuments).where(eq(employeeDocuments.id, id));
     return true;
   }
@@ -4621,6 +4658,35 @@ export class MemStorage implements IStorage {
   }
 
   async deleteEmployeeDocument(id: string): Promise<boolean> {
+    await db!.delete(employeeDocuments).where(eq(employeeDocuments.id, id));
+    return true;
+  }
+
+  // Document Management Implementation
+  async getDocumentsByUserId(userId: string): Promise<EmployeeDocument[]> {
+    return await db!.select().from(employeeDocuments).where(eq(employeeDocuments.userId, userId)).orderBy(desc(employeeDocuments.createdAt));
+  }
+
+  async getDocumentsBySenderId(senderId: string): Promise<EmployeeDocument[]> {
+    return await db!.select().from(employeeDocuments).where(eq(employeeDocuments.assignedBy, senderId)).orderBy(desc(employeeDocuments.createdAt));
+  }
+
+  async createDocument(doc: InsertEmployeeDocument): Promise<EmployeeDocument> {
+    const [result] = await db!.insert(employeeDocuments).values(doc).returning();
+    return result;
+  }
+
+  async getDocument(id: string): Promise<EmployeeDocument | undefined> {
+    const [result] = await db!.select().from(employeeDocuments).where(eq(employeeDocuments.id, id));
+    return result;
+  }
+
+  async updateDocument(id: string, updates: Partial<EmployeeDocument>): Promise<EmployeeDocument | undefined> {
+    const [result] = await db!.update(employeeDocuments).set(updates).where(eq(employeeDocuments.id, id)).returning();
+    return result;
+  }
+
+  async deleteDocument(id: string): Promise<boolean> {
     await db!.delete(employeeDocuments).where(eq(employeeDocuments.id, id));
     return true;
   }
