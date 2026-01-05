@@ -162,6 +162,10 @@ export async function registerRoutes(
     } else {
       users = await storage.getAllUsers();
     }
+    
+    // Debug: log returned user IDs
+    console.log("GET /api/users returning", users.length, "users with IDs:", users.map((u: any) => u.id));
+    
     res.json(users);
   });
 
@@ -3712,7 +3716,18 @@ export async function registerRoutes(
         // List all users for debugging
         const allUsers = await storage.getAllUsers();
         console.log("All available users:", allUsers.map(u => ({ id: u.id, displayName: u.displayName, email: u.email })));
-        return res.status(404).json({ error: "Recipient user not found" });
+        
+        // Include debug info in error message
+        const totalUsers = allUsers.length;
+        const directMatch = allUsers.some(u => u.id === userId);
+        const trimmedMatch = allUsers.some(u => u.id?.trim() === userId?.trim());
+        
+        console.log("User lookup failed. userId:", userId, "length:", userId?.length, "totalUsers:", totalUsers, "directMatch:", directMatch, "trimmedMatch:", trimmedMatch);
+        console.log("First 5 user IDs in DB:", allUsers.slice(0, 5).map(u => u.id));
+        
+        return res.status(404).json({ 
+          error: `User not found. Requested ID: "${userId}" (len=${userId?.length}), DB has ${totalUsers} users, directMatch=${directMatch}` 
+        });
       }
 
       // Managers can only assign to employees
