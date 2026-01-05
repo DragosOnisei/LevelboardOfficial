@@ -3,7 +3,7 @@ import { motion } from "framer-motion";
 import { useParams } from "wouter";
 import { 
   User, Calendar, Award, TrendingUp,
-  Zap, Clock, Target, Home, Building2, 
+  Camera, Zap, Clock, Target, Home, Building2, 
   Briefcase, FileText, Bell, Shield, Sun, Moon,
   Check, AlertCircle, ChevronRight, LogOut
 } from "lucide-react";
@@ -836,7 +836,7 @@ export default function ProfilePage() {
                   </Avatar>
                   {!isViewingOther && (
                     <div className="absolute inset-0 bg-black/50 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                      <span className="text-white text-sm font-medium">change</span>
+                      <Camera className="h-6 w-6 text-white" />
                     </div>
                   )}
                 </div>
