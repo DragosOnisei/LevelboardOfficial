@@ -73,6 +73,11 @@ const navItemsByRole: Record<UserRole, NavItem[]> = {
   owner: ownerNavItems,
 };
 
+interface CareerTemplate {
+  id: string;
+  name: string;
+}
+
 export function AppSidebar() {
   const [location] = useLocation();
   const { user } = useAuth();
@@ -83,6 +88,12 @@ export function AppSidebar() {
   const { data: company } = useQuery<Company>({
     queryKey: ["/api/company"],
     enabled: !!user,
+  });
+
+  // Fetch career template for career path name
+  const { data: careerTemplate } = useQuery<CareerTemplate>({
+    queryKey: ["/api/career-templates", user?.careerPathId],
+    enabled: !!user?.careerPathId,
   });
 
   const handleNavClick = () => {
@@ -167,7 +178,7 @@ export function AppSidebar() {
             </Avatar>
             <div className="flex flex-col flex-1 min-w-0">
               <span className="text-sm font-medium truncate">{user.displayName}</span>
-              <span className="text-xs text-muted-foreground truncate">{user.titleLabel || "Employee"}</span>
+              <span className="text-xs text-muted-foreground truncate">{careerTemplate?.name || user.titleLabel || "Employee"}</span>
             </div>
           </div>
         </Link>
