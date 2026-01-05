@@ -487,20 +487,22 @@ export const houseCupSettings = pgTable("house_cup_settings", {
 });
 
 // Employee Documents - contracts, policies, and other documents for employees to sign
-export const DOCUMENT_STATUSES = ["pending", "signed", "rejected", "expired"] as const;
+export const DOCUMENT_STATUSES = ["pending", "submitted", "approved", "rejected", "expired"] as const;
 export type DocumentStatus = typeof DOCUMENT_STATUSES[number];
 
 export const employeeDocuments = pgTable("employee_documents", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  userId: varchar("user_id").notNull(),
+  userId: varchar("user_id").notNull(), // Who the document is assigned to
   title: text("title").notNull(),
   description: text("description"),
   fileUrl: text("file_url"), // URL to the document file (assigned by management)
-  signedFileUrl: text("signed_file_url"), // URL to the signed version uploaded by employee
-  status: text("status").notNull().default("pending"), // pending, signed, rejected, expired
+  signedFileUrl: text("signed_file_url"), // URL to the signed version uploaded by recipient
+  status: text("status").notNull().default("pending"), // pending, submitted, approved, rejected, expired
   assignedBy: varchar("assigned_by").notNull(), // Manager or owner who assigned the document
   dueDate: timestamp("due_date"),
-  signedAt: timestamp("signed_at"),
+  submittedAt: timestamp("submitted_at"), // When recipient uploaded signed version
+  reviewedAt: timestamp("reviewed_at"), // When sender reviewed the submitted document
+  rejectionReason: text("rejection_reason"), // Feedback if rejected
   createdAt: timestamp("created_at").defaultNow(),
 });
 
