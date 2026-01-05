@@ -453,6 +453,7 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
 
   const assignMutation = useMutation({
     mutationFn: async (data: typeof assignForm) => {
+      console.log("Assigning document with data:", data);
       const res = await apiRequest("POST", "/api/documents", {
         userId: data.recipientId,
         title: data.title,
@@ -472,10 +473,11 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
       setAssignForm({ title: "", description: "", fileUrl: "", dueDate: "", recipientId: "" });
       setUploadedFile(null);
     },
-    onError: () => {
+    onError: (error: Error) => {
+      console.error("Assignment error:", error);
       toast({
         title: "Error",
-        description: "Failed to assign document. Please try again.",
+        description: error?.message || "Failed to assign document. Please try again.",
         variant: "destructive",
       });
     },
