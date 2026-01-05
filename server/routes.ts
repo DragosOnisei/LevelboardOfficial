@@ -3647,9 +3647,67 @@ export async function registerRoutes(
       }
 
       // Check if recipient exists and validate role permissions
-      console.log("Looking up recipient user:", userId);
-      const recipientUser = await storage.getUser(userId);
-      console.log("Recipient user found:", recipientUser ? `${recipientUser.displayName} (${recipientUser.email})` : "NOT FOUND");
+      console.log("Looking up recipient user:", JSON.stringify({ userId, typeofUserId: typeof userId }));
+      let recipientUser = await storage.getUser(userId);
+      console.log("Recipient user found in users table:", recipientUser ? `${recipientUser.displayName} (${recipientUser.email})` : "NOT FOUND");
+      
+      // Extra debug: check all users if not found
+      if (!recipientUser) {
+        const allDbUsers = await storage.getAllUsers();
+        console.log("All users in DB (count):", allDbUsers.length);
+        console.log("All user IDs:", allDbUsers.map(u => u.id));
+        const matchingUser = allDbUsers.find(u => u.id === userId);
+        console.log("Direct find result:", matchingUser ? matchingUser.id : "no match");
+      }
+      
+      // If not found in users table, check auth_users table (for OAuth users who may not be backfilled)
+      if (!recipientUser) {
+        console.log("Checking auth_users table for:", userId);
+        const { authUsers } = await import("@shared/models/auth");
+        const { db } = await import("./db");
+        const { eq } = await import("drizzle-orm");
+        
+        const authUserResult = await db!.select().from(authUsers).where(eq(authUsers.id, userId));
+        const targetAuthUser = authUserResult[0];
+        
+        if (targetAuthUser && targetAuthUser.email) {
+          console.log("Found in auth_users, backfilling to users table:", targetAuthUser.email);
+          
+          // Get invitation details to find department/career path
+          const companyId = targetAuthUser.companyId || authUser.companyId;
+          const invitation = companyId ? await storage.getEmployeeInvitationByEmail(targetAuthUser.email, companyId) : null;
+          
+          // Create user record from auth user data
+          const userEmail = targetAuthUser.email;
+          recipientUser = await storage.createUser({
+            username: userEmail.split("@")[0] + "_" + Date.now().toString(36),
+            password: "oauth",
+            email: userEmail,
+            displayName: targetAuthUser.firstName && targetAuthUser.lastName 
+              ? `${targetAuthUser.firstName} ${targetAuthUser.lastName}` 
+              : userEmail.split("@")[0],
+            avatar: targetAuthUser.profileImageUrl || null,
+            role: targetAuthUser.ownerLevel && targetAuthUser.ownerLevel > 0 ? "owner" : "employee",
+            departmentId: invitation?.departmentId || null,
+            careerPathId: invitation?.careerPathId || null,
+            currentRank: "Entry",
+            currentLevel: 1,
+            currentPoints: 0,
+            totalXpLifetime: 0,
+            lifetimePoints: 0,
+            titleLabel: "Team Member",
+            employmentStartDate: new Date(),
+          }, targetAuthUser.id);
+          
+          // Assign to house if invitation has one
+          if (invitation?.houseId && recipientUser) {
+            await storage.assignUserToHouse(invitation.houseId, recipientUser.id, authUser.id);
+          }
+          
+          console.log("Backfilled user created:", recipientUser?.id);
+        }
+      }
+      
       if (!recipientUser) {
         // List all users for debugging
         const allUsers = await storage.getAllUsers();
