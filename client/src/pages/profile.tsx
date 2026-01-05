@@ -2,13 +2,16 @@ import { useState, useRef, useCallback, useEffect } from "react";
 import { motion } from "framer-motion";
 import { useParams } from "wouter";
 import { 
-  User, Calendar, Award, TrendingUp,
+  User, Calendar as CalendarIcon, Award, TrendingUp,
   Camera, Zap, Clock, Target, Home, Building2, 
   Briefcase, FileText, Bell, Shield, Sun, Moon,
   Check, AlertCircle, ChevronRight, LogOut,
   Download, Upload, Send, Eye, X, Plus, Inbox, Send as SendIcon,
   CloudUpload
 } from "lucide-react";
+import { format } from "date-fns";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import Cropper from "react-easy-crop";
 import type { Area, Point } from "react-easy-crop";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -214,7 +217,7 @@ function OverviewTab({
           testId="stat-house-points"
         />
         <StatCard
-          icon={Calendar}
+          icon={CalendarIcon}
           label="PTO Available"
           value={`${ptoRemaining} days`}
           color="bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400"
@@ -807,14 +810,27 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
               </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="doc-due-date">Due Date</Label>
-              <Input
-                id="doc-due-date"
-                type="date"
-                value={assignForm.dueDate}
-                onChange={(e) => setAssignForm(f => ({ ...f, dueDate: e.target.value }))}
-                data-testid="input-doc-due-date"
-              />
+              <Label>Due Date</Label>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    className={`w-full justify-start text-left font-normal ${!assignForm.dueDate && "text-muted-foreground"}`}
+                    data-testid="input-doc-due-date"
+                  >
+                    <CalendarIcon className="mr-2 h-4 w-4" />
+                    {assignForm.dueDate ? format(new Date(assignForm.dueDate), "PPP") : "Pick a date"}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={assignForm.dueDate ? new Date(assignForm.dueDate) : undefined}
+                    onSelect={(date) => setAssignForm(f => ({ ...f, dueDate: date ? format(date, "yyyy-MM-dd") : "" }))}
+                    initialFocus
+                  />
+                </PopoverContent>
+              </Popover>
             </div>
             <div className="space-y-2">
               <Label htmlFor="doc-recipient">Recipient</Label>
