@@ -13,7 +13,7 @@ export function Header() {
         <SidebarTrigger data-testid="button-sidebar-toggle" />
         <Separator orientation="vertical" className="h-6" />
         <span className="text-sm text-muted-foreground hidden sm:inline">
-          {user ? `Welcome, ${user.displayName}` : "Welcome back"}
+          {user ? `Welcome, ${user.displayName.split(" ")[0]}` : "Welcome back"}
         </span>
       </div>
       <div className="flex items-center gap-1">
