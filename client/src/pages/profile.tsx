@@ -699,12 +699,25 @@ function SettingsTab({ userId }: { userId: string }) {
   );
 }
 
+interface DashboardStats {
+  user: UserType;
+  houseName: string | null;
+  departmentName: string | null;
+}
+
 export default function ProfilePage() {
   const { toast } = useToast();
-  const { user: currentUser, updateUser } = useAuth();
+  const { user: authContextUser, updateUser } = useAuth();
   const params = useParams<{ userId?: string }>();
   const viewingUserId = params.userId;
-  const isViewingOther = viewingUserId && viewingUserId !== currentUser?.id;
+  const isViewingOther = viewingUserId && viewingUserId !== authContextUser?.id;
+
+  // Use dashboard stats as the single source of truth (same as employee dashboard)
+  // This ensures profile page shows the same data as the dashboard
+  const { data: dashboardStats, isLoading: isLoadingStats } = useQuery<DashboardStats>({
+    queryKey: ['/api/dashboard/stats?role=employee'],
+    enabled: !isViewingOther && !!authContextUser,
+  });
 
   const { data: otherUser } = useQuery<UserType>({
     queryKey: ['/api/users', viewingUserId],
@@ -716,8 +729,9 @@ export default function ProfilePage() {
     enabled: !!isViewingOther,
   });
 
-  const user = isViewingOther ? otherUser : currentUser;
-  const profileUserId = isViewingOther ? viewingUserId : currentUser?.id;
+  // Use dashboard stats user (correct data) instead of authContext user
+  const user = isViewingOther ? otherUser : (dashboardStats?.user || authContextUser);
+  const profileUserId = isViewingOther ? viewingUserId : (dashboardStats?.user?.id || authContextUser?.id);
 
   const { data: currentHouse } = useQuery<House | null>({
     queryKey: ["/api/users", profileUserId, "house"],
