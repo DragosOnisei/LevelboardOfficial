@@ -3603,10 +3603,36 @@ export async function registerRoutes(
         return res.status(401).json({ error: "Not authenticated" });
       }
 
-      // Look up the auth user's role from storage
-      const senderUser = await storage.getUser(authUser.id);
+      // Look up the auth user's role from storage, auto-create if owner
+      let senderUser = await storage.getUser(authUser.id);
       if (!senderUser) {
-        return res.status(401).json({ error: "User not found" });
+        // If user is an owner (has ownerLevel), create their user record
+        if (authUser.ownerLevel && authUser.ownerLevel > 0) {
+          senderUser = await storage.createUser({
+            username: authUser.email.split("@")[0] + "_owner",
+            password: "oauth",
+            email: authUser.email,
+            displayName: authUser.firstName && authUser.lastName 
+              ? `${authUser.firstName} ${authUser.lastName}` 
+              : authUser.email.split("@")[0],
+            avatar: authUser.profileImageUrl || null,
+            role: "owner",
+            departmentId: null,
+            careerPathId: null,
+            currentRank: "Owner",
+            currentLevel: authUser.ownerLevel,
+            currentPoints: 0,
+            totalXpLifetime: 0,
+            lifetimePoints: 0,
+            houseId: null,
+            teamId: null,
+            isActive: true,
+            ptoAvailable: 0,
+            employmentStartDate: null,
+          });
+        } else {
+          return res.status(401).json({ error: "User not found" });
+        }
       }
 
       const senderRole = senderUser.role;
