@@ -167,12 +167,7 @@ export function AppSidebar() {
             </Avatar>
             <div className="flex flex-col flex-1 min-w-0">
               <span className="text-sm font-medium truncate">{user.displayName}</span>
-              <RankBadge 
-                rank={user.currentRank as Rank} 
-                level={user.currentLevel} 
-                size="sm" 
-                animated={false}
-              />
+              <span className="text-xs text-muted-foreground truncate">{user.titleLabel || "Employee"}</span>
             </div>
           </div>
         </Link>
