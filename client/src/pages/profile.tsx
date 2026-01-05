@@ -575,7 +575,12 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
     }
   };
 
-  const isLoading = activeSubTab === "inbox" || activeSubTab === "signed" ? isLoadingInbox : isLoadingOutbox;
+  // Approved tab uses outbox for managers, inbox for employees
+  const isLoading = activeSubTab === "inbox" 
+    ? isLoadingInbox 
+    : activeSubTab === "signed" 
+      ? (canManageDocuments ? isLoadingOutbox : isLoadingInbox)
+      : isLoadingOutbox;
   
   // For "signed" tab, filter inbox to show only submitted/approved documents
   const signedDocs = inboxDocs.filter(doc => doc.status === "submitted" || doc.status === "approved");
@@ -586,8 +591,12 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
       : outboxDocs;
 
   // Group approved documents by Year → Month → Employee
+  // For managers/owners: show approved documents from outbox (documents they sent)
+  // For employees: show approved documents from inbox (documents assigned to them)
   const groupedApprovedDocs = useMemo(() => {
-    const approvedOnly = inboxDocs.filter(doc => doc.status === "approved");
+    // Use outbox for managers/owners, inbox for employees
+    const sourceDocsForApproved = canManageDocuments ? outboxDocs : inboxDocs;
+    const approvedOnly = sourceDocsForApproved.filter(doc => doc.status === "approved");
     const grouped: Record<string, Record<string, Record<string, DocumentItem[]>>> = {};
     
     approvedOnly.forEach(doc => {
@@ -596,7 +605,11 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
       const date = new Date(dateStr);
       const year = date.getFullYear().toString();
       const month = format(date, "MMMM"); // e.g., "January"
-      const employeeName = doc.assignedByUser?.displayName || "Unknown Sender";
+      // For managers: group by the employee they assigned to
+      // For employees: group by who assigned the document
+      const employeeName = canManageDocuments 
+        ? (doc.assignedToUser?.displayName || "Unknown Employee")
+        : (doc.assignedByUser?.displayName || "Unknown Sender");
       
       if (!grouped[year]) grouped[year] = {};
       if (!grouped[year][month]) grouped[year][month] = {};
@@ -606,7 +619,7 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
     });
     
     return grouped;
-  }, [inboxDocs]);
+  }, [inboxDocs, outboxDocs, canManageDocuments]);
 
   // Track expanded state for collapsibles
   const [expandedYears, setExpandedYears] = useState<Record<string, boolean>>({});
