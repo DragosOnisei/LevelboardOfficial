@@ -1,11 +1,11 @@
-import { useState, useRef, useCallback, useEffect } from "react";
+import { useState, useRef, useCallback, useEffect, useMemo } from "react";
 import { motion } from "framer-motion";
 import { useParams } from "wouter";
 import { 
   User, Calendar as CalendarIcon, Award, TrendingUp,
   Camera, Zap, Clock, Target, Home, Building2, 
   Briefcase, FileText, Bell, Shield, Sun, Moon,
-  Check, AlertCircle, ChevronRight, LogOut,
+  Check, AlertCircle, ChevronRight, ChevronDown, LogOut,
   Download, Upload, Send, Eye, X, Plus, Inbox, Send as SendIcon,
   CloudUpload
 } from "lucide-react";
@@ -20,6 +20,11 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
@@ -580,6 +585,34 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
       ? signedDocs 
       : outboxDocs;
 
+  // Group approved documents by Year → Month → Employee
+  const groupedApprovedDocs = useMemo(() => {
+    const approvedOnly = inboxDocs.filter(doc => doc.status === "approved");
+    const grouped: Record<string, Record<string, Record<string, DocumentItem[]>>> = {};
+    
+    approvedOnly.forEach(doc => {
+      // Use reviewedAt, then submittedAt, then dueDate, then createdAt for grouping
+      const dateStr = doc.reviewedAt || doc.submittedAt || doc.dueDate || doc.createdAt;
+      const date = new Date(dateStr);
+      const year = date.getFullYear().toString();
+      const month = format(date, "MMMM"); // e.g., "January"
+      const employeeName = doc.assignedByUser?.displayName || "Unknown Sender";
+      
+      if (!grouped[year]) grouped[year] = {};
+      if (!grouped[year][month]) grouped[year][month] = {};
+      if (!grouped[year][month][employeeName]) grouped[year][month][employeeName] = [];
+      
+      grouped[year][month][employeeName].push(doc);
+    });
+    
+    return grouped;
+  }, [inboxDocs]);
+
+  // Track expanded state for collapsibles
+  const [expandedYears, setExpandedYears] = useState<Record<string, boolean>>({});
+  const [expandedMonths, setExpandedMonths] = useState<Record<string, boolean>>({});
+  const [expandedEmployees, setExpandedEmployees] = useState<Record<string, boolean>>({});
+
   if (isLoading) {
     return (
       <div className="space-y-4">
@@ -620,23 +653,138 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
         )}
       </div>
 
-      {documents.length === 0 ? (
+      {activeSubTab === "signed" ? (
+        // Hierarchical collapsible view for Approved tab
+        Object.keys(groupedApprovedDocs).length === 0 ? (
+          <Card>
+            <CardContent className="py-12 text-center">
+              <FileText className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+              <h3 className="text-lg font-semibold mb-2">No Approved Documents</h3>
+              <p className="text-muted-foreground">No approved documents yet.</p>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="space-y-3">
+            {Object.entries(groupedApprovedDocs)
+              .sort(([a], [b]) => parseInt(b) - parseInt(a)) // Sort years descending
+              .map(([year, months]) => (
+                <Collapsible
+                  key={year}
+                  open={expandedYears[year] ?? true}
+                  onOpenChange={(open) => setExpandedYears(prev => ({ ...prev, [year]: open }))}
+                >
+                  <CollapsibleTrigger asChild>
+                    <Button 
+                      variant="ghost" 
+                      className="w-full justify-between p-4 h-auto"
+                      data-testid={`collapse-year-${year}`}
+                    >
+                      <span className="text-lg font-semibold">{year}</span>
+                      <ChevronDown className={`h-5 w-5 transition-transform ${expandedYears[year] ?? true ? "rotate-180" : ""}`} />
+                    </Button>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent className="pl-4 space-y-2">
+                    {Object.entries(months)
+                      .sort(([a], [b]) => {
+                        const monthOrder = ["December", "November", "October", "September", "August", "July", "June", "May", "April", "March", "February", "January"];
+                        return monthOrder.indexOf(a) - monthOrder.indexOf(b);
+                      })
+                      .map(([month, employees]) => (
+                        <Collapsible
+                          key={`${year}-${month}`}
+                          open={expandedMonths[`${year}-${month}`] ?? true}
+                          onOpenChange={(open) => setExpandedMonths(prev => ({ ...prev, [`${year}-${month}`]: open }))}
+                        >
+                          <CollapsibleTrigger asChild>
+                            <Button 
+                              variant="ghost" 
+                              className="w-full justify-between p-3 h-auto"
+                              data-testid={`collapse-month-${year}-${month}`}
+                            >
+                              <span className="font-medium">{month}</span>
+                              <ChevronDown className={`h-4 w-4 transition-transform ${expandedMonths[`${year}-${month}`] ?? true ? "rotate-180" : ""}`} />
+                            </Button>
+                          </CollapsibleTrigger>
+                          <CollapsibleContent className="pl-4 space-y-2">
+                            {Object.entries(employees)
+                              .sort(([a], [b]) => a.localeCompare(b)) // Sort employees alphabetically
+                              .map(([employeeName, docs]) => (
+                                <Collapsible
+                                  key={`${year}-${month}-${employeeName}`}
+                                  open={expandedEmployees[`${year}-${month}-${employeeName}`] ?? false}
+                                  onOpenChange={(open) => setExpandedEmployees(prev => ({ ...prev, [`${year}-${month}-${employeeName}`]: open }))}
+                                >
+                                  <CollapsibleTrigger asChild>
+                                    <Button 
+                                      variant="outline" 
+                                      className="w-full justify-between p-3 h-auto"
+                                      data-testid={`collapse-employee-${year}-${month}-${employeeName}`}
+                                    >
+                                      <div className="flex items-center gap-2">
+                                        <User className="h-4 w-4" />
+                                        <span>{employeeName}</span>
+                                        <Badge variant="secondary" className="ml-2">{docs.length}</Badge>
+                                      </div>
+                                      <ChevronDown className={`h-4 w-4 transition-transform ${expandedEmployees[`${year}-${month}-${employeeName}`] ? "rotate-180" : ""}`} />
+                                    </Button>
+                                  </CollapsibleTrigger>
+                                  <CollapsibleContent className="pl-4 pt-2 space-y-2">
+                                    {docs.map((doc) => (
+                                      <Card key={doc.id} data-testid={`doc-approved-${doc.id}`}>
+                                        <CardContent className="py-3">
+                                          <div className="flex items-start justify-between gap-4 flex-wrap">
+                                            <div className="flex-1 min-w-0">
+                                              <div className="flex items-center gap-2 flex-wrap">
+                                                <h4 className="font-medium">{doc.title}</h4>
+                                                {getStatusBadge(doc.status)}
+                                              </div>
+                                              {doc.description && (
+                                                <p className="text-sm text-muted-foreground mt-1">{doc.description}</p>
+                                              )}
+                                              {doc.dueDate && (
+                                                <p className="text-sm text-muted-foreground mt-1">
+                                                  Due: {new Date(doc.dueDate).toLocaleDateString()}
+                                                </p>
+                                              )}
+                                            </div>
+                                            {doc.signedFileUrl && (
+                                              <Button 
+                                                asChild
+                                                className="bg-green-600 hover:bg-green-700 text-white border-green-600"
+                                                data-testid={`button-download-signed-${doc.id}`}
+                                              >
+                                                <a href={doc.signedFileUrl} download target="_blank" rel="noopener noreferrer">
+                                                  <Download className="h-4 w-4 mr-2" />
+                                                  Download
+                                                </a>
+                                              </Button>
+                                            )}
+                                          </div>
+                                        </CardContent>
+                                      </Card>
+                                    ))}
+                                  </CollapsibleContent>
+                                </Collapsible>
+                              ))}
+                          </CollapsibleContent>
+                        </Collapsible>
+                      ))}
+                  </CollapsibleContent>
+                </Collapsible>
+              ))}
+          </div>
+        )
+      ) : documents.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center">
             <FileText className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
             <h3 className="text-lg font-semibold mb-2">
-              {activeSubTab === "inbox" 
-                ? "No Documents" 
-                : activeSubTab === "outbox" 
-                  ? "No Sent Documents" 
-                  : "No Approved Documents"}
+              {activeSubTab === "inbox" ? "No Documents" : "No Sent Documents"}
             </h3>
             <p className="text-muted-foreground">
               {activeSubTab === "inbox" 
                 ? "You don't have any documents assigned to you." 
-                : activeSubTab === "outbox"
-                  ? "You haven't sent any documents yet."
-                  : "No approved documents yet."}
+                : "You haven't sent any documents yet."}
             </p>
           </CardContent>
         </Card>
@@ -710,20 +858,6 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
                           {uploadingDocId === doc.id ? "Uploading..." : "Upload Signed"}
                         </Button>
                       </>
-                    )}
-                    
-                    {/* Show download signed button in signed tab */}
-                    {activeSubTab === "signed" && doc.signedFileUrl && (
-                      <Button 
-                        asChild
-                        className="bg-green-600 hover:bg-green-700 text-white border-green-600"
-                        data-testid={`button-download-signed-${doc.id}`}
-                      >
-                        <a href={doc.signedFileUrl} download target="_blank" rel="noopener noreferrer">
-                          <Download className="h-4 w-4 mr-2" />
-                          Download Signed
-                        </a>
-                      </Button>
                     )}
                     
                     {activeSubTab === "outbox" && doc.status === "submitted" && (
