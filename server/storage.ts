@@ -507,6 +507,7 @@ export class DatabaseStorage implements IStorage {
       titleLabel: user.titleLabel || "Team Member",
       careerPathId: user.careerPathId || null,
       createdAt: new Date(),
+      employmentStartDate: user.employmentStartDate || new Date(),
     };
     await db!.insert(users).values(newUser);
     return newUser;
@@ -2947,6 +2948,7 @@ export class MemStorage implements IStorage {
       titleLabel: insertUser.titleLabel || "Team Member",
       careerPathId: insertUser.careerPathId || null,
       createdAt: new Date(),
+      employmentStartDate: insertUser.employmentStartDate || new Date(),
     };
     this.usersMap.set(id, user);
     return user;

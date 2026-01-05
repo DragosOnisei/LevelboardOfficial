@@ -3248,6 +3248,7 @@ export async function registerRoutes(
         totalXpLifetime: 0,
         lifetimePoints: 0,
         titleLabel: "Team Member",
+        employmentStartDate: new Date(),
       }, authUser.id); // Pass the authUser.id to link OAuth identity with user record
 
       // Assign user to house
