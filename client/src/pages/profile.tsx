@@ -3,7 +3,7 @@ import { motion } from "framer-motion";
 import { useParams } from "wouter";
 import { 
   User, Calendar, Award, TrendingUp,
-  Camera, Zap, Clock, Target, Home, Building2, 
+  Zap, Clock, Target, Home, Building2, 
   Briefcase, FileText, Bell, Shield, Sun, Moon,
   Check, AlertCircle, ChevronRight, LogOut
 } from "lucide-react";
@@ -823,31 +823,32 @@ export default function ProfilePage() {
           <CardContent className="p-6">
             <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6">
               <div className="flex flex-col items-center gap-2">
-                <Avatar className="h-24 w-24">
-                  {avatarUrl && <AvatarImage src={avatarUrl} alt="Profile" />}
-                  <AvatarFallback className="bg-primary/10 text-primary text-2xl">
-                    {initials}
-                  </AvatarFallback>
-                </Avatar>
+                <div 
+                  className={`relative group ${!isViewingOther ? 'cursor-pointer' : ''}`}
+                  onClick={() => !isViewingOther && fileInputRef.current?.click()}
+                  data-testid="button-change-avatar"
+                >
+                  <Avatar className="h-24 w-24">
+                    {avatarUrl && <AvatarImage src={avatarUrl} alt="Profile" />}
+                    <AvatarFallback className="bg-primary/10 text-primary text-2xl">
+                      {initials}
+                    </AvatarFallback>
+                  </Avatar>
+                  {!isViewingOther && (
+                    <div className="absolute inset-0 bg-black/50 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                      <span className="text-white text-sm font-medium">change</span>
+                    </div>
+                  )}
+                </div>
                 {!isViewingOther && (
-                  <>
-                    <input
-                      type="file"
-                      ref={fileInputRef}
-                      onChange={handleAvatarChange}
-                      accept="image/*"
-                      className="hidden"
-                      data-testid="input-avatar-upload"
-                    />
-                    <Button
-                      size="icon"
-                      variant="secondary"
-                      onClick={() => fileInputRef.current?.click()}
-                      data-testid="button-change-avatar"
-                    >
-                      <Camera className="h-4 w-4" />
-                    </Button>
-                  </>
+                  <input
+                    type="file"
+                    ref={fileInputRef}
+                    onChange={handleAvatarChange}
+                    accept="image/*"
+                    className="hidden"
+                    data-testid="input-avatar-upload"
+                  />
                 )}
               </div>
               
