@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertNotificationSchema, insertXpEventSchema, insertUserSettingsSchema, insertTutorialSchema, insertXpRuleSchema, insertPointEventSchema, insertTutorialRequirementSchema, insertAssignmentSchema, insertAssignmentQuestionSchema, insertDepartmentSchema, insertEmployeeDocumentSchema, RANK_THRESHOLDS, RANKS, RANK_XP_THRESHOLDS, getMaxLevelForRank, getTierForRank, calculateLevelDeadline } from "@shared/schema";
+import { insertNotificationSchema, insertXpEventSchema, insertUserSettingsSchema, insertTutorialSchema, insertXpRuleSchema, insertPointEventSchema, insertTutorialRequirementSchema, insertAssignmentSchema, insertAssignmentQuestionSchema, insertDepartmentSchema, insertEmployeeDocumentSchema, InsertEmployeeDocument, RANK_THRESHOLDS, RANKS, RANK_XP_THRESHOLDS, getMaxLevelForRank, getTierForRank, calculateLevelDeadline } from "@shared/schema";
 import { z } from "zod";
 import { setupGoogleAuth } from "./auth/googleAuth";
 
@@ -3503,6 +3503,268 @@ export async function registerRoutes(
       }
 
       await storage.deleteEmployeeDocument(req.params.docId);
+      res.json({ success: true, message: "Document deleted" });
+    } catch (error) {
+      console.error("Delete document error:", error);
+      res.status(500).json({ error: "Failed to delete document" });
+    }
+  });
+
+  // ============ DOCUMENT MANAGEMENT API ROUTES ============
+
+  // POST /api/documents - Assign a document to a user
+  app.post("/api/documents", async (req, res) => {
+    try {
+      const authUser = (req as any).user;
+      if (!authUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      // Look up the auth user's role from storage
+      const senderUser = await storage.getUser(authUser.id);
+      if (!senderUser) {
+        return res.status(401).json({ error: "User not found" });
+      }
+
+      const senderRole = senderUser.role;
+      if (senderRole !== "owner" && senderRole !== "manager") {
+        return res.status(403).json({ error: "Only owners and managers can assign documents" });
+      }
+
+      const { userId, title, description, fileUrl, dueDate } = req.body;
+      if (!userId || !title) {
+        return res.status(400).json({ error: "userId and title are required" });
+      }
+
+      // Check if recipient exists and validate role permissions
+      const recipientUser = await storage.getUser(userId);
+      if (!recipientUser) {
+        return res.status(404).json({ error: "Recipient user not found" });
+      }
+
+      // Managers can only assign to employees
+      if (senderRole === "manager" && recipientUser.role !== "employee") {
+        return res.status(403).json({ error: "Managers can only assign documents to employees" });
+      }
+
+      const documentData: InsertEmployeeDocument = {
+        userId,
+        title,
+        description: description || null,
+        fileUrl: fileUrl || null,
+        dueDate: dueDate ? new Date(dueDate) : null,
+        assignedBy: authUser.id,
+        status: "pending",
+      };
+
+      const document = await storage.createDocument(documentData);
+
+      // Create notification for the recipient
+      await storage.createNotification({
+        userId,
+        type: "document_assigned",
+        title: "New Document",
+        message: `You have a new document to review: ${title}`,
+      });
+
+      res.status(201).json(document);
+    } catch (error) {
+      console.error("Create document error:", error);
+      res.status(500).json({ error: "Failed to create document" });
+    }
+  });
+
+  // GET /api/documents/inbox - Get documents assigned TO the authenticated user
+  app.get("/api/documents/inbox", async (req, res) => {
+    try {
+      const authUser = (req as any).user;
+      if (!authUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      let documents = await storage.getDocumentsByUserId(authUser.id);
+
+      // Optional status filter
+      const status = req.query.status as string;
+      if (status) {
+        documents = documents.filter(doc => doc.status === status);
+      }
+
+      res.json(documents);
+    } catch (error) {
+      console.error("Get inbox documents error:", error);
+      res.status(500).json({ error: "Failed to get inbox documents" });
+    }
+  });
+
+  // GET /api/documents/outbox - Get documents assigned BY the authenticated user
+  app.get("/api/documents/outbox", async (req, res) => {
+    try {
+      const authUser = (req as any).user;
+      if (!authUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      let documents = await storage.getDocumentsBySenderId(authUser.id);
+
+      // Optional status filter
+      const status = req.query.status as string;
+      if (status) {
+        documents = documents.filter(doc => doc.status === status);
+      }
+
+      res.json(documents);
+    } catch (error) {
+      console.error("Get outbox documents error:", error);
+      res.status(500).json({ error: "Failed to get outbox documents" });
+    }
+  });
+
+  // GET /api/documents/:id - Get a specific document
+  app.get("/api/documents/:id", async (req, res) => {
+    try {
+      const authUser = (req as any).user;
+      if (!authUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const document = await storage.getDocument(req.params.id);
+      if (!document) {
+        return res.status(404).json({ error: "Document not found" });
+      }
+
+      // Only sender or recipient can view
+      if (document.userId !== authUser.id && document.assignedBy !== authUser.id) {
+        return res.status(403).json({ error: "You do not have permission to view this document" });
+      }
+
+      res.json(document);
+    } catch (error) {
+      console.error("Get document error:", error);
+      res.status(500).json({ error: "Failed to get document" });
+    }
+  });
+
+  // POST /api/documents/:id/submit - Recipient submits signed document
+  app.post("/api/documents/:id/submit", async (req, res) => {
+    try {
+      const authUser = (req as any).user;
+      if (!authUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const document = await storage.getDocument(req.params.id);
+      if (!document) {
+        return res.status(404).json({ error: "Document not found" });
+      }
+
+      // Only recipient can submit
+      if (document.userId !== authUser.id) {
+        return res.status(403).json({ error: "Only the recipient can submit this document" });
+      }
+
+      const { signedFileUrl } = req.body;
+      if (!signedFileUrl) {
+        return res.status(400).json({ error: "signedFileUrl is required" });
+      }
+
+      const updated = await storage.updateDocument(req.params.id, {
+        signedFileUrl,
+        status: "submitted",
+        submittedAt: new Date(),
+      });
+
+      // Create notification for sender
+      await storage.createNotification({
+        userId: document.assignedBy,
+        type: "document_submitted",
+        title: "Document Submitted",
+        message: `Document '${document.title}' has been submitted for review`,
+      });
+
+      res.json(updated);
+    } catch (error) {
+      console.error("Submit document error:", error);
+      res.status(500).json({ error: "Failed to submit document" });
+    }
+  });
+
+  // POST /api/documents/:id/review - Sender reviews submitted document
+  app.post("/api/documents/:id/review", async (req, res) => {
+    try {
+      const authUser = (req as any).user;
+      if (!authUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const document = await storage.getDocument(req.params.id);
+      if (!document) {
+        return res.status(404).json({ error: "Document not found" });
+      }
+
+      // Only sender can review
+      if (document.assignedBy !== authUser.id) {
+        return res.status(403).json({ error: "Only the sender can review this document" });
+      }
+
+      const { action, rejectionReason } = req.body;
+      if (action !== "approve" && action !== "reject") {
+        return res.status(400).json({ error: "action must be 'approve' or 'reject'" });
+      }
+
+      let updates: Partial<any> = {};
+      let notificationMessage: string;
+
+      if (action === "approve") {
+        updates = {
+          status: "approved",
+          reviewedAt: new Date(),
+        };
+        notificationMessage = `Document '${document.title}' has been approved`;
+      } else {
+        updates = {
+          status: "pending",
+          rejectionReason: rejectionReason || null,
+        };
+        notificationMessage = `Document '${document.title}' has been rejected${rejectionReason ? `: ${rejectionReason}` : ''}`;
+      }
+
+      const updated = await storage.updateDocument(req.params.id, updates);
+
+      // Create notification for recipient
+      await storage.createNotification({
+        userId: document.userId,
+        type: action === "approve" ? "document_approved" : "document_rejected",
+        title: action === "approve" ? "Document Approved" : "Document Rejected",
+        message: notificationMessage,
+      });
+
+      res.json(updated);
+    } catch (error) {
+      console.error("Review document error:", error);
+      res.status(500).json({ error: "Failed to review document" });
+    }
+  });
+
+  // DELETE /api/documents/:id - Delete a document (only sender can delete)
+  app.delete("/api/documents/:id", async (req, res) => {
+    try {
+      const authUser = (req as any).user;
+      if (!authUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const document = await storage.getDocument(req.params.id);
+      if (!document) {
+        return res.status(404).json({ error: "Document not found" });
+      }
+
+      // Only sender can delete
+      if (document.assignedBy !== authUser.id) {
+        return res.status(403).json({ error: "Only the sender can delete this document" });
+      }
+
+      await storage.deleteDocument(req.params.id);
       res.json({ success: true, message: "Document deleted" });
     } catch (error) {
       console.error("Delete document error:", error);
