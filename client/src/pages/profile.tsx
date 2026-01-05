@@ -677,8 +677,8 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
                   <div className="flex items-center gap-2 flex-wrap">
                     {doc.fileUrl && (
                       <Button 
-                        variant="outline" 
                         asChild
+                        className="bg-green-600 hover:bg-green-700 text-white border-green-600"
                         data-testid={`button-download-${doc.id}`}
                       >
                         <a href={doc.fileUrl} download target="_blank" rel="noopener noreferrer">
@@ -715,8 +715,8 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
                     {/* Show download signed button in signed tab */}
                     {activeSubTab === "signed" && doc.signedFileUrl && (
                       <Button 
-                        variant="default" 
                         asChild
+                        className="bg-green-600 hover:bg-green-700 text-white border-green-600"
                         data-testid={`button-download-signed-${doc.id}`}
                       >
                         <a href={doc.signedFileUrl} download target="_blank" rel="noopener noreferrer">
