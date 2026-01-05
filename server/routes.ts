@@ -3644,43 +3644,51 @@ export async function registerRoutes(
   // POST /api/documents - Assign a document to a user
   app.post("/api/documents", async (req, res) => {
     try {
-      const authUser = (req as any).user;
-      if (!authUser) {
+      const sessionUser = (req as any).user;
+      if (!sessionUser) {
         return res.status(401).json({ error: "Not authenticated" });
       }
 
+      // Fetch full auth user from database to get ownerLevel (session doesn't include it)
+      const { authUsers } = await import("@shared/models/auth");
+      const { db } = await import("./db");
+      const { eq } = await import("drizzle-orm");
+      
+      const authUserResult = await db!.select().from(authUsers).where(eq(authUsers.id, sessionUser.id));
+      const fullAuthUser = authUserResult[0];
+      console.log("POST /api/documents - Session user id:", sessionUser.id, "Full auth user ownerLevel:", fullAuthUser?.ownerLevel);
+
       // Look up the auth user's role from storage, auto-create if owner
-      console.log("POST /api/documents - Looking up sender authUser.id:", authUser.id, "ownerLevel:", authUser.ownerLevel);
-      let senderUser = await storage.getUser(authUser.id);
+      let senderUser = await storage.getUser(sessionUser.id);
       console.log("Sender user found:", senderUser ? `${senderUser.displayName} (${senderUser.role})` : "NOT FOUND");
       
       if (!senderUser) {
         // If user is an owner (has ownerLevel), create their user record
-        if (authUser.ownerLevel && authUser.ownerLevel > 0) {
-          console.log("Creating owner user record for:", authUser.email);
+        if (fullAuthUser && fullAuthUser.ownerLevel && fullAuthUser.ownerLevel > 0) {
+          console.log("Creating owner user record for:", fullAuthUser.email);
           senderUser = await storage.createUser({
-            username: authUser.email.split("@")[0] + "_owner",
+            username: (fullAuthUser.email || "owner").split("@")[0] + "_owner",
             password: "oauth",
-            email: authUser.email,
-            displayName: authUser.firstName && authUser.lastName 
-              ? `${authUser.firstName} ${authUser.lastName}` 
-              : authUser.email.split("@")[0],
-            avatar: authUser.profileImageUrl || null,
+            email: fullAuthUser.email || sessionUser.email,
+            displayName: fullAuthUser.firstName && fullAuthUser.lastName 
+              ? `${fullAuthUser.firstName} ${fullAuthUser.lastName}` 
+              : (fullAuthUser.email || "Owner").split("@")[0],
+            avatar: fullAuthUser.profileImageUrl || null,
             role: "owner",
             departmentId: null,
             careerPathId: null,
             currentRank: "Owner",
-            currentLevel: authUser.ownerLevel,
+            currentLevel: fullAuthUser.ownerLevel,
             currentPoints: 0,
             totalXpLifetime: 0,
             lifetimePoints: 0,
             teamId: null,
             titleLabel: "Owner",
             employmentStartDate: new Date(),
-          }, authUser.id);
+          }, sessionUser.id);
           console.log("Owner user record created:", senderUser?.id);
         } else {
-          console.log("Sender not found and not an owner. authUser:", JSON.stringify(authUser));
+          console.log("Sender not found and not an owner. Session user:", JSON.stringify(sessionUser), "Full auth user:", JSON.stringify(fullAuthUser));
           return res.status(401).json({ error: "Sender user not found (not an owner)" });
         }
       }
@@ -3724,7 +3732,7 @@ export async function registerRoutes(
           console.log("Found in auth_users, backfilling to users table:", targetAuthUser.email);
           
           // Get invitation details to find department/career path
-          const companyId = targetAuthUser.companyId || authUser.companyId;
+          const companyId = targetAuthUser.companyId || fullAuthUser?.companyId;
           const invitation = companyId ? await storage.getEmployeeInvitationByEmail(targetAuthUser.email, companyId) : null;
           
           // Create user record from auth user data
@@ -3751,7 +3759,7 @@ export async function registerRoutes(
           
           // Assign to house if invitation has one
           if (invitation?.houseId && recipientUser) {
-            await storage.assignUserToHouse(invitation.houseId, recipientUser.id, authUser.id);
+            await storage.assignUserToHouse(invitation.houseId, recipientUser.id, sessionUser.id);
           }
           
           console.log("Backfilled user created:", recipientUser?.id);
@@ -3787,7 +3795,7 @@ export async function registerRoutes(
         description: description || null,
         fileUrl: fileUrl || null,
         dueDate: dueDate ? new Date(dueDate) : null,
-        assignedBy: authUser.id,
+        assignedBy: sessionUser.id,
         status: "pending",
       };
 
