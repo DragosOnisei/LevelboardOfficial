@@ -138,6 +138,10 @@ export const users = pgTable("users", {
   status: text("status").notNull().default("active"), // active, suspended
   suspendedAt: timestamp("suspended_at"),
   suspendedBy: varchar("suspended_by"),
+  // PTO and employment tracking
+  ptoDaysTotal: integer("pto_days_total").notNull().default(21),
+  ptoDaysUsed: integer("pto_days_used").notNull().default(0),
+  employmentStartDate: timestamp("employment_start_date"),
 });
 
 // Notifications table
@@ -482,6 +486,24 @@ export const houseCupSettings = pgTable("house_cup_settings", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// Employee Documents - contracts, policies, and other documents for employees to sign
+export const DOCUMENT_STATUSES = ["pending", "signed", "rejected", "expired"] as const;
+export type DocumentStatus = typeof DOCUMENT_STATUSES[number];
+
+export const employeeDocuments = pgTable("employee_documents", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  title: text("title").notNull(),
+  description: text("description"),
+  fileUrl: text("file_url"), // URL to the document file (assigned by management)
+  signedFileUrl: text("signed_file_url"), // URL to the signed version uploaded by employee
+  status: text("status").notNull().default("pending"), // pending, signed, rejected, expired
+  assignedBy: varchar("assigned_by").notNull(), // Manager or owner who assigned the document
+  dueDate: timestamp("due_date"),
+  signedAt: timestamp("signed_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // Insert schemas
 export const insertUserSchema = createInsertSchema(users).omit({ id: true, createdAt: true });
 export const insertNotificationSchema = createInsertSchema(notifications).omit({ id: true, createdAt: true });
@@ -513,6 +535,7 @@ export const insertCareerPathStateBadgeSchema = createInsertSchema(careerPathSta
 export const insertCareerPathStateSkillSchema = createInsertSchema(careerPathStateSkills).omit({ id: true, completedAt: true });
 export const insertCareerPathTransitionSchema = createInsertSchema(careerPathTransitions).omit({ id: true, createdAt: true });
 export const insertHouseCupSettingsSchema = createInsertSchema(houseCupSettings).omit({ id: true, updatedAt: true });
+export const insertEmployeeDocumentSchema = createInsertSchema(employeeDocuments).omit({ id: true, createdAt: true });
 
 // Types
 export type InsertUser = z.infer<typeof insertUserSchema>;
@@ -573,6 +596,8 @@ export type CareerPathTransition = typeof careerPathTransitions.$inferSelect;
 export type InsertCareerPathTransition = z.infer<typeof insertCareerPathTransitionSchema>;
 export type HouseCupSettings = typeof houseCupSettings.$inferSelect;
 export type InsertHouseCupSettings = z.infer<typeof insertHouseCupSettingsSchema>;
+export type EmployeeDocument = typeof employeeDocuments.$inferSelect;
+export type InsertEmployeeDocument = z.infer<typeof insertEmployeeDocumentSchema>;
 
 // Employee Rank configuration
 export const RANKS = ["Entry", "Junior", "Mid", "Senior", "Lead", "Supervisor", "Owner"] as const;
