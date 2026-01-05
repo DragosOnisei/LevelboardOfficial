@@ -3674,12 +3674,10 @@ export async function registerRoutes(
             currentPoints: 0,
             totalXpLifetime: 0,
             lifetimePoints: 0,
-            houseId: null,
             teamId: null,
-            isActive: true,
-            ptoAvailable: 0,
-            employmentStartDate: null,
-          });
+            titleLabel: "Owner",
+            employmentStartDate: new Date(),
+          }, authUser.id);
           console.log("Owner user record created:", senderUser?.id);
         } else {
           console.log("Sender not found and not an owner. authUser:", JSON.stringify(authUser));
