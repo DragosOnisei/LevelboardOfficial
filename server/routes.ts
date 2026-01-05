@@ -4,6 +4,39 @@ import { storage } from "./storage";
 import { insertNotificationSchema, insertXpEventSchema, insertUserSettingsSchema, insertTutorialSchema, insertXpRuleSchema, insertPointEventSchema, insertTutorialRequirementSchema, insertAssignmentSchema, insertAssignmentQuestionSchema, insertDepartmentSchema, insertEmployeeDocumentSchema, InsertEmployeeDocument, RANK_THRESHOLDS, RANKS, RANK_XP_THRESHOLDS, getMaxLevelForRank, getTierForRank, calculateLevelDeadline } from "@shared/schema";
 import { z } from "zod";
 import { setupGoogleAuth } from "./auth/googleAuth";
+import { randomUUID } from "crypto";
+import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
+
+const REPLIT_SIDECAR_ENDPOINT = "http://127.0.0.1:1106";
+
+async function signDocumentUploadURL(objectPath: string): Promise<string> {
+  const pathParts = objectPath.startsWith('/') ? objectPath.slice(1).split('/') : objectPath.split('/');
+  const bucketName = pathParts[0];
+  const objectName = pathParts.slice(1).join('/');
+  
+  const request = {
+    bucket_name: bucketName,
+    object_name: objectName,
+    method: "PUT",
+    expires_at: new Date(Date.now() + 900 * 1000).toISOString(),
+  };
+  
+  const response = await fetch(
+    `${REPLIT_SIDECAR_ENDPOINT}/object-storage/signed-object-url`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(request),
+    }
+  );
+  
+  if (!response.ok) {
+    throw new Error(`Failed to sign object URL: ${response.status}`);
+  }
+  
+  const { signed_url } = await response.json();
+  return signed_url;
+}
 
 export async function registerRoutes(
   httpServer: Server,
@@ -12,6 +45,56 @@ export async function registerRoutes(
   
   // Setup Google OAuth authentication (MUST be before other routes)
   await setupGoogleAuth(app);
+  
+  // ============ DOCUMENT UPLOAD ROUTES ============
+  
+  // Document-specific upload endpoint that organizes files by year/month
+  app.post("/api/documents/upload-url", async (req, res) => {
+    try {
+      const authUser = (req as any).user;
+      if (!authUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const { filename, contentType, size } = req.body;
+      if (!filename) {
+        return res.status(400).json({ error: "filename is required" });
+      }
+
+      // Validate file size (max 10MB)
+      if (size && size > 10 * 1024 * 1024) {
+        return res.status(400).json({ error: "File too large. Maximum size is 10MB." });
+      }
+
+      const now = new Date();
+      const year = now.getFullYear();
+      const month = String(now.getMonth() + 1).padStart(2, '0');
+      const uuid = randomUUID();
+      const sanitizedFilename = filename.replace(/[^a-zA-Z0-9.-]/g, '_');
+      
+      // Get the private object directory and construct the path
+      const privateDir = process.env.PRIVATE_OBJECT_DIR || "";
+      if (!privateDir) {
+        return res.status(500).json({ error: "Object storage not configured" });
+      }
+      
+      const objectPath = `${privateDir}/documents/${year}/${month}/${uuid}-${sanitizedFilename}`;
+      
+      // Sign URL for PUT method
+      const uploadURL = await signDocumentUploadURL(objectPath);
+      
+      res.json({
+        uploadURL,
+        objectPath: `/objects/documents/${year}/${month}/${uuid}-${sanitizedFilename}`,
+      });
+    } catch (error) {
+      console.error("Document upload URL error:", error);
+      res.status(500).json({ error: "Failed to generate upload URL" });
+    }
+  });
+  
+  // Register object storage routes (for serving uploaded files)
+  registerObjectStorageRoutes(app);
   
   // ============ USER ROUTES ============
   
