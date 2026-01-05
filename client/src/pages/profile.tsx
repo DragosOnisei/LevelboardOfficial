@@ -5,7 +5,7 @@ import {
   User, Calendar, Award, TrendingUp,
   Camera, Zap, Clock, Target, Home, Building2, 
   Briefcase, FileText, Bell, Shield, Sun, Moon,
-  Check, AlertCircle, ChevronRight
+  Check, AlertCircle, ChevronRight, LogOut
 } from "lucide-react";
 import Cropper from "react-easy-crop";
 import type { Area, Point } from "react-easy-crop";
@@ -466,6 +466,7 @@ function DocumentsTab({ userId }: { userId: string }) {
 function SettingsTab({ userId }: { userId: string }) {
   const { toast } = useToast();
   const { theme, toggleTheme } = useTheme();
+  const { logout } = useAuth();
   
   const { data: settings, isLoading } = useQuery<UserSettings>({
     queryKey: [`/api/users/${userId}/settings`],
@@ -574,73 +575,6 @@ function SettingsTab({ userId }: { userId: string }) {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Shield className="h-5 w-5" />
-            Privacy
-          </CardTitle>
-          <CardDescription>
-            Control what others can see about your profile
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="flex items-center justify-between">
-            <div className="space-y-0.5">
-              <Label htmlFor="leaderboard">Show on Leaderboard</Label>
-              <p className="text-sm text-muted-foreground">
-                Allow your XP to be visible on team leaderboards
-              </p>
-            </div>
-            <Switch
-              id="leaderboard"
-              checked={showInLeaderboard}
-              onCheckedChange={(checked) => {
-                setShowInLeaderboard(checked);
-                handleUpdate({ showXpInLeaderboard: checked });
-              }}
-              data-testid="switch-leaderboard-visibility"
-            />
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Target className="h-5 w-5" />
-            Daily XP Goal
-          </CardTitle>
-          <CardDescription>
-            Set a daily goal to stay motivated
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex items-center justify-between">
-            <span className="text-sm">Daily Goal: {dailyGoal} XP</span>
-          </div>
-          <Select
-            value={String(dailyGoal)}
-            onValueChange={(value) => {
-              const newGoal = parseInt(value);
-              setDailyGoal(newGoal);
-              handleUpdate({ dailyGoalXp: newGoal });
-            }}
-          >
-            <SelectTrigger data-testid="select-daily-goal">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="50">50 XP</SelectItem>
-              <SelectItem value="100">100 XP</SelectItem>
-              <SelectItem value="150">150 XP</SelectItem>
-              <SelectItem value="200">200 XP</SelectItem>
-              <SelectItem value="300">300 XP</SelectItem>
-            </SelectContent>
-          </Select>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
             {theme === "light" ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
             Appearance
           </CardTitle>
@@ -676,6 +610,29 @@ function SettingsTab({ userId }: { userId: string }) {
               )}
             </Button>
           </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <LogOut className="h-5 w-5" />
+            Account
+          </CardTitle>
+          <CardDescription>
+            Sign out of your account
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button
+            variant="destructive"
+            onClick={logout}
+            className="gap-2"
+            data-testid="button-sign-out"
+          >
+            <LogOut className="h-4 w-4" />
+            Sign Out
+          </Button>
         </CardContent>
       </Card>
     </div>
