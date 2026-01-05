@@ -599,16 +599,16 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
               <Inbox className="h-4 w-4" />
               Inbox
             </TabsTrigger>
-            <TabsTrigger value="signed" data-testid="subtab-signed" className="gap-2">
-              <Check className="h-4 w-4" />
-              Signed
-            </TabsTrigger>
             {canManageDocuments && (
-              <TabsTrigger value="outbox" data-testid="subtab-outbox" className="gap-2">
+              <TabsTrigger value="outbox" data-testid="subtab-sent" className="gap-2">
                 <SendIcon className="h-4 w-4" />
-                Outbox
+                Sent
               </TabsTrigger>
             )}
+            <TabsTrigger value="signed" data-testid="subtab-approved" className="gap-2">
+              <Check className="h-4 w-4" />
+              Approved
+            </TabsTrigger>
           </TabsList>
         </Tabs>
         
@@ -627,16 +627,16 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
             <h3 className="text-lg font-semibold mb-2">
               {activeSubTab === "inbox" 
                 ? "No Documents" 
-                : activeSubTab === "signed" 
-                  ? "No Signed Documents" 
-                  : "No Assigned Documents"}
+                : activeSubTab === "outbox" 
+                  ? "No Sent Documents" 
+                  : "No Approved Documents"}
             </h3>
             <p className="text-muted-foreground">
               {activeSubTab === "inbox" 
                 ? "You don't have any documents assigned to you." 
-                : activeSubTab === "signed"
-                  ? "You haven't signed and submitted any documents yet."
-                  : "You haven't assigned any documents yet."}
+                : activeSubTab === "outbox"
+                  ? "You haven't sent any documents yet."
+                  : "No approved documents yet."}
             </p>
           </CardContent>
         </Card>
