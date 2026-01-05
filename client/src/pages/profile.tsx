@@ -6,7 +6,8 @@ import {
   Camera, Zap, Clock, Target, Home, Building2, 
   Briefcase, FileText, Bell, Shield, Sun, Moon,
   Check, AlertCircle, ChevronRight, LogOut,
-  Download, Upload, Send, Eye, X, Plus, Inbox, Send as SendIcon
+  Download, Upload, Send, Eye, X, Plus, Inbox, Send as SendIcon,
+  CloudUpload
 } from "lucide-react";
 import Cropper from "react-easy-crop";
 import type { Area, Point } from "react-easy-crop";
@@ -370,6 +371,9 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
     dueDate: "",
     recipientId: "",
   });
+  const [uploadedFile, setUploadedFile] = useState<{ name: string; objectPath: string } | null>(null);
+  const [isUploadingFile, setIsUploadingFile] = useState(false);
+  const dropzoneRef = useRef<HTMLDivElement>(null);
 
   const canManageDocuments = userRole === "manager" || userRole === "owner";
 
@@ -463,6 +467,7 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
       });
       setAssignDialogOpen(false);
       setAssignForm({ title: "", description: "", fileUrl: "", dueDate: "", recipientId: "" });
+      setUploadedFile(null);
     },
     onError: () => {
       toast({
@@ -494,6 +499,54 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
     reader.readAsDataURL(file);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
+    }
+  };
+
+  const handleDocumentFileUpload = async (file: File) => {
+    setIsUploadingFile(true);
+    try {
+      const urlRes = await fetch("/api/documents/upload-url", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          filename: file.name,
+          contentType: file.type || "application/octet-stream",
+          size: file.size,
+        }),
+      });
+      
+      if (!urlRes.ok) {
+        const err = await urlRes.json();
+        throw new Error(err.error || "Failed to get upload URL");
+      }
+      
+      const { uploadURL, objectPath } = await urlRes.json();
+      
+      const uploadRes = await fetch(uploadURL, {
+        method: "PUT",
+        body: file,
+        headers: { "Content-Type": file.type || "application/octet-stream" },
+      });
+      
+      if (!uploadRes.ok) {
+        throw new Error("Failed to upload file");
+      }
+      
+      setUploadedFile({ name: file.name, objectPath });
+      setAssignForm(f => ({ ...f, fileUrl: objectPath }));
+      
+      toast({
+        title: "File Uploaded",
+        description: `${file.name} uploaded successfully.`,
+      });
+    } catch (error: any) {
+      toast({
+        title: "Upload Failed",
+        description: error.message || "Failed to upload file. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsUploadingFile(false);
     }
   };
 
@@ -658,7 +711,10 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
         </div>
       )}
 
-      <Dialog open={assignDialogOpen} onOpenChange={setAssignDialogOpen}>
+      <Dialog open={assignDialogOpen} onOpenChange={(open) => {
+        setAssignDialogOpen(open);
+        if (!open) setUploadedFile(null);
+      }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Assign Document</DialogTitle>
@@ -685,14 +741,70 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="doc-file-url">File URL</Label>
-              <Input
-                id="doc-file-url"
-                value={assignForm.fileUrl}
-                onChange={(e) => setAssignForm(f => ({ ...f, fileUrl: e.target.value }))}
-                placeholder="https://..."
-                data-testid="input-doc-file-url"
-              />
+              <Label>Document File</Label>
+              <div
+                ref={dropzoneRef}
+                className={`border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-colors ${
+                  isUploadingFile ? "opacity-50 cursor-not-allowed" : "hover-elevate"
+                } ${uploadedFile ? "border-green-500 bg-green-50 dark:bg-green-900/20" : "border-muted-foreground/25"}`}
+                onClick={() => {
+                  if (!isUploadingFile) {
+                    const input = document.createElement("input");
+                    input.type = "file";
+                    input.accept = ".pdf,.doc,.docx,.jpg,.jpeg,.png";
+                    input.onchange = (e) => {
+                      const file = (e.target as HTMLInputElement).files?.[0];
+                      if (file) handleDocumentFileUpload(file);
+                    };
+                    input.click();
+                  }
+                }}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (dropzoneRef.current) {
+                    dropzoneRef.current.classList.add("border-primary", "bg-primary/5");
+                  }
+                }}
+                onDragLeave={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (dropzoneRef.current) {
+                    dropzoneRef.current.classList.remove("border-primary", "bg-primary/5");
+                  }
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (dropzoneRef.current) {
+                    dropzoneRef.current.classList.remove("border-primary", "bg-primary/5");
+                  }
+                  const file = e.dataTransfer.files?.[0];
+                  if (file && !isUploadingFile) {
+                    handleDocumentFileUpload(file);
+                  }
+                }}
+                data-testid="dropzone-document-file"
+              >
+                {isUploadingFile ? (
+                  <div className="flex flex-col items-center gap-2">
+                    <div className="animate-spin h-8 w-8 border-2 border-primary border-t-transparent rounded-full" />
+                    <p className="text-sm text-muted-foreground">Uploading...</p>
+                  </div>
+                ) : uploadedFile ? (
+                  <div className="flex flex-col items-center gap-2">
+                    <FileText className="h-8 w-8 text-green-600 dark:text-green-400" />
+                    <p className="font-medium">{uploadedFile.name}</p>
+                    <p className="text-sm text-muted-foreground">Click to replace</p>
+                  </div>
+                ) : (
+                  <div className="flex flex-col items-center gap-2">
+                    <CloudUpload className="h-8 w-8 text-muted-foreground" />
+                    <p className="font-medium">Drop file here or click to upload</p>
+                    <p className="text-sm text-muted-foreground">PDF, DOC, DOCX, JPG, PNG (max 10MB)</p>
+                  </div>
+                )}
+              </div>
             </div>
             <div className="space-y-2">
               <Label htmlFor="doc-due-date">Due Date</Label>
