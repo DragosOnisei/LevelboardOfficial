@@ -28,9 +28,37 @@ export async function registerRoutes(
 
   // Get user by ID
   app.get("/api/users/:id", async (req, res) => {
-    const user = await storage.getUser(req.params.id);
+    const requestedId = req.params.id;
+    let user = await storage.getUser(requestedId);
+    
+    // Auto-create owner user record if authenticated owner doesn't have one
     if (!user) {
-      return res.status(404).json({ error: "User not found" });
+      const authUser = (req as any).user;
+      // Check if the request is for the authenticated user's own profile and they're an owner
+      if (authUser && authUser.id === requestedId && authUser.ownerLevel && authUser.ownerLevel > 0) {
+        // Create the owner's user record on-the-fly
+        user = await storage.createUser({
+          username: authUser.email.split("@")[0] + "_owner",
+          password: "oauth",
+          email: authUser.email,
+          displayName: authUser.firstName && authUser.lastName 
+            ? `${authUser.firstName} ${authUser.lastName}` 
+            : authUser.email.split("@")[0],
+          avatar: authUser.profileImageUrl || null,
+          role: "owner",
+          departmentId: null,
+          careerPathId: null,
+          currentRank: "Owner",
+          currentLevel: authUser.ownerLevel,
+          currentPoints: 0,
+          totalXpLifetime: 0,
+          lifetimePoints: 0,
+          titleLabel: "Owner",
+          employmentStartDate: new Date(),
+        }, authUser.id);
+      } else {
+        return res.status(404).json({ error: "User not found" });
+      }
     }
     res.json(user);
   });
@@ -3010,6 +3038,31 @@ export async function registerRoutes(
             }
           }
         }
+      }
+
+      // CRITICAL: Create a user record for the owner in the main users table
+      // This ensures the owner has a proper profile with all the expected fields
+      const existingUser = await storage.getUser(authUser.id);
+      if (!existingUser) {
+        await storage.createUser({
+          username: authUser.email.split("@")[0] + "_owner",
+          password: "oauth", // OAuth users don't need passwords
+          email: authUser.email,
+          displayName: authUser.firstName && authUser.lastName 
+            ? `${authUser.firstName} ${authUser.lastName}` 
+            : authUser.email.split("@")[0],
+          avatar: authUser.profileImageUrl || null,
+          role: "owner",
+          departmentId: null, // Owners are not assigned to departments
+          careerPathId: null, // Owners don't have career paths
+          currentRank: "Owner",
+          currentLevel: 2, // Owner Level 2 (founding owner)
+          currentPoints: 0,
+          totalXpLifetime: 0,
+          lifetimePoints: 0,
+          titleLabel: "Owner",
+          employmentStartDate: new Date(),
+        }, authUser.id); // Pass authUser.id to link OAuth identity with user record
       }
 
       res.json({ success: true, message: "Onboarding complete" });

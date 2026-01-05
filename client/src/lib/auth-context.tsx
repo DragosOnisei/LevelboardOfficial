@@ -87,6 +87,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           titleLabel: isOwner ? `Owner Level ${authUser.ownerLevel}` : null,
           careerPathId: null,
           createdAt: new Date(),
+          status: "active",
+          suspendedAt: null,
+          suspendedBy: null,
+          ptoDaysTotal: 21,
+          ptoDaysUsed: 0,
+          employmentStartDate: new Date(),
         });
       }
     } catch {

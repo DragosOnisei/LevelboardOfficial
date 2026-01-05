@@ -205,6 +205,13 @@ Each role has a comprehensive step-by-step tutorial tour using react-joyride:
   - Clarified Department > Career Path > Rank hierarchy
   - RankBadge now displays actual rank names from career templates (e.g., "Assistant Editor" instead of "Entry")
   - Updated labels to say "Career Path" instead of "Career Template" in user-facing UI
+- January 2025: Profile page rebuild with comprehensive employee hub
+  - Added PTO tracking (21 days default), tenure calculation from employmentStartDate
+  - Stats cards for Career XP, House Points, PTO Available, Tenure
+  - Tabbed interface: Overview, Badges, Documents, Settings
+  - Merged Settings page into Profile Settings tab
+  - Owner-specific display: Shows "Company Owner" for role, explains they oversee all houses
+  - Auto-creates owner user record in main users table during onboarding or first profile load
 
 ## User Preferences
 - Design follows guidelines in design_guidelines.md

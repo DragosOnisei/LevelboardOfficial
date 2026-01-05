@@ -227,11 +227,13 @@ function OverviewTab({
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1">
-              <p className="text-sm text-muted-foreground">Department</p>
+              <p className="text-sm text-muted-foreground">
+                {user.role === "owner" ? "Role" : "Department"}
+              </p>
               <div className="flex items-center gap-2">
                 <Building2 className="h-4 w-4 text-muted-foreground" />
                 <span className="font-medium" data-testid="text-department">
-                  {department?.name || "Not assigned"}
+                  {user.role === "owner" ? "Company Owner" : (department?.name || "Not assigned")}
                 </span>
               </div>
             </div>
@@ -239,7 +241,9 @@ function OverviewTab({
             <div className="space-y-1">
               <p className="text-sm text-muted-foreground">House</p>
               <div data-testid="text-house">
-                {currentHouse ? (
+                {user.role === "owner" ? (
+                  <span className="text-muted-foreground">Owners oversee all houses</span>
+                ) : currentHouse ? (
                   <HouseBadge house={currentHouse} />
                 ) : (
                   <span className="text-muted-foreground">Not assigned</span>
@@ -248,11 +252,15 @@ function OverviewTab({
             </div>
 
             <div className="space-y-1">
-              <p className="text-sm text-muted-foreground">Career Path</p>
+              <p className="text-sm text-muted-foreground">
+                {user.role === "owner" ? "Position" : "Career Path"}
+              </p>
               <div className="flex items-center gap-2">
                 <Target className="h-4 w-4 text-muted-foreground" />
                 <span className="font-medium" data-testid="text-career-path">
-                  {careerTemplate?.name || user.titleLabel || "General"}
+                  {user.role === "owner" 
+                    ? (user.titleLabel || "Owner") 
+                    : (careerTemplate?.name || user.titleLabel || "Not assigned")}
                 </span>
               </div>
             </div>
@@ -269,15 +277,19 @@ function OverviewTab({
             </div>
           </div>
 
-          <Separator />
+          {user.role !== "owner" && (
+            <>
+              <Separator />
 
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <p className="text-sm text-muted-foreground">XP Progress to Next Level</p>
-              <p className="text-sm font-medium">{xpToNext} XP needed</p>
-            </div>
-            <Progress value={xpProgress} className="h-3" data-testid="progress-xp" />
-          </div>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <p className="text-sm text-muted-foreground">XP Progress to Next Level</p>
+                  <p className="text-sm font-medium">{xpToNext} XP needed</p>
+                </div>
+                <Progress value={xpProgress} className="h-3" data-testid="progress-xp" />
+              </div>
+            </>
+          )}
         </CardContent>
       </Card>
     </div>
