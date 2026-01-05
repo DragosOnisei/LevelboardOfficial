@@ -921,7 +921,7 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
                     {activeSubTab === "outbox" && doc.status === "pending" && (
                       <>
                         <Button
-                          variant="outline"
+                          className="bg-amber-500 hover:bg-amber-600 text-white border-amber-500"
                           onClick={() => reminderMutation.mutate(doc.id)}
                           disabled={reminderMutation.isPending}
                           data-testid={`button-remind-${doc.id}`}
