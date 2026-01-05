@@ -5,7 +5,8 @@ import {
   User, Calendar, Award, TrendingUp,
   Camera, Zap, Clock, Target, Home, Building2, 
   Briefcase, FileText, Bell, Shield, Sun, Moon,
-  Check, AlertCircle, ChevronRight, LogOut
+  Check, AlertCircle, ChevronRight, LogOut,
+  Download, Upload, Send, Eye, X, Plus, Inbox, Send as SendIcon
 } from "lucide-react";
 import Cropper from "react-easy-crop";
 import type { Area, Point } from "react-easy-crop";
@@ -20,6 +21,8 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
   DialogContent,
@@ -110,17 +113,29 @@ const RARITY_COLORS: Record<string, string> = {
   special: "bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 border-green-300 dark:border-green-700",
 };
 
-interface EmployeeDocument {
+interface DocumentItem {
   id: string;
   userId: string;
   title: string;
   description: string | null;
   fileUrl: string | null;
-  status: "pending" | "signed" | "rejected" | "expired";
+  signedFileUrl: string | null;
+  status: "pending" | "submitted" | "approved" | "rejected";
   dueDate: string | null;
-  signedAt: string | null;
+  submittedAt: string | null;
+  reviewedAt: string | null;
+  rejectionReason: string | null;
   assignedBy: string;
+  assignedByUser?: { displayName: string };
+  assignedToUser?: { displayName: string };
   createdAt: string;
+}
+
+interface AssignableUser {
+  id: string;
+  displayName: string;
+  email: string;
+  role: string;
 }
 
 interface CareerTemplate {
@@ -338,34 +353,167 @@ function BadgesTab({ userId }: { userId: string }) {
   );
 }
 
-function DocumentsTab({ userId }: { userId: string }) {
+function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employee" | "manager" | "owner" }) {
   const { toast } = useToast();
+  const [activeSubTab, setActiveSubTab] = useState<"inbox" | "outbox">("inbox");
+  const [assignDialogOpen, setAssignDialogOpen] = useState(false);
+  const [reviewDialogOpen, setReviewDialogOpen] = useState(false);
+  const [reviewingDoc, setReviewingDoc] = useState<DocumentItem | null>(null);
+  const [rejectionReason, setRejectionReason] = useState("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [uploadingDocId, setUploadingDocId] = useState<string | null>(null);
   
-  const { data: documents = [], isLoading } = useQuery<EmployeeDocument[]>({
-    queryKey: ["/api/users", userId, "documents"],
+  const [assignForm, setAssignForm] = useState({
+    title: "",
+    description: "",
+    fileUrl: "",
+    dueDate: "",
+    recipientId: "",
+  });
+
+  const canManageDocuments = userRole === "manager" || userRole === "owner";
+
+  const { data: inboxDocs = [], isLoading: isLoadingInbox } = useQuery<DocumentItem[]>({
+    queryKey: ["/api/documents/inbox"],
     enabled: !!userId,
   });
 
-  const signMutation = useMutation({
-    mutationFn: async (docId: string) => {
-      const res = await apiRequest("PATCH", `/api/documents/${docId}`, { status: "signed" });
+  const { data: outboxDocs = [], isLoading: isLoadingOutbox } = useQuery<DocumentItem[]>({
+    queryKey: ["/api/documents/outbox"],
+    enabled: !!userId && canManageDocuments,
+  });
+
+  const { data: assignableUsers = [] } = useQuery<AssignableUser[]>({
+    queryKey: ["/api/users"],
+    enabled: canManageDocuments && assignDialogOpen,
+  });
+
+  const filteredAssignableUsers = assignableUsers.filter(u => {
+    if (userRole === "owner") return u.role !== "owner";
+    if (userRole === "manager") return u.role === "employee";
+    return false;
+  });
+
+  const submitMutation = useMutation({
+    mutationFn: async ({ docId, signedFileUrl }: { docId: string; signedFileUrl: string }) => {
+      const res = await apiRequest("POST", `/api/documents/${docId}/submit`, { signedFileUrl });
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/users", userId, "documents"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/documents/inbox"] });
       toast({
-        title: "Document Signed",
-        description: "The document has been marked as signed.",
+        title: "Document Submitted",
+        description: "Your signed document has been submitted for review.",
       });
+      setUploadingDocId(null);
     },
     onError: () => {
       toast({
         title: "Error",
-        description: "Failed to sign document. Please try again.",
+        description: "Failed to submit document. Please try again.",
+        variant: "destructive",
+      });
+      setUploadingDocId(null);
+    },
+  });
+
+  const reviewMutation = useMutation({
+    mutationFn: async ({ docId, action, rejectionReason }: { docId: string; action: "approve" | "reject"; rejectionReason?: string }) => {
+      const res = await apiRequest("POST", `/api/documents/${docId}/review`, { action, rejectionReason });
+      return res.json();
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/documents/outbox"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/documents/inbox"] });
+      toast({
+        title: variables.action === "approve" ? "Document Approved" : "Document Rejected",
+        description: variables.action === "approve" 
+          ? "The document has been approved."
+          : "The document has been rejected.",
+      });
+      setReviewDialogOpen(false);
+      setReviewingDoc(null);
+      setRejectionReason("");
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to review document. Please try again.",
         variant: "destructive",
       });
     },
   });
+
+  const assignMutation = useMutation({
+    mutationFn: async (data: typeof assignForm) => {
+      const res = await apiRequest("POST", "/api/documents", {
+        userId: data.recipientId,
+        title: data.title,
+        description: data.description || null,
+        fileUrl: data.fileUrl || null,
+        dueDate: data.dueDate || null,
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/documents/outbox"] });
+      toast({
+        title: "Document Assigned",
+        description: "The document has been assigned successfully.",
+      });
+      setAssignDialogOpen(false);
+      setAssignForm({ title: "", description: "", fileUrl: "", dueDate: "", recipientId: "" });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to assign document. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>, docId: string) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    setUploadingDocId(docId);
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const base64 = e.target?.result as string;
+      submitMutation.mutate({ docId, signedFileUrl: base64 });
+    };
+    reader.onerror = () => {
+      toast({
+        title: "Error",
+        description: "Failed to read file. Please try again.",
+        variant: "destructive",
+      });
+      setUploadingDocId(null);
+    };
+    reader.readAsDataURL(file);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
+
+  const getStatusBadge = (status: DocumentItem["status"]) => {
+    switch (status) {
+      case "pending":
+        return <Badge variant="outline" className="bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400">Needs Review</Badge>;
+      case "submitted":
+        return <Badge variant="outline" className="bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400">Awaiting Approval</Badge>;
+      case "approved":
+        return <Badge variant="outline" className="bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400">Approved</Badge>;
+      case "rejected":
+        return <Badge variant="outline" className="bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400">Rejected</Badge>;
+      default:
+        return null;
+    }
+  };
+
+  const isLoading = activeSubTab === "inbox" ? isLoadingInbox : isLoadingOutbox;
+  const documents = activeSubTab === "inbox" ? inboxDocs : outboxDocs;
 
   if (isLoading) {
     return (
@@ -377,54 +525,132 @@ function DocumentsTab({ userId }: { userId: string }) {
     );
   }
 
-  if (documents.length === 0) {
-    return (
-      <Card>
-        <CardContent className="py-12 text-center">
-          <FileText className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-          <h3 className="text-lg font-semibold mb-2">No Documents</h3>
-          <p className="text-muted-foreground">
-            You don't have any documents assigned yet.
-          </p>
-        </CardContent>
-      </Card>
-    );
-  }
-
-  const pendingDocs = documents.filter(d => d.status === "pending");
-  const signedDocs = documents.filter(d => d.status === "signed");
-
   return (
     <div className="space-y-6">
-      {pendingDocs.length > 0 && (
+      <div className="flex items-center justify-between gap-4 flex-wrap">
+        <Tabs value={activeSubTab} onValueChange={(v) => setActiveSubTab(v as "inbox" | "outbox")}>
+          <TabsList>
+            <TabsTrigger value="inbox" data-testid="subtab-inbox" className="gap-2">
+              <Inbox className="h-4 w-4" />
+              Inbox
+            </TabsTrigger>
+            {canManageDocuments && (
+              <TabsTrigger value="outbox" data-testid="subtab-outbox" className="gap-2">
+                <SendIcon className="h-4 w-4" />
+                Outbox
+              </TabsTrigger>
+            )}
+          </TabsList>
+        </Tabs>
+        
+        {canManageDocuments && (
+          <Button onClick={() => setAssignDialogOpen(true)} data-testid="button-assign-document">
+            <Plus className="h-4 w-4 mr-2" />
+            Assign Document
+          </Button>
+        )}
+      </div>
+
+      {documents.length === 0 ? (
+        <Card>
+          <CardContent className="py-12 text-center">
+            <FileText className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+            <h3 className="text-lg font-semibold mb-2">
+              {activeSubTab === "inbox" ? "No Documents" : "No Assigned Documents"}
+            </h3>
+            <p className="text-muted-foreground">
+              {activeSubTab === "inbox" 
+                ? "You don't have any documents assigned to you." 
+                : "You haven't assigned any documents yet."}
+            </p>
+          </CardContent>
+        </Card>
+      ) : (
         <div className="space-y-4">
-          <h3 className="text-lg font-semibold flex items-center gap-2">
-            <AlertCircle className="h-5 w-5 text-amber-500" />
-            Pending Documents ({pendingDocs.length})
-          </h3>
-          {pendingDocs.map((doc) => (
-            <Card key={doc.id} data-testid={`doc-pending-${doc.id}`}>
+          {documents.map((doc) => (
+            <Card key={doc.id} data-testid={`doc-${activeSubTab}-${doc.id}`}>
               <CardContent className="py-4">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex-1">
-                    <h4 className="font-medium">{doc.title}</h4>
+                <div className="flex items-start justify-between gap-4 flex-wrap">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h4 className="font-medium">{doc.title}</h4>
+                      {getStatusBadge(doc.status)}
+                    </div>
                     {doc.description && (
                       <p className="text-sm text-muted-foreground mt-1">{doc.description}</p>
                     )}
-                    {doc.dueDate && (
-                      <p className="text-sm text-amber-600 dark:text-amber-400 mt-2">
-                        Due: {new Date(doc.dueDate).toLocaleDateString()}
+                    <div className="flex items-center gap-4 mt-2 text-sm text-muted-foreground flex-wrap">
+                      {doc.dueDate && (
+                        <span className={doc.status === "pending" ? "text-amber-600 dark:text-amber-400" : ""}>
+                          Due: {new Date(doc.dueDate).toLocaleDateString()}
+                        </span>
+                      )}
+                      {activeSubTab === "inbox" && doc.assignedByUser && (
+                        <span>From: {doc.assignedByUser.displayName}</span>
+                      )}
+                      {activeSubTab === "outbox" && doc.assignedToUser && (
+                        <span>To: {doc.assignedToUser.displayName}</span>
+                      )}
+                    </div>
+                    {doc.status === "rejected" && doc.rejectionReason && (
+                      <p className="text-sm text-red-600 dark:text-red-400 mt-2">
+                        Rejection reason: {doc.rejectionReason}
                       </p>
                     )}
                   </div>
-                  <Button
-                    onClick={() => signMutation.mutate(doc.id)}
-                    disabled={signMutation.isPending}
-                    data-testid={`button-sign-doc-${doc.id}`}
-                  >
-                    <Check className="h-4 w-4 mr-2" />
-                    Mark as Signed
-                  </Button>
+                  
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {doc.fileUrl && (
+                      <Button 
+                        variant="outline" 
+                        size="sm" 
+                        asChild
+                        data-testid={`button-download-${doc.id}`}
+                      >
+                        <a href={doc.fileUrl} download target="_blank" rel="noopener noreferrer">
+                          <Download className="h-4 w-4 mr-2" />
+                          Download
+                        </a>
+                      </Button>
+                    )}
+                    
+                    {activeSubTab === "inbox" && (doc.status === "pending" || doc.status === "rejected") && (
+                      <>
+                        <input
+                          type="file"
+                          ref={fileInputRef}
+                          onChange={(e) => handleFileUpload(e, doc.id)}
+                          className="hidden"
+                          accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+                          data-testid={`input-upload-${doc.id}`}
+                        />
+                        <Button
+                          onClick={() => {
+                            setUploadingDocId(doc.id);
+                            fileInputRef.current?.click();
+                          }}
+                          disabled={uploadingDocId === doc.id}
+                          data-testid={`button-upload-signed-${doc.id}`}
+                        >
+                          <Upload className="h-4 w-4 mr-2" />
+                          {uploadingDocId === doc.id ? "Uploading..." : "Upload Signed"}
+                        </Button>
+                      </>
+                    )}
+                    
+                    {activeSubTab === "outbox" && doc.status === "submitted" && (
+                      <Button
+                        onClick={() => {
+                          setReviewingDoc(doc);
+                          setReviewDialogOpen(true);
+                        }}
+                        data-testid={`button-review-${doc.id}`}
+                      >
+                        <Eye className="h-4 w-4 mr-2" />
+                        Review
+                      </Button>
+                    )}
+                  </div>
                 </div>
               </CardContent>
             </Card>
@@ -432,33 +658,157 @@ function DocumentsTab({ userId }: { userId: string }) {
         </div>
       )}
 
-      {signedDocs.length > 0 && (
-        <div className="space-y-4">
-          <h3 className="text-lg font-semibold flex items-center gap-2">
-            <Check className="h-5 w-5 text-green-500" />
-            Signed Documents ({signedDocs.length})
-          </h3>
-          {signedDocs.map((doc) => (
-            <Card key={doc.id} className="opacity-75" data-testid={`doc-signed-${doc.id}`}>
-              <CardContent className="py-4">
-                <div className="flex items-center justify-between gap-4">
-                  <div>
-                    <h4 className="font-medium">{doc.title}</h4>
-                    {doc.signedAt && (
-                      <p className="text-sm text-muted-foreground">
-                        Signed on {new Date(doc.signedAt).toLocaleDateString()}
-                      </p>
-                    )}
-                  </div>
-                  <Badge variant="secondary" className="bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400">
-                    Signed
-                  </Badge>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      )}
+      <Dialog open={assignDialogOpen} onOpenChange={setAssignDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Assign Document</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="doc-title">Title</Label>
+              <Input
+                id="doc-title"
+                value={assignForm.title}
+                onChange={(e) => setAssignForm(f => ({ ...f, title: e.target.value }))}
+                placeholder="Document title"
+                data-testid="input-doc-title"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="doc-description">Description</Label>
+              <Textarea
+                id="doc-description"
+                value={assignForm.description}
+                onChange={(e) => setAssignForm(f => ({ ...f, description: e.target.value }))}
+                placeholder="Optional description"
+                data-testid="input-doc-description"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="doc-file-url">File URL</Label>
+              <Input
+                id="doc-file-url"
+                value={assignForm.fileUrl}
+                onChange={(e) => setAssignForm(f => ({ ...f, fileUrl: e.target.value }))}
+                placeholder="https://..."
+                data-testid="input-doc-file-url"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="doc-due-date">Due Date</Label>
+              <Input
+                id="doc-due-date"
+                type="date"
+                value={assignForm.dueDate}
+                onChange={(e) => setAssignForm(f => ({ ...f, dueDate: e.target.value }))}
+                data-testid="input-doc-due-date"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="doc-recipient">Recipient</Label>
+              <Select 
+                value={assignForm.recipientId} 
+                onValueChange={(v) => setAssignForm(f => ({ ...f, recipientId: v }))}
+              >
+                <SelectTrigger data-testid="select-doc-recipient">
+                  <SelectValue placeholder="Select a user" />
+                </SelectTrigger>
+                <SelectContent>
+                  {filteredAssignableUsers.map((u) => (
+                    <SelectItem key={u.id} value={u.id}>
+                      {u.displayName} ({u.email})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setAssignDialogOpen(false)} data-testid="button-cancel-assign">
+              Cancel
+            </Button>
+            <Button 
+              onClick={() => assignMutation.mutate(assignForm)}
+              disabled={!assignForm.title || !assignForm.recipientId || assignMutation.isPending}
+              data-testid="button-confirm-assign"
+            >
+              {assignMutation.isPending ? "Assigning..." : "Assign"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={reviewDialogOpen} onOpenChange={setReviewDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Review Document</DialogTitle>
+          </DialogHeader>
+          {reviewingDoc && (
+            <div className="space-y-4">
+              <div>
+                <h4 className="font-medium">{reviewingDoc.title}</h4>
+                {reviewingDoc.description && (
+                  <p className="text-sm text-muted-foreground mt-1">{reviewingDoc.description}</p>
+                )}
+                {reviewingDoc.assignedToUser && (
+                  <p className="text-sm text-muted-foreground mt-2">
+                    Submitted by: {reviewingDoc.assignedToUser.displayName}
+                  </p>
+                )}
+              </div>
+              
+              {reviewingDoc.signedFileUrl && (
+                <Button variant="outline" asChild className="w-full">
+                  <a href={reviewingDoc.signedFileUrl} download target="_blank" rel="noopener noreferrer">
+                    <Download className="h-4 w-4 mr-2" />
+                    Download Signed Document
+                  </a>
+                </Button>
+              )}
+              
+              <div className="space-y-2">
+                <Label htmlFor="rejection-reason">Rejection Reason (if rejecting)</Label>
+                <Textarea
+                  id="rejection-reason"
+                  value={rejectionReason}
+                  onChange={(e) => setRejectionReason(e.target.value)}
+                  placeholder="Explain why the document is being rejected..."
+                  data-testid="input-rejection-reason"
+                />
+              </div>
+            </div>
+          )}
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setReviewDialogOpen(false)} data-testid="button-cancel-review">
+              Cancel
+            </Button>
+            <Button 
+              variant="destructive"
+              onClick={() => reviewingDoc && reviewMutation.mutate({ 
+                docId: reviewingDoc.id, 
+                action: "reject", 
+                rejectionReason 
+              })}
+              disabled={!rejectionReason || reviewMutation.isPending}
+              data-testid="button-reject-document"
+            >
+              <X className="h-4 w-4 mr-2" />
+              Reject
+            </Button>
+            <Button 
+              onClick={() => reviewingDoc && reviewMutation.mutate({ 
+                docId: reviewingDoc.id, 
+                action: "approve" 
+              })}
+              disabled={reviewMutation.isPending}
+              data-testid="button-approve-document"
+            >
+              <Check className="h-4 w-4 mr-2" />
+              Approve
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -897,7 +1247,10 @@ export default function ProfilePage() {
         </TabsContent>
 
         <TabsContent value="documents">
-          <DocumentsTab userId={profileUserId || ""} />
+          <DocumentsTab 
+            userId={profileUserId || ""} 
+            userRole={(user?.role as "employee" | "manager" | "owner") || "employee"} 
+          />
         </TabsContent>
 
         <TabsContent value="settings">
