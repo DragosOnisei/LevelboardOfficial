@@ -78,6 +78,14 @@ interface CareerTemplate {
   name: string;
 }
 
+interface DashboardUser {
+  careerPathId?: string | null;
+}
+
+interface DashboardStats {
+  user: DashboardUser;
+}
+
 export function AppSidebar() {
   const [location] = useLocation();
   const { user } = useAuth();
@@ -90,10 +98,19 @@ export function AppSidebar() {
     enabled: !!user,
   });
 
+  // Fetch dashboard stats to get the correct careerPathId
+  const { data: dashboardStats } = useQuery<DashboardStats>({
+    queryKey: ["/api/dashboard/stats?role=employee"],
+    enabled: !!user && user.role === "employee",
+  });
+
+  // Use careerPathId from dashboard stats (more accurate) or fall back to user
+  const careerPathId = dashboardStats?.user?.careerPathId || user?.careerPathId;
+
   // Fetch career template for career path name
   const { data: careerTemplate } = useQuery<CareerTemplate>({
-    queryKey: ["/api/career-templates", user?.careerPathId],
-    enabled: !!user?.careerPathId,
+    queryKey: ["/api/career-templates", careerPathId],
+    enabled: !!careerPathId,
   });
 
   const handleNavClick = () => {
