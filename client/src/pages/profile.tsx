@@ -584,11 +584,13 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
   
   // For "signed" tab, filter inbox to show only submitted/approved documents
   const signedDocs = inboxDocs.filter(doc => doc.status === "submitted" || doc.status === "approved");
+  // For "outbox" (Sent) tab, filter out approved documents - they should only appear in Approved tab
+  const sentDocs = outboxDocs.filter(doc => doc.status !== "approved");
   const documents = activeSubTab === "inbox" 
     ? inboxDocs 
     : activeSubTab === "signed" 
       ? signedDocs 
-      : outboxDocs;
+      : sentDocs;
 
   // Group approved documents by Year → Month → Employee
   // For managers/owners: show approved documents from outbox (documents they sent)
