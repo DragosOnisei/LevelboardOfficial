@@ -359,7 +359,7 @@ function BadgesTab({ userId }: { userId: string }) {
 
 function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employee" | "manager" | "owner" }) {
   const { toast } = useToast();
-  const [activeSubTab, setActiveSubTab] = useState<"inbox" | "outbox">("inbox");
+  const [activeSubTab, setActiveSubTab] = useState<"inbox" | "outbox" | "signed">("inbox");
   const [assignDialogOpen, setAssignDialogOpen] = useState(false);
   const [reviewDialogOpen, setReviewDialogOpen] = useState(false);
   const [reviewingDoc, setReviewingDoc] = useState<DocumentItem | null>(null);
@@ -570,8 +570,15 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
     }
   };
 
-  const isLoading = activeSubTab === "inbox" ? isLoadingInbox : isLoadingOutbox;
-  const documents = activeSubTab === "inbox" ? inboxDocs : outboxDocs;
+  const isLoading = activeSubTab === "inbox" || activeSubTab === "signed" ? isLoadingInbox : isLoadingOutbox;
+  
+  // For "signed" tab, filter inbox to show only submitted/approved documents
+  const signedDocs = inboxDocs.filter(doc => doc.status === "submitted" || doc.status === "approved");
+  const documents = activeSubTab === "inbox" 
+    ? inboxDocs 
+    : activeSubTab === "signed" 
+      ? signedDocs 
+      : outboxDocs;
 
   if (isLoading) {
     return (
@@ -586,11 +593,15 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-4 flex-wrap">
-        <Tabs value={activeSubTab} onValueChange={(v) => setActiveSubTab(v as "inbox" | "outbox")}>
+        <Tabs value={activeSubTab} onValueChange={(v) => setActiveSubTab(v as "inbox" | "outbox" | "signed")}>
           <TabsList>
             <TabsTrigger value="inbox" data-testid="subtab-inbox" className="gap-2">
               <Inbox className="h-4 w-4" />
               Inbox
+            </TabsTrigger>
+            <TabsTrigger value="signed" data-testid="subtab-signed" className="gap-2">
+              <Check className="h-4 w-4" />
+              Signed
             </TabsTrigger>
             {canManageDocuments && (
               <TabsTrigger value="outbox" data-testid="subtab-outbox" className="gap-2">
@@ -614,12 +625,18 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
           <CardContent className="py-12 text-center">
             <FileText className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
             <h3 className="text-lg font-semibold mb-2">
-              {activeSubTab === "inbox" ? "No Documents" : "No Assigned Documents"}
+              {activeSubTab === "inbox" 
+                ? "No Documents" 
+                : activeSubTab === "signed" 
+                  ? "No Signed Documents" 
+                  : "No Assigned Documents"}
             </h3>
             <p className="text-muted-foreground">
               {activeSubTab === "inbox" 
                 ? "You don't have any documents assigned to you." 
-                : "You haven't assigned any documents yet."}
+                : activeSubTab === "signed"
+                  ? "You haven't signed and submitted any documents yet."
+                  : "You haven't assigned any documents yet."}
             </p>
           </CardContent>
         </Card>
@@ -661,7 +678,6 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
                     {doc.fileUrl && (
                       <Button 
                         variant="outline" 
-                        size="sm" 
                         asChild
                         data-testid={`button-download-${doc.id}`}
                       >
@@ -694,6 +710,20 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
                           {uploadingDocId === doc.id ? "Uploading..." : "Upload Signed"}
                         </Button>
                       </>
+                    )}
+                    
+                    {/* Show download signed button in signed tab */}
+                    {activeSubTab === "signed" && doc.signedFileUrl && (
+                      <Button 
+                        variant="default" 
+                        asChild
+                        data-testid={`button-download-signed-${doc.id}`}
+                      >
+                        <a href={doc.signedFileUrl} download target="_blank" rel="noopener noreferrer">
+                          <Download className="h-4 w-4 mr-2" />
+                          Download Signed
+                        </a>
+                      </Button>
                     )}
                     
                     {activeSubTab === "outbox" && doc.status === "submitted" && (
