@@ -609,18 +609,22 @@ export default function EditEmployeePage() {
                       data-testid="input-start-date"
                     >
                       <CalendarIcon className="mr-2 h-4 w-4" />
-                      {actualStartDate ? format(new Date(actualStartDate), "PPP") : "Pick a date"}
+                      {actualStartDate ? format(new Date(actualStartDate + "T12:00:00"), "PPP") : "Pick a date"}
                     </Button>
                   </PopoverTrigger>
                   <PopoverContent className="w-auto p-0" align="start">
                     <Calendar
                       mode="single"
-                      selected={actualStartDate ? new Date(actualStartDate) : undefined}
+                      selected={actualStartDate ? new Date(actualStartDate + "T12:00:00") : undefined}
                       onSelect={(date) => {
                         if (date) {
+                          // Use local date formatting to avoid timezone issues
+                          const year = date.getFullYear();
+                          const month = String(date.getMonth() + 1).padStart(2, '0');
+                          const day = String(date.getDate()).padStart(2, '0');
                           setFormData(prev => ({ 
                             ...prev, 
-                            employmentStartDate: date.toISOString().split('T')[0]
+                            employmentStartDate: `${year}-${month}-${day}`
                           }));
                         }
                       }}
