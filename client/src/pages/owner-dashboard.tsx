@@ -829,77 +829,117 @@ export default function OwnerDashboard() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label htmlFor="promote-employee-search">Search Employee</Label>
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  id="promote-employee-search"
-                  placeholder="Type to search..."
-                  value={employeeSearchQuery}
-                  onChange={(e) => {
-                    setEmployeeSearchQuery(e.target.value);
-                    setSelectedEmployeeToPromote("");
-                  }}
-                  className="pl-9"
-                  data-testid="input-promote-employee-search"
-                />
-              </div>
-            </div>
-            <div className="max-h-40 overflow-y-auto border rounded-md">
-              {[...employees, ...managers]
-                .filter((emp) => {
-                  if (!employeeSearchQuery) return true;
-                  const query = employeeSearchQuery.toLowerCase();
-                  return (
-                    emp.displayName.toLowerCase().includes(query) ||
-                    emp.email.toLowerCase().includes(query) ||
-                    (emp.currentRank?.toLowerCase().includes(query) ?? false)
-                  );
-                })
-                .map((emp) => {
-                  const dept = departments.find(d => d.id === emp.departmentId);
-                  const isSelected = selectedEmployeeToPromote === emp.id;
-                  return (
-                    <div
-                      key={emp.id}
-                      onClick={() => setSelectedEmployeeToPromote(emp.id)}
-                      className={`p-3 cursor-pointer border-b last:border-b-0 hover-elevate ${
-                        isSelected ? "bg-primary/10" : ""
-                      }`}
-                      data-testid={`employee-option-${emp.id}`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <div>
-                          <p className="font-medium">{emp.displayName}</p>
-                          <p className="text-xs text-muted-foreground">{emp.email}</p>
+            {/* Show search and list only when no employee is selected */}
+            {!selectedEmployeeToPromote ? (
+              <>
+                <div className="space-y-2">
+                  <Label htmlFor="promote-employee-search">Search Employee</Label>
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      id="promote-employee-search"
+                      placeholder="Type to search..."
+                      value={employeeSearchQuery}
+                      onChange={(e) => {
+                        setEmployeeSearchQuery(e.target.value);
+                      }}
+                      className="pl-9"
+                      data-testid="input-promote-employee-search"
+                    />
+                  </div>
+                </div>
+                <div className="max-h-40 overflow-y-auto border rounded-md">
+                  {[...employees, ...managers]
+                    .filter((emp) => {
+                      if (!employeeSearchQuery) return true;
+                      const query = employeeSearchQuery.toLowerCase();
+                      return (
+                        emp.displayName.toLowerCase().includes(query) ||
+                        emp.email.toLowerCase().includes(query) ||
+                        (emp.currentRank?.toLowerCase().includes(query) ?? false)
+                      );
+                    })
+                    .map((emp) => {
+                      const dept = departments.find(d => d.id === emp.departmentId);
+                      return (
+                        <div
+                          key={emp.id}
+                          onClick={() => setSelectedEmployeeToPromote(emp.id)}
+                          className="p-3 cursor-pointer border-b last:border-b-0 hover-elevate"
+                          data-testid={`employee-option-${emp.id}`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div>
+                              <p className="font-medium">{emp.displayName}</p>
+                              <p className="text-xs text-muted-foreground">{emp.email}</p>
+                            </div>
+                            <div className="text-right">
+                              <Badge variant="outline" className="text-xs">
+                                {emp.currentRank && emp.currentRank !== "Entry" ? `${emp.currentRank} L${emp.currentLevel || 1}` : `Level ${emp.currentLevel || 1}`}
+                              </Badge>
+                              {dept && (
+                                <p className="text-xs text-muted-foreground mt-1">{dept.name}</p>
+                              )}
+                            </div>
+                          </div>
                         </div>
+                      );
+                    })}
+                  {[...employees, ...managers].filter((emp) => {
+                    if (!employeeSearchQuery) return true;
+                    const query = employeeSearchQuery.toLowerCase();
+                    return (
+                      emp.displayName.toLowerCase().includes(query) ||
+                      emp.email.toLowerCase().includes(query) ||
+                      (emp.currentRank?.toLowerCase().includes(query) ?? false)
+                    );
+                  }).length === 0 && (
+                    <div className="p-4 text-center text-muted-foreground text-sm">
+                      No employees found
+                    </div>
+                  )}
+                </div>
+              </>
+            ) : (
+              /* Show selected employee with option to change */
+              (() => {
+                const selectedEmp = [...employees, ...managers].find(e => e.id === selectedEmployeeToPromote);
+                const dept = departments.find(d => d.id === selectedEmp?.departmentId);
+                if (!selectedEmp) return null;
+                return (
+                  <div className="space-y-2">
+                    <Label>Selected Employee</Label>
+                    <div className="flex items-center justify-between gap-2 p-3 border rounded-md bg-primary/5">
+                      <div>
+                        <p className="font-medium">{selectedEmp.displayName}</p>
+                        <p className="text-xs text-muted-foreground">{selectedEmp.email}</p>
+                      </div>
+                      <div className="flex items-center gap-2">
                         <div className="text-right">
                           <Badge variant="outline" className="text-xs">
-                            {emp.currentRank && emp.currentRank !== "Entry" ? `${emp.currentRank} L${emp.currentLevel || 1}` : `Level ${emp.currentLevel || 1}`}
+                            {selectedEmp.currentRank && selectedEmp.currentRank !== "Entry" ? `${selectedEmp.currentRank} L${selectedEmp.currentLevel || 1}` : `Level ${selectedEmp.currentLevel || 1}`}
                           </Badge>
                           {dept && (
                             <p className="text-xs text-muted-foreground mt-1">{dept.name}</p>
                           )}
                         </div>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            setSelectedEmployeeToPromote("");
+                            setEmployeeSearchQuery("");
+                          }}
+                          data-testid="button-change-employee"
+                        >
+                          Change
+                        </Button>
                       </div>
                     </div>
-                  );
-                })}
-              {[...employees, ...managers].filter((emp) => {
-                if (!employeeSearchQuery) return true;
-                const query = employeeSearchQuery.toLowerCase();
-                return (
-                  emp.displayName.toLowerCase().includes(query) ||
-                  emp.email.toLowerCase().includes(query) ||
-                  (emp.currentRank?.toLowerCase().includes(query) ?? false)
+                  </div>
                 );
-              }).length === 0 && (
-                <div className="p-4 text-center text-muted-foreground text-sm">
-                  No employees found
-                </div>
-              )}
-            </div>
+              })()
+            )}
 
             {selectedEmployeeToPromote && (
               <>
