@@ -98,14 +98,14 @@ export default function EditEmployeePage() {
     }
   }, [employee]);
 
-  const { data: userHouse } = useQuery<{ houseId: string } | null>({
+  const { data: userHouse } = useQuery<House | null>({
     queryKey: [`/api/users/${userId}/house`],
     enabled: !!userId,
   });
 
   useEffect(() => {
-    if (userHouse?.houseId) {
-      setFormData(prev => ({ ...prev, houseId: userHouse.houseId }));
+    if (userHouse?.id) {
+      setFormData(prev => ({ ...prev, houseId: userHouse.id }));
     }
   }, [userHouse]);
 
@@ -192,6 +192,23 @@ export default function EditEmployeePage() {
     return ranks.map(r => r.name);
   };
 
+  // Compute available ranks, ensuring current rank is always included
+  const computeAvailableRanks = (): string[] => {
+    const defaultRanks = ["Team Member", "Junior", "Mid", "Senior", "Lead"];
+    let ranks: string[] = formData.careerPathId 
+      ? getRanksForCareerPath(formData.careerPathId) 
+      : defaultRanks;
+    
+    // Ensure current rank is in the list
+    if (formData.currentRank && !ranks.includes(formData.currentRank)) {
+      ranks = [formData.currentRank, ...ranks];
+    }
+    
+    return ranks.length > 0 ? ranks : defaultRanks;
+  };
+
+  const availableRanks = computeAvailableRanks();
+
   if (authUser?.role !== "owner") {
     return (
       <div className="p-6">
@@ -239,10 +256,6 @@ export default function EditEmployeePage() {
     .join("")
     .toUpperCase()
     .slice(0, 2);
-
-  const availableRanks = formData.careerPathId 
-    ? getRanksForCareerPath(formData.careerPathId) 
-    : ["Team Member", "Junior", "Mid", "Senior", "Lead"];
 
   return (
     <div className="p-6 space-y-6 max-w-4xl mx-auto">
