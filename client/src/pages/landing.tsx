@@ -61,6 +61,19 @@ export default function LandingPage() {
                 Sign in with Google
               </Button>
             </div>
+            {import.meta.env.DEV && (
+              <div className="mt-4">
+                <Button 
+                  variant="outline" 
+                  size="sm"
+                  onClick={() => window.location.href = "/api/auth/dev-login"}
+                  className="gap-2"
+                  data-testid="button-dev-login"
+                >
+                  Dev Login (John Doe)
+                </Button>
+              </div>
+            )}
             <p className="text-sm text-muted-foreground mt-6">
               Secure authentication powered by Google
             </p>

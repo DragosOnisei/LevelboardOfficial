@@ -106,6 +106,50 @@ export async function setupGoogleAuth(app: Express) {
     });
   });
 
+  // Development-only test login bypass
+  if (process.env.NODE_ENV !== "production") {
+    app.get("/api/auth/dev-login", async (req, res) => {
+      try {
+        const testUserId = "test-user-johndoe-999";
+        const testEmail = "johndoe999test@gmail.com";
+        
+        // Create or get test user in auth storage
+        const user = await authStorage.upsertUser({
+          id: testUserId,
+          email: testEmail,
+          firstName: "John",
+          lastName: "Doe",
+          profileImageUrl: null,
+        });
+
+        // Log in the test user
+        const sessionUser = {
+          id: user.id,
+          email: user.email,
+          firstName: user.firstName,
+          lastName: user.lastName,
+          profileImageUrl: user.profileImageUrl,
+        };
+
+        req.login(sessionUser, (err) => {
+          if (err) {
+            console.error("Dev login error:", err);
+            return res.status(500).json({ error: "Failed to log in test user" });
+          }
+          
+          // Check onboarding status
+          const redirectUrl = user.onboardingComplete ? "/dashboard" : "/onboarding";
+          res.redirect(redirectUrl);
+        });
+      } catch (error) {
+        console.error("Dev login error:", error);
+        res.status(500).json({ error: "Failed to create test user" });
+      }
+    });
+    
+    console.log("Development mode: Test login available at /api/auth/dev-login");
+  }
+
   // Only register Google OAuth routes if credentials are configured
   if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET) {
     console.warn("Google OAuth credentials not configured. Google sign-in will be disabled.");
