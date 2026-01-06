@@ -318,6 +318,7 @@ export default function OwnerDashboard() {
   const [selectedCareerPath, setSelectedCareerPath] = useState("");
   const [selectedHouse, setSelectedHouse] = useState("");
   const [selectedLeadershipTitle, setSelectedLeadershipTitle] = useState("");
+  const [employeeInitialized, setEmployeeInitialized] = useState(false);
   
   // Department management state
   const [manageDepartmentsOpen, setManageDepartmentsOpen] = useState(false);
@@ -472,7 +473,8 @@ export default function OwnerDashboard() {
 
   // Initialize form fields when an employee is selected for promotion
   useEffect(() => {
-    if (selectedEmployeeToPromote) {
+    // Only initialize when employee changes, not when other dependencies update
+    if (selectedEmployeeToPromote && !employeeInitialized) {
       const employee = [...employees, ...managers].find(e => e.id === selectedEmployeeToPromote);
       if (employee) {
         setSelectedDepartment(employee.departmentId || "");
@@ -518,9 +520,18 @@ export default function OwnerDashboard() {
         } else {
           setSelectedLeadershipTitle("");
         }
+        // Mark as initialized
+        setEmployeeInitialized(true);
       }
     }
-  }, [selectedEmployeeToPromote, employees, managers, careerTemplates, employeeHouses, managerHouses]);
+  }, [selectedEmployeeToPromote, employees, managers, careerTemplates, employeeHouses, managerHouses, employeeInitialized]);
+
+  // Reset initialization flag when employee selection changes
+  useEffect(() => {
+    if (!selectedEmployeeToPromote) {
+      setEmployeeInitialized(false);
+    }
+  }, [selectedEmployeeToPromote]);
 
   const addManagerMutation = useMutation({
     mutationFn: async (data: { email: string; displayName: string; teamId: string }) => {
@@ -866,6 +877,7 @@ export default function OwnerDashboard() {
           setSelectedCareerPath("");
           setSelectedHouse("");
           setSelectedLeadershipTitle("");
+          setEmployeeInitialized(false);
         }
       }}>
         <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
