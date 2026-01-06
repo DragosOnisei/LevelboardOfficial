@@ -192,13 +192,25 @@ export default function EditEmployeePage() {
     return ranks.map(r => r.name);
   };
 
-  // Compute available ranks, ensuring current rank is always included
+  // Get the actual rank value - use employee data directly since it's loaded
+  const actualCurrentRank = employee?.currentRank || formData.currentRank || "";
+  
+  // Debug: Log the rank values
+  console.log("DEBUG Rank values:", {
+    employeeCurrentRank: employee?.currentRank,
+    formDataCurrentRank: formData.currentRank,
+    actualCurrentRank,
+    careerPathId: employee?.careerPathId || formData.careerPathId,
+  });
+  
+  // Compute available ranks from career template
   const computeAvailableRanks = (): string[] => {
     const defaultRanks = ["Team Member", "Junior", "Mid", "Senior", "Lead"];
+    const careerPathId = employee?.careerPathId || formData.careerPathId;
     
     // Get ranks from career template if available
-    let ranks: string[] = formData.careerPathId 
-      ? getRanksForCareerPath(formData.careerPathId) 
+    let ranks: string[] = careerPathId 
+      ? getRanksForCareerPath(careerPathId) 
       : [];
     
     // If no ranks from template, use defaults
@@ -206,23 +218,16 @@ export default function EditEmployeePage() {
       ranks = [...defaultRanks];
     }
     
-    // Ensure current rank from formData is in the list
-    if (formData.currentRank && !ranks.includes(formData.currentRank)) {
-      ranks = [formData.currentRank, ...ranks];
+    // Always ensure the current rank is in the list
+    if (actualCurrentRank && !ranks.includes(actualCurrentRank)) {
+      ranks = [actualCurrentRank, ...ranks];
     }
     
-    // Also ensure employee's original rank is in the list (fallback)
-    if (employee?.currentRank && !ranks.includes(employee.currentRank)) {
-      ranks = [employee.currentRank, ...ranks];
-    }
-    
+    console.log("DEBUG Available ranks:", ranks);
     return ranks;
   };
 
   const availableRanks = computeAvailableRanks();
-  
-  // Determine the actual rank to display - prefer formData, fallback to employee
-  const displayRank = formData.currentRank || employee?.currentRank || "";
 
   if (authUser?.role !== "owner") {
     return (
@@ -240,7 +245,10 @@ export default function EditEmployeePage() {
     );
   }
 
-  if (employeeLoading) {
+  // Show loading state until employee data and career templates are loaded
+  const isDataLoading = employeeLoading || !employee || careerTemplates.length === 0;
+  
+  if (isDataLoading) {
     return (
       <div className="p-6 space-y-6 max-w-4xl mx-auto">
         <Skeleton className="h-10 w-64" />
@@ -496,7 +504,7 @@ export default function EditEmployeePage() {
               <div className="space-y-2">
                 <Label>Current Rank</Label>
                 <Select
-                  value={displayRank}
+                  value={actualCurrentRank}
                   onValueChange={(value) => setFormData(prev => ({ ...prev, currentRank: value }))}
                 >
                   <SelectTrigger data-testid="select-rank">
