@@ -481,8 +481,24 @@ export default function OwnerDashboard() {
           setSelectedCareerPath(employee.careerPathId);
           // Set the current rank based on their career path
           const template = careerTemplates.find(t => t.id === employee.careerPathId);
-          if (template && employee.currentRank) {
-            setSelectedTitleKey(employee.currentRank);
+          if (template) {
+            const ranks = Array.isArray(template.ranks) ? template.ranks as Array<{ name: string }> : [];
+            // Check if employee's current rank matches a rank in the template
+            const matchingRank = ranks.find(r => r.name === employee.currentRank);
+            if (matchingRank) {
+              setSelectedTitleKey(matchingRank.name);
+            } else if (ranks.length > 0) {
+              // Default to first rank if current rank doesn't match (e.g., "Entry")
+              setSelectedTitleKey(ranks[0].name);
+            }
+          }
+        } else if (careerTemplates.length > 0) {
+          // Employee has no career path - default to first available template
+          const template = careerTemplates[0];
+          setSelectedCareerPath(template.id);
+          const ranks = Array.isArray(template.ranks) ? template.ranks as Array<{ name: string }> : [];
+          if (ranks.length > 0) {
+            setSelectedTitleKey(ranks[0].name);
           }
         }
         // Initialize level
