@@ -452,6 +452,24 @@ export default function OwnerDashboard() {
     enabled: managers.length > 0,
   });
 
+  // Fetch employee houses for the dialog
+  const { data: employeeHouses = {} } = useQuery<Record<string, House>>({
+    queryKey: ["/api/houses", "employee-houses", employees],
+    queryFn: async () => {
+      if (employees.length === 0) return {};
+      const res = await fetch("/api/houses/batch-users", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userIds: employees.map(e => e.id),
+          roleScope: "employee",
+        }),
+      });
+      return res.json();
+    },
+    enabled: employees.length > 0,
+  });
+
   // Initialize form fields when an employee is selected for promotion
   useEffect(() => {
     if (selectedEmployeeToPromote) {
@@ -471,9 +489,22 @@ export default function OwnerDashboard() {
         if (employee.currentLevel) {
           setSelectedLevel(employee.currentLevel);
         }
+        // Initialize house from the employee's house data
+        const empHouse = employeeHouses[employee.id] || managerHouses[employee.id];
+        if (empHouse) {
+          setSelectedHouse(empHouse.id);
+        } else {
+          setSelectedHouse("");
+        }
+        // Initialize leadership title
+        if (employee.titleLabel) {
+          setSelectedLeadershipTitle(employee.titleLabel);
+        } else {
+          setSelectedLeadershipTitle("");
+        }
       }
     }
-  }, [selectedEmployeeToPromote, employees, managers, careerTemplates]);
+  }, [selectedEmployeeToPromote, employees, managers, careerTemplates, employeeHouses, managerHouses]);
 
   const addManagerMutation = useMutation({
     mutationFn: async (data: { email: string; displayName: string; teamId: string }) => {
