@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useLocation } from "wouter";
 import { motion } from "framer-motion";
 import { 
   Shield, Search, Filter, Mail, Key,
@@ -494,6 +495,7 @@ function InviteEmployeeWizard({
 
 export default function UserManagementPage() {
   const { toast } = useToast();
+  const [, setLocation] = useLocation();
   const [searchQuery, setSearchQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [isInviteOpen, setIsInviteOpen] = useState(false);
@@ -795,7 +797,10 @@ export default function UserManagementPage() {
                         variant="ghost"
                         size="sm"
                         className="text-amber-600 dark:text-amber-400 gap-1"
-                        onClick={() => setUserToSuspend(user)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setUserToSuspend(user);
+                        }}
                         disabled={user.role === "owner"}
                         data-testid={`button-suspend-${user.id}`}
                       >
