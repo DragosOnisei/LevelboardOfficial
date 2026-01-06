@@ -1486,17 +1486,23 @@ export default function ProfilePage() {
   const handleCropConfirm = async () => {
     if (!imageToCrop || !croppedAreaPixels || !user) return;
     
+    // Use profileUserId which is the correct users table ID
+    const userIdToUpdate = profileUserId || user.id;
+    
     setIsSavingAvatar(true);
     try {
       const croppedImage = await getCroppedImg(imageToCrop, croppedAreaPixels);
       
-      const response = await fetch(`/api/users/${user.id}`, {
+      const response = await fetch(`/api/users/${userIdToUpdate}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ avatar: croppedImage }),
       });
       
-      if (!response.ok) throw new Error("Failed to save avatar");
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error || errorData.details || "Failed to save avatar");
+      }
       
       setAvatarUrl(croppedImage);
       updateUser({ avatar: croppedImage });
@@ -1507,10 +1513,10 @@ export default function ProfilePage() {
         title: "Avatar Updated",
         description: "Your profile picture has been saved.",
       });
-    } catch {
+    } catch (error: any) {
       toast({
         title: "Error",
-        description: "Failed to save avatar. Please try again.",
+        description: error?.message || "Failed to save avatar. Please try again.",
         variant: "destructive",
       });
     } finally {
