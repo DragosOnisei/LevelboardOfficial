@@ -229,7 +229,7 @@ export default function AnalyticsPage() {
         <TabsContent value="overview" className="space-y-6">
           {/* Company-Wide Rank & Level Distribution */}
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
-            <Card className="overflow-hidden">
+            <Card className="overflow-visible">
               <CardHeader className="pb-2">
                 <CardTitle className="flex items-center gap-2">
                   <Award className="h-5 w-5 text-primary" />
@@ -242,9 +242,11 @@ export default function AnalyticsPage() {
               <CardContent>
                 {(() => {
                   // Build distribution from actual user data - compute ranks from career templates
+                  // Exclude owners from analytics
                   const rankLevelCounts: Record<string, { count: number; levels: Record<number, number> }> = {};
+                  const employeesOnly = users.filter(u => u.role !== "owner");
                   
-                  users.forEach(user => {
+                  employeesOnly.forEach(user => {
                     // Use computed rank from career template, fallback to stored rank (but never "Entry")
                     let rank = getDisplayRank(user);
                     if (!rank) {
@@ -269,7 +271,7 @@ export default function AnalyticsPage() {
                     }))
                     .sort((a, b) => b.value - a.value);
 
-                  const totalUsers = users.length;
+                  const totalUsers = employeesOnly.length;
 
                   return (
                     <div className="flex flex-col lg:flex-row gap-6">
