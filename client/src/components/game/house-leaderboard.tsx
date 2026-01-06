@@ -54,8 +54,8 @@ function HouseEntryWithDropdown({
     enabled: isOpen,
   });
 
-  // Fetch head of house user if set
-  const { data: headOfHouse } = useQuery<UserType>({
+  // Fetch head of house user if set via headOfHouseId
+  const { data: headOfHouseFromId } = useQuery<UserType>({
     queryKey: ["/api/users", entry.house.headOfHouseId],
     queryFn: async () => {
       const res = await fetch(`/api/users/${entry.house.headOfHouseId}`);
@@ -63,6 +63,12 @@ function HouseEntryWithDropdown({
     },
     enabled: isOpen && !!entry.house.headOfHouseId,
   });
+
+  // Check if any member has "Head of House" title (fallback if headOfHouseId not set)
+  const headOfHouseFromTitle = members.find(m => m.user?.titleLabel === "Head of House")?.user;
+  
+  // Use headOfHouseId first, then fall back to titleLabel detection
+  const headOfHouse = headOfHouseFromId || headOfHouseFromTitle;
 
   return (
     <Collapsible open={isOpen} onOpenChange={setIsOpen}>
@@ -105,7 +111,7 @@ function HouseEntryWithDropdown({
               <Crown className="h-3 w-3 text-amber-500" />
               Head of House
             </p>
-            {entry.house.headOfHouseId && headOfHouse ? (
+            {headOfHouse ? (
               <div className="flex items-center gap-2 p-2 rounded-md bg-amber-500/10">
                 <Avatar className="h-6 w-6">
                   <AvatarImage src={headOfHouse.avatar || undefined} />
