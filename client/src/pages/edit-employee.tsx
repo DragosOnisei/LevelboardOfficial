@@ -56,7 +56,7 @@ export default function EditEmployeePage() {
   const [isUploading, setIsUploading] = useState(false);
 
   const { data: employee, isLoading: employeeLoading } = useQuery<User>({
-    queryKey: ["/api/users", userId],
+    queryKey: [`/api/users/${userId}`],
     enabled: !!userId,
   });
 
@@ -99,7 +99,7 @@ export default function EditEmployeePage() {
   }, [employee]);
 
   const { data: userHouse } = useQuery<{ houseId: string } | null>({
-    queryKey: ["/api/users", userId, "house"],
+    queryKey: [`/api/users/${userId}/house`],
     enabled: !!userId,
   });
 
@@ -128,7 +128,7 @@ export default function EditEmployeePage() {
         description: "All changes have been saved successfully.",
       });
       queryClient.invalidateQueries({ queryKey: ["/api/users"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/users", userId] });
+      queryClient.invalidateQueries({ queryKey: [`/api/users/${userId}`] });
       setLocation("/users");
     },
     onError: (error: Error) => {
