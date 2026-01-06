@@ -15,7 +15,7 @@ import { XpProgressBar } from "@/components/game/xp-progress-bar";
 import { RankBadge } from "@/components/game/rank-badge";
 import { StatCard } from "@/components/game/stat-card";
 import { ActivityTimeline } from "@/components/game/activity-timeline";
-import { BadgeDisplay } from "@/components/game/badge-display";
+import { BadgeDisplay, createTitleBadge } from "@/components/game/badge-display";
 import type { Rank, Badge as BadgeType, XpEvent } from "@shared/schema";
 import { RANK_XP_THRESHOLDS, RANKS } from "@shared/schema";
 
@@ -311,13 +311,34 @@ export default function EmployeeDashboard() {
   // Calculate after stats is loaded
   const levelDeadline = calculateLevelDeadline();
 
-  const displayBadges = stats?.badges?.map((b, i) => ({
-    id: b.id || String(i),
-    name: b.name,
-    description: b.description,
-    icon: b.icon,
-    rarity: b.rarity as "common" | "rare" | "epic" | "legendary",
-  })) || [];
+  // Create title badge if user has a leadership title
+  const titleBadge = stats?.user?.titleLabel ? createTitleBadge(stats.user.titleLabel) : null;
+  
+  // Map rarity values from DB to display format
+  const mapRarity = (rarity: string): "normal" | "rare" | "legendary" | "special" => {
+    const rarityMap: Record<string, "normal" | "rare" | "legendary" | "special"> = {
+      common: "normal",
+      epic: "legendary",
+      rare: "rare",
+      legendary: "legendary",
+      special: "special",
+      normal: "normal",
+    };
+    return rarityMap[rarity] || "normal";
+  };
+  
+  const displayBadges = [
+    // Add title badge first if present
+    ...(titleBadge ? [titleBadge] : []),
+    // Then add regular badges
+    ...(stats?.badges?.map((b, i) => ({
+      id: b.id || String(i),
+      name: b.name,
+      description: b.description,
+      icon: b.icon,
+      rarity: mapRarity(b.rarity),
+    })) || [])
+  ];
 
   const formatSource = (source: string) => {
     return source

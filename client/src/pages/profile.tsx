@@ -303,11 +303,23 @@ function OverviewTab({
   );
 }
 
-function BadgesTab({ userId }: { userId: string }) {
+function BadgesTab({ userId, titleLabel }: { userId: string; titleLabel?: string }) {
   const { data: userBadges = [], isLoading } = useQuery<(UserBadge & { badge: BadgeType })[]>({
     queryKey: ["/api/users", userId, "badges"],
     enabled: !!userId,
   });
+
+  // Create title badge if user has a leadership title
+  const titleBadge = titleLabel && ["Minister", "Head Master", "Head of House"].includes(titleLabel) ? {
+    id: `title-${titleLabel.toLowerCase().replace(/\s+/g, '-')}`,
+    name: titleLabel,
+    rarity: "legendary" as const,
+    description: titleLabel === "Minister" 
+      ? "The highest leadership position" 
+      : titleLabel === "Head Master" 
+      ? "Oversees all houses and departments" 
+      : "Leads a house in the organization",
+  } : null;
 
   if (isLoading) {
     return (
@@ -319,7 +331,9 @@ function BadgesTab({ userId }: { userId: string }) {
     );
   }
 
-  if (userBadges.length === 0) {
+  const hasBadges = userBadges.length > 0 || titleBadge;
+
+  if (!hasBadges) {
     return (
       <Card>
         <CardContent className="py-12 text-center">
@@ -335,6 +349,29 @@ function BadgesTab({ userId }: { userId: string }) {
 
   return (
     <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+      {/* Title badge first if present */}
+      {titleBadge && (
+        <motion.div
+          initial={{ opacity: 0, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
+          data-testid={`badge-card-${titleBadge.id}`}
+        >
+          <Card className="overflow-visible border-amber-400 dark:border-amber-500">
+            <CardContent className="pt-6 text-center">
+              <div className="inline-flex items-center justify-center w-12 h-12 rounded-full mb-3 bg-gradient-to-br from-amber-100 via-yellow-50 to-amber-100 dark:from-amber-900/40 dark:via-yellow-900/30 dark:to-amber-900/40 shadow-amber-500/50 shadow-lg">
+                <Award className="h-6 w-6 text-amber-600 dark:text-amber-400" />
+              </div>
+              <h4 className="font-medium text-sm mb-1">{titleBadge.name}</h4>
+              <Badge 
+                variant="outline" 
+                className="text-xs bg-gradient-to-br from-amber-100 via-yellow-50 to-amber-100 dark:from-amber-900/40 dark:via-yellow-900/30 dark:to-amber-900/40 border-amber-400 dark:border-amber-500 text-amber-700 dark:text-amber-300"
+              >
+                Leadership
+              </Badge>
+            </CardContent>
+          </Card>
+        </motion.div>
+      )}
       {userBadges.map((ub) => (
         <motion.div
           key={ub.id}
@@ -1642,7 +1679,7 @@ export default function ProfilePage() {
         </TabsContent>
 
         <TabsContent value="badges">
-          <BadgesTab userId={profileUserId || ""} />
+          <BadgesTab userId={profileUserId || ""} titleLabel={user?.titleLabel || undefined} />
         </TabsContent>
 
         <TabsContent value="documents">

@@ -1,7 +1,7 @@
 import { motion } from "framer-motion";
 import { 
   Zap, Target, Clock, Award, Star, Flame, 
-  Sparkles, Trophy, Heart, BookOpen 
+  Sparkles, Trophy, Heart, BookOpen, Crown, Castle, Shield 
 } from "lucide-react";
 import {
   Tooltip,
@@ -9,7 +9,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 
-interface BadgeItem {
+export interface BadgeItem {
   id: string;
   name: string;
   description: string;
@@ -36,7 +36,31 @@ const iconMap: Record<string, typeof Zap> = {
   trophy: Trophy,
   heart: Heart,
   book: BookOpen,
+  crown: Crown,
+  castle: Castle,
+  shield: Shield,
 };
+
+// Title badge definitions for leadership positions
+export const titleBadgeConfig: Record<string, { icon: string; description: string }> = {
+  "Minister": { icon: "crown", description: "The highest leadership position" },
+  "Head Master": { icon: "castle", description: "Oversees all houses and departments" },
+  "Head of House": { icon: "shield", description: "Leads a house in the organization" },
+};
+
+// Helper function to create a title badge from user's titleLabel
+export function createTitleBadge(titleLabel: string): BadgeItem | null {
+  const config = titleBadgeConfig[titleLabel];
+  if (!config) return null;
+  
+  return {
+    id: `title-${titleLabel.toLowerCase().replace(/\s+/g, '-')}`,
+    name: titleLabel,
+    description: config.description,
+    icon: config.icon,
+    rarity: "legendary",
+  };
+}
 
 const rarityColors: Record<string, { bg: string; border: string; glow: string }> = {
   normal: {
