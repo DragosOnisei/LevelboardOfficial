@@ -3437,6 +3437,16 @@ export async function registerRoutes(
         });
       }
 
+      // Fetch the career template to get the first rank name
+      let firstRankName = "Team Member"; // Fallback if no career template
+      if (invitation.careerPathId) {
+        const careerTemplate = await storage.getCareerTemplate(invitation.careerPathId);
+        if (careerTemplate && careerTemplate.ranks && Array.isArray(careerTemplate.ranks) && careerTemplate.ranks.length > 0) {
+          const firstRank = careerTemplate.ranks[0] as { name: string };
+          firstRankName = firstRank.name || "Team Member";
+        }
+      }
+
       // Create the user account in the main users table
       // CRITICAL: Use authUser.id so the user's profile matches their OAuth identity
       const user = await storage.createUser({
@@ -3450,7 +3460,7 @@ export async function registerRoutes(
         role: "employee",
         departmentId: invitation.departmentId,
         careerPathId: invitation.careerPathId,
-        currentRank: "Entry",
+        currentRank: firstRankName,
         currentLevel: 1,
         currentPoints: 0,
         totalXpLifetime: 0,

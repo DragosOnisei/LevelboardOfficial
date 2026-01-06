@@ -289,7 +289,7 @@ function OverviewTab({
               <p className="text-sm text-muted-foreground">Current Position</p>
               <div data-testid="text-position">
                 <RankBadge 
-                  rank={(user.currentRank || "Entry") as Rank} 
+                  rank={(user.currentRank || "Team Member") as Rank} 
                   level={user.currentLevel || 1}
                   size="sm"
                 />
@@ -1542,10 +1542,10 @@ export default function ProfilePage() {
     .toUpperCase()
     .slice(0, 2) || "U";
 
-  const rank = (user?.currentRank || "Entry") as Rank;
+  const rank = (user?.currentRank || "Team Member") as Rank;
   const level = user?.currentLevel || 1;
   const currentXp = user?.totalXpLifetime || 0;
-  const thresholds = RANK_XP_THRESHOLDS[rank] || RANK_XP_THRESHOLDS.Entry;
+  const thresholds = RANK_XP_THRESHOLDS[rank] || RANK_XP_THRESHOLDS.Junior;
   const xpForNextLevel = thresholds[level] || thresholds[level - 1] || 100;
   const xpProgress = Math.min((currentXp / xpForNextLevel) * 100, 100);
   const xpToNext = Math.max(xpForNextLevel - currentXp, 0);

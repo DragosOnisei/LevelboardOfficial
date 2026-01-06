@@ -214,7 +214,7 @@ export default function AnalyticsPage() {
                   const rankLevelCounts: Record<string, { count: number; levels: Record<number, number> }> = {};
                   
                   users.forEach(user => {
-                    const rank = user.currentRank || "Entry";
+                    const rank = user.currentRank || "Team Member";
                     const level = user.currentLevel || 1;
                     
                     if (!rankLevelCounts[rank]) {
@@ -372,7 +372,7 @@ export default function AnalyticsPage() {
                         </div>
                         <div>
                           <p className="font-medium">{user.displayName || user.email}</p>
-                          <p className="text-sm text-muted-foreground">{user.currentRank || "Entry"} L{user.currentLevel || 1}</p>
+                          <p className="text-sm text-muted-foreground">{user.currentRank ? `${user.currentRank} L${user.currentLevel || 1}` : `Level ${user.currentLevel || 1}`}</p>
                         </div>
                       </div>
                       <div className="text-right">
