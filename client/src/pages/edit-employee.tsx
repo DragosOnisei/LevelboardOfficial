@@ -195,13 +195,16 @@ export default function EditEmployeePage() {
   // Get the actual rank value - use employee data directly since it's loaded
   const actualCurrentRank = employee?.currentRank || formData.currentRank || "";
   
-  // Debug: Log the rank values
-  console.log("DEBUG Rank values:", {
-    employeeCurrentRank: employee?.currentRank,
-    formDataCurrentRank: formData.currentRank,
-    actualCurrentRank,
-    careerPathId: employee?.careerPathId || formData.careerPathId,
-  });
+  // Get the actual start date - use employee data directly since it's loaded
+  const actualStartDate = (() => {
+    const dateValue = employee?.employmentStartDate || formData.employmentStartDate;
+    if (!dateValue) return "";
+    try {
+      return new Date(dateValue).toISOString().split('T')[0];
+    } catch {
+      return "";
+    }
+  })();
   
   // Compute available ranks from career template
   const computeAvailableRanks = (): string[] => {
@@ -593,7 +596,7 @@ export default function EditEmployeePage() {
                 <Input
                   id="employmentStartDate"
                   type="date"
-                  value={formData.employmentStartDate}
+                  value={actualStartDate}
                   onChange={(e) => setFormData(prev => ({ ...prev, employmentStartDate: e.target.value }))}
                   data-testid="input-start-date"
                 />
