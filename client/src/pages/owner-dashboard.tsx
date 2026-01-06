@@ -1414,7 +1414,6 @@ export default function OwnerDashboard() {
             </CardHeader>
             <CardContent className="space-y-4">
               {departments.length > 0 ? departments.map((dept) => {
-                const deptTeams = teams.filter(t => t.departmentId === dept.id);
                 return (
                   <div
                     key={dept.id}
@@ -1423,17 +1422,7 @@ export default function OwnerDashboard() {
                   >
                     <div className="flex items-center justify-between">
                       <h4 className="font-medium">{dept.name}</h4>
-                      <Badge variant="secondary">{deptTeams.length} teams</Badge>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2 text-sm">
-                      <div>
-                        <span className="text-muted-foreground">Teams</span>
-                        <p className="font-medium">{deptTeams.length}</p>
-                      </div>
-                      <div>
-                        <span className="text-muted-foreground">Status</span>
-                        <p className="font-medium text-green-600">Active</p>
-                      </div>
+                      <Badge variant="secondary" className="text-green-600 border-green-600/20 bg-green-500/10">Active</Badge>
                     </div>
                   </div>
                 );
