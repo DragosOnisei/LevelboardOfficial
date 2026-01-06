@@ -3,7 +3,7 @@ import { motion } from "framer-motion";
 import { useParams } from "wouter";
 import { 
   User, Calendar as CalendarIcon, Award, TrendingUp,
-  Camera, Zap, Clock, Target, Home, Building2, 
+  Camera, Zap, Clock, Target, Home, Building2, Users,
   Briefcase, FileText, Bell, Shield, Sun, Moon,
   Check, AlertCircle, ChevronRight, ChevronDown, LogOut,
   Download, Upload, Send, Eye, X, Plus, Inbox, Send as SendIcon,
@@ -194,33 +194,59 @@ function OverviewTab({
   departmentName, 
   currentHouse, 
   careerTemplate,
+  totalEmployees,
+  totalDepartments,
 }: { 
   user: UserType | null; 
   departmentName: string | null;
   currentHouse: House | null;
   careerTemplate: CareerTemplate | null;
+  totalEmployees?: number;
+  totalDepartments?: number;
 }) {
   if (!user) return null;
   
   const ptoRemaining = (user.ptoDaysTotal || 21) - (user.ptoDaysUsed || 0);
+  const isOwner = user.role === "owner";
   
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard
-          icon={Zap}
-          label="Career XP"
-          value={(user.totalXpLifetime || 0).toLocaleString()}
-          color="bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400"
-          testId="stat-career-xp"
-        />
-        <StatCard
-          icon={Home}
-          label="House Points"
-          value={(user.lifetimePoints || 0).toLocaleString()}
-          color="bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400"
-          testId="stat-house-points"
-        />
+        {isOwner ? (
+          <>
+            <StatCard
+              icon={Users}
+              label="Total Employees"
+              value={(totalEmployees || 0).toLocaleString()}
+              color="bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400"
+              testId="stat-total-employees"
+            />
+            <StatCard
+              icon={Building2}
+              label="Departments"
+              value={(totalDepartments || 0).toLocaleString()}
+              color="bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400"
+              testId="stat-total-departments"
+            />
+          </>
+        ) : (
+          <>
+            <StatCard
+              icon={Zap}
+              label="Career XP"
+              value={(user.totalXpLifetime || 0).toLocaleString()}
+              color="bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400"
+              testId="stat-career-xp"
+            />
+            <StatCard
+              icon={Home}
+              label="House Points"
+              value={(user.lifetimePoints || 0).toLocaleString()}
+              color="bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400"
+              testId="stat-house-points"
+            />
+          </>
+        )}
         <StatCard
           icon={CalendarIcon}
           label="PTO Available"
@@ -1481,6 +1507,17 @@ export default function ProfilePage() {
     enabled: !!user?.careerPathId,
   });
 
+  // Owner-specific queries for total employees and departments
+  const { data: allUsers = [] } = useQuery<UserType[]>({
+    queryKey: ["/api/users"],
+    enabled: user?.role === "owner",
+  });
+
+  const { data: allDepartments = [] } = useQuery<Department[]>({
+    queryKey: ["/api/departments"],
+    enabled: user?.role === "owner",
+  });
+
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [isSavingAvatar, setIsSavingAvatar] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -1675,6 +1712,8 @@ export default function ProfilePage() {
             departmentName={isViewingOther ? (department?.name || null) : (dashboardStats?.user?.departmentName || null)}
             currentHouse={currentHouse || null}
             careerTemplate={careerTemplate || null}
+            totalEmployees={allUsers.filter(u => u.role !== "owner").length}
+            totalDepartments={allDepartments.length}
           />
         </TabsContent>
 
