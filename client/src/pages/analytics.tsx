@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -405,13 +406,21 @@ export default function AnalyticsPage() {
                       className="flex items-center justify-between p-4 rounded-lg border"
                     >
                       <div className="flex items-center gap-4">
-                        <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold ${
-                          index === 0 ? "bg-amber-500 text-white" :
-                          index === 1 ? "bg-slate-400 text-white" :
-                          index === 2 ? "bg-amber-700 text-white" :
-                          "bg-muted text-muted-foreground"
-                        }`}>
-                          {index + 1}
+                        <div className="relative">
+                          <Avatar className="h-10 w-10">
+                            <AvatarImage src={user.avatar || undefined} alt={user.displayName || user.email} />
+                            <AvatarFallback className="text-sm">
+                              {(user.displayName || user.email || "?").slice(0, 2).toUpperCase()}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div className={`absolute -bottom-1 -right-1 w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold border-2 border-background ${
+                            index === 0 ? "bg-amber-500 text-white" :
+                            index === 1 ? "bg-slate-400 text-white" :
+                            index === 2 ? "bg-amber-700 text-white" :
+                            "bg-muted text-muted-foreground"
+                          }`}>
+                            {index + 1}
+                          </div>
                         </div>
                         <div>
                           <p className="font-medium">{user.displayName || user.email}</p>
