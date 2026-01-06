@@ -325,7 +325,7 @@ export async function registerRoutes(
   // Promote user to a new role/rank with automatic point adjustment
   app.post("/api/users/:id/promote", async (req, res) => {
     try {
-      const { role, currentRank, currentLevel, promotedBy, careerPathId, houseId, departmentId } = req.body;
+      const { role, currentRank, currentLevel, promotedBy, careerPathId, houseId, departmentId, titleLabel } = req.body;
       
       console.log("[Promote] Request received:", { 
         userId: req.params.id, 
@@ -433,6 +433,11 @@ export async function registerRoutes(
         lifetimePoints: Math.max(existingUser.lifetimePoints, minPointsRequired),
         totalXpLifetime: Math.max(existingUser.totalXpLifetime, minXpRequired),
       };
+      
+      // Handle leadership title (Minister, Head Master, Head of House)
+      if (titleLabel !== undefined) {
+        updates.titleLabel = titleLabel || null;
+      }
       
       console.log("[Promote] Updates to apply:", updates);
       

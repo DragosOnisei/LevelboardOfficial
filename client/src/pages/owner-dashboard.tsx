@@ -317,6 +317,7 @@ export default function OwnerDashboard() {
   const [changeReason, setChangeReason] = useState("");
   const [selectedCareerPath, setSelectedCareerPath] = useState("");
   const [selectedHouse, setSelectedHouse] = useState("");
+  const [selectedLeadershipTitle, setSelectedLeadershipTitle] = useState("");
   
   // Department management state
   const [manageDepartmentsOpen, setManageDepartmentsOpen] = useState(false);
@@ -524,10 +525,10 @@ export default function OwnerDashboard() {
 
   const promoteMutation = useMutation({
     mutationFn: async ({ 
-      userId, tier, titleKey, level, careerPathId, houseId, departmentId 
+      userId, tier, titleKey, level, careerPathId, houseId, departmentId, leadershipTitle 
     }: { 
       userId: string; tier: RoleTier; titleKey: string; level: number; 
-      careerPathId?: string; houseId?: string; departmentId?: string;
+      careerPathId?: string; houseId?: string; departmentId?: string; leadershipTitle?: string;
     }) => {
       const titleInfo = CORPORATE_TITLES[tier].find(t => t.key === titleKey);
       const legacyRole = tier === "governance" || tier === "executive" ? "owner" 
@@ -542,6 +543,7 @@ export default function OwnerDashboard() {
         careerPathId,
         houseId,
         departmentId,
+        titleLabel: leadershipTitle || undefined,
       });
       return response.json();
     },
@@ -587,6 +589,7 @@ export default function OwnerDashboard() {
       careerPathId: selectedTier === "staff" ? (selectedCareerPath || undefined) : undefined,
       houseId: selectedTier === "staff" ? (selectedHouse || undefined) : undefined,
       departmentId: selectedDepartment || selectedEmployee?.departmentId || undefined,
+      leadershipTitle: selectedTier === "staff" ? (selectedLeadershipTitle || undefined) : undefined,
     });
   };
 
@@ -815,6 +818,7 @@ export default function OwnerDashboard() {
           setChangeReason("");
           setSelectedCareerPath("");
           setSelectedHouse("");
+          setSelectedLeadershipTitle("");
         }
       }}>
         <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
@@ -1042,6 +1046,27 @@ export default function OwnerDashboard() {
                           </SelectContent>
                         </Select>
                       </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="change-leadership-title">Title (Optional)</Label>
+                      <Select 
+                        value={selectedLeadershipTitle || "none"} 
+                        onValueChange={(v) => setSelectedLeadershipTitle(v === "none" ? "" : v)}
+                      >
+                        <SelectTrigger id="change-leadership-title" data-testid="select-leadership-title">
+                          <SelectValue placeholder="Select title" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">No Title</SelectItem>
+                          <SelectItem value="Minister">Minister</SelectItem>
+                          <SelectItem value="Head Master">Head Master</SelectItem>
+                          <SelectItem value="Head of House">Head of House</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <p className="text-xs text-muted-foreground">
+                        Leadership titles are displayed as special badges
+                      </p>
                     </div>
                   </>
                 )}
