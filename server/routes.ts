@@ -3898,8 +3898,9 @@ export async function registerRoutes(
         return res.json([]);
       }
 
-      // Get documents assigned TO the user (employee inbox)
+      // Get documents assigned TO the user (employee inbox) - exclude approved (they go to Approved tab)
       let inboxDocuments = await storage.getDocumentsByUserId(userRecord.id);
+      inboxDocuments = inboxDocuments.filter(doc => doc.status !== "approved");
       
       // Also get submitted documents assigned BY this user (manager needs to review)
       let outboxDocuments = await storage.getDocumentsBySenderId(userRecord.id);
