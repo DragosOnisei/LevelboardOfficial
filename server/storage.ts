@@ -286,6 +286,7 @@ export interface IStorage {
   acceptEmployeeInvitation(token: string, userId: string): Promise<EmployeeInvitation | undefined>;
   revokeEmployeeInvitation(id: string): Promise<boolean>;
   getEmployeeInvitationByEmail(email: string, companyId: string): Promise<EmployeeInvitation | undefined>;
+  getEmployeeInvitationByEmailAnyStatus(email: string, companyId: string): Promise<EmployeeInvitation | undefined>;
 
   // Level Progress Events (Time-based XP requirements)
   getActiveLevelProgress(userId: string): Promise<LevelProgressEvent | undefined>;
@@ -2111,6 +2112,20 @@ export class DatabaseStorage implements IStorage {
         )
       );
     return result;
+  }
+
+  async getEmployeeInvitationByEmailAnyStatus(email: string, companyId: string): Promise<EmployeeInvitation | undefined> {
+    const results = await db!.select()
+      .from(employeeInvitations)
+      .where(
+        and(
+          eq(employeeInvitations.email, email.toLowerCase()),
+          eq(employeeInvitations.companyId, companyId)
+        )
+      )
+      .orderBy(desc(employeeInvitations.createdAt))
+      .limit(1);
+    return results[0];
   }
 
   // Level Progress Events (Time-based XP requirements)
@@ -4574,6 +4589,20 @@ export class MemStorage implements IStorage {
         )
       );
     return result[0];
+  }
+
+  async getEmployeeInvitationByEmailAnyStatus(email: string, companyId: string): Promise<EmployeeInvitation | undefined> {
+    const results = await db!.select()
+      .from(employeeInvitations)
+      .where(
+        and(
+          eq(employeeInvitations.email, email.toLowerCase()),
+          eq(employeeInvitations.companyId, companyId)
+        )
+      )
+      .orderBy(desc(employeeInvitations.createdAt))
+      .limit(1);
+    return results[0];
   }
 
   // Level Progress Events (stubs - MemStorage uses database for these)

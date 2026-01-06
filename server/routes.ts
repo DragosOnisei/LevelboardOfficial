@@ -3826,9 +3826,9 @@ export async function registerRoutes(
         if (targetAuthUser && targetAuthUser.email) {
           console.log("Found in auth_users, backfilling to users table:", targetAuthUser.email);
           
-          // Get invitation details to find department/career path
+          // Get invitation details to find department/career path (use AnyStatus since invitation may already be accepted)
           const companyId = targetAuthUser.companyId || fullAuthUser?.companyId;
-          const invitation = companyId ? await storage.getEmployeeInvitationByEmail(targetAuthUser.email, companyId) : null;
+          const invitation = companyId ? await storage.getEmployeeInvitationByEmailAnyStatus(targetAuthUser.email, companyId) : null;
           
           // Create user record from auth user data
           const userEmail = targetAuthUser.email;
