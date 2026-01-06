@@ -4281,6 +4281,103 @@ export async function registerRoutes(
     }
   });
 
+  // ============ FULL EMPLOYEE UPDATE (Owner only) ============
+  
+  // Comprehensive employee update endpoint for owners
+  app.patch("/api/users/:userId/full-update", async (req, res) => {
+    try {
+      const authUser = (req as any).user;
+      if (!authUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      // Only owners can use full-update
+      const currentUser = await storage.getUserByEmail(authUser.email);
+      if (!currentUser || currentUser.role !== "owner") {
+        return res.status(403).json({ error: "Only owners can edit employee profiles" });
+      }
+
+      const targetUser = await storage.getUser(req.params.userId);
+      if (!targetUser) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      const {
+        displayName,
+        email,
+        bio,
+        avatar,
+        role,
+        departmentId,
+        houseId,
+        careerPathId,
+        currentRank,
+        currentLevel,
+        totalXpLifetime,
+        lifetimePoints,
+        currentPoints,
+        ptoDaysTotal,
+        ptoDaysUsed,
+        employmentStartDate,
+        titleLabel,
+      } = req.body;
+
+      const updates: Record<string, any> = {};
+
+      // Basic info
+      if (displayName !== undefined) updates.displayName = displayName;
+      if (email !== undefined) updates.email = email;
+      if (bio !== undefined) updates.bio = bio;
+      if (avatar !== undefined) updates.avatar = avatar;
+      if (titleLabel !== undefined) updates.titleLabel = titleLabel;
+      
+      // Role and organization
+      if (role !== undefined) updates.role = role;
+      if (departmentId !== undefined) updates.departmentId = departmentId || null;
+      if (careerPathId !== undefined) updates.careerPathId = careerPathId || null;
+      
+      // Progression
+      if (currentRank !== undefined) updates.currentRank = currentRank;
+      if (currentLevel !== undefined) updates.currentLevel = parseInt(currentLevel) || 1;
+      if (totalXpLifetime !== undefined) updates.totalXpLifetime = parseInt(totalXpLifetime) || 0;
+      if (lifetimePoints !== undefined) updates.lifetimePoints = parseInt(lifetimePoints) || 0;
+      if (currentPoints !== undefined) updates.currentPoints = parseInt(currentPoints) || 0;
+      
+      // PTO and dates
+      if (ptoDaysTotal !== undefined) updates.ptoDaysTotal = parseInt(ptoDaysTotal) || 0;
+      if (ptoDaysUsed !== undefined) updates.ptoDaysUsed = parseInt(ptoDaysUsed) || 0;
+      if (employmentStartDate !== undefined) {
+        updates.employmentStartDate = employmentStartDate ? new Date(employmentStartDate) : null;
+      }
+
+      // Update the user
+      const updatedUser = await storage.updateUser(req.params.userId, updates);
+
+      // Handle house assignment separately (it uses a different table)
+      if (houseId !== undefined) {
+        try {
+          if (houseId && houseId !== "" && houseId !== "none") {
+            await storage.assignUserToHouse(req.params.userId, houseId, currentUser.id);
+          } else {
+            // Remove from house if set to empty/none
+            const currentHouse = await storage.getUserHouse(req.params.userId, targetUser.role);
+            if (currentHouse) {
+              await storage.removeUserFromHouse(req.params.userId, currentHouse.id, targetUser.role);
+            }
+          }
+        } catch (houseError) {
+          console.error("House assignment error:", houseError);
+          // Don't fail the whole update if house assignment fails
+        }
+      }
+
+      res.json(updatedUser);
+    } catch (error) {
+      console.error("Full update error:", error);
+      res.status(500).json({ error: "Failed to update employee" });
+    }
+  });
+
   // ============ BACKFILL ROUTES ============
   
   // Fix users with "Entry" rank by computing their actual rank from career template

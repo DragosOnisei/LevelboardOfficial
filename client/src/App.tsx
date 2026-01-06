@@ -45,6 +45,7 @@ import TutorialDetailPage from "@/pages/tutorial-detail";
 import PlaceholderPage from "@/pages/placeholder-page";
 import OnboardingPage from "@/pages/onboarding";
 import InvitePage from "@/pages/invite";
+import EditEmployeePage from "@/pages/edit-employee";
 import type { UserRole } from "@shared/schema";
 
 function DashboardRouter() {
@@ -101,6 +102,7 @@ function Router() {
       <Route path="/branding" component={BrandingPage} />
       <Route path="/audit-logs" component={AuditLogsPage} />
       <Route path="/users" component={UserManagementPage} />
+      <Route path="/users/:userId/edit" component={EditEmployeePage} />
       
       {/* Fallback to 404 */}
       <Route component={NotFound} />

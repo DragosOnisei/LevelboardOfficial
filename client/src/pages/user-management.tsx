@@ -754,7 +754,12 @@ export default function UserManagementPage() {
                   .slice(0, 2);
 
                 return (
-                  <TableRow key={user.id} data-testid={`user-row-${user.id}`}>
+                  <TableRow 
+                    key={user.id} 
+                    data-testid={`user-row-${user.id}`}
+                    className="cursor-pointer hover-elevate"
+                    onClick={() => setLocation(`/users/${user.id}/edit`)}
+                  >
                     <TableCell>
                       <div className="flex items-center gap-3">
                         <Avatar className="h-9 w-9">
