@@ -4281,5 +4281,66 @@ export async function registerRoutes(
     }
   });
 
+  // ============ BACKFILL ROUTES ============
+  
+  // Fix users with "Entry" rank by computing their actual rank from career template
+  app.post("/api/backfill/fix-entry-ranks", async (req, res) => {
+    try {
+      const authUser = (req as any).user;
+      if (!authUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const allUsers = await storage.getAllUsers();
+      const usersWithEntry = allUsers.filter(u => u.currentRank === "Entry" && u.careerPathId);
+      
+      const results: { userId: string; displayName: string; oldRank: string; newRank: string }[] = [];
+      
+      for (const user of usersWithEntry) {
+        if (!user.careerPathId) continue;
+        
+        const careerTemplate = await storage.getCareerTemplate(user.careerPathId);
+        if (!careerTemplate?.ranks || !Array.isArray(careerTemplate.ranks) || careerTemplate.ranks.length === 0) {
+          continue;
+        }
+        
+        // Compute rank based on total XP
+        const totalXp = user.totalXpLifetime || 0;
+        let cumulativeXp = 0;
+        let newRankName = "Team Member";
+        
+        for (const rank of careerTemplate.ranks as Array<{ name: string; levels?: number }>) {
+          const numLevels = rank.levels || 5;
+          const xpForRank = numLevels * 100;
+          
+          if (totalXp < cumulativeXp + xpForRank) {
+            newRankName = rank.name;
+            break;
+          }
+          cumulativeXp += xpForRank;
+          newRankName = rank.name; // Default to last rank if maxed
+        }
+        
+        // Update user's rank
+        await storage.updateUser(user.id, { currentRank: newRankName });
+        results.push({
+          userId: user.id,
+          displayName: user.displayName,
+          oldRank: "Entry",
+          newRank: newRankName,
+        });
+      }
+      
+      res.json({
+        success: true,
+        message: `Fixed ${results.length} users with "Entry" rank`,
+        results,
+      });
+    } catch (error) {
+      console.error("Fix entry ranks error:", error);
+      res.status(500).json({ error: "Failed to fix entry ranks" });
+    }
+  });
+
   return httpServer;
 }
