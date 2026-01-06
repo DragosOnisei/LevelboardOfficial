@@ -23,7 +23,7 @@ import {
   Pie,
   Cell,
 } from "recharts";
-import type { Department, Team, User } from "@shared/schema";
+import type { Department, Team, User, CareerTemplate } from "@shared/schema";
 
 // Modern gradient colors for rank distribution
 const RANK_COLORS: Record<string, string> = {
@@ -61,6 +61,37 @@ export default function AnalyticsPage() {
   const { data: users = [], isLoading: usersLoading } = useQuery<User[]>({
     queryKey: ["/api/users"],
   });
+
+  const { data: careerTemplates = [] } = useQuery<CareerTemplate[]>({
+    queryKey: ["/api/career-templates"],
+  });
+
+  // Helper to compute rank name from XP and career template
+  const getDisplayRank = (user: User): string => {
+    if (!user.careerPathId) return "";
+    
+    const template = careerTemplates.find(ct => ct.id === user.careerPathId);
+    if (!template?.ranks || !Array.isArray(template.ranks) || template.ranks.length === 0) {
+      return "";
+    }
+    
+    const totalXp = user.totalXpLifetime || 0;
+    let cumulativeXp = 0;
+    
+    for (const rank of template.ranks as Array<{ name: string; levels?: number }>) {
+      const numLevels = rank.levels || 5;
+      const xpForRank = numLevels * 100;
+      
+      if (totalXp < cumulativeXp + xpForRank) {
+        return rank.name;
+      }
+      cumulativeXp += xpForRank;
+    }
+    
+    // Maxed out - return last rank name
+    const lastRank = template.ranks[template.ranks.length - 1] as { name: string };
+    return lastRank?.name || "";
+  };
 
   const isLoading = depsLoading || usersLoading;
 
@@ -372,7 +403,12 @@ export default function AnalyticsPage() {
                         </div>
                         <div>
                           <p className="font-medium">{user.displayName || user.email}</p>
-                          <p className="text-sm text-muted-foreground">{user.currentRank && user.currentRank !== "Entry" ? `${user.currentRank} L${user.currentLevel || 1}` : `Level ${user.currentLevel || 1}`}</p>
+                          <p className="text-sm text-muted-foreground">{(() => {
+                            const displayRank = getDisplayRank(user);
+                            if (displayRank) return `${displayRank} L${user.currentLevel || 1}`;
+                            if (user.currentRank && user.currentRank !== "Entry") return `${user.currentRank} L${user.currentLevel || 1}`;
+                            return `Level ${user.currentLevel || 1}`;
+                          })()}</p>
                         </div>
                       </div>
                       <div className="text-right">
