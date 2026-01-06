@@ -828,7 +828,7 @@ export default function CareerTemplatesPage() {
       </div>
 
       {/* Pre-Built Templates Section */}
-      <Collapsible defaultOpen={true} className="space-y-4">
+      <Collapsible defaultOpen={false} className="space-y-4">
         <CollapsibleTrigger asChild>
           <div className="flex items-center gap-2 cursor-pointer hover-elevate p-2 -m-2 rounded-lg">
             <Sparkles className="h-5 w-5 text-amber-500" />
