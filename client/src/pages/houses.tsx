@@ -120,6 +120,13 @@ function HouseCupCountdown({ deadline, daysRemaining, canEdit, onEditClick }: {
   );
 }
 
+interface HouseMember {
+  id: string;
+  houseId: string;
+  userId: string;
+  user: User | null;
+}
+
 function HouseCard({ 
   entry, 
   rank, 
@@ -128,7 +135,7 @@ function HouseCard({
   isExpanded,
   onToggle
 }: { 
-  entry: HouseLeaderboardEntry; 
+  entry: HouseLeaderboardEntry & { house: House & { headOfHouseId?: string | null } }; 
   rank: number;
   topMembers: TopMember[];
   activity: HouseActivityItem[];
@@ -137,6 +144,32 @@ function HouseCard({
 }) {
   const colorClass = HOUSE_COLORS[entry.house.color] || HOUSE_COLORS.blue;
   const textColorClass = HOUSE_TEXT_COLORS[entry.house.color] || HOUSE_TEXT_COLORS.blue;
+  
+  // Fetch members to find Head of House by title
+  const { data: members = [] } = useQuery<HouseMember[]>({
+    queryKey: ["/api/houses", entry.house.id, "members"],
+    queryFn: async () => {
+      const res = await fetch(`/api/houses/${entry.house.id}/members`);
+      return res.json();
+    },
+    enabled: isExpanded,
+  });
+  
+  // Fetch head of house user if set via headOfHouseId
+  const { data: headOfHouseFromId } = useQuery<User>({
+    queryKey: ["/api/users", entry.house.headOfHouseId],
+    queryFn: async () => {
+      const res = await fetch(`/api/users/${entry.house.headOfHouseId}`);
+      return res.json();
+    },
+    enabled: isExpanded && !!entry.house.headOfHouseId,
+  });
+  
+  // Check if any member has "Head of House" title (fallback if headOfHouseId not set)
+  const headOfHouseFromTitle = members.find(m => m.user?.titleLabel === "Head of House")?.user;
+  
+  // Use headOfHouseId first, then fall back to titleLabel detection
+  const headOfHouse = headOfHouseFromId || headOfHouseFromTitle;
   
   const getRankIcon = (r: number) => {
     switch (r) {
@@ -215,6 +248,35 @@ function HouseCard({
               exit={{ opacity: 0, height: 0 }}
               className="mt-4 space-y-4"
             >
+              {/* Head of House */}
+              <div>
+                <h4 className="font-semibold text-sm flex items-center gap-2 mb-3">
+                  <Crown className="h-4 w-4 text-amber-500" />
+                  Head of House
+                </h4>
+                {headOfHouse ? (
+                  <div className="flex items-center gap-3 p-2 rounded-lg bg-amber-500/10 border border-amber-500/20">
+                    <Avatar className="h-8 w-8 ring-2 ring-amber-500/50">
+                      <AvatarImage src={headOfHouse.avatar || undefined} />
+                      <AvatarFallback className="bg-amber-500/20 text-amber-700 dark:text-amber-300 text-xs">
+                        {headOfHouse.displayName?.charAt(0) || "H"}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="flex-1">
+                      <p className="text-sm font-medium">{headOfHouse.displayName}</p>
+                      <p className="text-xs text-muted-foreground">Head of House</p>
+                    </div>
+                    <Badge variant="secondary" className="bg-amber-500/20 text-amber-700 dark:text-amber-300 border-amber-500/30 text-xs">
+                      Head
+                    </Badge>
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground text-center py-2">No head of house assigned</p>
+                )}
+              </div>
+              
+              <Separator />
+              
               <div>
                 <h4 className="font-semibold text-sm flex items-center gap-2 mb-3">
                   <Star className="h-4 w-4 text-yellow-500" />
