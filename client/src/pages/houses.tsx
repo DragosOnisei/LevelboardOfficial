@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
+import { Link } from "wouter";
 import { 
   Trophy, Clock, Users, Zap, Home, Calendar, Settings2, 
   ChevronDown, ChevronUp, Medal, Crown, Star, TrendingUp
@@ -255,21 +256,23 @@ function HouseCard({
                   Head of House
                 </h4>
                 {headOfHouse ? (
-                  <div className="flex items-center gap-3 p-2 rounded-lg bg-amber-500/10 border border-amber-500/20">
-                    <Avatar className="h-8 w-8 ring-2 ring-amber-500/50">
-                      <AvatarImage src={headOfHouse.avatar || undefined} />
-                      <AvatarFallback className="bg-amber-500/20 text-amber-700 dark:text-amber-300 text-xs">
-                        {headOfHouse.displayName?.charAt(0) || "H"}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div className="flex-1">
-                      <p className="text-sm font-medium">{headOfHouse.displayName}</p>
-                      <p className="text-xs text-muted-foreground">Head of House</p>
+                  <Link href={`/profile/${headOfHouse.id}`}>
+                    <div className="flex items-center gap-3 p-2 rounded-lg bg-amber-500/10 border border-amber-500/20 cursor-pointer hover-elevate">
+                      <Avatar className="h-8 w-8 ring-2 ring-amber-500/50">
+                        <AvatarImage src={headOfHouse.avatar || undefined} />
+                        <AvatarFallback className="bg-amber-500/20 text-amber-700 dark:text-amber-300 text-xs">
+                          {headOfHouse.displayName?.charAt(0) || "H"}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="flex-1">
+                        <p className="text-sm font-medium">{headOfHouse.displayName}</p>
+                        <p className="text-xs text-muted-foreground">Head of House</p>
+                      </div>
+                      <Badge variant="secondary" className="bg-amber-500/20 text-amber-700 dark:text-amber-300 border-amber-500/30 text-xs">
+                        Head
+                      </Badge>
                     </div>
-                    <Badge variant="secondary" className="bg-amber-500/20 text-amber-700 dark:text-amber-300 border-amber-500/30 text-xs">
-                      Head
-                    </Badge>
-                  </div>
+                  </Link>
                 ) : (
                   <p className="text-sm text-muted-foreground text-center py-2">No head of house assigned</p>
                 )}
@@ -295,24 +298,26 @@ function HouseCard({
                         .slice(0, 2);
                       
                       return (
-                        <div key={member.userId} className="flex items-center justify-between p-2 rounded-lg bg-muted/50">
-                          <div className="flex items-center gap-3">
-                            <Avatar className="h-8 w-8">
-                              {member.avatar && <AvatarImage src={member.avatar} alt={member.displayName} />}
-                              <AvatarFallback className="bg-primary/10 text-primary text-xs">
-                                {initials}
-                              </AvatarFallback>
-                            </Avatar>
-                            <div>
-                              <p className="text-sm font-medium">{member.displayName}</p>
-                              {getMemberRankBadge(idx + 1)}
+                        <Link key={member.userId} href={`/profile/${member.userId}`}>
+                          <div className="flex items-center justify-between p-2 rounded-lg bg-muted/50 cursor-pointer hover-elevate">
+                            <div className="flex items-center gap-3">
+                              <Avatar className="h-8 w-8">
+                                {member.avatar && <AvatarImage src={member.avatar} alt={member.displayName} />}
+                                <AvatarFallback className="bg-primary/10 text-primary text-xs">
+                                  {initials}
+                                </AvatarFallback>
+                              </Avatar>
+                              <div>
+                                <p className="text-sm font-medium">{member.displayName}</p>
+                                {getMemberRankBadge(idx + 1)}
+                              </div>
+                            </div>
+                            <div className="text-right">
+                              <p className={`font-bold ${textColorClass}`}>{member.lifetimePoints.toLocaleString()}</p>
+                              <p className="text-xs text-muted-foreground">points</p>
                             </div>
                           </div>
-                          <div className="text-right">
-                            <p className={`font-bold ${textColorClass}`}>{member.lifetimePoints.toLocaleString()}</p>
-                            <p className="text-xs text-muted-foreground">points</p>
-                          </div>
-                        </div>
+                        </Link>
                       );
                     })}
                   </div>
@@ -339,30 +344,32 @@ function HouseCard({
                         .slice(0, 2);
                       
                       return (
-                        <div key={item.id} className="flex items-start gap-3 p-2 rounded-lg bg-muted/30">
-                          <Avatar className="h-6 w-6">
-                            {item.userAvatar && <AvatarImage src={item.userAvatar} alt={item.userDisplayName} />}
-                            <AvatarFallback className="bg-primary/10 text-primary text-[10px]">
-                              {initials}
-                            </AvatarFallback>
-                          </Avatar>
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm">
-                              <span className="font-medium">{item.userDisplayName}</span>
-                              <span className="text-muted-foreground"> earned </span>
-                              <span className={`font-bold ${item.amount > 0 ? 'text-green-500' : 'text-red-500'}`}>
-                                {item.amount > 0 ? '+' : ''}{item.amount}
-                              </span>
-                              <span className="text-muted-foreground"> points</span>
-                            </p>
-                            <p className="text-xs text-muted-foreground truncate">{item.reason}</p>
-                            {item.createdAt && (
-                              <p className="text-xs text-muted-foreground">
-                                {formatDistanceToNow(new Date(item.createdAt), { addSuffix: true })}
+                        <Link key={item.id} href={`/profile/${item.userId}`}>
+                          <div className="flex items-start gap-3 p-2 rounded-lg bg-muted/30 cursor-pointer hover-elevate">
+                            <Avatar className="h-6 w-6">
+                              {item.userAvatar && <AvatarImage src={item.userAvatar} alt={item.userDisplayName} />}
+                              <AvatarFallback className="bg-primary/10 text-primary text-[10px]">
+                                {initials}
+                              </AvatarFallback>
+                            </Avatar>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm">
+                                <span className="font-medium">{item.userDisplayName}</span>
+                                <span className="text-muted-foreground"> earned </span>
+                                <span className={`font-bold ${item.amount > 0 ? 'text-green-500' : 'text-red-500'}`}>
+                                  {item.amount > 0 ? '+' : ''}{item.amount}
+                                </span>
+                                <span className="text-muted-foreground"> points</span>
                               </p>
-                            )}
+                              <p className="text-xs text-muted-foreground truncate">{item.reason}</p>
+                              {item.createdAt && (
+                                <p className="text-xs text-muted-foreground">
+                                  {formatDistanceToNow(new Date(item.createdAt), { addSuffix: true })}
+                                </p>
+                              )}
+                            </div>
                           </div>
-                        </div>
+                        </Link>
                       );
                     })}
                   </div>
@@ -535,33 +542,35 @@ export default function HousesDashboard() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.1 }}
         >
-          <Card className="overflow-hidden border-amber-500/30 bg-gradient-to-r from-amber-500/10 to-yellow-500/5">
-            <CardContent className="p-4">
-              <div className="flex items-center gap-4">
-                <div className="p-2 rounded-full bg-amber-500/20">
-                  <Crown className="h-6 w-6 text-amber-500" />
-                </div>
-                <div className="flex items-center gap-3">
-                  <Avatar className="h-10 w-10 ring-2 ring-amber-500/50">
-                    <AvatarImage src={headMaster.avatar || undefined} />
-                    <AvatarFallback className="bg-amber-500/20 text-amber-700 dark:text-amber-300">
-                      {headMaster.displayName?.charAt(0) || "H"}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div>
-                    <p className="font-semibold text-amber-700 dark:text-amber-300">
-                      {headMaster.displayName}
-                    </p>
-                    <p className="text-sm text-muted-foreground">Head Master</p>
+          <Link href={`/profile/${headMaster.id}`}>
+            <Card className="overflow-hidden border-amber-500/30 bg-gradient-to-r from-amber-500/10 to-yellow-500/5 cursor-pointer hover-elevate">
+              <CardContent className="p-4">
+                <div className="flex items-center gap-4">
+                  <div className="p-2 rounded-full bg-amber-500/20">
+                    <Crown className="h-6 w-6 text-amber-500" />
                   </div>
+                  <div className="flex items-center gap-3">
+                    <Avatar className="h-10 w-10 ring-2 ring-amber-500/50">
+                      <AvatarImage src={headMaster.avatar || undefined} />
+                      <AvatarFallback className="bg-amber-500/20 text-amber-700 dark:text-amber-300">
+                        {headMaster.displayName?.charAt(0) || "H"}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div>
+                      <p className="font-semibold text-amber-700 dark:text-amber-300">
+                        {headMaster.displayName}
+                      </p>
+                      <p className="text-sm text-muted-foreground">Head Master</p>
+                    </div>
+                  </div>
+                  <Badge variant="secondary" className="ml-auto bg-amber-500/20 text-amber-700 dark:text-amber-300 border-amber-500/30">
+                    <Crown className="h-3 w-3 mr-1" />
+                    Head Master
+                  </Badge>
                 </div>
-                <Badge variant="secondary" className="ml-auto bg-amber-500/20 text-amber-700 dark:text-amber-300 border-amber-500/30">
-                  <Crown className="h-3 w-3 mr-1" />
-                  Head Master
-                </Badge>
-              </div>
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+          </Link>
         </motion.div>
       )}
       
