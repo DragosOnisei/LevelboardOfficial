@@ -195,9 +195,10 @@ export default function EditEmployeePage() {
   // Get the actual rank value - use employee data directly since it's loaded
   const actualCurrentRank = employee?.currentRank || formData.currentRank || "";
   
-  // Get the actual start date - use employee data directly since it's loaded
+  // Get the actual start date - use employmentStartDate, fallback to createdAt
   const actualStartDate = (() => {
-    const dateValue = employee?.employmentStartDate || formData.employmentStartDate;
+    // Priority: employmentStartDate > formData > createdAt (account creation date)
+    const dateValue = employee?.employmentStartDate || formData.employmentStartDate || employee?.createdAt;
     if (!dateValue) return "";
     try {
       return new Date(dateValue).toISOString().split('T')[0];
