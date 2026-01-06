@@ -281,27 +281,45 @@ export async function registerRoutes(
 
   // Update user (avatar, displayName, etc.)
   app.patch("/api/users/:id", async (req, res) => {
-    const { avatar, displayName, role, currentRank, bio, titleLabel, level } = req.body;
-    const updates: Partial<{ avatar: string | null; displayName: string; role: string; currentRank: string; bio: string | null; titleLabel: string; level: number }> = {};
-    
-    if (avatar !== undefined) {
-      if (typeof avatar === "string" && avatar.length > 500000) {
-        return res.status(400).json({ error: "Avatar image is too large. Maximum size is 500KB." });
+    try {
+      const { avatar, displayName, role, currentRank, bio, titleLabel, level } = req.body;
+      const updates: Partial<{ avatar: string | null; displayName: string; role: string; currentRank: string; bio: string | null; titleLabel: string; level: number }> = {};
+      
+      if (avatar !== undefined) {
+        if (typeof avatar === "string" && avatar.length > 500000) {
+          return res.status(400).json({ error: "Avatar image is too large. Maximum size is 500KB." });
+        }
+        updates.avatar = avatar;
       }
-      updates.avatar = avatar;
+      if (displayName !== undefined) updates.displayName = displayName;
+      if (role !== undefined) updates.role = role;
+      if (currentRank !== undefined) updates.currentRank = currentRank;
+      if (bio !== undefined) updates.bio = bio;
+      if (titleLabel !== undefined) updates.titleLabel = titleLabel;
+      if (level !== undefined) updates.level = level;
+      
+      // Try direct ID lookup first
+      let user = await storage.updateUser(req.params.id, updates);
+      
+      // If not found, try email-based lookup (for Google OAuth ID mismatch)
+      if (!user) {
+        const authUser = (req as any).user;
+        if (authUser?.email) {
+          const userByEmail = await storage.getUserByEmail(authUser.email);
+          if (userByEmail) {
+            user = await storage.updateUser(userByEmail.id, updates);
+          }
+        }
+      }
+      
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+      res.json(user);
+    } catch (error: any) {
+      console.error("Update user error:", error);
+      res.status(500).json({ error: "Failed to update user", details: error?.message });
     }
-    if (displayName !== undefined) updates.displayName = displayName;
-    if (role !== undefined) updates.role = role;
-    if (currentRank !== undefined) updates.currentRank = currentRank;
-    if (bio !== undefined) updates.bio = bio;
-    if (titleLabel !== undefined) updates.titleLabel = titleLabel;
-    if (level !== undefined) updates.level = level;
-    
-    const user = await storage.updateUser(req.params.id, updates);
-    if (!user) {
-      return res.status(404).json({ error: "User not found" });
-    }
-    res.json(user);
   });
 
   // Promote user to a new role/rank with automatic point adjustment
