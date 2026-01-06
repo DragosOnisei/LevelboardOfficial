@@ -1355,11 +1355,11 @@ export default function OwnerDashboard() {
                     Manage <ChevronRight className="h-4 w-4" />
                   </Button>
                 </SheetTrigger>
-                <SheetContent className="w-[400px] sm:w-[540px]">
+                <SheetContent className="w-[400px] sm:w-[540px] flex flex-col">
                   <SheetHeader>
                     <SheetTitle>Manage Departments</SheetTitle>
                   </SheetHeader>
-                  <div className="mt-6 space-y-6">
+                  <div className="mt-6 space-y-6 flex-1 overflow-y-auto">
                     {/* Add New Department Form */}
                     <div className="space-y-4 p-4 border rounded-lg">
                       <h4 className="font-medium">Add New Department</h4>
