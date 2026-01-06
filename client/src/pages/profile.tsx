@@ -864,7 +864,11 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
                           Due: {new Date(doc.dueDate).toLocaleDateString()}
                         </span>
                       )}
-                      {activeSubTab === "inbox" && doc.assignedByUser && (
+                      {/* Inbox: show sender for docs assigned to me, show recipient for submitted docs I need to review */}
+                      {activeSubTab === "inbox" && doc.status === "submitted" && doc.assignedToUser && (
+                        <span>From: {doc.assignedToUser.displayName}</span>
+                      )}
+                      {activeSubTab === "inbox" && doc.status !== "submitted" && doc.assignedByUser && (
                         <span>From: {doc.assignedByUser.displayName}</span>
                       )}
                       {activeSubTab === "outbox" && doc.assignedToUser && (
@@ -915,6 +919,20 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
                           {uploadingDocId === doc.id ? "Uploading..." : "Upload Signed"}
                         </Button>
                       </>
+                    )}
+                    
+                    {/* Review button for submitted documents in inbox */}
+                    {activeSubTab === "inbox" && doc.status === "submitted" && (
+                      <Button
+                        onClick={() => {
+                          setReviewingDoc(doc);
+                          setReviewDialogOpen(true);
+                        }}
+                        data-testid={`button-review-${doc.id}`}
+                      >
+                        <Eye className="h-4 w-4 mr-2" />
+                        Review
+                      </Button>
                     )}
                     
                     {/* Outbox (Sent) tab actions */}

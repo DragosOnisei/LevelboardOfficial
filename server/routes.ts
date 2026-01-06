@@ -3898,7 +3898,15 @@ export async function registerRoutes(
         return res.json([]);
       }
 
-      let documents = await storage.getDocumentsByUserId(userRecord.id);
+      // Get documents assigned TO the user (employee inbox)
+      let inboxDocuments = await storage.getDocumentsByUserId(userRecord.id);
+      
+      // Also get submitted documents assigned BY this user (manager needs to review)
+      let outboxDocuments = await storage.getDocumentsBySenderId(userRecord.id);
+      const submittedForReview = outboxDocuments.filter(doc => doc.status === "submitted");
+      
+      // Combine: inbox docs + submitted docs from outbox that need review
+      let documents = [...inboxDocuments, ...submittedForReview];
 
       // Optional status filter
       const status = req.query.status as string;
@@ -3906,14 +3914,19 @@ export async function registerRoutes(
         documents = documents.filter(doc => doc.status === status);
       }
 
-      // Populate assignedByUser for each document
+      // Populate both assignedByUser and assignedToUser for each document
       const documentsWithUsers = documents.map(doc => {
         const assignedByUser = allUsers.find(u => u.id === doc.assignedBy);
+        const assignedToUser = allUsers.find(u => u.id === doc.userId);
         return {
           ...doc,
           assignedByUser: assignedByUser ? {
             id: assignedByUser.id,
             displayName: assignedByUser.displayName || 'Unknown'
+          } : null,
+          assignedToUser: assignedToUser ? {
+            id: assignedToUser.id,
+            displayName: assignedToUser.displayName || 'Unknown'
           } : null
         };
       });
@@ -3944,7 +3957,11 @@ export async function registerRoutes(
 
       let documents = await storage.getDocumentsBySenderId(userRecord.id);
 
-      // Optional status filter
+      // Sent tab only shows pending documents (waiting for employee)
+      // Submitted docs go to Inbox for review, Approved docs go to Approved tab
+      documents = documents.filter(doc => doc.status === "pending");
+
+      // Optional status filter (for additional filtering if needed)
       const status = req.query.status as string;
       if (status) {
         documents = documents.filter(doc => doc.status === status);
