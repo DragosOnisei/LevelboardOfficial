@@ -323,6 +323,17 @@ export default function HousesDashboard() {
   
   const canEditDeadline = user?.role === "manager" || user?.role === "owner";
   
+  // Fetch Head Master (user with titleLabel "Head Master")
+  const { data: headMaster } = useQuery<User | null>({
+    queryKey: ["/api/users", "headMaster"],
+    queryFn: async () => {
+      const res = await fetch("/api/users");
+      if (!res.ok) return null;
+      const users: User[] = await res.json();
+      return users.find(u => u.titleLabel === "Head Master") || null;
+    },
+  });
+  
   const { data: leaderboard = [], isLoading: isLoadingLeaderboard } = useQuery<HouseLeaderboardEntry[]>({
     queryKey: ["/api/houses/leaderboard", "employee"],
     queryFn: async () => {
@@ -454,6 +465,43 @@ export default function HousesDashboard() {
           )}
         </div>
       </motion.div>
+      
+      {/* Head Master Display */}
+      {headMaster && (
+        <motion.div
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.1 }}
+        >
+          <Card className="overflow-hidden border-amber-500/30 bg-gradient-to-r from-amber-500/10 to-yellow-500/5">
+            <CardContent className="p-4">
+              <div className="flex items-center gap-4">
+                <div className="p-2 rounded-full bg-amber-500/20">
+                  <Crown className="h-6 w-6 text-amber-500" />
+                </div>
+                <div className="flex items-center gap-3">
+                  <Avatar className="h-10 w-10 ring-2 ring-amber-500/50">
+                    <AvatarImage src={headMaster.avatar || undefined} />
+                    <AvatarFallback className="bg-amber-500/20 text-amber-700 dark:text-amber-300">
+                      {headMaster.displayName?.charAt(0) || "H"}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div>
+                    <p className="font-semibold text-amber-700 dark:text-amber-300">
+                      {headMaster.displayName}
+                    </p>
+                    <p className="text-sm text-muted-foreground">Head Master</p>
+                  </div>
+                </div>
+                <Badge variant="secondary" className="ml-auto bg-amber-500/20 text-amber-700 dark:text-amber-300 border-amber-500/30">
+                  <Crown className="h-3 w-3 mr-1" />
+                  Head Master
+                </Badge>
+              </div>
+            </CardContent>
+          </Card>
+        </motion.div>
+      )}
       
       {deadline && (
         <HouseCupCountdown 
