@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Bell, Check, Gift, Star, TrendingUp, TrendingDown, AlertCircle, X, Home } from "lucide-react";
+import { Bell, Check, Gift, Star, TrendingUp, TrendingDown, AlertCircle, X, Home, FileText } from "lucide-react";
+import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -33,8 +34,37 @@ function getNotificationIcon(type: string) {
       return <AlertCircle className="h-4 w-4 text-orange-500" />;
     case "house_assigned":
       return <Home className="h-4 w-4 text-cyan-500" />;
+    case "document_assigned":
+    case "document_submitted":
+    case "document_signed":
+    case "document_approved":
+    case "document_rejected":
+    case "document_reminder":
+      return <FileText className="h-4 w-4 text-blue-500" />;
     default:
       return <Bell className="h-4 w-4 text-muted-foreground" />;
+  }
+}
+
+function getNotificationRoute(notification: Notification): string | null {
+  const data = notification.data as Record<string, any> | null;
+  
+  switch (notification.type) {
+    case "document_assigned":
+    case "document_submitted":
+    case "document_signed":
+    case "document_approved":
+    case "document_rejected":
+    case "document_reminder":
+      return "/profile?tab=documents";
+    case "badge_unlock":
+      return "/profile?tab=badges";
+    case "approval_request":
+      return "/manager-dashboard";
+    case "house_assigned":
+      return "/employee-dashboard";
+    default:
+      return null;
   }
 }
 
@@ -57,9 +87,13 @@ interface NotificationItemProps {
   notification: Notification;
   onMarkRead: (id: string) => void;
   onDismiss: (id: string) => void;
+  onClick: (notification: Notification) => void;
 }
 
-function NotificationItem({ notification, onMarkRead, onDismiss }: NotificationItemProps) {
+function NotificationItem({ notification, onMarkRead, onDismiss, onClick }: NotificationItemProps) {
+  const route = getNotificationRoute(notification);
+  const isClickable = route !== null;
+  
   return (
     <motion.div
       layout
@@ -71,7 +105,9 @@ function NotificationItem({ notification, onMarkRead, onDismiss }: NotificationI
         notification.read 
           ? "bg-transparent" 
           : "bg-accent/50"
-      }`}
+      } ${isClickable ? "cursor-pointer hover-elevate" : ""}`}
+      onClick={() => isClickable && onClick(notification)}
+      data-testid={`notification-item-${notification.id}`}
     >
       <div className="flex-shrink-0 mt-0.5">
         {getNotificationIcon(notification.type)}
@@ -93,7 +129,7 @@ function NotificationItem({ notification, onMarkRead, onDismiss }: NotificationI
             variant="ghost"
             size="icon"
             className="h-6 w-6"
-            onClick={() => onMarkRead(notification.id)}
+            onClick={(e) => { e.stopPropagation(); onMarkRead(notification.id); }}
             data-testid={`button-mark-read-${notification.id}`}
           >
             <Check className="h-3 w-3" />
@@ -103,7 +139,7 @@ function NotificationItem({ notification, onMarkRead, onDismiss }: NotificationI
           variant="ghost"
           size="icon"
           className="h-6 w-6"
-          onClick={() => onDismiss(notification.id)}
+          onClick={(e) => { e.stopPropagation(); onDismiss(notification.id); }}
           data-testid={`button-dismiss-${notification.id}`}
         >
           <X className="h-3 w-3" />
@@ -116,6 +152,7 @@ function NotificationItem({ notification, onMarkRead, onDismiss }: NotificationI
 export function NotificationCenter() {
   const { user } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
+  const [, setLocation] = useLocation();
 
   const { data: notifications = [], isLoading } = useQuery<Notification[]>({
     queryKey: [`/api/notifications?userId=${user?.id}`],
@@ -176,6 +213,17 @@ export function NotificationCenter() {
 
   const dismissNotification = (id: string) => {
     dismissMutation.mutate(id);
+  };
+
+  const handleNotificationClick = (notification: Notification) => {
+    const route = getNotificationRoute(notification);
+    if (route) {
+      if (!notification.read) {
+        markReadMutation.mutate(notification.id);
+      }
+      setIsOpen(false);
+      setLocation(route);
+    }
   };
 
   return (
@@ -260,6 +308,7 @@ export function NotificationCenter() {
                       notification={notification}
                       onMarkRead={markAsRead}
                       onDismiss={dismissNotification}
+                      onClick={handleNotificationClick}
                     />
                   ))
                 )}

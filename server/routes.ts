@@ -3889,6 +3889,7 @@ export async function registerRoutes(
         type: "document_assigned",
         title: "New Document",
         message: `You have a new document to review: ${title}`,
+        data: { documentId: document.id },
       });
 
       res.status(201).json(document);
@@ -4078,6 +4079,7 @@ export async function registerRoutes(
         type: "document_submitted",
         title: "Document Submitted",
         message: `Document '${document.title}' has been submitted for review`,
+        data: { documentId: document.id },
       });
 
       res.json(updated);
@@ -4143,6 +4145,7 @@ export async function registerRoutes(
         type: action === "approve" ? "document_approved" : "document_rejected",
         title: action === "approve" ? "Document Approved" : "Document Rejected",
         message: notificationMessage,
+        data: { documentId: document.id },
       });
 
       res.json(updated);
@@ -4184,6 +4187,7 @@ export async function registerRoutes(
         type: "document_reminder",
         title: "Document Reminder",
         message: `Reminder: Please review and sign the document "${document.title}"${document.dueDate ? ` - Due: ${new Date(document.dueDate).toLocaleDateString()}` : ''}`,
+        data: { documentId: document.id },
       });
 
       res.json({ success: true, message: "Reminder sent" });
