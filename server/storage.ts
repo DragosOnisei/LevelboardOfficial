@@ -383,13 +383,13 @@ export class DatabaseStorage implements IStorage {
       { id: "emp-2", username: "jordan.lee", password: "hashed", email: "jordan@company.com", displayName: "Jordan Lee", role: "employee", teamId: "team-1", departmentId: "dept-1", currentRank: "Junior", currentLevel: 2, currentPoints: 420, totalXpLifetime: 5200, lifetimePoints: 2800, titleLabel: "Video Editor" },
       { id: "emp-3", username: "sam.taylor", password: "hashed", email: "sam@company.com", displayName: "Sam Taylor", role: "employee", teamId: "team-1", departmentId: "dept-1", currentRank: "Junior", currentLevel: 2, currentPoints: 280, totalXpLifetime: 5000, lifetimePoints: 2400, titleLabel: "Video Editor" },
       { id: "emp-4", username: "morgan.kim", password: "hashed", email: "morgan@company.com", displayName: "Morgan Kim", role: "employee", teamId: "team-1", departmentId: "dept-1", currentRank: "Junior", currentLevel: 1, currentPoints: 450, totalXpLifetime: 3800, lifetimePoints: 1250, titleLabel: "Video Editor" },
-      { id: "emp-5", username: "casey.brown", password: "hashed", email: "casey@company.com", displayName: "Casey Brown", role: "employee", teamId: "team-1", departmentId: "dept-1", currentRank: "Entry", currentLevel: 5, currentPoints: 780, totalXpLifetime: 3000, lifetimePoints: 3500, titleLabel: "Video Editor" },
+      { id: "emp-5", username: "casey.brown", password: "hashed", email: "casey@company.com", displayName: "Casey Brown", role: "employee", teamId: "team-1", departmentId: "dept-1", currentRank: "Team Member", currentLevel: 5, currentPoints: 780, totalXpLifetime: 3000, lifetimePoints: 3500, titleLabel: "Video Editor" },
       { id: "mgr-1", username: "sarah.wilson", password: "hashed", email: "sarah@company.com", displayName: "Sarah Wilson", role: "manager", teamId: "team-1", departmentId: "dept-1", currentRank: "Manager", currentLevel: 3, currentPoints: 1200, totalXpLifetime: 52000, lifetimePoints: 28000, titleLabel: "Department Manager" },
       { id: "own-1", username: "james.founder", password: "Sogard1988!", email: "james@company.com", displayName: "James Founder", role: "owner", teamId: null, departmentId: null, currentRank: "Owner", currentLevel: 2, currentPoints: 2800, totalXpLifetime: 250000, lifetimePoints: 95000, titleLabel: "CEO" },
       { id: "emp-6", username: "emma.davis", password: "hashed", email: "emma@company.com", displayName: "Emma Davis", role: "employee", teamId: "team-2", departmentId: "dept-1", currentRank: "Senior", currentLevel: 2, currentPoints: 950, totalXpLifetime: 52000, lifetimePoints: 12500, titleLabel: "Motion Designer" },
       { id: "emp-7", username: "liam.martinez", password: "hashed", email: "liam@company.com", displayName: "Liam Martinez", role: "employee", teamId: "team-2", departmentId: "dept-1", currentRank: "Junior", currentLevel: 4, currentPoints: 820, totalXpLifetime: 9000, lifetimePoints: 5600, titleLabel: "Motion Designer" },
       { id: "emp-8", username: "olivia.garcia", password: "hashed", email: "olivia@company.com", displayName: "Olivia Garcia", role: "employee", teamId: "team-2", departmentId: "dept-1", currentRank: "Junior", currentLevel: 3, currentPoints: 580, totalXpLifetime: 6800, lifetimePoints: 4100, titleLabel: "Motion Designer" },
-      { id: "emp-9", username: "noah.johnson", password: "hashed", email: "noah@company.com", displayName: "Noah Johnson", role: "employee", teamId: "team-2", departmentId: "dept-1", currentRank: "Entry", currentLevel: 5, currentPoints: 690, totalXpLifetime: 2800, lifetimePoints: 3200, titleLabel: "Motion Designer" },
+      { id: "emp-9", username: "noah.johnson", password: "hashed", email: "noah@company.com", displayName: "Noah Johnson", role: "employee", teamId: "team-2", departmentId: "dept-1", currentRank: "Team Member", currentLevel: 5, currentPoints: 690, totalXpLifetime: 2800, lifetimePoints: 3200, titleLabel: "Motion Designer" },
     ];
     
     for (const user of seedUsersList) {
@@ -1608,7 +1608,7 @@ export class DatabaseStorage implements IStorage {
       userId: state.userId,
       departmentId: state.departmentId,
       isActive: state.isActive ?? false,
-      currentRank: state.currentRank ?? "Entry",
+      currentRank: state.currentRank ?? "Team Member",
       currentLevel: state.currentLevel ?? 1,
       currentPoints: state.currentPoints ?? 0,
       totalXpLifetime: state.totalXpLifetime ?? 0,
@@ -1853,7 +1853,7 @@ export class DatabaseStorage implements IStorage {
         userId,
         departmentId: toDepartmentId,
         isActive: true,
-        currentRank: "Entry",
+        currentRank: "Team Member",
         currentLevel: 1,
         currentPoints: 0,
         totalXpLifetime: 0,
@@ -1862,7 +1862,7 @@ export class DatabaseStorage implements IStorage {
 
       // Update user to reset stats for the new department
       await this.updateUser(userId, {
-        currentRank: "Entry",
+        currentRank: "Team Member",
         currentLevel: 1,
         currentPoints: 0,
         totalXpLifetime: 0,
@@ -2451,7 +2451,7 @@ export class MemStorage implements IStorage {
         role: "employee",
         teamId: "team-1",
         departmentId: "dept-1",
-        currentRank: "Entry",
+        currentRank: "Team Member",
         currentLevel: 5,
         currentPoints: 780,
         totalXpLifetime: 3000,
@@ -2540,7 +2540,7 @@ export class MemStorage implements IStorage {
         role: "employee",
         teamId: "team-2",
         departmentId: "dept-1",
-        currentRank: "Entry",
+        currentRank: "Team Member",
         currentLevel: 5,
         currentPoints: 690,
         totalXpLifetime: 2800,
@@ -4141,7 +4141,7 @@ export class MemStorage implements IStorage {
       userId: state.userId,
       departmentId: state.departmentId,
       isActive: state.isActive ?? false,
-      currentRank: state.currentRank ?? "Entry",
+      currentRank: state.currentRank ?? "Team Member",
       currentLevel: state.currentLevel ?? 1,
       currentPoints: state.currentPoints ?? 0,
       totalXpLifetime: state.totalXpLifetime ?? 0,
@@ -4386,7 +4386,7 @@ export class MemStorage implements IStorage {
         userId,
         departmentId: toDepartmentId,
         isActive: true,
-        currentRank: "Entry",
+        currentRank: "Team Member",
         currentLevel: 1,
         currentPoints: 0,
         totalXpLifetime: 0,
@@ -4395,7 +4395,7 @@ export class MemStorage implements IStorage {
 
       // Update user to reset stats for the new department
       await this.updateUser(userId, {
-        currentRank: "Entry",
+        currentRank: "Team Member",
         currentLevel: 1,
         currentPoints: 0,
         totalXpLifetime: 0,

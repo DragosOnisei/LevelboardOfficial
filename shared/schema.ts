@@ -127,7 +127,7 @@ export const users = pgTable("users", {
   role: text("role").notNull().default("employee"),
   teamId: varchar("team_id"),
   departmentId: varchar("department_id"),
-  currentRank: text("current_rank").notNull().default("Entry"),
+  currentRank: text("current_rank").notNull().default("Team Member"),
   currentLevel: integer("current_level").notNull().default(1),
   currentPoints: integer("current_points").notNull().default(0),
   totalXpLifetime: integer("total_xp_lifetime").notNull().default(0),
@@ -423,7 +423,7 @@ export const careerPathStates = pgTable("career_path_states", {
   userId: varchar("user_id").notNull(),
   departmentId: varchar("department_id").notNull(), // The department this state belongs to
   isActive: boolean("is_active").notNull().default(false), // Only one active per user
-  currentRank: text("current_rank").notNull().default("Entry"),
+  currentRank: text("current_rank").notNull().default("Team Member"),
   currentLevel: integer("current_level").notNull().default(1),
   currentPoints: integer("current_points").notNull().default(0),
   totalXpLifetime: integer("total_xp_lifetime").notNull().default(0),

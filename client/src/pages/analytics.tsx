@@ -241,11 +241,15 @@ export default function AnalyticsPage() {
               </CardHeader>
               <CardContent>
                 {(() => {
-                  // Build distribution from actual user data
+                  // Build distribution from actual user data - compute ranks from career templates
                   const rankLevelCounts: Record<string, { count: number; levels: Record<number, number> }> = {};
                   
                   users.forEach(user => {
-                    const rank = user.currentRank || "Team Member";
+                    // Use computed rank from career template, fallback to stored rank (but never "Entry")
+                    let rank = getDisplayRank(user);
+                    if (!rank) {
+                      rank = (user.currentRank && user.currentRank !== "Entry") ? user.currentRank : "Team Member";
+                    }
                     const level = user.currentLevel || 1;
                     
                     if (!rankLevelCounts[rank]) {
