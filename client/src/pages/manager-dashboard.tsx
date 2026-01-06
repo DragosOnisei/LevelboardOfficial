@@ -338,7 +338,7 @@ export default function ManagerDashboard() {
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium truncate">{member.displayName}</p>
                       <p className="text-xs text-muted-foreground">
-                        {member.currentRank} L{member.currentLevel}
+                        {member.currentRank && member.currentRank !== "Entry" ? `${member.currentRank} L${member.currentLevel}` : `Level ${member.currentLevel}`}
                       </p>
                     </div>
                     <div className="text-right">

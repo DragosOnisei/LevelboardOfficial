@@ -872,7 +872,7 @@ export default function OwnerDashboard() {
                         </div>
                         <div className="text-right">
                           <Badge variant="outline" className="text-xs">
-                            {emp.currentRank || "Level"} {emp.currentRank ? `L${emp.currentLevel || 1}` : emp.currentLevel || 1}
+                            {emp.currentRank && emp.currentRank !== "Entry" ? `${emp.currentRank} L${emp.currentLevel || 1}` : `Level ${emp.currentLevel || 1}`}
                           </Badge>
                           {dept && (
                             <p className="text-xs text-muted-foreground mt-1">{dept.name}</p>

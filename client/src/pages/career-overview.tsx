@@ -101,7 +101,7 @@ export default function CareerOverviewPage() {
   const getCurrentRankIndexFromXp = (): number => {
     if (!hasCustomCareer) {
       // For generic ranks, use the stored currentRank value
-      const genericRank = dashboardUser?.currentRank || user.currentRank || (isManager ? "Team Lead" : "Entry");
+      const genericRank = dashboardUser?.currentRank || user.currentRank || (isManager ? "Team Lead" : "Junior");
       const idx = ranks.indexOf(genericRank);
       return idx >= 0 ? idx : 0;
     }

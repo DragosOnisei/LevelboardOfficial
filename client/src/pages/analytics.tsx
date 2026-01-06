@@ -372,7 +372,7 @@ export default function AnalyticsPage() {
                         </div>
                         <div>
                           <p className="font-medium">{user.displayName || user.email}</p>
-                          <p className="text-sm text-muted-foreground">{user.currentRank ? `${user.currentRank} L${user.currentLevel || 1}` : `Level ${user.currentLevel || 1}`}</p>
+                          <p className="text-sm text-muted-foreground">{user.currentRank && user.currentRank !== "Entry" ? `${user.currentRank} L${user.currentLevel || 1}` : `Level ${user.currentLevel || 1}`}</p>
                         </div>
                       </div>
                       <div className="text-right">

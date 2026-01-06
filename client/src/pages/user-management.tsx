@@ -777,7 +777,7 @@ export default function UserManagementPage() {
                     <TableCell>{getHouseName(user.id)}</TableCell>
                     <TableCell>
                       <span className="text-sm">
-                        {user.currentRank} L{user.currentLevel}
+                        {user.currentRank && user.currentRank !== "Entry" ? `${user.currentRank} L${user.currentLevel}` : `Level ${user.currentLevel}`}
                       </span>
                     </TableCell>
                     <TableCell>
