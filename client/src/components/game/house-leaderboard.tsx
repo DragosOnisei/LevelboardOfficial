@@ -128,35 +128,43 @@ function HouseEntryWithDropdown({
           </div>
           
           {/* Staff Members */}
-          <div className="py-2">
-            <p className="text-xs font-medium text-muted-foreground uppercase mb-2 flex items-center gap-1">
-              <User className="h-3 w-3" />
-              Members ({entry.memberCount})
-            </p>
-            {membersLoading ? (
-              <div className="space-y-2">
-                {[1, 2].map((i) => (
-                  <div key={i} className="h-8 bg-muted/50 rounded animate-pulse" />
-                ))}
-              </div>
-            ) : members.length === 0 ? (
-              <p className="text-sm text-muted-foreground italic">No members assigned yet</p>
-            ) : (
-              <div className="space-y-1">
-                {members.map((member) => (
-                  <div key={member.id} className="flex items-center gap-2 p-2 rounded-md bg-muted/30">
-                    <Avatar className="h-6 w-6">
-                      <AvatarImage src={member.user?.avatar || undefined} />
-                      <AvatarFallback className="text-xs">
-                        {member.user?.displayName?.charAt(0) || "U"}
-                      </AvatarFallback>
-                    </Avatar>
-                    <span className="text-sm">{member.user?.displayName || "Unknown"}</span>
+          {(() => {
+            // Filter out the head of house from the members list
+            const regularMembers = members.filter(m => 
+              m.user?.id !== headOfHouse?.id && m.user?.titleLabel !== "Head of House"
+            );
+            return (
+              <div className="py-2">
+                <p className="text-xs font-medium text-muted-foreground uppercase mb-2 flex items-center gap-1">
+                  <User className="h-3 w-3" />
+                  Members ({regularMembers.length})
+                </p>
+                {membersLoading ? (
+                  <div className="space-y-2">
+                    {[1, 2].map((i) => (
+                      <div key={i} className="h-8 bg-muted/50 rounded animate-pulse" />
+                    ))}
                   </div>
-                ))}
+                ) : regularMembers.length === 0 ? (
+                  <p className="text-sm text-muted-foreground italic">No members assigned yet</p>
+                ) : (
+                  <div className="space-y-1">
+                    {regularMembers.map((member) => (
+                      <div key={member.id} className="flex items-center gap-2 p-2 rounded-md bg-muted/30">
+                        <Avatar className="h-6 w-6">
+                          <AvatarImage src={member.user?.avatar || undefined} />
+                          <AvatarFallback className="text-xs">
+                            {member.user?.displayName?.charAt(0) || "U"}
+                          </AvatarFallback>
+                        </Avatar>
+                        <span className="text-sm">{member.user?.displayName || "Unknown"}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
-            )}
-          </div>
+            );
+          })()}
         </div>
       </CollapsibleContent>
     </Collapsible>
