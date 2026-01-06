@@ -1722,10 +1722,21 @@ export default function ProfilePage() {
         </TabsContent>
 
         <TabsContent value="documents">
-          <DocumentsTab 
-            userId={profileUserId || ""} 
-            userRole={(user?.role as "employee" | "manager" | "owner") || "employee"} 
-          />
+          {!isViewingOther && profileUserId ? (
+            <DocumentsTab 
+              userId={profileUserId} 
+              userRole={(user?.role as "employee" | "manager" | "owner") || "employee"} 
+            />
+          ) : (
+            <Card>
+              <CardContent className="py-12 text-center">
+                <FileText className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                <p className="text-muted-foreground">
+                  You can only view documents for your own profile.
+                </p>
+              </CardContent>
+            </Card>
+          )}
         </TabsContent>
 
         <TabsContent value="settings">
