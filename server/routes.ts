@@ -286,8 +286,8 @@ export async function registerRoutes(
       const updates: Partial<{ avatar: string | null; displayName: string; role: string; currentRank: string; bio: string | null; titleLabel: string; level: number }> = {};
       
       if (avatar !== undefined) {
-        if (typeof avatar === "string" && avatar.length > 500000) {
-          return res.status(400).json({ error: "Avatar image is too large. Maximum size is 500KB." });
+        if (typeof avatar === "string" && avatar.length > 10000000) {
+          return res.status(400).json({ error: "Avatar image is too large. Maximum size is 10MB." });
         }
         updates.avatar = avatar;
       }
