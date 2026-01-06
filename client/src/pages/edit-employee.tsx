@@ -487,14 +487,24 @@ export default function EditEmployeePage() {
               </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="titleLabel">Title/Label</Label>
-              <Input
-                id="titleLabel"
-                value={formData.titleLabel}
-                onChange={(e) => setFormData(prev => ({ ...prev, titleLabel: e.target.value }))}
-                placeholder="e.g., Video Editor, Designer, Developer"
-                data-testid="input-title-label"
-              />
+              <Label>Title</Label>
+              <Select
+                value={formData.titleLabel || "none"}
+                onValueChange={(value) => setFormData(prev => ({ 
+                  ...prev, 
+                  titleLabel: value === "none" ? "" : value 
+                }))}
+              >
+                <SelectTrigger data-testid="select-title">
+                  <SelectValue placeholder="Select title" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">No Title</SelectItem>
+                  <SelectItem value="Minister">Minister</SelectItem>
+                  <SelectItem value="Head Master">Head Master</SelectItem>
+                  <SelectItem value="Head of House">Head of House</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
           </CardContent>
         </Card>
