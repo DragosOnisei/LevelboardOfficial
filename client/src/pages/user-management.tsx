@@ -60,6 +60,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useAuth } from "@/lib/auth-context";
 import type { User, Department, House, CareerTemplate } from "@shared/schema";
 
 const inviteFormSchema = z.object({
@@ -577,22 +578,29 @@ export default function UserManagementPage() {
     return house?.name || "Unassigned";
   };
 
-  const filteredUsers = users.filter(user => {
-    const matchesSearch = 
-      user.displayName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      user.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      user.username.toLowerCase().includes(searchQuery.toLowerCase());
+  const { user: currentUser } = useAuth();
+  
+  const filteredUsers = users.filter(u => {
+    // Exclude the currently logged-in user from the list
+    if (u.id === currentUser?.id) return false;
     
-    const matchesRole = roleFilter === "all" || user.role === roleFilter;
+    const matchesSearch = 
+      u.displayName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      u.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      u.username.toLowerCase().includes(searchQuery.toLowerCase());
+    
+    const matchesRole = roleFilter === "all" || u.role === roleFilter;
     
     return matchesSearch && matchesRole;
   });
 
+  // Exclude current user from stats as well
+  const otherUsers = users.filter(u => u.id !== currentUser?.id);
   const userStats = {
-    total: users.length,
-    employees: users.filter(u => u.role === "employee").length,
-    managers: users.filter(u => u.role === "manager").length,
-    owners: users.filter(u => u.role === "owner").length,
+    total: otherUsers.length,
+    employees: otherUsers.filter(u => u.role === "employee").length,
+    managers: otherUsers.filter(u => u.role === "manager").length,
+    owners: otherUsers.filter(u => u.role === "owner").length,
   };
 
   const roleColors: Record<string, string> = {
