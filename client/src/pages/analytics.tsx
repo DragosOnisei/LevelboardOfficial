@@ -17,7 +17,6 @@ import {
 } from "@/components/ui/select";
 import { useQuery } from "@tanstack/react-query";
 import {
-  Tooltip,
   ResponsiveContainer,
   PieChart as RechartsPie,
   Pie,
@@ -49,6 +48,7 @@ const RANK_COLORS: Record<string, string> = {
 
 export default function AnalyticsPage() {
   const [selectedDept, setSelectedDept] = useState("all");
+  const [activeRankIndex, setActiveRankIndex] = useState<number | null>(null);
 
   const { data: departments = [], isLoading: depsLoading } = useQuery<Department[]>({
     queryKey: ["/api/departments"],
@@ -304,27 +304,21 @@ export default function AnalyticsPage() {
                               paddingAngle={2}
                               cornerRadius={4}
                               stroke="none"
+                              onMouseLeave={() => setActiveRankIndex(null)}
                             >
                               {chartData.map((entry, index) => (
                                 <Cell 
                                   key={`cell-${index}`} 
                                   fill={`url(#rankGradient-${index})`}
-                                  style={{ filter: `drop-shadow(0 0 6px ${entry.color}40)` }}
+                                  style={{ 
+                                    filter: `drop-shadow(0 0 6px ${entry.color}40)`,
+                                    opacity: activeRankIndex === null || activeRankIndex === index ? 1 : 0.4,
+                                    cursor: 'pointer',
+                                  }}
+                                  onMouseEnter={() => setActiveRankIndex(index)}
                                 />
                               ))}
                             </Pie>
-                            <Tooltip
-                              contentStyle={{
-                                backgroundColor: "hsl(var(--card))",
-                                border: "1px solid hsl(var(--border))",
-                                borderRadius: "8px",
-                                boxShadow: "0 4px 12px rgba(0,0,0,0.15)"
-                              }}
-                              formatter={(value: number, name: string) => [
-                                `${value} users (${((value / totalUsers) * 100).toFixed(1)}%)`,
-                                name
-                              ]}
-                            />
                           </RechartsPie>
                         </ResponsiveContainer>
                         {/* Center label */}
@@ -338,10 +332,22 @@ export default function AnalyticsPage() {
 
                       {/* Legend with level breakdown */}
                       <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        {chartData.map((rank) => (
+                        {chartData.map((rank, index) => (
                           <div 
                             key={rank.name}
-                            className="p-3 rounded-lg border bg-card/50 hover-elevate"
+                            className={`p-3 rounded-lg border bg-card/50 transition-all duration-200 ${
+                              activeRankIndex === index 
+                                ? 'ring-2 ring-offset-2 ring-offset-background' 
+                                : activeRankIndex !== null 
+                                  ? 'opacity-50' 
+                                  : 'hover-elevate'
+                            }`}
+                            style={activeRankIndex === index ? { 
+                              borderColor: rank.color,
+                              '--tw-ring-color': rank.color 
+                            } as React.CSSProperties : undefined}
+                            onMouseEnter={() => setActiveRankIndex(index)}
+                            onMouseLeave={() => setActiveRankIndex(null)}
                           >
                             <div className="flex items-center justify-between mb-2">
                               <div className="flex items-center gap-2">
