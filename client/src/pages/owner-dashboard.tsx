@@ -1589,9 +1589,9 @@ export default function OwnerDashboard() {
                     </div>
                   )}
 
-                  {/* Governance Tier (CEO, Chairman, Board) */}
+                  {/* Governance Tier (CEO, Chairman, Board) - exclude the founding owner since they're shown above */}
                   {(() => {
-                    const governanceTier = allUsers.filter(u => getUserTier(u) === "governance");
+                    const governanceTier = allUsers.filter(u => getUserTier(u) === "governance" && u.id !== user?.id);
                     if (governanceTier.length === 0) return null;
                     return (
                       <div className="space-y-3">
