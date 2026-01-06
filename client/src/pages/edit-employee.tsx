@@ -1,8 +1,9 @@
 import { useState, useEffect, useRef } from "react";
 import { useParams, useLocation } from "wouter";
 import { motion } from "framer-motion";
+import { format } from "date-fns";
 import { 
-  ArrowLeft, Save, User as UserIcon, Mail, Calendar, Trophy, Star, 
+  ArrowLeft, Save, User as UserIcon, Mail, Calendar as CalendarIcon, Trophy, Star, 
   Home, Building, Briefcase, Upload, X, Loader2, Image
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -13,6 +14,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Select,
   SelectContent,
@@ -25,6 +28,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/lib/auth-context";
 import type { User, Department, House, CareerTemplate } from "@shared/schema";
+import { cn } from "@/lib/utils";
 
 export default function EditEmployeePage() {
   const { userId } = useParams<{ userId: string }>();
@@ -585,7 +589,7 @@ export default function EditEmployeePage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Calendar className="h-5 w-5" />
+              <CalendarIcon className="h-5 w-5" />
               Employment
             </CardTitle>
             <CardDescription>Start date and PTO balance</CardDescription>
@@ -593,14 +597,37 @@ export default function EditEmployeePage() {
           <CardContent className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-3">
               <div className="space-y-2">
-                <Label htmlFor="employmentStartDate">Start Date</Label>
-                <Input
-                  id="employmentStartDate"
-                  type="date"
-                  value={actualStartDate}
-                  onChange={(e) => setFormData(prev => ({ ...prev, employmentStartDate: e.target.value }))}
-                  data-testid="input-start-date"
-                />
+                <Label>Start Date</Label>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant="outline"
+                      className={cn(
+                        "w-full justify-start text-left font-normal",
+                        !actualStartDate && "text-muted-foreground"
+                      )}
+                      data-testid="input-start-date"
+                    >
+                      <CalendarIcon className="mr-2 h-4 w-4" />
+                      {actualStartDate ? format(new Date(actualStartDate), "PPP") : "Pick a date"}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="start">
+                    <Calendar
+                      mode="single"
+                      selected={actualStartDate ? new Date(actualStartDate) : undefined}
+                      onSelect={(date) => {
+                        if (date) {
+                          setFormData(prev => ({ 
+                            ...prev, 
+                            employmentStartDate: date.toISOString().split('T')[0]
+                          }));
+                        }
+                      }}
+                      initialFocus
+                    />
+                  </PopoverContent>
+                </Popover>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="ptoDaysTotal">PTO Days Total</Label>
