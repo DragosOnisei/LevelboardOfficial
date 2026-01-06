@@ -195,19 +195,34 @@ export default function EditEmployeePage() {
   // Compute available ranks, ensuring current rank is always included
   const computeAvailableRanks = (): string[] => {
     const defaultRanks = ["Team Member", "Junior", "Mid", "Senior", "Lead"];
+    
+    // Get ranks from career template if available
     let ranks: string[] = formData.careerPathId 
       ? getRanksForCareerPath(formData.careerPathId) 
-      : defaultRanks;
+      : [];
     
-    // Ensure current rank is in the list
+    // If no ranks from template, use defaults
+    if (ranks.length === 0) {
+      ranks = [...defaultRanks];
+    }
+    
+    // Ensure current rank from formData is in the list
     if (formData.currentRank && !ranks.includes(formData.currentRank)) {
       ranks = [formData.currentRank, ...ranks];
     }
     
-    return ranks.length > 0 ? ranks : defaultRanks;
+    // Also ensure employee's original rank is in the list (fallback)
+    if (employee?.currentRank && !ranks.includes(employee.currentRank)) {
+      ranks = [employee.currentRank, ...ranks];
+    }
+    
+    return ranks;
   };
 
   const availableRanks = computeAvailableRanks();
+  
+  // Determine the actual rank to display - prefer formData, fallback to employee
+  const displayRank = formData.currentRank || employee?.currentRank || "";
 
   if (authUser?.role !== "owner") {
     return (
@@ -481,7 +496,7 @@ export default function EditEmployeePage() {
               <div className="space-y-2">
                 <Label>Current Rank</Label>
                 <Select
-                  value={formData.currentRank}
+                  value={displayRank}
                   onValueChange={(value) => setFormData(prev => ({ ...prev, currentRank: value }))}
                 >
                   <SelectTrigger data-testid="select-rank">
