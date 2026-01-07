@@ -50,6 +50,7 @@ function getNotificationRoute(notification: Notification): string | null {
   const data = notification.data as Record<string, any> | null;
   
   switch (notification.type) {
+    // Document notifications -> Profile Documents tab
     case "document_assigned":
     case "document_submitted":
     case "document_signed":
@@ -57,12 +58,31 @@ function getNotificationRoute(notification: Notification): string | null {
     case "document_rejected":
     case "document_reminder":
       return "/profile?tab=documents";
+    
+    // Badge notifications -> Profile Badges tab
     case "badge_unlock":
       return "/profile?tab=badges";
+    
+    // Career/Position notifications -> Profile Overview (shows career info)
+    case "promotion":
+    case "level_up":
+    case "rank_up":
+      return "/profile";
+    
+    // Points/XP notifications -> Employee Dashboard (shows stats)
+    case "points_earned":
+    case "points_deducted":
+    case "xp_gain":
+    case "house_assigned":
+    case "welcome":
+      return "/employee-dashboard";
+    
+    // Approval requests -> Manager Dashboard
     case "approval_request":
       return "/manager-dashboard";
-    case "house_assigned":
-      return "/employee-dashboard";
+    
+    // System notifications - no specific route
+    case "system":
     default:
       return null;
   }
