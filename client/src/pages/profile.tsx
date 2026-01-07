@@ -465,6 +465,17 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
     return !!doc.downloadedAt;
   };
   
+  // Helper to get the download filename with SEMNAT_ prefix
+  const getSignedDownloadFilename = (doc: DocumentItem) => {
+    if (!doc.fileUrl) return "SEMNAT_document";
+    // Extract filename from URL
+    const urlParts = doc.fileUrl.split("/");
+    const originalFilename = urlParts[urlParts.length - 1] || doc.title;
+    // Decode any URL encoding
+    const decodedFilename = decodeURIComponent(originalFilename);
+    return `SEMNAT_${decodedFilename}`;
+  };
+  
   const [assignForm, setAssignForm] = useState({
     title: "",
     description: "",
@@ -986,7 +997,7 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
                       >
                         <a 
                           href={doc.fileUrl} 
-                          download 
+                          download={getSignedDownloadFilename(doc)}
                           target="_blank" 
                           rel="noopener noreferrer"
                           onClick={() => handleDownload(doc.id)}
