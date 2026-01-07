@@ -63,11 +63,11 @@ function getNotificationRoute(notification: Notification): string | null {
     case "badge_unlock":
       return "/profile?tab=badges";
     
-    // Career/Position notifications -> Profile Overview (shows career info)
+    // Career/Position notifications -> Career Path page
     case "promotion":
     case "level_up":
     case "rank_up":
-      return "/profile";
+      return "/career";
     
     // Points/XP notifications -> Employee Dashboard (shows stats)
     case "points_earned":
