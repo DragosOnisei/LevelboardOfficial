@@ -62,7 +62,7 @@ export default function LandingPage() {
               </Button>
             </div>
             {import.meta.env.DEV && (
-              <div className="mt-4">
+              <div className="mt-4 flex flex-col gap-2">
                 <Button 
                   variant="outline" 
                   size="sm"
@@ -70,8 +70,28 @@ export default function LandingPage() {
                   className="gap-2"
                   data-testid="button-dev-login"
                 >
-                  Dev Login (John Doe)
+                  Dev Login (John Doe - Owner)
                 </Button>
+                <div className="flex gap-2 justify-center">
+                  <Button 
+                    variant="outline" 
+                    size="sm"
+                    onClick={() => window.location.href = "/api/auth/dev-login-manager"}
+                    className="gap-2"
+                    data-testid="button-dev-login-manager"
+                  >
+                    Dev Login (John Manager)
+                  </Button>
+                  <Button 
+                    variant="outline" 
+                    size="sm"
+                    onClick={() => window.location.href = "/api/auth/dev-login-staff"}
+                    className="gap-2"
+                    data-testid="button-dev-login-staff"
+                  >
+                    Dev Login (John Staff)
+                  </Button>
+                </div>
               </div>
             )}
             <p className="text-sm text-muted-foreground mt-6">

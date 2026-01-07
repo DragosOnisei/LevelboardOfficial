@@ -108,6 +108,7 @@ export async function setupGoogleAuth(app: Express) {
 
   // Development-only test login bypass
   if (process.env.NODE_ENV !== "production") {
+    // Owner login (John Doe)
     app.get("/api/auth/dev-login", async (req, res) => {
       try {
         const testUserId = "test-user-johndoe-999";
@@ -146,8 +147,154 @@ export async function setupGoogleAuth(app: Express) {
         res.status(500).json({ error: "Failed to create test user" });
       }
     });
+
+    // Manager login (John Manager)
+    app.get("/api/auth/dev-login-manager", async (req, res) => {
+      try {
+        const testUserId = "test-user-johnmanager-999";
+        const testEmail = "johnmanager999test@gmail.com";
+        
+        // Create or get test user in auth storage
+        const user = await authStorage.upsertUser({
+          id: testUserId,
+          email: testEmail,
+          firstName: "John",
+          lastName: "Manager",
+          profileImageUrl: null,
+        });
+
+        // Mark as onboarding complete and set ownerLevel to 0 (not owner)
+        const { onboardingStates, authUsers } = await import("@shared/models/auth");
+        const { db } = await import("../db");
+        const { eq } = await import("drizzle-orm");
+
+        // Ensure auth user has companyId and onboarding complete
+        await db!.update(authUsers).set({
+          onboardingComplete: true,
+          ownerLevel: 0,
+          companyId: "test-company-001",
+        }).where(eq(authUsers.id, testUserId));
+
+        // Create user in main users table if not exists
+        const existingUser = await storage.getUser(testUserId);
+        if (!existingUser) {
+          await storage.createUser({
+            username: "johnmanager999",
+            password: "oauth",
+            email: testEmail,
+            displayName: "John Manager",
+            avatar: null,
+            role: "manager",
+            departmentId: "79149c34-af80-4e88-a5a5-34ece916d2c5", // Post-Production
+            careerPathId: "28340b53-75f0-45c8-bea6-de8356645ad0", // Video Editor
+            currentRank: "Senior Editor",
+            currentLevel: 3,
+            currentPoints: 0,
+            totalXpLifetime: 1200,
+            lifetimePoints: 500,
+            titleLabel: "Manager",
+            employmentStartDate: new Date("2023-01-15"),
+          }, testUserId);
+
+          // Assign to a house
+          await storage.assignUserToHouse("d5f7b85a-1634-46dc-ac54-e488243bc996", testUserId, "test-user-johndoe-999");
+        }
+
+        const sessionUser = {
+          id: user.id,
+          email: user.email,
+          firstName: user.firstName,
+          lastName: user.lastName,
+          profileImageUrl: user.profileImageUrl,
+        };
+
+        req.login(sessionUser, (err) => {
+          if (err) {
+            console.error("Dev login manager error:", err);
+            return res.status(500).json({ error: "Failed to log in test manager" });
+          }
+          res.redirect("/dashboard");
+        });
+      } catch (error) {
+        console.error("Dev login manager error:", error);
+        res.status(500).json({ error: "Failed to create test manager" });
+      }
+    });
+
+    // Staff/Employee login (John Staff)
+    app.get("/api/auth/dev-login-staff", async (req, res) => {
+      try {
+        const testUserId = "test-user-johnstaff-999";
+        const testEmail = "johnstaff999test@gmail.com";
+        
+        // Create or get test user in auth storage
+        const user = await authStorage.upsertUser({
+          id: testUserId,
+          email: testEmail,
+          firstName: "John",
+          lastName: "Staff",
+          profileImageUrl: null,
+        });
+
+        // Mark as onboarding complete and set ownerLevel to 0 (not owner)
+        const { onboardingStates, authUsers } = await import("@shared/models/auth");
+        const { db } = await import("../db");
+        const { eq } = await import("drizzle-orm");
+
+        // Ensure auth user has companyId and onboarding complete
+        await db!.update(authUsers).set({
+          onboardingComplete: true,
+          ownerLevel: 0,
+          companyId: "test-company-001",
+        }).where(eq(authUsers.id, testUserId));
+
+        // Create user in main users table if not exists
+        const existingUser = await storage.getUser(testUserId);
+        if (!existingUser) {
+          await storage.createUser({
+            username: "johnstaff999",
+            password: "oauth",
+            email: testEmail,
+            displayName: "John Staff",
+            avatar: null,
+            role: "employee",
+            departmentId: "79149c34-af80-4e88-a5a5-34ece916d2c5", // Post-Production
+            careerPathId: "28340b53-75f0-45c8-bea6-de8356645ad0", // Video Editor
+            currentRank: "Assistant Editor",
+            currentLevel: 1,
+            currentPoints: 0,
+            totalXpLifetime: 0,
+            lifetimePoints: 0,
+            titleLabel: "Team Member",
+            employmentStartDate: new Date("2024-06-01"),
+          }, testUserId);
+
+          // Assign to a house
+          await storage.assignUserToHouse("d5f7b85a-1634-46dc-ac54-e488243bc996", testUserId, "test-user-johndoe-999");
+        }
+
+        const sessionUser = {
+          id: user.id,
+          email: user.email,
+          firstName: user.firstName,
+          lastName: user.lastName,
+          profileImageUrl: user.profileImageUrl,
+        };
+
+        req.login(sessionUser, (err) => {
+          if (err) {
+            console.error("Dev login staff error:", err);
+            return res.status(500).json({ error: "Failed to log in test staff" });
+          }
+          res.redirect("/dashboard");
+        });
+      } catch (error) {
+        console.error("Dev login staff error:", error);
+        res.status(500).json({ error: "Failed to create test staff" });
+      }
+    });
     
-    console.log("Development mode: Test login available at /api/auth/dev-login");
+    console.log("Development mode: Test logins available at /api/auth/dev-login, /api/auth/dev-login-manager, /api/auth/dev-login-staff");
   }
 
   // Only register Google OAuth routes if credentials are configured
