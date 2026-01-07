@@ -1638,6 +1638,7 @@ export default function ProfilePage() {
 
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [isSavingAvatar, setIsSavingAvatar] = useState(false);
+  const [statusPopoverOpen, setStatusPopoverOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   
   const [cropDialogOpen, setCropDialogOpen] = useState(false);
@@ -1813,7 +1814,7 @@ export default function ProfilePage() {
 
               {!isViewingOther && (
                 <div className="flex items-start">
-                  <Popover>
+                  <Popover open={statusPopoverOpen} onOpenChange={setStatusPopoverOpen}>
                     <PopoverTrigger asChild>
                       <Button variant="outline" size="sm" className="gap-2" data-testid="button-set-status">
                         {(user.workStatus === "vacation") && <Palmtree className="h-4 w-4 text-amber-500" />}
@@ -1842,7 +1843,10 @@ export default function ProfilePage() {
                             variant="ghost"
                             size="sm"
                             className={`w-full justify-start gap-2 ${user.workStatus === status.value ? 'bg-accent' : ''}`}
-                            onClick={() => updateStatusMutation.mutate(status.value)}
+                            onClick={() => {
+                              updateStatusMutation.mutate(status.value);
+                              setStatusPopoverOpen(false);
+                            }}
                             disabled={updateStatusMutation.isPending}
                             data-testid={`button-status-${status.value}`}
                           >
