@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Clock, Coffee, PlayCircle, PauseCircle, Users, Home, Palmtree, Thermometer, Laptop } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 interface ShiftUser {
   id: string;
@@ -90,16 +91,28 @@ function StatusBadge({ status }: { status: EmployeeShiftStatus["status"] }) {
 }
 
 function WorkStatusIcon({ workStatus }: { workStatus?: string }) {
-  switch (workStatus) {
-    case "vacation":
-      return <Palmtree className="h-3.5 w-3.5 text-amber-500" />;
-    case "sick":
-      return <Thermometer className="h-3.5 w-3.5 text-red-500" />;
-    case "remote":
-      return <Laptop className="h-3.5 w-3.5 text-blue-500" />;
-    default:
-      return <Home className="h-3.5 w-3.5 text-green-500" />;
-  }
+  const statusConfig: Record<string, { icon: typeof Home; color: string; label: string }> = {
+    vacation: { icon: Palmtree, color: "text-amber-500", label: "On Vacation" },
+    sick: { icon: Thermometer, color: "text-red-500", label: "Out Sick" },
+    remote: { icon: Laptop, color: "text-blue-500", label: "Working Remote" },
+    home: { icon: Home, color: "text-green-500", label: "At Home" },
+  };
+  
+  const config = statusConfig[workStatus || "home"] || statusConfig.home;
+  const Icon = config.icon;
+  
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span className="inline-flex cursor-default">
+          <Icon className={`h-3.5 w-3.5 ${config.color}`} />
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>
+        <p>{config.label}</p>
+      </TooltipContent>
+    </Tooltip>
+  );
 }
 
 function EmployeeShiftCard({ employee }: { employee: EmployeeShiftStatus }) {
