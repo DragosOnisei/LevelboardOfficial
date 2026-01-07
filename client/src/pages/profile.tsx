@@ -1,6 +1,6 @@
 import { useState, useRef, useCallback, useEffect, useMemo } from "react";
 import { motion } from "framer-motion";
-import { useParams } from "wouter";
+import { useParams, useLocation } from "wouter";
 import { 
   User, Calendar as CalendarIcon, Award, TrendingUp,
   Camera, Zap, Clock, Target, Home, Building2, Users,
@@ -1453,8 +1453,23 @@ export default function ProfilePage() {
   const { toast } = useToast();
   const { user: authContextUser, updateUser } = useAuth();
   const params = useParams<{ userId?: string }>();
+  const [location] = useLocation();
   const viewingUserId = params.userId;
   const isViewingOther = viewingUserId && viewingUserId !== authContextUser?.id;
+  
+  // Read tab from URL query parameter
+  const urlParams = new URLSearchParams(location.split('?')[1] || '');
+  const tabFromUrl = urlParams.get('tab');
+  const validTabs = ['overview', 'badges', 'documents', 'settings'];
+  const initialTab = tabFromUrl && validTabs.includes(tabFromUrl) ? tabFromUrl : 'overview';
+  const [activeTab, setActiveTab] = useState(initialTab);
+  
+  // Update tab when URL changes
+  useEffect(() => {
+    if (tabFromUrl && validTabs.includes(tabFromUrl)) {
+      setActiveTab(tabFromUrl);
+    }
+  }, [tabFromUrl]);
 
   // Use dashboard stats as the single source of truth (same as employee dashboard)
   // This ensures profile page shows the same data as the dashboard
@@ -1698,7 +1713,7 @@ export default function ProfilePage() {
         </Card>
       </motion.div>
 
-      <Tabs defaultValue="overview" className="space-y-6">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
         <TabsList className="grid w-full grid-cols-4">
           <TabsTrigger value="overview" data-testid="tab-overview">Overview</TabsTrigger>
           <TabsTrigger value="badges" data-testid="tab-badges">Badges</TabsTrigger>
