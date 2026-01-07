@@ -352,7 +352,7 @@ export default function ManagerDashboard() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between gap-4">
               <CardTitle className="flex items-center gap-2">
-                <BarChart3 className="h-5 w-5 text-primary" />
+                <Zap className="h-5 w-5 text-amber-500" />
                 House Points Leaderboard
               </CardTitle>
               <Button variant="ghost" size="sm" className="gap-1">
