@@ -104,33 +104,37 @@ export function ShiftControls({ userRole = "employee", viewOnly = false, targetU
   const canViewOthersShifts = viewerRole === "manager" || viewerRole === "owner";
 
   // Fetch current shift - for own profile or target user if viewing another's profile
+  const shiftQueryKey = viewOnly && targetUserId 
+    ? ["/api/shifts/user", targetUserId, "current"] 
+    : ["/api/shifts/current"];
+  
   const { data, isLoading } = useQuery<CurrentShiftResponse>({
-    queryKey: viewOnly && targetUserId 
-      ? ["/api/shifts/user", targetUserId, "current"] 
-      : ["/api/shifts/current"],
-    queryFn: viewOnly && targetUserId && canViewOthersShifts
-      ? async () => {
-          const res = await fetch(`/api/shifts/user/${targetUserId}/current`);
-          if (!res.ok) throw new Error("Failed to fetch shift");
-          return res.json();
-        }
-      : undefined,
+    queryKey: shiftQueryKey,
+    ...(viewOnly && targetUserId && canViewOthersShifts ? {
+      queryFn: async () => {
+        const res = await fetch(`/api/shifts/user/${targetUserId}/current`);
+        if (!res.ok) throw new Error("Failed to fetch shift");
+        return res.json();
+      }
+    } : {}),
     refetchInterval: 30000,
     enabled: !viewOnly || (viewOnly && canViewOthersShifts),
   });
 
   // Fetch shift history - for own profile or target user if viewing another's profile
+  const historyQueryKey = viewOnly && targetUserId 
+    ? ["/api/shifts/user", targetUserId, "history"] 
+    : ["/api/shifts/history"];
+    
   const { data: historyData, isLoading: historyLoading } = useQuery<ShiftHistoryResponse>({
-    queryKey: viewOnly && targetUserId 
-      ? ["/api/shifts/user", targetUserId, "history"] 
-      : ["/api/shifts/history"],
-    queryFn: viewOnly && targetUserId && canViewOthersShifts
-      ? async () => {
-          const res = await fetch(`/api/shifts/user/${targetUserId}/history`);
-          if (!res.ok) throw new Error("Failed to fetch shift history");
-          return res.json();
-        }
-      : undefined,
+    queryKey: historyQueryKey,
+    ...(viewOnly && targetUserId && canViewOthersShifts ? {
+      queryFn: async () => {
+        const res = await fetch(`/api/shifts/user/${targetUserId}/history`);
+        if (!res.ok) throw new Error("Failed to fetch shift history");
+        return res.json();
+      }
+    } : {}),
     enabled: activeTab === "my-activity" && (!viewOnly || (viewOnly && canViewOthersShifts)),
   });
 
