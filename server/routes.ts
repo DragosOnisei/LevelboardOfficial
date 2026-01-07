@@ -4497,6 +4497,449 @@ export async function registerRoutes(
     }
   });
 
+  // ============ SHIFT/BREAK TRACKING ROUTES ============
+
+  // GET /api/shifts/current - Get current shift session for authenticated user
+  app.get("/api/shifts/current", async (req, res) => {
+    try {
+      const authUser = (req as any).user;
+      if (!authUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const userRecord = await storage.getUserByEmail(authUser.email);
+      if (!userRecord) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      const currentShift = await storage.getCurrentShiftSession(userRecord.id);
+      if (!currentShift) {
+        return res.json({ shift: null, activeBreak: null });
+      }
+
+      // Check if there's an active break
+      const activeBreak = await storage.getActiveBreakSession(currentShift.id);
+      const allBreaks = await storage.getBreakSessionsByShift(currentShift.id);
+
+      res.json({ 
+        shift: currentShift, 
+        activeBreak,
+        breaks: allBreaks
+      });
+    } catch (error) {
+      console.error("Get current shift error:", error);
+      res.status(500).json({ error: "Failed to get current shift" });
+    }
+  });
+
+  // POST /api/shifts/start - Start a new shift
+  app.post("/api/shifts/start", async (req, res) => {
+    try {
+      const authUser = (req as any).user;
+      if (!authUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const userRecord = await storage.getUserByEmail(authUser.email);
+      if (!userRecord) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      // Check if user already has an active shift
+      const existingShift = await storage.getCurrentShiftSession(userRecord.id);
+      if (existingShift) {
+        return res.status(400).json({ error: "You already have an active shift" });
+      }
+
+      const now = new Date();
+      const sessionDate = now.toISOString().split('T')[0]; // YYYY-MM-DD
+
+      const newShift = await storage.createShiftSession({
+        userId: userRecord.id,
+        departmentId: userRecord.departmentId || undefined,
+        sessionDate,
+        shiftStartAt: now,
+        status: "active",
+      });
+
+      // Send notification to department managers (unless user is owner)
+      if (userRecord.role !== "owner" && userRecord.departmentId) {
+        const allUsers = await storage.getAllUsers();
+        const departmentManagers = allUsers.filter(u => 
+          u.role === "manager" && u.departmentId === userRecord.departmentId
+        );
+
+        for (const manager of departmentManagers) {
+          await storage.createNotification({
+            userId: manager.id,
+            type: "shift_start",
+            title: "Shift Started",
+            message: `${userRecord.displayName} has started their shift at ${now.toLocaleTimeString()}`,
+            data: { shiftId: newShift.id, userId: userRecord.id, action: "start_shift" },
+          });
+        }
+      }
+
+      res.json({ shift: newShift });
+    } catch (error) {
+      console.error("Start shift error:", error);
+      res.status(500).json({ error: "Failed to start shift" });
+    }
+  });
+
+  // POST /api/shifts/end - End current shift
+  app.post("/api/shifts/end", async (req, res) => {
+    try {
+      const authUser = (req as any).user;
+      if (!authUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const userRecord = await storage.getUserByEmail(authUser.email);
+      if (!userRecord) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      const currentShift = await storage.getCurrentShiftSession(userRecord.id);
+      if (!currentShift) {
+        return res.status(400).json({ error: "No active shift to end" });
+      }
+
+      // End any active break first
+      const activeBreak = await storage.getActiveBreakSession(currentShift.id);
+      if (activeBreak) {
+        const breakEndAt = new Date();
+        const breakDuration = Math.floor((breakEndAt.getTime() - new Date(activeBreak.breakStartAt).getTime()) / 1000);
+        await storage.updateBreakSession(activeBreak.id, { breakEndAt });
+        
+        // Update total break time
+        const currentBreakSeconds = currentShift.totalBreakSeconds || 0;
+        await storage.updateShiftSession(currentShift.id, {
+          totalBreakSeconds: currentBreakSeconds + breakDuration,
+          status: "active"
+        });
+      }
+
+      const now = new Date();
+      
+      // Calculate total shift time
+      const shiftStartTime = new Date(currentShift.shiftStartAt).getTime();
+      const totalShiftSeconds = Math.floor((now.getTime() - shiftStartTime) / 1000);
+      
+      // Get updated break time
+      const updatedShift = await storage.getCurrentShiftSession(userRecord.id);
+      const totalBreakSeconds = updatedShift?.totalBreakSeconds || currentShift.totalBreakSeconds || 0;
+      
+      // Calculate actual work time
+      const actualWorkSeconds = totalShiftSeconds - totalBreakSeconds;
+      const expectedSeconds = currentShift.expectedSeconds || 28800; // 8 hours default
+      
+      // Calculate overtime or deficit
+      let overtimeSeconds = 0;
+      let deficitSeconds = 0;
+      
+      if (actualWorkSeconds > expectedSeconds) {
+        overtimeSeconds = actualWorkSeconds - expectedSeconds;
+      } else {
+        deficitSeconds = expectedSeconds - actualWorkSeconds;
+      }
+
+      const endedShift = await storage.updateShiftSession(currentShift.id, {
+        shiftEndAt: now,
+        overtimeSeconds,
+        deficitSeconds,
+        status: "completed"
+      });
+
+      // Send notification to department managers (unless user is owner)
+      if (userRecord.role !== "owner" && userRecord.departmentId) {
+        const allUsers = await storage.getAllUsers();
+        const departmentManagers = allUsers.filter(u => 
+          u.role === "manager" && u.departmentId === userRecord.departmentId
+        );
+
+        const overtimeStr = overtimeSeconds > 0 ? ` (Overtime: ${Math.floor(overtimeSeconds/3600)}h ${Math.floor((overtimeSeconds%3600)/60)}m)` : "";
+        const deficitStr = deficitSeconds > 0 ? ` (Deficit: ${Math.floor(deficitSeconds/3600)}h ${Math.floor((deficitSeconds%3600)/60)}m)` : "";
+
+        for (const manager of departmentManagers) {
+          await storage.createNotification({
+            userId: manager.id,
+            type: "shift_end",
+            title: "Shift Ended",
+            message: `${userRecord.displayName} has ended their shift at ${now.toLocaleTimeString()}${overtimeStr}${deficitStr}`,
+            data: { shiftId: currentShift.id, userId: userRecord.id, action: "end_shift", overtimeSeconds, deficitSeconds },
+          });
+        }
+      }
+
+      res.json({ 
+        shift: endedShift,
+        summary: {
+          totalShiftSeconds,
+          totalBreakSeconds,
+          actualWorkSeconds,
+          expectedSeconds,
+          overtimeSeconds,
+          deficitSeconds
+        }
+      });
+    } catch (error) {
+      console.error("End shift error:", error);
+      res.status(500).json({ error: "Failed to end shift" });
+    }
+  });
+
+  // POST /api/shifts/break/start - Start a break
+  app.post("/api/shifts/break/start", async (req, res) => {
+    try {
+      const authUser = (req as any).user;
+      if (!authUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const userRecord = await storage.getUserByEmail(authUser.email);
+      if (!userRecord) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      const currentShift = await storage.getCurrentShiftSession(userRecord.id);
+      if (!currentShift) {
+        return res.status(400).json({ error: "No active shift. Start a shift first." });
+      }
+
+      // Check if already on break
+      const existingBreak = await storage.getActiveBreakSession(currentShift.id);
+      if (existingBreak) {
+        return res.status(400).json({ error: "Already on break" });
+      }
+
+      const now = new Date();
+
+      const newBreak = await storage.createBreakSession({
+        shiftSessionId: currentShift.id,
+        breakStartAt: now,
+      });
+
+      // Update shift status to on_break
+      await storage.updateShiftSession(currentShift.id, { status: "on_break" });
+
+      // Send notification to department managers (unless user is owner)
+      if (userRecord.role !== "owner" && userRecord.departmentId) {
+        const allUsers = await storage.getAllUsers();
+        const departmentManagers = allUsers.filter(u => 
+          u.role === "manager" && u.departmentId === userRecord.departmentId
+        );
+
+        for (const manager of departmentManagers) {
+          await storage.createNotification({
+            userId: manager.id,
+            type: "break_start",
+            title: "Break Started",
+            message: `${userRecord.displayName} has started a break at ${now.toLocaleTimeString()}`,
+            data: { shiftId: currentShift.id, breakId: newBreak.id, userId: userRecord.id, action: "start_break" },
+          });
+        }
+      }
+
+      res.json({ break: newBreak, shift: await storage.getCurrentShiftSession(userRecord.id) });
+    } catch (error) {
+      console.error("Start break error:", error);
+      res.status(500).json({ error: "Failed to start break" });
+    }
+  });
+
+  // POST /api/shifts/break/end - End current break
+  app.post("/api/shifts/break/end", async (req, res) => {
+    try {
+      const authUser = (req as any).user;
+      if (!authUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const userRecord = await storage.getUserByEmail(authUser.email);
+      if (!userRecord) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      const currentShift = await storage.getCurrentShiftSession(userRecord.id);
+      if (!currentShift) {
+        return res.status(400).json({ error: "No active shift" });
+      }
+
+      const activeBreak = await storage.getActiveBreakSession(currentShift.id);
+      if (!activeBreak) {
+        return res.status(400).json({ error: "No active break to end" });
+      }
+
+      const now = new Date();
+      const breakDuration = Math.floor((now.getTime() - new Date(activeBreak.breakStartAt).getTime()) / 1000);
+
+      await storage.updateBreakSession(activeBreak.id, { breakEndAt: now });
+
+      // Update total break time in shift session
+      const currentBreakSeconds = currentShift.totalBreakSeconds || 0;
+      const updatedShift = await storage.updateShiftSession(currentShift.id, {
+        totalBreakSeconds: currentBreakSeconds + breakDuration,
+        status: "active"
+      });
+
+      // Send notification to department managers (unless user is owner)
+      if (userRecord.role !== "owner" && userRecord.departmentId) {
+        const allUsers = await storage.getAllUsers();
+        const departmentManagers = allUsers.filter(u => 
+          u.role === "manager" && u.departmentId === userRecord.departmentId
+        );
+
+        const breakMinutes = Math.floor(breakDuration / 60);
+
+        for (const manager of departmentManagers) {
+          await storage.createNotification({
+            userId: manager.id,
+            type: "break_end",
+            title: "Break Ended",
+            message: `${userRecord.displayName} has ended their break at ${now.toLocaleTimeString()} (${breakMinutes} minutes)`,
+            data: { shiftId: currentShift.id, breakId: activeBreak.id, userId: userRecord.id, action: "end_break", breakDuration },
+          });
+        }
+      }
+
+      res.json({ 
+        shift: updatedShift, 
+        breakDuration,
+        totalBreakSeconds: currentBreakSeconds + breakDuration
+      });
+    } catch (error) {
+      console.error("End break error:", error);
+      res.status(500).json({ error: "Failed to end break" });
+    }
+  });
+
+  // GET /api/shifts/overview/manager - Get shift overview for manager's department
+  app.get("/api/shifts/overview/manager", async (req, res) => {
+    try {
+      const authUser = (req as any).user;
+      if (!authUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const userRecord = await storage.getUserByEmail(authUser.email);
+      if (!userRecord) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      if (userRecord.role !== "manager" && userRecord.role !== "owner") {
+        return res.status(403).json({ error: "Only managers and owners can view shift overview" });
+      }
+
+      // Get all users in the manager's department
+      const allUsers = await storage.getAllUsers();
+      const departmentUsers = userRecord.role === "owner" 
+        ? allUsers.filter(u => u.role !== "owner")
+        : allUsers.filter(u => u.departmentId === userRecord.departmentId && u.id !== userRecord.id);
+
+      // Get active shifts for all department members
+      const activeShifts = await storage.getAllActiveShifts();
+      
+      const overview = await Promise.all(departmentUsers.map(async (user) => {
+        const activeShift = activeShifts.find(s => s.userId === user.id);
+        let status: "not_started" | "working" | "on_break" | "completed" = "not_started";
+        let shiftData = null;
+        let activeBreak = null;
+
+        if (activeShift) {
+          activeBreak = await storage.getActiveBreakSession(activeShift.id);
+          status = activeBreak ? "on_break" : "working";
+          shiftData = activeShift;
+        }
+
+        return {
+          user: {
+            id: user.id,
+            displayName: user.displayName,
+            avatar: user.avatar,
+            role: user.role,
+            departmentId: user.departmentId,
+          },
+          status,
+          shift: shiftData,
+          activeBreak,
+        };
+      }));
+
+      res.json({ overview });
+    } catch (error) {
+      console.error("Get manager shift overview error:", error);
+      res.status(500).json({ error: "Failed to get shift overview" });
+    }
+  });
+
+  // GET /api/shifts/overview/owner - Get shift overview for all departments (owner only)
+  app.get("/api/shifts/overview/owner", async (req, res) => {
+    try {
+      const authUser = (req as any).user;
+      if (!authUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const userRecord = await storage.getUserByEmail(authUser.email);
+      if (!userRecord) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      if (userRecord.role !== "owner") {
+        return res.status(403).json({ error: "Only owners can view company-wide shift overview" });
+      }
+
+      // Get all departments
+      const allDepartments = await storage.getDepartments();
+      const allUsers = await storage.getAllUsers();
+      const activeShifts = await storage.getAllActiveShifts();
+
+      const departmentOverviews = await Promise.all(allDepartments.map(async (dept) => {
+        const deptUsers = allUsers.filter(u => u.departmentId === dept.id && u.role !== "owner");
+        
+        const userOverviews = await Promise.all(deptUsers.map(async (user) => {
+          const activeShift = activeShifts.find(s => s.userId === user.id);
+          let status: "not_started" | "working" | "on_break" = "not_started";
+          let activeBreak = null;
+
+          if (activeShift) {
+            activeBreak = await storage.getActiveBreakSession(activeShift.id);
+            status = activeBreak ? "on_break" : "working";
+          }
+
+          return {
+            user: {
+              id: user.id,
+              displayName: user.displayName,
+              avatar: user.avatar,
+              role: user.role,
+            },
+            status,
+            shift: activeShift || null,
+            activeBreak,
+          };
+        }));
+
+        return {
+          department: { id: dept.id, name: dept.name },
+          employees: userOverviews,
+          summary: {
+            total: userOverviews.length,
+            working: userOverviews.filter(u => u.status === "working").length,
+            onBreak: userOverviews.filter(u => u.status === "on_break").length,
+            notStarted: userOverviews.filter(u => u.status === "not_started").length,
+          }
+        };
+      }));
+
+      res.json({ departments: departmentOverviews });
+    } catch (error) {
+      console.error("Get owner shift overview error:", error);
+      res.status(500).json({ error: "Failed to get shift overview" });
+    }
+  });
+
   // ============ BACKFILL ROUTES ============
   
   // Fix users with "Entry" rank by computing their actual rank from career template
