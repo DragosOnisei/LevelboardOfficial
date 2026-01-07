@@ -4827,6 +4827,42 @@ export async function registerRoutes(
         status: "completed"
       });
 
+      // Award 1 XP for completing 7+ hours of work (employees only)
+      const FULL_DAY_THRESHOLD_SECONDS = 7 * 60 * 60; // 7 hours = 25200 seconds
+      let xpAwarded = 0;
+      
+      if (userRecord.role === "employee" && actualWorkSeconds >= FULL_DAY_THRESHOLD_SECONDS) {
+        xpAwarded = 1;
+        
+        // Update user's totalXpLifetime
+        const newTotalXp = (userRecord.totalXpLifetime || 0) + xpAwarded;
+        await storage.updateUser(userRecord.id, {
+          totalXpLifetime: newTotalXp
+        });
+        
+        // Create XP event for tracking
+        await storage.createXpEvent({
+          userId: userRecord.id,
+          amount: xpAwarded,
+          source: "shift_completion",
+          reason: "Completed a full day's work (7+ hours)",
+          metadata: { 
+            shiftId: currentShift.id, 
+            actualWorkSeconds,
+            shiftDate: currentShift.sessionDate
+          }
+        });
+        
+        // Notify the employee about XP earned
+        await storage.createNotification({
+          userId: userRecord.id,
+          type: "xp_earned",
+          title: "XP Earned!",
+          message: `You earned ${xpAwarded} XP for completing a full day's work!`,
+          data: { amount: xpAwarded, source: "shift_completion" }
+        });
+      }
+
       // Send notification to department managers (unless user is owner)
       if (userRecord.role !== "owner" && userRecord.departmentId) {
         const allUsers = await storage.getAllUsers();
@@ -4856,7 +4892,8 @@ export async function registerRoutes(
           actualWorkSeconds,
           expectedSeconds,
           overtimeSeconds,
-          deficitSeconds
+          deficitSeconds,
+          xpAwarded
         }
       });
     } catch (error) {

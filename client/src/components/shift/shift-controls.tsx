@@ -303,12 +303,14 @@ export function ShiftControls({ userRole = "employee", viewOnly = false, targetU
       queryClient.invalidateQueries({ queryKey: ["/api/shifts/current"] });
       queryClient.invalidateQueries({ queryKey: ["/api/shifts/history"] });
       queryClient.invalidateQueries({ queryKey: ["/api/shifts/department-history"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
       const summary = data.summary;
       const workHours = Math.floor(summary.actualWorkSeconds / 3600);
       const workMinutes = Math.floor((summary.actualWorkSeconds % 3600) / 60);
+      const xpMessage = summary.xpAwarded > 0 ? ` (+${summary.xpAwarded} XP for full day!)` : "";
       toast({
-        title: "Shift Ended",
-        description: `Total work time: ${workHours}h ${workMinutes}m`,
+        title: summary.xpAwarded > 0 ? "Great Work!" : "Shift Ended",
+        description: `Total work time: ${workHours}h ${workMinutes}m${xpMessage}`,
       });
     },
     onError: (error: Error) => {
