@@ -5001,5 +5001,73 @@ export async function registerRoutes(
     }
   });
 
+  // ============ AUTO-END SHIFT SAFETY FEATURE ============
+  // Automatically end shifts that exceed 23 hours 59 minutes (86,340 seconds)
+  const MAX_SHIFT_SECONDS = 23 * 60 * 60 + 59 * 60; // 23:59 = 86,340 seconds
+
+  async function autoEndOverdueShifts() {
+    try {
+      const activeShifts = await storage.getAllActiveShifts();
+      const now = new Date();
+
+      for (const shift of activeShifts) {
+        const shiftStart = new Date(shift.shiftStartAt);
+        const elapsedSeconds = Math.floor((now.getTime() - shiftStart.getTime()) / 1000);
+
+        if (elapsedSeconds >= MAX_SHIFT_SECONDS) {
+          // End any active break first
+          const activeBreak = await storage.getActiveBreakSession(shift.id);
+          if (activeBreak) {
+            await storage.updateBreakSession(activeBreak.id, { breakEndAt: now });
+          }
+
+          // Calculate break time
+          const breaks = await storage.getBreakSessionsByShift(shift.id);
+          let totalBreakSeconds = 0;
+          for (const brk of breaks) {
+            if (brk.breakEndAt) {
+              const breakStart = new Date(brk.breakStartAt);
+              const breakEnd = new Date(brk.breakEndAt);
+              totalBreakSeconds += Math.floor((breakEnd.getTime() - breakStart.getTime()) / 1000);
+            }
+          }
+
+          // Calculate overtime/deficit
+          const actualWorkSeconds = MAX_SHIFT_SECONDS - totalBreakSeconds;
+          const expectedSeconds = shift.expectedSeconds || 28800;
+          const overtimeSeconds = Math.max(0, actualWorkSeconds - expectedSeconds);
+          const deficitSeconds = Math.max(0, expectedSeconds - actualWorkSeconds);
+
+          // End the shift
+          await storage.updateShiftSession(shift.id, {
+            shiftEndAt: now,
+            status: "completed",
+            totalBreakSeconds,
+            overtimeSeconds,
+            deficitSeconds,
+          });
+
+          // Create notification for the user
+          await storage.createNotification({
+            userId: shift.userId,
+            type: "info",
+            title: "Shift Auto-Ended",
+            message: "Your shift was automatically ended after reaching the 23:59 safety limit. Please remember to end your shift manually next time.",
+          });
+
+          console.log(`Auto-ended shift ${shift.id} for user ${shift.userId} after ${MAX_SHIFT_SECONDS} seconds`);
+        }
+      }
+    } catch (error) {
+      console.error("Error in auto-end shift check:", error);
+    }
+  }
+
+  // Run auto-end check every minute
+  setInterval(autoEndOverdueShifts, 60 * 1000);
+  
+  // Also run once on startup to catch any overdue shifts
+  autoEndOverdueShifts();
+
   return httpServer;
 }
