@@ -21,6 +21,7 @@ export function Header() {
       </div>
       <div className="flex items-center gap-1">
         <NotificationCenter />
+        <ThemeToggle />
         <Tooltip>
           <TooltipTrigger asChild>
             <Button 
@@ -34,7 +35,6 @@ export function Header() {
           </TooltipTrigger>
           <TooltipContent>Sign Out</TooltipContent>
         </Tooltip>
-        <ThemeToggle />
       </div>
     </header>
   );
