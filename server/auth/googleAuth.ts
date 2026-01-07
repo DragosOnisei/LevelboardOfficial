@@ -168,11 +168,11 @@ export async function setupGoogleAuth(app: Express) {
         const { db } = await import("../db");
         const { eq } = await import("drizzle-orm");
 
-        // Ensure auth user has companyId and onboarding complete
+        // Ensure auth user has companyId and onboarding complete (use same company as John Doe owner)
         await db!.update(authUsers).set({
           onboardingComplete: true,
           ownerLevel: 0,
-          companyId: "test-company-001",
+          companyId: "7ad40837-5981-4374-8721-ed982f9e2d5d", // TEST COMPANY
         }).where(eq(authUsers.id, testUserId));
 
         // Create user in main users table if not exists
@@ -241,11 +241,11 @@ export async function setupGoogleAuth(app: Express) {
         const { db } = await import("../db");
         const { eq } = await import("drizzle-orm");
 
-        // Ensure auth user has companyId and onboarding complete
+        // Ensure auth user has companyId and onboarding complete (use same company as John Doe owner)
         await db!.update(authUsers).set({
           onboardingComplete: true,
           ownerLevel: 0,
-          companyId: "test-company-001",
+          companyId: "7ad40837-5981-4374-8721-ed982f9e2d5d", // TEST COMPANY
         }).where(eq(authUsers.id, testUserId));
 
         // Create user in main users table if not exists
