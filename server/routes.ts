@@ -4891,7 +4891,7 @@ export async function registerRoutes(
       }
 
       // Get all departments
-      const allDepartments = await storage.getDepartments();
+      const allDepartments = await storage.getAllDepartments();
       const allUsers = await storage.getAllUsers();
       const activeShifts = await storage.getAllActiveShifts();
 
