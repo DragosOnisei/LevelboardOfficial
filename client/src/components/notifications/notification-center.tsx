@@ -69,17 +69,20 @@ function getNotificationRoute(notification: Notification): string | null {
     case "rank_up":
       return "/career";
     
-    // Points/XP notifications -> Employee Dashboard (shows stats)
+    // Points notifications -> Houses page (house competition)
     case "points_earned":
     case "points_deducted":
-    case "xp_gain":
     case "house_assigned":
-    case "welcome":
-      return "/employee-dashboard";
+      return "/houses";
     
-    // Approval requests -> Manager Dashboard
+    // XP/Welcome notifications -> Dashboard (main page)
+    case "xp_gain":
+    case "welcome":
+      return "/";
+    
+    // Approval requests -> Dashboard (manager view)
     case "approval_request":
-      return "/manager-dashboard";
+      return "/";
     
     // System notifications - no specific route
     case "system":
