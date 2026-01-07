@@ -389,19 +389,21 @@ export default function EmployeeDashboard() {
                 const isLastRank = rankIndex >= totalRanks - 1;
                 const isMaxLevel = isMaxLevelInRank && isLastRank;
                 
-                // Determine next milestone label
+                // Determine next milestone label - show progress within current level
                 const getNextMilestone = (): string => {
                   if (isMaxLevel) return "Max level reached!";
+                  
+                  const xpNeededForNextLevel = levelTargetXp - currentXp;
                   
                   if (isMaxLevelInRank && !isLastRank) {
                     // At max level of current rank - next is Level 1 of next rank
                     const nextRankConfig = careerTemplate?.ranks?.[rankIndex + 1];
                     const nextRankName = nextRankConfig?.name || "Next Rank";
-                    return `${currentXp.toLocaleString()} / ${levelTargetXp.toLocaleString()} XP needed for ${nextRankName} L1`;
+                    return `${xpInLevel} / ${xpRangeForLevel} XP toward ${nextRankName} L1 (need ${xpNeededForNextLevel} more)`;
                   }
                   
                   // Normal case - next level within current rank
-                  return `${currentXp.toLocaleString()} / ${levelTargetXp.toLocaleString()} XP needed for Level ${level + 1}`;
+                  return `${xpInLevel} / ${xpRangeForLevel} XP toward Level ${level + 1} (need ${xpNeededForNextLevel} more)`;
                 };
                 
                 const formatDeadline = () => {
