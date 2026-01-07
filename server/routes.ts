@@ -4021,6 +4021,66 @@ export async function registerRoutes(
     }
   });
 
+  // GET /api/documents/approved - Get approved documents for the authenticated user
+  app.get("/api/documents/approved", async (req, res) => {
+    try {
+      const authUser = (req as any).user;
+      if (!authUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      // Look up the user's users table ID by email
+      const allUsers = await storage.getAllUsers();
+      const userRecord = allUsers.find(u => u.email?.toLowerCase() === authUser.email?.toLowerCase());
+      
+      if (!userRecord) {
+        return res.json([]);
+      }
+
+      // Get all approved documents where user is either sender or recipient
+      let documents: any[] = [];
+      
+      // Documents assigned TO this user (as employee)
+      const inboxDocs = await storage.getDocumentsByUserId(userRecord.id);
+      const approvedInbox = inboxDocs.filter(doc => doc.status === "approved");
+      
+      // Documents assigned BY this user (as manager/owner)
+      const outboxDocs = await storage.getDocumentsBySenderId(userRecord.id);
+      const approvedOutbox = outboxDocs.filter(doc => doc.status === "approved");
+      
+      // Combine both, ensuring no duplicates
+      const seenIds = new Set<string>();
+      [...approvedInbox, ...approvedOutbox].forEach(doc => {
+        if (!seenIds.has(doc.id)) {
+          seenIds.add(doc.id);
+          documents.push(doc);
+        }
+      });
+
+      // Populate both assignedByUser and assignedToUser for each document
+      const documentsWithUsers = documents.map(doc => {
+        const assignedByUser = allUsers.find(u => u.id === doc.assignedBy);
+        const assignedToUser = allUsers.find(u => u.id === doc.userId);
+        return {
+          ...doc,
+          assignedByUser: assignedByUser ? {
+            id: assignedByUser.id,
+            displayName: assignedByUser.displayName || 'Unknown'
+          } : null,
+          assignedToUser: assignedToUser ? {
+            id: assignedToUser.id,
+            displayName: assignedToUser.displayName || 'Unknown'
+          } : null
+        };
+      });
+
+      res.json(documentsWithUsers);
+    } catch (error) {
+      console.error("Get approved documents error:", error);
+      res.status(500).json({ error: "Failed to get approved documents" });
+    }
+  });
+
   // GET /api/documents/:id - Get a specific document
   app.get("/api/documents/:id", async (req, res) => {
     try {

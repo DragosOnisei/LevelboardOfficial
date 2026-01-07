@@ -499,6 +499,11 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
     enabled: !!userId && canManageDocuments,
   });
 
+  const { data: approvedDocs = [], isLoading: isLoadingApproved } = useQuery<DocumentItem[]>({
+    queryKey: ["/api/documents/approved"],
+    enabled: !!userId,
+  });
+
   const { data: assignableUsers = [] } = useQuery<AssignableUser[]>({
     queryKey: ["/api/users"],
     enabled: canManageDocuments && assignDialogOpen,
@@ -541,6 +546,7 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ["/api/documents/outbox"] });
       queryClient.invalidateQueries({ queryKey: ["/api/documents/inbox"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/documents/approved"] });
       toast({
         title: variables.action === "approve" ? "Document Approved" : "Document Rejected",
         description: variables.action === "approve" 
@@ -720,11 +726,11 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
     }
   };
 
-  // Approved tab uses outbox for managers, inbox for employees
+  // Loading state depends on which tab is active
   const isLoading = activeSubTab === "inbox" 
     ? isLoadingInbox 
     : activeSubTab === "signed" 
-      ? (canManageDocuments ? isLoadingOutbox : isLoadingInbox)
+      ? isLoadingApproved
       : isLoadingOutbox;
   
   // For "signed" tab, filter inbox to show only submitted/approved documents
@@ -738,15 +744,11 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
       : sentDocs;
 
   // Group approved documents by Year → Month → Employee
-  // For managers/owners: show approved documents from outbox (documents they sent)
-  // For employees: show approved documents from inbox (documents assigned to them)
+  // Uses the dedicated approved endpoint which returns all approved documents
   const groupedApprovedDocs = useMemo(() => {
-    // Use outbox for managers/owners, inbox for employees
-    const sourceDocsForApproved = canManageDocuments ? outboxDocs : inboxDocs;
-    const approvedOnly = sourceDocsForApproved.filter(doc => doc.status === "approved");
     const grouped: Record<string, Record<string, Record<string, DocumentItem[]>>> = {};
     
-    approvedOnly.forEach(doc => {
+    approvedDocs.forEach(doc => {
       // Use reviewedAt, then submittedAt, then dueDate, then createdAt for grouping
       const dateStr = doc.reviewedAt || doc.submittedAt || doc.dueDate || doc.createdAt;
       const date = new Date(dateStr);
@@ -766,7 +768,7 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
     });
     
     return grouped;
-  }, [inboxDocs, outboxDocs, canManageDocuments]);
+  }, [approvedDocs, canManageDocuments]);
 
   // Track expanded state for collapsibles
   const [expandedYears, setExpandedYears] = useState<Record<string, boolean>>({});
