@@ -1626,7 +1626,7 @@ function TimeOffTab({
     submitMutation.mutate({
       userId,
       departmentId,
-      type: requestType,
+      type: requestType.toLowerCase(),
       notes: notes.trim() || "",
       dates: selectedDates.map(d => format(d, "yyyy-MM-dd")),
     });
@@ -1648,12 +1648,13 @@ function TimeOffTab({
   };
   
   const getTypeBadge = (type: string) => {
-    switch (type) {
-      case "PTO":
+    const normalizedType = type.toLowerCase();
+    switch (normalizedType) {
+      case "pto":
         return <Badge variant="outline" className="text-blue-600 dark:text-blue-400 border-blue-300 dark:border-blue-600">PTO</Badge>;
-      case "Sick":
+      case "sick":
         return <Badge variant="outline" className="text-red-600 dark:text-red-400 border-red-300 dark:border-red-600">Sick</Badge>;
-      case "Remote":
+      case "remote":
         return <Badge variant="outline" className="text-green-600 dark:text-green-400 border-green-300 dark:border-green-600">Remote</Badge>;
       default:
         return <Badge variant="outline">{type}</Badge>;
