@@ -88,7 +88,6 @@ export function ShiftControls({ userRole = "employee" }: ShiftControlsProps) {
   const [elapsedTime, setElapsedTime] = useState(0);
   const [breakTime, setBreakTime] = useState(0);
   const [activeTab, setActiveTab] = useState("controls");
-  const [activitySubTab, setActivitySubTab] = useState("my");
   const [selectedYear, setSelectedYear] = useState<string>("all");
   const [selectedMonth, setSelectedMonth] = useState<string>("all");
   const [staffSelectedYear, setStaffSelectedYear] = useState<string>("all");
@@ -103,12 +102,12 @@ export function ShiftControls({ userRole = "employee" }: ShiftControlsProps) {
 
   const { data: historyData, isLoading: historyLoading } = useQuery<ShiftHistoryResponse>({
     queryKey: ["/api/shifts/history"],
-    enabled: activeTab === "activity" && activitySubTab === "my",
+    enabled: activeTab === "my-activity",
   });
 
   const { data: deptHistoryData, isLoading: deptHistoryLoading } = useQuery<ShiftHistoryResponse>({
     queryKey: ["/api/shifts/department-history"],
-    enabled: activeTab === "activity" && activitySubTab === "staff" && isManagerOrOwner,
+    enabled: activeTab === "staff-activity" && isManagerOrOwner,
   });
 
   const currentShift = data?.shift;
@@ -432,10 +431,16 @@ export function ShiftControls({ userRole = "employee" }: ShiftControlsProps) {
               <Clock className="w-4 h-4 mr-2" />
               Controls
             </TabsTrigger>
-            <TabsTrigger value="activity" className="flex-1" data-testid="tab-shift-activity">
+            <TabsTrigger value="my-activity" className="flex-1" data-testid="tab-my-activity">
               <History className="w-4 h-4 mr-2" />
-              Activity
+              My Activity
             </TabsTrigger>
+            {isManagerOrOwner && (
+              <TabsTrigger value="staff-activity" className="flex-1" data-testid="tab-staff-activity">
+                <Users className="w-4 h-4 mr-2" />
+                Staff Activity
+              </TabsTrigger>
+            )}
           </TabsList>
 
           <TabsContent value="controls" className="space-y-4 mt-4">
@@ -512,145 +517,89 @@ export function ShiftControls({ userRole = "employee" }: ShiftControlsProps) {
             )}
           </TabsContent>
 
-          <TabsContent value="activity" className="space-y-4 mt-4">
-            {isManagerOrOwner ? (
-              <Tabs value={activitySubTab} onValueChange={setActivitySubTab}>
-                <TabsList className="w-full">
-                  <TabsTrigger value="my" className="flex-1" data-testid="tab-my-activity">
-                    <History className="w-4 h-4 mr-2" />
-                    My Activity
-                  </TabsTrigger>
-                  <TabsTrigger value="staff" className="flex-1" data-testid="tab-staff-activity">
-                    <Users className="w-4 h-4 mr-2" />
-                    Staff Activity
-                  </TabsTrigger>
-                </TabsList>
+          <TabsContent value="my-activity" className="space-y-4 mt-4">
+            <div className="flex gap-2">
+              <Select value={selectedYear} onValueChange={(v) => { setSelectedYear(v); setSelectedMonth("all"); }}>
+                <SelectTrigger className="flex-1" data-testid="select-shift-year">
+                  <SelectValue placeholder="Year" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Years</SelectItem>
+                  {years.map(year => (
+                    <SelectItem key={year} value={year}>{year}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={selectedMonth} onValueChange={setSelectedMonth} disabled={selectedYear === "all"}>
+                <SelectTrigger className="flex-1" data-testid="select-shift-month">
+                  <SelectValue placeholder="Month" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Months</SelectItem>
+                  {months.map(({ value, label }) => (
+                    <SelectItem key={value} value={value}>{label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
 
-                <TabsContent value="my" className="space-y-4 mt-4">
-                  <div className="flex gap-2">
-                    <Select value={selectedYear} onValueChange={(v) => { setSelectedYear(v); setSelectedMonth("all"); }}>
-                      <SelectTrigger className="flex-1" data-testid="select-shift-year">
-                        <SelectValue placeholder="Year" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">All Years</SelectItem>
-                        {years.map(year => (
-                          <SelectItem key={year} value={year}>{year}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <Select value={selectedMonth} onValueChange={setSelectedMonth} disabled={selectedYear === "all"}>
-                      <SelectTrigger className="flex-1" data-testid="select-shift-month">
-                        <SelectValue placeholder="Month" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">All Months</SelectItem>
-                        {months.map(({ value, label }) => (
-                          <SelectItem key={value} value={value}>{label}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  {historyLoading ? (
-                    <div className="space-y-2">
-                      {[1, 2, 3].map(i => (
-                        <div key={i} className="animate-pulse h-16 bg-muted rounded-md" />
-                      ))}
-                    </div>
-                  ) : filteredShifts.length === 0 ? (
-                    <p className="text-center text-muted-foreground py-4">No shift history found</p>
-                  ) : (
-                    <div className="space-y-2 max-h-[300px] overflow-y-auto">
-                      {filteredShifts.map(shift => renderShiftItem(shift, false))}
-                    </div>
-                  )}
-                </TabsContent>
-
-                <TabsContent value="staff" className="space-y-4 mt-4">
-                  <div className="flex gap-2">
-                    <Select value={staffSelectedYear} onValueChange={(v) => { setStaffSelectedYear(v); setStaffSelectedMonth("all"); }}>
-                      <SelectTrigger className="flex-1" data-testid="select-staff-shift-year">
-                        <SelectValue placeholder="Year" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">All Years</SelectItem>
-                        {staffYears.map(year => (
-                          <SelectItem key={year} value={year}>{year}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <Select value={staffSelectedMonth} onValueChange={setStaffSelectedMonth} disabled={staffSelectedYear === "all"}>
-                      <SelectTrigger className="flex-1" data-testid="select-staff-shift-month">
-                        <SelectValue placeholder="Month" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">All Months</SelectItem>
-                        {staffMonths.map(({ value, label }) => (
-                          <SelectItem key={value} value={value}>{label}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  {deptHistoryLoading ? (
-                    <div className="space-y-2">
-                      {[1, 2, 3].map(i => (
-                        <div key={i} className="animate-pulse h-20 bg-muted rounded-md" />
-                      ))}
-                    </div>
-                  ) : filteredStaffShifts.length === 0 ? (
-                    <p className="text-center text-muted-foreground py-4">No staff shift history found</p>
-                  ) : (
-                    <div className="space-y-2 max-h-[300px] overflow-y-auto">
-                      {filteredStaffShifts.map(shift => renderShiftItem(shift, true))}
-                    </div>
-                  )}
-                </TabsContent>
-              </Tabs>
+            {historyLoading ? (
+              <div className="space-y-2">
+                {[1, 2, 3].map(i => (
+                  <div key={i} className="animate-pulse h-16 bg-muted rounded-md" />
+                ))}
+              </div>
+            ) : filteredShifts.length === 0 ? (
+              <p className="text-center text-muted-foreground py-4">No shift history found</p>
             ) : (
-              <>
-                <div className="flex gap-2">
-                  <Select value={selectedYear} onValueChange={(v) => { setSelectedYear(v); setSelectedMonth("all"); }}>
-                    <SelectTrigger className="flex-1" data-testid="select-shift-year">
-                      <SelectValue placeholder="Year" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">All Years</SelectItem>
-                      {years.map(year => (
-                        <SelectItem key={year} value={year}>{year}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <Select value={selectedMonth} onValueChange={setSelectedMonth} disabled={selectedYear === "all"}>
-                    <SelectTrigger className="flex-1" data-testid="select-shift-month">
-                      <SelectValue placeholder="Month" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">All Months</SelectItem>
-                      {months.map(({ value, label }) => (
-                        <SelectItem key={value} value={value}>{label}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                {historyLoading ? (
-                  <div className="space-y-2">
-                    {[1, 2, 3].map(i => (
-                      <div key={i} className="animate-pulse h-16 bg-muted rounded-md" />
-                    ))}
-                  </div>
-                ) : filteredShifts.length === 0 ? (
-                  <p className="text-center text-muted-foreground py-4">No shift history found</p>
-                ) : (
-                  <div className="space-y-2 max-h-[300px] overflow-y-auto">
-                    {filteredShifts.map(shift => renderShiftItem(shift, false))}
-                  </div>
-                )}
-              </>
+              <div className="space-y-2 max-h-[300px] overflow-y-auto">
+                {filteredShifts.map(shift => renderShiftItem(shift, false))}
+              </div>
             )}
           </TabsContent>
+
+          {isManagerOrOwner && (
+            <TabsContent value="staff-activity" className="space-y-4 mt-4">
+              <div className="flex gap-2">
+                <Select value={staffSelectedYear} onValueChange={(v) => { setStaffSelectedYear(v); setStaffSelectedMonth("all"); }}>
+                  <SelectTrigger className="flex-1" data-testid="select-staff-shift-year">
+                    <SelectValue placeholder="Year" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Years</SelectItem>
+                    {staffYears.map(year => (
+                      <SelectItem key={year} value={year}>{year}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Select value={staffSelectedMonth} onValueChange={setStaffSelectedMonth} disabled={staffSelectedYear === "all"}>
+                  <SelectTrigger className="flex-1" data-testid="select-staff-shift-month">
+                    <SelectValue placeholder="Month" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Months</SelectItem>
+                    {staffMonths.map(({ value, label }) => (
+                      <SelectItem key={value} value={value}>{label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {deptHistoryLoading ? (
+                <div className="space-y-2">
+                  {[1, 2, 3].map(i => (
+                    <div key={i} className="animate-pulse h-20 bg-muted rounded-md" />
+                  ))}
+                </div>
+              ) : filteredStaffShifts.length === 0 ? (
+                <p className="text-center text-muted-foreground py-4">No staff shift history found</p>
+              ) : (
+                <div className="space-y-2 max-h-[300px] overflow-y-auto">
+                  {filteredStaffShifts.map(shift => renderShiftItem(shift, true))}
+                </div>
+              )}
+            </TabsContent>
+          )}
         </Tabs>
       </CardContent>
     </Card>
