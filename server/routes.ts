@@ -282,8 +282,8 @@ export async function registerRoutes(
   // Update user (avatar, displayName, etc.)
   app.patch("/api/users/:id", async (req, res) => {
     try {
-      const { avatar, displayName, role, currentRank, bio, titleLabel, level } = req.body;
-      const updates: Partial<{ avatar: string | null; displayName: string; role: string; currentRank: string; bio: string | null; titleLabel: string; level: number }> = {};
+      const { avatar, displayName, role, currentRank, bio, titleLabel, level, workStatus } = req.body;
+      const updates: Partial<{ avatar: string | null; displayName: string; role: string; currentRank: string; bio: string | null; titleLabel: string; level: number; workStatus: string }> = {};
       
       if (avatar !== undefined) {
         if (typeof avatar === "string" && avatar.length > 10000000) {
@@ -297,6 +297,7 @@ export async function registerRoutes(
       if (bio !== undefined) updates.bio = bio;
       if (titleLabel !== undefined) updates.titleLabel = titleLabel;
       if (level !== undefined) updates.level = level;
+      if (workStatus !== undefined) updates.workStatus = workStatus;
       
       // Try direct ID lookup first
       let user = await storage.updateUser(req.params.id, updates);
