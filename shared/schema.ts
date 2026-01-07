@@ -507,8 +507,38 @@ export const employeeDocuments = pgTable("employee_documents", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Shift Sessions - tracking employee work shifts
+export const SHIFT_STATUSES = ["active", "on_break", "completed"] as const;
+export type ShiftStatus = typeof SHIFT_STATUSES[number];
+
+export const shiftSessions = pgTable("shift_sessions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  departmentId: varchar("department_id"), // For notification routing
+  sessionDate: text("session_date").notNull(), // YYYY-MM-DD format for easy grouping
+  shiftStartAt: timestamp("shift_start_at").notNull(),
+  shiftEndAt: timestamp("shift_end_at"), // null if shift is still active
+  totalBreakSeconds: integer("total_break_seconds").default(0),
+  expectedSeconds: integer("expected_seconds").default(28800), // Default 8 hours = 28800 seconds
+  overtimeSeconds: integer("overtime_seconds").default(0),
+  deficitSeconds: integer("deficit_seconds").default(0),
+  status: text("status").notNull().default("active"), // active, on_break, completed
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Break Sessions - tracking individual breaks within a shift
+export const breakSessions = pgTable("break_sessions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  shiftSessionId: varchar("shift_session_id").notNull(),
+  breakStartAt: timestamp("break_start_at").notNull(),
+  breakEndAt: timestamp("break_end_at"), // null if break is still active
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // Insert schemas
 export const insertUserSchema = createInsertSchema(users).omit({ id: true, createdAt: true });
+export const insertShiftSessionSchema = createInsertSchema(shiftSessions).omit({ id: true, createdAt: true });
+export const insertBreakSessionSchema = createInsertSchema(breakSessions).omit({ id: true, createdAt: true });
 export const insertNotificationSchema = createInsertSchema(notifications).omit({ id: true, createdAt: true });
 export const insertBadgeSchema = createInsertSchema(badges).omit({ id: true, createdAt: true });
 export const insertUserBadgeSchema = createInsertSchema(userBadges).omit({ id: true, earnedAt: true });
@@ -601,6 +631,10 @@ export type HouseCupSettings = typeof houseCupSettings.$inferSelect;
 export type InsertHouseCupSettings = z.infer<typeof insertHouseCupSettingsSchema>;
 export type EmployeeDocument = typeof employeeDocuments.$inferSelect;
 export type InsertEmployeeDocument = z.infer<typeof insertEmployeeDocumentSchema>;
+export type ShiftSession = typeof shiftSessions.$inferSelect;
+export type InsertShiftSession = z.infer<typeof insertShiftSessionSchema>;
+export type BreakSession = typeof breakSessions.$inferSelect;
+export type InsertBreakSession = z.infer<typeof insertBreakSessionSchema>;
 
 // Employee Rank configuration
 export const RANKS = ["Entry", "Junior", "Mid", "Senior", "Lead", "Supervisor", "Owner"] as const;
