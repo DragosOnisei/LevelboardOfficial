@@ -435,9 +435,18 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploadingDocId, setUploadingDocId] = useState<string | null>(null);
   const [downloadedDocs, setDownloadedDocs] = useState<Set<string>>(new Set());
+  const [downloadingDocs, setDownloadingDocs] = useState<Set<string>>(new Set());
   
-  const markAsDownloaded = (docId: string) => {
-    setDownloadedDocs(prev => new Set(prev).add(docId));
+  const handleDownload = (docId: string) => {
+    setDownloadingDocs(prev => new Set(prev).add(docId));
+    setTimeout(() => {
+      setDownloadingDocs(prev => {
+        const next = new Set(prev);
+        next.delete(docId);
+        return next;
+      });
+      setDownloadedDocs(prev => new Set(prev).add(docId));
+    }, 2000);
   };
   
   const [assignForm, setAssignForm] = useState({
@@ -957,16 +966,21 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
                         asChild
                         className="bg-green-600 hover:bg-green-700 text-white border-green-600"
                         data-testid={`button-download-${doc.id}`}
+                        disabled={downloadingDocs.has(doc.id)}
                       >
                         <a 
                           href={doc.fileUrl} 
                           download 
                           target="_blank" 
                           rel="noopener noreferrer"
-                          onClick={() => markAsDownloaded(doc.id)}
+                          onClick={() => handleDownload(doc.id)}
                         >
                           <Download className="h-4 w-4 mr-2" />
-                          Download
+                          {downloadingDocs.has(doc.id) 
+                            ? "Downloading..." 
+                            : downloadedDocs.has(doc.id) 
+                              ? "Re-Download" 
+                              : "Download"}
                         </a>
                       </Button>
                     )}
