@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -91,28 +92,30 @@ function EmployeeShiftCard({ employee }: { employee: EmployeeShiftStatus }) {
   const { user, status, shift } = employee;
   
   return (
-    <div 
-      className="flex items-center gap-3 p-3 rounded-lg border bg-card"
-      data-testid={`shift-employee-${user.id}`}
-    >
-      <Avatar className="h-10 w-10">
-        <AvatarImage src={user.avatar || undefined} alt={user.displayName} />
-        <AvatarFallback>
-          {user.displayName.split(" ").map(n => n[0]).join("").slice(0, 2).toUpperCase()}
-        </AvatarFallback>
-      </Avatar>
-      
-      <div className="flex-1 min-w-0">
-        <p className="font-medium truncate">{user.displayName}</p>
-        {shift && (
-          <p className="text-xs text-muted-foreground">
-            Started {formatElapsedTime(shift.shiftStartAt)} ago
-          </p>
-        )}
+    <Link href={`/profile/${user.id}`}>
+      <div 
+        className="flex items-center gap-3 p-3 rounded-lg border bg-card cursor-pointer hover-elevate"
+        data-testid={`shift-employee-${user.id}`}
+      >
+        <Avatar className="h-10 w-10">
+          <AvatarImage src={user.avatar || undefined} alt={user.displayName} />
+          <AvatarFallback>
+            {user.displayName.split(" ").map(n => n[0]).join("").slice(0, 2).toUpperCase()}
+          </AvatarFallback>
+        </Avatar>
+        
+        <div className="flex-1 min-w-0">
+          <p className="font-medium truncate">{user.displayName}</p>
+          {shift && (
+            <p className="text-xs text-muted-foreground">
+              Started {formatElapsedTime(shift.shiftStartAt)} ago
+            </p>
+          )}
+        </div>
+        
+        <StatusBadge status={status} />
       </div>
-      
-      <StatusBadge status={status} />
-    </div>
+    </Link>
   );
 }
 
