@@ -1835,88 +1835,89 @@ export default function OwnerDashboard() {
                     );
                   })()}
 
-                  {/* Management Tier (Managers, Supervisors) */}
+                  {/* Departments with Managers above Staff */}
                   {(() => {
                     const mgmtTier = allUsers.filter(u => getUserTier(u) === "management");
-                    if (mgmtTier.length === 0) return null;
-                    return (
-                      <div className="space-y-3">
-                        <div className="flex items-center gap-2">
-                          <Badge variant="outline" className="bg-green-500/10 text-green-600 border-green-500/30">
-                            Management
-                          </Badge>
-                        </div>
-                        <div className="flex flex-wrap justify-center gap-4">
-                          {mgmtTier.map((person) => {
-                            const dept = departments.find(d => d.id === person.departmentId);
-                            const team = teams.find(t => t.id === person.teamId);
-                            const initials = person.displayName
-                              .split(" ")
-                              .map(n => n[0])
-                              .join("")
-                              .toUpperCase()
-                              .slice(0, 2);
-                            return (
-                              <Link key={person.id} href={`/profile/${person.id}`}>
-                                <div
-                                  className="flex flex-col items-center p-3 rounded-lg border border-green-500/30 bg-green-500/5 min-w-[130px] cursor-pointer hover-elevate"
-                                  data-testid={`org-person-${person.id}`}
-                                >
-                                  <Avatar className="h-9 w-9 mb-2 ring-2 ring-green-500/50">
-                                    {person.avatar && <AvatarImage src={person.avatar} alt={person.displayName} />}
-                                    <AvatarFallback className="bg-green-500/20 text-green-700 dark:text-green-300 text-xs">
-                                      {initials}
-                                    </AvatarFallback>
-                                  </Avatar>
-                                  <p className="font-medium text-sm text-center">{person.displayName}</p>
-                                  <p className="text-xs text-green-600 dark:text-green-400">{person.titleLabel || person.currentRank}</p>
-                                  {(dept || team) && (
-                                    <p className="text-xs text-muted-foreground">
-                                      {team?.name || dept?.name}
-                                    </p>
-                                  )}
-                                </div>
-                              </Link>
-                            );
-                          })}
-                        </div>
-                        <div className="flex justify-center">
-                          <div className="w-px h-6 bg-border" />
-                        </div>
-                      </div>
-                    );
-                  })()}
-
-                  {/* Staff Tier (Employees) */}
-                  {(() => {
                     const staffTier = allUsers.filter(u => getUserTier(u) === "staff");
-                    if (staffTier.length === 0) return null;
                     
-                    // Group by department
-                    const byDept: Record<string, typeof staffTier> = {};
-                    staffTier.forEach(person => {
-                      const deptId = person.departmentId || "unassigned";
-                      if (!byDept[deptId]) byDept[deptId] = [];
-                      byDept[deptId].push(person);
+                    // Get all unique department IDs from both management and staff
+                    const allDeptIds = new Set<string>();
+                    mgmtTier.forEach(p => p.departmentId && allDeptIds.add(p.departmentId));
+                    staffTier.forEach(p => p.departmentId && allDeptIds.add(p.departmentId));
+                    
+                    // Add unassigned if there are people without departments
+                    if (mgmtTier.some(p => !p.departmentId) || staffTier.some(p => !p.departmentId)) {
+                      allDeptIds.add("unassigned");
+                    }
+                    
+                    if (allDeptIds.size === 0) return null;
+                    
+                    // Sort departments by name
+                    const sortedDeptIds = Array.from(allDeptIds).sort((a, b) => {
+                      if (a === "unassigned") return 1;
+                      if (b === "unassigned") return -1;
+                      const deptA = departments.find(d => d.id === a);
+                      const deptB = departments.find(d => d.id === b);
+                      return (deptA?.name || "").localeCompare(deptB?.name || "");
                     });
 
                     return (
-                      <div className="space-y-3">
-                        <div className="flex items-center gap-2">
-                          <Badge variant="outline" className="bg-cyan-500/10 text-cyan-600 border-cyan-500/30">
-                            Staff
-                          </Badge>
-                        </div>
-                        <div className="space-y-4">
-                          {Object.entries(byDept).map(([deptId, people]) => {
-                            const dept = departments.find(d => d.id === deptId);
-                            return (
-                              <div key={deptId} className="space-y-2">
-                                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                                  {dept?.name || "Unassigned"}
-                                </p>
+                      <div className="space-y-6">
+                        {sortedDeptIds.map(deptId => {
+                          const dept = departments.find(d => d.id === deptId);
+                          const deptManagers = mgmtTier.filter(p => (p.departmentId || "unassigned") === deptId);
+                          const deptStaff = staffTier.filter(p => (p.departmentId || "unassigned") === deptId);
+                          
+                          if (deptManagers.length === 0 && deptStaff.length === 0) return null;
+                          
+                          return (
+                            <div key={deptId} className="space-y-3">
+                              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                                {dept?.name || "Unassigned"}
+                              </p>
+                              
+                              {/* Department Managers */}
+                              {deptManagers.length > 0 && (
                                 <div className="flex flex-wrap gap-3">
-                                  {people.map((person) => {
+                                  {deptManagers.map((person) => {
+                                    const initials = person.displayName
+                                      .split(" ")
+                                      .map(n => n[0])
+                                      .join("")
+                                      .toUpperCase()
+                                      .slice(0, 2);
+                                    return (
+                                      <Link key={person.id} href={`/profile/${person.id}`}>
+                                        <div
+                                          className="flex flex-col items-center p-3 rounded-lg border border-green-500/30 bg-green-500/5 min-w-[130px] cursor-pointer hover-elevate"
+                                          data-testid={`org-person-${person.id}`}
+                                        >
+                                          <Avatar className="h-9 w-9 mb-2 ring-2 ring-green-500/50">
+                                            {person.avatar && <AvatarImage src={person.avatar} alt={person.displayName} />}
+                                            <AvatarFallback className="bg-green-500/20 text-green-700 dark:text-green-300 text-xs">
+                                              {initials}
+                                            </AvatarFallback>
+                                          </Avatar>
+                                          <p className="font-medium text-sm text-center">{person.displayName}</p>
+                                          <p className="text-xs text-green-600 dark:text-green-400">{person.titleLabel || "Manager"}</p>
+                                        </div>
+                                      </Link>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                              
+                              {/* Connector line between manager and staff */}
+                              {deptManagers.length > 0 && deptStaff.length > 0 && (
+                                <div className="flex justify-start pl-16">
+                                  <div className="w-px h-4 bg-border" />
+                                </div>
+                              )}
+                              
+                              {/* Department Staff */}
+                              {deptStaff.length > 0 && (
+                                <div className="flex flex-wrap gap-3">
+                                  {deptStaff.map((person) => {
                                     const initials = person.displayName
                                       .split(" ")
                                       .map(n => n[0])
@@ -1944,10 +1945,10 @@ export default function OwnerDashboard() {
                                     );
                                   })}
                                 </div>
-                              </div>
-                            );
-                          })}
-                        </div>
+                              )}
+                            </div>
+                          );
+                        })}
                       </div>
                     );
                   })()}
