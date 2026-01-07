@@ -4828,6 +4828,9 @@ export async function registerRoutes(
       });
 
       // Award 1 XP for completing 7+ hours of work (employees only)
+      // NOTE: XP is only awarded when the employee manually ends their shift.
+      // Auto-ended shifts (at 23:59 by the system safety feature) do NOT receive XP.
+      // This encourages employees to properly end their shifts before leaving.
       const FULL_DAY_THRESHOLD_SECONDS = 7 * 60 * 60; // 7 hours = 25200 seconds
       let xpAwarded = 0;
       
