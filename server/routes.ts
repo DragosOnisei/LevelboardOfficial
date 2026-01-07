@@ -1644,16 +1644,33 @@ export async function registerRoutes(
         currentLevelStartedAt, // Timestamp for deadline calculation
       });
     } else if (role === "manager") {
-      const effectiveTeamId = teamIdParam || user.teamId || "team-1";
-      const teamMembers = await storage.getUsersByTeam(effectiveTeamId);
-      const teamXpStats = await storage.getTeamXpStats(effectiveTeamId);
-      const pendingApprovals = await storage.getTeamRewardRequests(effectiveTeamId, "pending");
-      const leaderboard = await storage.getLeaderboard(effectiveTeamId, 5);
+      // For managers, use their department to find team members and leaderboard
+      const departmentId = user.departmentId;
+      
+      let departmentMembers: typeof user[] = [];
+      let leaderboard: typeof user[] = [];
+      
+      if (departmentId) {
+        // Get all employees in the manager's department
+        const allDeptMembers = await storage.getUsersByDepartment(departmentId);
+        // Filter to only employees (not other managers)
+        departmentMembers = allDeptMembers.filter(m => m.role === "employee");
+        
+        // Leaderboard: sort by lifetimePoints descending, take top 5
+        leaderboard = [...departmentMembers]
+          .sort((a, b) => (b.lifetimePoints || 0) - (a.lifetimePoints || 0))
+          .slice(0, 5);
+      }
+      
+      // Fallback to team-based queries if no department
+      const effectiveTeamId = teamIdParam || user.teamId;
+      const teamXpStats = effectiveTeamId ? await storage.getTeamXpStats(effectiveTeamId) : { totalXp: 0 };
+      const pendingApprovals = effectiveTeamId ? await storage.getTeamRewardRequests(effectiveTeamId, "pending") : [];
       
       res.json({
         user,
-        teamMembers: teamMembers.length,
-        activeMembers: teamMembers.filter(m => m.lifetimePoints && m.lifetimePoints > 0).length,
+        teamMembers: departmentMembers.length,
+        activeMembers: departmentMembers.filter(m => m.lifetimePoints && m.lifetimePoints > 0).length,
         teamXpThisMonth: teamXpStats.totalXp,
         pendingApprovals: pendingApprovals.length,
         leaderboard,
