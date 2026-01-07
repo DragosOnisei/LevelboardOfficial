@@ -1232,6 +1232,30 @@ export default function OwnerDashboard() {
                         </Select>
                       </div>
                     </div>
+
+                    {/* Leadership Title for Management tier */}
+                    {selectedTier === "management" && (
+                      <div className="space-y-2">
+                        <Label htmlFor="change-leadership-title-mgmt">Title (Optional)</Label>
+                        <Select 
+                          value={selectedLeadershipTitle || "none"} 
+                          onValueChange={(v) => setSelectedLeadershipTitle(v === "none" ? "" : v)}
+                        >
+                          <SelectTrigger id="change-leadership-title-mgmt" data-testid="select-leadership-title-mgmt">
+                            <SelectValue placeholder="Select title" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="none">No Title</SelectItem>
+                            <SelectItem value="Minister">Minister</SelectItem>
+                            <SelectItem value="Head Master">Head Master</SelectItem>
+                            <SelectItem value="Head of House">Head of House</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <p className="text-xs text-muted-foreground">
+                          Leadership titles are displayed as special badges
+                        </p>
+                      </div>
+                    )}
                   </>
                 )}
 
