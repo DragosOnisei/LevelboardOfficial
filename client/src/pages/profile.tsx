@@ -328,7 +328,7 @@ function OverviewTab({
         </CardContent>
       </Card>
 
-      <ShiftControls />
+      <ShiftControls userRole={user.role as "employee" | "manager" | "owner"} />
     </div>
   );
 }

@@ -5,9 +5,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { PlayCircle, StopCircle, Coffee, ArrowRightCircle, Clock, History, TrendingUp, TrendingDown, Minus } from "lucide-react";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { PlayCircle, StopCircle, Coffee, ArrowRightCircle, Clock, History, TrendingUp, TrendingDown, Minus, Users } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
+import type { User } from "@shared/schema";
 
 interface ShiftSession {
   id: string;
@@ -22,6 +24,7 @@ interface ShiftSession {
   deficitSeconds: number;
   status: "active" | "on_break" | "completed";
   breaks?: BreakSession[];
+  user?: User;
 }
 
 interface BreakSession {
@@ -39,6 +42,11 @@ interface CurrentShiftResponse {
 
 interface ShiftHistoryResponse {
   shifts: ShiftSession[];
+}
+
+interface UserData {
+  id: string;
+  role: "employee" | "manager" | "owner";
 }
 
 function formatDuration(seconds: number): string {
@@ -62,13 +70,31 @@ function formatDurationShort(seconds: number): string {
   return `${minutes}m`;
 }
 
-export function ShiftControls() {
+function getInitials(name: string): string {
+  return name
+    .split(" ")
+    .map(n => n[0])
+    .join("")
+    .toUpperCase()
+    .slice(0, 2);
+}
+
+interface ShiftControlsProps {
+  userRole?: "employee" | "manager" | "owner";
+}
+
+export function ShiftControls({ userRole = "employee" }: ShiftControlsProps) {
   const { toast } = useToast();
   const [elapsedTime, setElapsedTime] = useState(0);
   const [breakTime, setBreakTime] = useState(0);
   const [activeTab, setActiveTab] = useState("controls");
+  const [activitySubTab, setActivitySubTab] = useState("my");
   const [selectedYear, setSelectedYear] = useState<string>("all");
   const [selectedMonth, setSelectedMonth] = useState<string>("all");
+  const [staffSelectedYear, setStaffSelectedYear] = useState<string>("all");
+  const [staffSelectedMonth, setStaffSelectedMonth] = useState<string>("all");
+
+  const isManagerOrOwner = userRole === "manager" || userRole === "owner";
 
   const { data, isLoading } = useQuery<CurrentShiftResponse>({
     queryKey: ["/api/shifts/current"],
@@ -77,13 +103,18 @@ export function ShiftControls() {
 
   const { data: historyData, isLoading: historyLoading } = useQuery<ShiftHistoryResponse>({
     queryKey: ["/api/shifts/history"],
-    enabled: activeTab === "activity",
+    enabled: activeTab === "activity" && activitySubTab === "my",
+  });
+
+  const { data: deptHistoryData, isLoading: deptHistoryLoading } = useQuery<ShiftHistoryResponse>({
+    queryKey: ["/api/shifts/department-history"],
+    enabled: activeTab === "activity" && activitySubTab === "staff" && isManagerOrOwner,
   });
 
   const currentShift = data?.shift;
   const activeBreak = data?.activeBreak;
 
-  // Get unique years from shift history
+  // Get unique years from shift history (My Activity)
   const years = useMemo(() => {
     if (!historyData?.shifts) return [];
     const yearSet = new Set<string>();
@@ -95,7 +126,7 @@ export function ShiftControls() {
     return Array.from(yearSet).sort((a, b) => parseInt(b) - parseInt(a));
   }, [historyData?.shifts]);
 
-  // Get months for selected year
+  // Get months for selected year (My Activity)
   const months = useMemo(() => {
     if (!historyData?.shifts || selectedYear === "all") return [];
     const monthSet = new Set<string>();
@@ -115,7 +146,7 @@ export function ShiftControls() {
       }));
   }, [historyData?.shifts, selectedYear]);
 
-  // Filter shifts by year and month
+  // Filter shifts by year and month (My Activity)
   const filteredShifts = useMemo(() => {
     if (!historyData?.shifts) return [];
     return historyData.shifts.filter(shift => {
@@ -131,6 +162,55 @@ export function ShiftControls() {
       return true;
     });
   }, [historyData?.shifts, selectedYear, selectedMonth]);
+
+  // Get unique years from staff shift history
+  const staffYears = useMemo(() => {
+    if (!deptHistoryData?.shifts) return [];
+    const yearSet = new Set<string>();
+    deptHistoryData.shifts.forEach(shift => {
+      if (shift.shiftStartAt) {
+        yearSet.add(new Date(shift.shiftStartAt).getFullYear().toString());
+      }
+    });
+    return Array.from(yearSet).sort((a, b) => parseInt(b) - parseInt(a));
+  }, [deptHistoryData?.shifts]);
+
+  // Get months for selected year (Staff Activity)
+  const staffMonths = useMemo(() => {
+    if (!deptHistoryData?.shifts || staffSelectedYear === "all") return [];
+    const monthSet = new Set<string>();
+    deptHistoryData.shifts.forEach(shift => {
+      if (shift.shiftStartAt) {
+        const date = new Date(shift.shiftStartAt);
+        if (date.getFullYear().toString() === staffSelectedYear) {
+          monthSet.add(date.getMonth().toString());
+        }
+      }
+    });
+    return Array.from(monthSet)
+      .sort((a, b) => parseInt(b) - parseInt(a))
+      .map(m => ({
+        value: m,
+        label: format(new Date(2024, parseInt(m), 1), "MMMM")
+      }));
+  }, [deptHistoryData?.shifts, staffSelectedYear]);
+
+  // Filter staff shifts by year and month
+  const filteredStaffShifts = useMemo(() => {
+    if (!deptHistoryData?.shifts) return [];
+    return deptHistoryData.shifts.filter(shift => {
+      if (!shift.shiftStartAt) return false;
+      const date = new Date(shift.shiftStartAt);
+      
+      if (staffSelectedYear !== "all" && date.getFullYear().toString() !== staffSelectedYear) {
+        return false;
+      }
+      if (staffSelectedMonth !== "all" && date.getMonth().toString() !== staffSelectedMonth) {
+        return false;
+      }
+      return true;
+    });
+  }, [deptHistoryData?.shifts, staffSelectedYear, staffSelectedMonth]);
 
   useEffect(() => {
     if (!currentShift) {
@@ -167,6 +247,7 @@ export function ShiftControls() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/shifts/current"] });
       queryClient.invalidateQueries({ queryKey: ["/api/shifts/history"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/shifts/department-history"] });
       toast({
         title: "Shift Started",
         description: "Your shift has been started. Have a productive day!",
@@ -189,6 +270,7 @@ export function ShiftControls() {
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["/api/shifts/current"] });
       queryClient.invalidateQueries({ queryKey: ["/api/shifts/history"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/shifts/department-history"] });
       const summary = data.summary;
       const workHours = Math.floor(summary.actualWorkSeconds / 3600);
       const workMinutes = Math.floor((summary.actualWorkSeconds % 3600) / 60);
@@ -267,6 +349,73 @@ export function ShiftControls() {
 
   const workTime = elapsedTime - breakTime;
   const isOnBreak = currentShift?.status === "on_break";
+
+  const renderShiftItem = (shift: ShiftSession, showUser: boolean = false) => {
+    const shiftStart = new Date(shift.shiftStartAt);
+    const shiftEnd = shift.shiftEndAt ? new Date(shift.shiftEndAt) : null;
+    const totalSeconds = shiftEnd 
+      ? Math.floor((shiftEnd.getTime() - shiftStart.getTime()) / 1000) 
+      : 0;
+    const workSeconds = totalSeconds - (shift.totalBreakSeconds || 0);
+    
+    return (
+      <div 
+        key={shift.id} 
+        className="p-3 rounded-md border bg-muted/30 space-y-2"
+        data-testid={`shift-history-${shift.id}`}
+      >
+        {showUser && shift.user && (
+          <div className="flex items-center gap-2 pb-2 border-b border-border/50">
+            <Avatar className="h-8 w-8">
+              <AvatarImage src={shift.user.avatar || undefined} alt={shift.user.displayName} />
+              <AvatarFallback className="text-xs">{getInitials(shift.user.displayName)}</AvatarFallback>
+            </Avatar>
+            <span className="font-medium">{shift.user.displayName}</span>
+          </div>
+        )}
+        <div className="flex items-center justify-between gap-2">
+          <span className="font-medium">
+            {format(shiftStart, "MMM d, yyyy")}
+          </span>
+          <span className="text-sm text-muted-foreground">
+            {format(shiftStart, "h:mm a")} - {shiftEnd ? format(shiftEnd, "h:mm a") : "In Progress"}
+          </span>
+        </div>
+        <div className="flex items-center justify-between gap-2 text-sm">
+          <div className="flex items-center gap-4">
+            <span>
+              Work: <span className="font-mono text-green-600 dark:text-green-400">{formatDurationShort(workSeconds)}</span>
+            </span>
+            <span>
+              Break: <span className="font-mono text-orange-600 dark:text-orange-400">{formatDurationShort(shift.totalBreakSeconds || 0)}</span>
+            </span>
+          </div>
+          <div className="flex items-center gap-1">
+            {shift.overtimeSeconds > 0 ? (
+              <>
+                <TrendingUp className="w-4 h-4 text-green-600 dark:text-green-400" />
+                <span className="text-green-600 dark:text-green-400 font-medium">
+                  +{formatDurationShort(shift.overtimeSeconds)}
+                </span>
+              </>
+            ) : shift.deficitSeconds > 0 ? (
+              <>
+                <TrendingDown className="w-4 h-4 text-red-600 dark:text-red-400" />
+                <span className="text-red-600 dark:text-red-400 font-medium">
+                  -{formatDurationShort(shift.deficitSeconds)}
+                </span>
+              </>
+            ) : (
+              <>
+                <Minus className="w-4 h-4 text-muted-foreground" />
+                <span className="text-muted-foreground">On target</span>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  };
 
   return (
     <Card>
@@ -364,99 +513,142 @@ export function ShiftControls() {
           </TabsContent>
 
           <TabsContent value="activity" className="space-y-4 mt-4">
-            <div className="flex gap-2">
-              <Select value={selectedYear} onValueChange={(v) => { setSelectedYear(v); setSelectedMonth("all"); }}>
-                <SelectTrigger className="flex-1" data-testid="select-shift-year">
-                  <SelectValue placeholder="Year" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Years</SelectItem>
-                  {years.map(year => (
-                    <SelectItem key={year} value={year}>{year}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Select value={selectedMonth} onValueChange={setSelectedMonth} disabled={selectedYear === "all"}>
-                <SelectTrigger className="flex-1" data-testid="select-shift-month">
-                  <SelectValue placeholder="Month" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Months</SelectItem>
-                  {months.map(({ value, label }) => (
-                    <SelectItem key={value} value={value}>{label}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+            {isManagerOrOwner ? (
+              <Tabs value={activitySubTab} onValueChange={setActivitySubTab}>
+                <TabsList className="w-full">
+                  <TabsTrigger value="my" className="flex-1" data-testid="tab-my-activity">
+                    <History className="w-4 h-4 mr-2" />
+                    My Activity
+                  </TabsTrigger>
+                  <TabsTrigger value="staff" className="flex-1" data-testid="tab-staff-activity">
+                    <Users className="w-4 h-4 mr-2" />
+                    Staff Activity
+                  </TabsTrigger>
+                </TabsList>
 
-            {historyLoading ? (
-              <div className="space-y-2">
-                {[1, 2, 3].map(i => (
-                  <div key={i} className="animate-pulse h-16 bg-muted rounded-md" />
-                ))}
-              </div>
-            ) : filteredShifts.length === 0 ? (
-              <p className="text-center text-muted-foreground py-4">No shift history found</p>
-            ) : (
-              <div className="space-y-2 max-h-[300px] overflow-y-auto">
-                {filteredShifts.map(shift => {
-                  const shiftStart = new Date(shift.shiftStartAt);
-                  const shiftEnd = shift.shiftEndAt ? new Date(shift.shiftEndAt) : null;
-                  const totalSeconds = shiftEnd 
-                    ? Math.floor((shiftEnd.getTime() - shiftStart.getTime()) / 1000) 
-                    : 0;
-                  const workSeconds = totalSeconds - (shift.totalBreakSeconds || 0);
-                  
-                  return (
-                    <div 
-                      key={shift.id} 
-                      className="p-3 rounded-md border bg-muted/30 space-y-2"
-                      data-testid={`shift-history-${shift.id}`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-medium">
-                          {format(shiftStart, "MMM d, yyyy")}
-                        </span>
-                        <span className="text-sm text-muted-foreground">
-                          {format(shiftStart, "h:mm a")} - {shiftEnd ? format(shiftEnd, "h:mm a") : "In Progress"}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between gap-2 text-sm">
-                        <div className="flex items-center gap-4">
-                          <span>
-                            Work: <span className="font-mono text-green-600 dark:text-green-400">{formatDurationShort(workSeconds)}</span>
-                          </span>
-                          <span>
-                            Break: <span className="font-mono text-orange-600 dark:text-orange-400">{formatDurationShort(shift.totalBreakSeconds || 0)}</span>
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-1">
-                          {shift.overtimeSeconds > 0 ? (
-                            <>
-                              <TrendingUp className="w-4 h-4 text-green-600 dark:text-green-400" />
-                              <span className="text-green-600 dark:text-green-400 font-medium">
-                                +{formatDurationShort(shift.overtimeSeconds)}
-                              </span>
-                            </>
-                          ) : shift.deficitSeconds > 0 ? (
-                            <>
-                              <TrendingDown className="w-4 h-4 text-red-600 dark:text-red-400" />
-                              <span className="text-red-600 dark:text-red-400 font-medium">
-                                -{formatDurationShort(shift.deficitSeconds)}
-                              </span>
-                            </>
-                          ) : (
-                            <>
-                              <Minus className="w-4 h-4 text-muted-foreground" />
-                              <span className="text-muted-foreground">On target</span>
-                            </>
-                          )}
-                        </div>
-                      </div>
+                <TabsContent value="my" className="space-y-4 mt-4">
+                  <div className="flex gap-2">
+                    <Select value={selectedYear} onValueChange={(v) => { setSelectedYear(v); setSelectedMonth("all"); }}>
+                      <SelectTrigger className="flex-1" data-testid="select-shift-year">
+                        <SelectValue placeholder="Year" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Years</SelectItem>
+                        {years.map(year => (
+                          <SelectItem key={year} value={year}>{year}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <Select value={selectedMonth} onValueChange={setSelectedMonth} disabled={selectedYear === "all"}>
+                      <SelectTrigger className="flex-1" data-testid="select-shift-month">
+                        <SelectValue placeholder="Month" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Months</SelectItem>
+                        {months.map(({ value, label }) => (
+                          <SelectItem key={value} value={value}>{label}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {historyLoading ? (
+                    <div className="space-y-2">
+                      {[1, 2, 3].map(i => (
+                        <div key={i} className="animate-pulse h-16 bg-muted rounded-md" />
+                      ))}
                     </div>
-                  );
-                })}
-              </div>
+                  ) : filteredShifts.length === 0 ? (
+                    <p className="text-center text-muted-foreground py-4">No shift history found</p>
+                  ) : (
+                    <div className="space-y-2 max-h-[300px] overflow-y-auto">
+                      {filteredShifts.map(shift => renderShiftItem(shift, false))}
+                    </div>
+                  )}
+                </TabsContent>
+
+                <TabsContent value="staff" className="space-y-4 mt-4">
+                  <div className="flex gap-2">
+                    <Select value={staffSelectedYear} onValueChange={(v) => { setStaffSelectedYear(v); setStaffSelectedMonth("all"); }}>
+                      <SelectTrigger className="flex-1" data-testid="select-staff-shift-year">
+                        <SelectValue placeholder="Year" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Years</SelectItem>
+                        {staffYears.map(year => (
+                          <SelectItem key={year} value={year}>{year}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <Select value={staffSelectedMonth} onValueChange={setStaffSelectedMonth} disabled={staffSelectedYear === "all"}>
+                      <SelectTrigger className="flex-1" data-testid="select-staff-shift-month">
+                        <SelectValue placeholder="Month" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Months</SelectItem>
+                        {staffMonths.map(({ value, label }) => (
+                          <SelectItem key={value} value={value}>{label}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {deptHistoryLoading ? (
+                    <div className="space-y-2">
+                      {[1, 2, 3].map(i => (
+                        <div key={i} className="animate-pulse h-20 bg-muted rounded-md" />
+                      ))}
+                    </div>
+                  ) : filteredStaffShifts.length === 0 ? (
+                    <p className="text-center text-muted-foreground py-4">No staff shift history found</p>
+                  ) : (
+                    <div className="space-y-2 max-h-[300px] overflow-y-auto">
+                      {filteredStaffShifts.map(shift => renderShiftItem(shift, true))}
+                    </div>
+                  )}
+                </TabsContent>
+              </Tabs>
+            ) : (
+              <>
+                <div className="flex gap-2">
+                  <Select value={selectedYear} onValueChange={(v) => { setSelectedYear(v); setSelectedMonth("all"); }}>
+                    <SelectTrigger className="flex-1" data-testid="select-shift-year">
+                      <SelectValue placeholder="Year" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Years</SelectItem>
+                      {years.map(year => (
+                        <SelectItem key={year} value={year}>{year}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Select value={selectedMonth} onValueChange={setSelectedMonth} disabled={selectedYear === "all"}>
+                    <SelectTrigger className="flex-1" data-testid="select-shift-month">
+                      <SelectValue placeholder="Month" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Months</SelectItem>
+                      {months.map(({ value, label }) => (
+                        <SelectItem key={value} value={value}>{label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {historyLoading ? (
+                  <div className="space-y-2">
+                    {[1, 2, 3].map(i => (
+                      <div key={i} className="animate-pulse h-16 bg-muted rounded-md" />
+                    ))}
+                  </div>
+                ) : filteredShifts.length === 0 ? (
+                  <p className="text-center text-muted-foreground py-4">No shift history found</p>
+                ) : (
+                  <div className="space-y-2 max-h-[300px] overflow-y-auto">
+                    {filteredShifts.map(shift => renderShiftItem(shift, false))}
+                  </div>
+                )}
+              </>
             )}
           </TabsContent>
         </Tabs>

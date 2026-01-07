@@ -4560,6 +4560,62 @@ export async function registerRoutes(
     }
   });
 
+  // GET /api/shifts/department-history - Get department shift history for managers/owners
+  app.get("/api/shifts/department-history", async (req, res) => {
+    try {
+      const authUser = (req as any).user;
+      if (!authUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const userRecord = await storage.getUserByEmail(authUser.email);
+      if (!userRecord) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      // Only managers and owners can access this
+      if (userRecord.role !== "manager" && userRecord.role !== "owner") {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      let shifts: any[] = [];
+      
+      if (userRecord.role === "owner") {
+        // Owners can see all shifts
+        const allUsers = await storage.getAllUsers();
+        for (const user of allUsers) {
+          if (user.role === "employee" || user.role === "manager") {
+            const userShifts = await storage.getShiftHistoryByUser(user.id);
+            shifts.push(...userShifts.map(s => ({ ...s, user })));
+          }
+        }
+      } else {
+        // Managers can only see their department's shifts
+        if (!userRecord.departmentId) {
+          return res.json({ shifts: [] });
+        }
+        const departmentShifts = await storage.getShiftSessionsByDepartment(userRecord.departmentId);
+        const allUsers = await storage.getAllUsers();
+        const userMap = new Map(allUsers.map(u => [u.id, u]));
+        shifts = departmentShifts.map(s => ({ ...s, user: userMap.get(s.userId) }));
+      }
+
+      // Sort by shift start time descending
+      shifts.sort((a, b) => new Date(b.shiftStartAt).getTime() - new Date(a.shiftStartAt).getTime());
+
+      // Get breaks for each shift
+      const shiftsWithBreaks = await Promise.all(shifts.map(async (shift) => {
+        const breaks = await storage.getBreakSessionsByShift(shift.id);
+        return { ...shift, breaks };
+      }));
+
+      res.json({ shifts: shiftsWithBreaks });
+    } catch (error) {
+      console.error("Get department shift history error:", error);
+      res.status(500).json({ error: "Failed to get department shift history" });
+    }
+  });
+
   // POST /api/shifts/start - Start a new shift
   app.post("/api/shifts/start", async (req, res) => {
     try {
