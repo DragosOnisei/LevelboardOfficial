@@ -58,7 +58,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import type { 
   Rank, User as UserType, House, Department, 
-  Badge as BadgeType, UserBadge, UserSettings 
+  Badge as BadgeType, UserBadge, UserSettings, TimeOffRequestWithDays 
 } from "@shared/schema";
 import { RANK_XP_THRESHOLDS } from "@shared/schema";
 
@@ -1564,7 +1564,7 @@ function TimeOffTab({
     },
   });
   
-  const { data: requests = [], isLoading: isLoadingRequests } = useQuery<TimeOffRequest[]>({
+  const { data: requests = [], isLoading: isLoadingRequests } = useQuery<TimeOffRequestWithDays[]>({
     queryKey: ["/api/time-off/requests", { userId }],
     queryFn: async () => {
       const response = await fetch(`/api/time-off/requests?userId=${userId}`);
@@ -1786,13 +1786,19 @@ function TimeOffTab({
                           {getStatusBadge(request.status)}
                         </div>
                         <p className="text-sm font-medium">
-                          {request.dates.length === 1 
-                            ? format(new Date(request.dates[0]), "MMM d, yyyy")
-                            : `${format(new Date(request.dates[0]), "MMM d")} - ${format(new Date(request.dates[request.dates.length - 1]), "MMM d, yyyy")}`
-                          }
-                          <span className="text-muted-foreground ml-2">
-                            ({request.dates.length} day{request.dates.length !== 1 ? 's' : ''})
-                          </span>
+                          {request.days && request.days.length > 0 ? (
+                            <>
+                              {request.days.length === 1 
+                                ? format(new Date(request.days[0].date), "MMM d, yyyy")
+                                : `${format(new Date(request.days[0].date), "MMM d")} - ${format(new Date(request.days[request.days.length - 1].date), "MMM d, yyyy")}`
+                              }
+                              <span className="text-muted-foreground ml-2">
+                                ({request.days.length} day{request.days.length !== 1 ? 's' : ''})
+                              </span>
+                            </>
+                          ) : (
+                            <span className="text-muted-foreground">No dates specified</span>
+                          )}
                         </p>
                         {request.notes && (
                           <p className="text-sm text-muted-foreground">{request.notes}</p>
