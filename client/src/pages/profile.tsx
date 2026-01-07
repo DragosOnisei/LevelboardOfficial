@@ -1262,6 +1262,9 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
                 {reviewingDoc.assignedToUser && (
                   <p className="text-sm text-muted-foreground mt-2">
                     Submitted by: {reviewingDoc.assignedToUser.displayName}
+                    {reviewingDoc.submittedAt && (
+                      <> on {format(new Date(reviewingDoc.submittedAt), "MMM d, yyyy 'at' h:mm a")}</>
+                    )}
                   </p>
                 )}
               </div>
