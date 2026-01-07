@@ -4051,6 +4051,60 @@ export async function registerRoutes(
     }
   });
 
+  // POST /api/documents/:id/download - Mark document as downloaded by recipient
+  app.post("/api/documents/:id/download", async (req, res) => {
+    try {
+      const authUser = (req as any).user;
+      if (!authUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      // Look up the user's users table ID by email
+      const allUsers = await storage.getAllUsers();
+      const userRecord = allUsers.find(u => u.email?.toLowerCase() === authUser.email?.toLowerCase());
+      
+      if (!userRecord) {
+        return res.status(403).json({ error: "User not found" });
+      }
+
+      const document = await storage.getDocument(req.params.id);
+      if (!document) {
+        return res.status(404).json({ error: "Document not found" });
+      }
+
+      // Only recipient can mark as downloaded
+      if (document.userId !== userRecord.id) {
+        return res.status(403).json({ error: "Only the recipient can mark this document as downloaded" });
+      }
+
+      // Only update if not already downloaded (first download)
+      if (!document.downloadedAt) {
+        const updated = await storage.updateDocument(req.params.id, {
+          downloadedAt: new Date(),
+        });
+
+        // Get sender info to notify them
+        const sender = allUsers.find(u => u.id === document.assignedBy);
+        if (sender) {
+          await storage.createNotification({
+            userId: sender.id,
+            type: "document",
+            title: "Document Downloaded",
+            message: `${userRecord.displayName || userRecord.username} has downloaded "${document.title}"`,
+            data: { documentId: document.id, downloadedAt: new Date().toISOString() },
+          });
+        }
+
+        return res.json(updated);
+      }
+
+      res.json(document);
+    } catch (error) {
+      console.error("Mark document downloaded error:", error);
+      res.status(500).json({ error: "Failed to mark document as downloaded" });
+    }
+  });
+
   // POST /api/documents/:id/submit - Recipient submits signed document
   app.post("/api/documents/:id/submit", async (req, res) => {
     try {

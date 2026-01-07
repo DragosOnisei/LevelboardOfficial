@@ -500,6 +500,7 @@ export const employeeDocuments = pgTable("employee_documents", {
   status: text("status").notNull().default("pending"), // pending, submitted, approved, rejected, expired
   assignedBy: varchar("assigned_by").notNull(), // Manager or owner who assigned the document
   dueDate: timestamp("due_date"),
+  downloadedAt: timestamp("downloaded_at"), // When recipient first downloaded the document
   submittedAt: timestamp("submitted_at"), // When recipient uploaded signed version
   reviewedAt: timestamp("reviewed_at"), // When sender reviewed the submitted document
   rejectionReason: text("rejection_reason"), // Feedback if rejected

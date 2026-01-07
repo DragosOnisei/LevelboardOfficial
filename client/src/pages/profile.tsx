@@ -131,6 +131,7 @@ interface DocumentItem {
   signedFileUrl: string | null;
   status: "pending" | "submitted" | "approved" | "rejected";
   dueDate: string | null;
+  downloadedAt: string | null;
   submittedAt: string | null;
   reviewedAt: string | null;
   rejectionReason: string | null;
@@ -434,8 +435,17 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
   const [rejectionReason, setRejectionReason] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploadingDocId, setUploadingDocId] = useState<string | null>(null);
-  const [downloadedDocs, setDownloadedDocs] = useState<Set<string>>(new Set());
   const [downloadingDocs, setDownloadingDocs] = useState<Set<string>>(new Set());
+  
+  const downloadMutation = useMutation({
+    mutationFn: async (docId: string) => {
+      const res = await apiRequest("POST", `/api/documents/${docId}/download`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/documents/inbox"] });
+    },
+  });
   
   const handleDownload = (docId: string) => {
     setDownloadingDocs(prev => new Set(prev).add(docId));
@@ -445,8 +455,14 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
         next.delete(docId);
         return next;
       });
-      setDownloadedDocs(prev => new Set(prev).add(docId));
+      // Persist to database
+      downloadMutation.mutate(docId);
     }, 2000);
+  };
+  
+  // Helper to check if a document has been downloaded (from server data)
+  const isDocumentDownloaded = (doc: DocumentItem) => {
+    return !!doc.downloadedAt;
   };
   
   const [assignForm, setAssignForm] = useState({
@@ -978,7 +994,7 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
                           <Download className="h-4 w-4 mr-2" />
                           {downloadingDocs.has(doc.id) 
                             ? "Downloading..." 
-                            : downloadedDocs.has(doc.id) 
+                            : isDocumentDownloaded(doc) 
                               ? "Re-Download" 
                               : "Download"}
                         </a>
@@ -986,7 +1002,7 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
                     )}
                     
                     {/* Upload Signed button - only show after download */}
-                    {activeSubTab === "inbox" && (doc.status === "pending" || doc.status === "rejected") && downloadedDocs.has(doc.id) && (
+                    {activeSubTab === "inbox" && (doc.status === "pending" || doc.status === "rejected") && isDocumentDownloaded(doc) && (
                       <>
                         <input
                           type="file"
