@@ -1632,6 +1632,27 @@ function TimeOffTab({
     });
   };
   
+  // Convert approved requests to timeOffData format for calendar display
+  const approvedTimeOffData = useMemo(() => {
+    const data: { date: Date; userId: string; userName: string; type: string; status: string }[] = [];
+    
+    for (const request of requests) {
+      if (request.status === "approved" && request.days) {
+        for (const day of request.days) {
+          data.push({
+            date: new Date(day.date),
+            userId: request.userId,
+            userName: request.userName || "You",
+            type: request.type.toUpperCase(),
+            status: request.status,
+          });
+        }
+      }
+    }
+    
+    return data;
+  }, [requests]);
+  
   const getStatusBadge = (status: string) => {
     switch (status) {
       case "pending":
@@ -1671,6 +1692,7 @@ function TimeOffTab({
           selectedDates={selectedDates}
           onDatesChange={setSelectedDates}
           holidays={holidays}
+          timeOffData={approvedTimeOffData}
         />
         
         <Card>

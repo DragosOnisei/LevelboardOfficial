@@ -66,6 +66,8 @@ const TIME_OFF_COLORS: Record<string, { bg: string; text: string; dot: string }>
   PTO: { bg: 'bg-blue-100 dark:bg-blue-900/30', text: 'text-blue-700 dark:text-blue-300', dot: 'bg-blue-500' },
   Sick: { bg: 'bg-red-100 dark:bg-red-900/30', text: 'text-red-700 dark:text-red-300', dot: 'bg-red-500' },
   Remote: { bg: 'bg-green-100 dark:bg-green-900/30', text: 'text-green-700 dark:text-green-300', dot: 'bg-green-500' },
+  // Purple for approved time-off (distinguishes from amber holidays)
+  Approved: { bg: 'bg-purple-100 dark:bg-purple-900/30', text: 'text-purple-700 dark:text-purple-300', dot: 'bg-purple-500' },
 };
 
 function getYearOptions() {
@@ -174,12 +176,15 @@ export function TimeOffCalendar({
           </div>
         )}
         {timeOffs.map((t, idx) => {
-          const colors = TIME_OFF_COLORS[t.type] || TIME_OFF_COLORS.PTO;
+          const isApproved = t.status === 'approved';
+          // Use purple for approved time-off
+          const dotColor = isApproved ? 'bg-purple-500' : (TIME_OFF_COLORS[t.type]?.dot || 'bg-blue-500');
+          const textColor = isApproved ? 'text-purple-700 dark:text-purple-300' : (TIME_OFF_COLORS[t.type]?.text || 'text-blue-700');
           return (
             <div key={idx} className="flex items-center gap-2">
-              <div className={cn('w-2 h-2 rounded-full', colors.dot)} />
+              <div className={cn('w-2 h-2 rounded-full', dotColor)} />
               <span className="text-sm">{t.userName}</span>
-              <Badge variant="outline" className={cn('text-xs', colors.text)}>
+              <Badge variant="outline" className={cn('text-xs', textColor)}>
                 {t.type}
               </Badge>
             </div>
@@ -202,11 +207,13 @@ export function TimeOffCalendar({
               <div className="w-1.5 h-1.5 rounded-full bg-amber-500" title={holiday.name} />
             )}
             {timeOffs.slice(0, 3).map((t, idx) => {
-              const colors = TIME_OFF_COLORS[t.type] || TIME_OFF_COLORS.PTO;
+              // Use purple for approved time-off to distinguish from holidays (amber)
+              const isApproved = t.status === 'approved';
+              const dotColor = isApproved ? 'bg-purple-500' : (TIME_OFF_COLORS[t.type]?.dot || 'bg-blue-500');
               return (
                 <div
                   key={idx}
-                  className={cn('w-1.5 h-1.5 rounded-full', colors.dot)}
+                  className={cn('w-1.5 h-1.5 rounded-full', dotColor)}
                 />
               );
             })}
@@ -330,16 +337,8 @@ export function TimeOffCalendar({
         <div className="flex items-center gap-4 mt-6 pt-4 border-t flex-wrap">
           <div className="text-sm text-muted-foreground">Legend:</div>
           <div className="flex items-center gap-2">
-            <div className="w-2 h-2 rounded-full bg-blue-500" />
-            <span className="text-sm">PTO</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="w-2 h-2 rounded-full bg-red-500" />
-            <span className="text-sm">Sick</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="w-2 h-2 rounded-full bg-green-500" />
-            <span className="text-sm">Remote</span>
+            <div className="w-2 h-2 rounded-full bg-purple-500" />
+            <span className="text-sm">Approved Time Off</span>
           </div>
           <div className="flex items-center gap-2">
             <div className="w-2 h-2 rounded-full bg-amber-500" />
