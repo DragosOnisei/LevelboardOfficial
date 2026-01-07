@@ -347,6 +347,19 @@ export default function OwnerDashboard() {
   const [selectedRequestToDeny, setSelectedRequestToDeny] = useState<TimeOffRequestWithDays | null>(null);
   const [denyNotes, setDenyNotes] = useState("");
 
+  // Scroll to pending approvals section if URL has hash
+  useEffect(() => {
+    if (window.location.hash === '#pending-approvals') {
+      const timer = setTimeout(() => {
+        const element = document.getElementById('pending-approvals');
+        if (element) {
+          element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }, 500);
+      return () => clearTimeout(timer);
+    }
+  }, []);
+
   const { data: stats, isLoading } = useQuery<OwnerDashboardStats>({
     queryKey: [`/api/dashboard/stats?role=owner`],
     enabled: !!user,
@@ -1444,6 +1457,7 @@ export default function OwnerDashboard() {
 
       {/* Pending Approvals Section */}
       <motion.div
+        id="pending-approvals"
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.15 }}

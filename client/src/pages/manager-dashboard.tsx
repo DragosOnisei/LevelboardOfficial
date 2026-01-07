@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link } from "wouter";
 import { motion } from "framer-motion";
 import { format, parseISO } from "date-fns";
@@ -283,6 +283,20 @@ export default function ManagerDashboard() {
   const [denyDialogOpen, setDenyDialogOpen] = useState(false);
   const [requestToDeny, setRequestToDeny] = useState<TimeOffRequestWithDays | null>(null);
   const [denyNotes, setDenyNotes] = useState("");
+  
+  // Scroll to pending approvals section if URL has hash
+  useEffect(() => {
+    if (window.location.hash === '#pending-approvals') {
+      // Small delay to allow the page to render
+      const timer = setTimeout(() => {
+        const element = document.getElementById('pending-approvals');
+        if (element) {
+          element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }, 500);
+      return () => clearTimeout(timer);
+    }
+  }, []);
   
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -800,6 +814,7 @@ export default function ManagerDashboard() {
 
       {/* Pending Actions */}
       <motion.div
+        id="pending-approvals"
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.4 }}
