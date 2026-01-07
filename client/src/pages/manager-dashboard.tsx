@@ -72,6 +72,30 @@ const xpActivityData90Days = [
   { label: "Dec", xp: 10800 },
 ];
 
+// House Points activity data
+const pointsActivityData7Days = [
+  { label: "Mon", points: 120 },
+  { label: "Tue", points: 85 },
+  { label: "Wed", points: 200 },
+  { label: "Thu", points: 150 },
+  { label: "Fri", points: 95 },
+  { label: "Sat", points: 40 },
+  { label: "Sun", points: 25 },
+];
+
+const pointsActivityData30Days = [
+  { label: "Week 1", points: 580 },
+  { label: "Week 2", points: 720 },
+  { label: "Week 3", points: 450 },
+  { label: "Week 4", points: 890 },
+];
+
+const pointsActivityData90Days = [
+  { label: "Oct", points: 2100 },
+  { label: "Nov", points: 2850 },
+  { label: "Dec", points: 3200 },
+];
+
 const timeRangeLabels: Record<string, string> = {
   "7days": "Last 7 Days",
   "30days": "Last 30 Days",
@@ -84,6 +108,15 @@ const getChartData = (range: string) => {
     case "30days": return xpActivityData30Days;
     case "90days": return xpActivityData90Days;
     default: return xpActivityData7Days;
+  }
+};
+
+const getPointsChartData = (range: string) => {
+  switch (range) {
+    case "7days": return pointsActivityData7Days;
+    case "30days": return pointsActivityData30Days;
+    case "90days": return pointsActivityData90Days;
+    default: return pointsActivityData7Days;
   }
 };
 
@@ -433,54 +466,106 @@ export default function ManagerDashboard() {
         </motion.div>
       </div>
 
-      {/* XP Activity Chart - Full Width */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.3 }}
-      >
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between gap-4">
-            <CardTitle className="flex items-center gap-2">
-              <TrendingUp className="h-5 w-5 text-green-500" />
-              XP Activity ({timeRangeLabels[timeRange]})
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="h-[280px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={getChartData(timeRange)}>
-                  <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                  <XAxis 
-                    dataKey="label" 
-                    className="text-xs fill-muted-foreground"
-                    tick={{ fontSize: 12 }}
-                  />
-                  <YAxis 
-                    className="text-xs fill-muted-foreground"
-                    tick={{ fontSize: 12 }}
-                  />
-                  <Tooltip 
-                    contentStyle={{ 
-                      backgroundColor: "hsl(var(--card))",
-                      border: "1px solid hsl(var(--border))",
-                      borderRadius: "8px"
-                    }}
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="xp"
-                    stroke="hsl(var(--primary))"
-                    strokeWidth={2}
-                    dot={{ fill: "hsl(var(--primary))", strokeWidth: 2 }}
-                    activeDot={{ r: 6 }}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-          </CardContent>
-        </Card>
-      </motion.div>
+      {/* Activity Charts - Side by Side */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* XP Activity Chart */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.3 }}
+        >
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between gap-4">
+              <CardTitle className="flex items-center gap-2">
+                <TrendingUp className="h-5 w-5 text-green-500" />
+                XP Activity ({timeRangeLabels[timeRange]})
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="h-[280px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={getChartData(timeRange)}>
+                    <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                    <XAxis 
+                      dataKey="label" 
+                      className="text-xs fill-muted-foreground"
+                      tick={{ fontSize: 12 }}
+                    />
+                    <YAxis 
+                      className="text-xs fill-muted-foreground"
+                      tick={{ fontSize: 12 }}
+                    />
+                    <Tooltip 
+                      contentStyle={{ 
+                        backgroundColor: "hsl(var(--card))",
+                        border: "1px solid hsl(var(--border))",
+                        borderRadius: "8px"
+                      }}
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="xp"
+                      stroke="hsl(142 76% 36%)"
+                      strokeWidth={2}
+                      dot={{ fill: "hsl(142 76% 36%)", strokeWidth: 2 }}
+                      activeDot={{ r: 6 }}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            </CardContent>
+          </Card>
+        </motion.div>
+
+        {/* House Points Activity Chart */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.35 }}
+        >
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between gap-4">
+              <CardTitle className="flex items-center gap-2">
+                <Zap className="h-5 w-5 text-amber-500" />
+                House Points Activity ({timeRangeLabels[timeRange]})
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="h-[280px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={getPointsChartData(timeRange)}>
+                    <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                    <XAxis 
+                      dataKey="label" 
+                      className="text-xs fill-muted-foreground"
+                      tick={{ fontSize: 12 }}
+                    />
+                    <YAxis 
+                      className="text-xs fill-muted-foreground"
+                      tick={{ fontSize: 12 }}
+                    />
+                    <Tooltip 
+                      contentStyle={{ 
+                        backgroundColor: "hsl(var(--card))",
+                        border: "1px solid hsl(var(--border))",
+                        borderRadius: "8px"
+                      }}
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="points"
+                      stroke="hsl(38 92% 50%)"
+                      strokeWidth={2}
+                      dot={{ fill: "hsl(38 92% 50%)", strokeWidth: 2 }}
+                      activeDot={{ r: 6 }}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            </CardContent>
+          </Card>
+        </motion.div>
+      </div>
 
       {/* Pending Actions */}
       <motion.div
