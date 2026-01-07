@@ -1037,6 +1037,39 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
                       </>
                     )}
                     
+                    {/* Manager/Owner: Download signed document and Review button for submitted documents in inbox */}
+                    {activeSubTab === "inbox" && doc.status === "submitted" && canManageDocuments && (
+                      <>
+                        {doc.signedFileUrl && (
+                          <Button 
+                            asChild
+                            className="bg-green-600 hover:bg-green-700 text-white border-green-600"
+                            data-testid={`button-download-signed-${doc.id}`}
+                          >
+                            <a 
+                              href={doc.signedFileUrl} 
+                              download
+                              target="_blank" 
+                              rel="noopener noreferrer"
+                            >
+                              <Download className="h-4 w-4 mr-2" />
+                              Download Signed
+                            </a>
+                          </Button>
+                        )}
+                        <Button
+                          onClick={() => {
+                            setReviewingDoc(doc);
+                            setReviewDialogOpen(true);
+                          }}
+                          data-testid={`button-review-${doc.id}`}
+                        >
+                          <Eye className="h-4 w-4 mr-2" />
+                          Review
+                        </Button>
+                      </>
+                    )}
+                    
                     {/* Outbox (Sent) tab actions */}
                     {activeSubTab === "outbox" && doc.status === "pending" && (
                       <>
