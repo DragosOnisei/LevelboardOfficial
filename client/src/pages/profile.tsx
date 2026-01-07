@@ -987,8 +987,8 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
                   </div>
                   
                   <div className="flex items-center gap-2 flex-wrap">
-                    {/* Download button for inbox only */}
-                    {activeSubTab === "inbox" && doc.fileUrl && (
+                    {/* Download button for inbox only - hide once document is submitted */}
+                    {activeSubTab === "inbox" && doc.fileUrl && (doc.status === "pending" || doc.status === "rejected") && (
                       <Button 
                         asChild
                         className="bg-green-600 hover:bg-green-700 text-white border-green-600"
@@ -1012,7 +1012,7 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
                       </Button>
                     )}
                     
-                    {/* Upload Signed button - only show after download */}
+                    {/* Upload Signed button - only show after download, hide once submitted */}
                     {activeSubTab === "inbox" && (doc.status === "pending" || doc.status === "rejected") && isDocumentDownloaded(doc) && (
                       <>
                         <input
@@ -1035,20 +1035,6 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
                           {uploadingDocId === doc.id ? "Uploading..." : "Upload Signed"}
                         </Button>
                       </>
-                    )}
-                    
-                    {/* Review button for submitted documents in inbox */}
-                    {activeSubTab === "inbox" && doc.status === "submitted" && (
-                      <Button
-                        onClick={() => {
-                          setReviewingDoc(doc);
-                          setReviewDialogOpen(true);
-                        }}
-                        data-testid={`button-review-${doc.id}`}
-                      >
-                        <Eye className="h-4 w-4 mr-2" />
-                        Review
-                      </Button>
                     )}
                     
                     {/* Outbox (Sent) tab actions */}
