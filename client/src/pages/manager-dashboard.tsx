@@ -307,9 +307,9 @@ export default function ManagerDashboard() {
         />
       </motion.div>
 
-      {/* Main Content - 2 Column Layout */}
+      {/* Main Content - 2 Column Layout for Leaderboards */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Leaderboard */}
+        {/* House Points Leaderboard */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -320,7 +320,7 @@ export default function ManagerDashboard() {
             <CardHeader className="flex flex-row items-center justify-between gap-4">
               <CardTitle className="flex items-center gap-2">
                 <BarChart3 className="h-5 w-5 text-primary" />
-                Leaderboard
+                House Points Leaderboard
               </CardTitle>
               <Button variant="ghost" size="sm" className="gap-1">
                 View All <ChevronRight className="h-4 w-4" />
@@ -369,55 +369,118 @@ export default function ManagerDashboard() {
           </Card>
         </motion.div>
 
-        {/* XP Activity Chart */}
+        {/* XP Leaderboard */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.3 }}
+          transition={{ delay: 0.25 }}
+          data-testid="manager-xp-leaderboard-section"
         >
           <Card>
             <CardHeader className="flex flex-row items-center justify-between gap-4">
               <CardTitle className="flex items-center gap-2">
                 <TrendingUp className="h-5 w-5 text-green-500" />
-                XP Activity ({timeRangeLabels[timeRange]})
+                XP Leaderboard
               </CardTitle>
+              <Button variant="ghost" size="sm" className="gap-1">
+                View All <ChevronRight className="h-4 w-4" />
+              </Button>
             </CardHeader>
             <CardContent>
-              <div className="h-[280px]">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={getChartData(timeRange)}>
-                    <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                    <XAxis 
-                      dataKey="label" 
-                      className="text-xs fill-muted-foreground"
-                      tick={{ fontSize: 12 }}
-                    />
-                    <YAxis 
-                      className="text-xs fill-muted-foreground"
-                      tick={{ fontSize: 12 }}
-                    />
-                    <Tooltip 
-                      contentStyle={{ 
-                        backgroundColor: "hsl(var(--card))",
-                        border: "1px solid hsl(var(--border))",
-                        borderRadius: "8px"
-                      }}
-                    />
-                    <Line
-                      type="monotone"
-                      dataKey="xp"
-                      stroke="hsl(var(--primary))"
-                      strokeWidth={2}
-                      dot={{ fill: "hsl(var(--primary))", strokeWidth: 2 }}
-                      activeDot={{ r: 6 }}
-                    />
-                  </LineChart>
-                </ResponsiveContainer>
+              <div className="space-y-3">
+                {(() => {
+                  const xpLeaderboard = [...leaderboard].sort((a, b) => (b.totalXpLifetime || 0) - (a.totalXpLifetime || 0));
+                  return xpLeaderboard.length > 0 ? xpLeaderboard.map((member, index) => (
+                    <Link
+                      key={member.id}
+                      href={`/profile/${member.id}`}
+                      className="flex items-center gap-4 p-3 rounded-lg bg-muted/30 hover-elevate cursor-pointer"
+                      data-testid={`xp-leaderboard-row-${member.id}`}
+                    >
+                      <span className={`flex items-center justify-center h-7 w-7 rounded-full text-sm font-bold ${
+                        index === 0 ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400" :
+                        index === 1 ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400" :
+                        index === 2 ? "bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-400" :
+                        "bg-muted text-muted-foreground"
+                      }`}>
+                        {index + 1}
+                      </span>
+                      <Avatar className="h-8 w-8">
+                        {member.avatar && <AvatarImage src={member.avatar} alt={member.displayName} />}
+                        <AvatarFallback className="text-xs">
+                          {member.displayName?.split(" ").map(n => n[0]).join("") || "?"}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium truncate">{member.displayName}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {member.currentRank && member.currentRank !== "Entry" ? `${member.currentRank} L${member.currentLevel}` : `Level ${member.currentLevel}`}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-sm font-semibold text-green-600 dark:text-green-400">{member.totalXpLifetime?.toLocaleString() || 0} XP</p>
+                      </div>
+                    </Link>
+                  )) : (
+                    <p className="text-sm text-muted-foreground text-center py-4">
+                      No team members found
+                    </p>
+                  );
+                })()}
               </div>
             </CardContent>
           </Card>
         </motion.div>
       </div>
+
+      {/* XP Activity Chart - Full Width */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.3 }}
+      >
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between gap-4">
+            <CardTitle className="flex items-center gap-2">
+              <TrendingUp className="h-5 w-5 text-green-500" />
+              XP Activity ({timeRangeLabels[timeRange]})
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="h-[280px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={getChartData(timeRange)}>
+                  <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                  <XAxis 
+                    dataKey="label" 
+                    className="text-xs fill-muted-foreground"
+                    tick={{ fontSize: 12 }}
+                  />
+                  <YAxis 
+                    className="text-xs fill-muted-foreground"
+                    tick={{ fontSize: 12 }}
+                  />
+                  <Tooltip 
+                    contentStyle={{ 
+                      backgroundColor: "hsl(var(--card))",
+                      border: "1px solid hsl(var(--border))",
+                      borderRadius: "8px"
+                    }}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="xp"
+                    stroke="hsl(var(--primary))"
+                    strokeWidth={2}
+                    dot={{ fill: "hsl(var(--primary))", strokeWidth: 2 }}
+                    activeDot={{ r: 6 }}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
+      </motion.div>
 
       {/* Pending Actions */}
       <motion.div
