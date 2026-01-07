@@ -88,10 +88,14 @@ export function ShiftControls({ userRole = "employee" }: ShiftControlsProps) {
   const [elapsedTime, setElapsedTime] = useState(0);
   const [breakTime, setBreakTime] = useState(0);
   const [activeTab, setActiveTab] = useState("controls");
-  const [selectedYear, setSelectedYear] = useState<string>("all");
-  const [selectedMonth, setSelectedMonth] = useState<string>("all");
-  const [staffSelectedYear, setStaffSelectedYear] = useState<string>("all");
-  const [staffSelectedMonth, setStaffSelectedMonth] = useState<string>("all");
+  const currentDate = new Date();
+  const currentYear = currentDate.getFullYear().toString();
+  const currentMonth = currentDate.getMonth().toString();
+  
+  const [selectedYear, setSelectedYear] = useState<string>(currentYear);
+  const [selectedMonth, setSelectedMonth] = useState<string>(currentMonth);
+  const [staffSelectedYear, setStaffSelectedYear] = useState<string>(currentYear);
+  const [staffSelectedMonth, setStaffSelectedMonth] = useState<string>(currentMonth);
 
   const isManagerOrOwner = userRole === "manager" || userRole === "owner";
 
