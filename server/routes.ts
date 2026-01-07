@@ -5340,7 +5340,7 @@ export async function registerRoutes(
             type: "approval",
             title: "New Time-Off Request",
             message: `${user.displayName} (${user.role === "owner" ? "Owner" : "Manager"}) has submitted a ${type.toUpperCase()} request for ${dates.length} day(s).`,
-            link: `/manager#pending-approvals`,
+            link: `/#pending-approvals`,
           });
         }
       } else if (user.departmentId) {
@@ -5356,7 +5356,7 @@ export async function registerRoutes(
             type: "approval",
             title: "New Time-Off Request",
             message: `${user.displayName} has submitted a ${type.toUpperCase()} request for ${dates.length} day(s).`,
-            link: `/manager#pending-approvals`,
+            link: `/#pending-approvals`,
           });
         }
       }

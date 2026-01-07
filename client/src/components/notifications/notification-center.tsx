@@ -85,10 +85,10 @@ function getNotificationRoute(notification: Notification): string | null {
     case "welcome":
       return "/";
     
-    // Approval requests -> Manager dashboard pending approvals
+    // Approval requests -> Dashboard pending approvals
     case "approval":
     case "approval_request":
-      return "/manager#pending-approvals";
+      return "/#pending-approvals";
     
     // System notifications - no specific route
     case "system":
