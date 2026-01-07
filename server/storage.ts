@@ -74,7 +74,13 @@ import {
   type LevelProgressEvent, type InsertLevelProgressEvent,
   levelProgressEvents,
   LEVEL_DEADLINE_WEEKS, GRACE_PERIOD_WEEKS, calculateLevelDeadline,
-  userTourStatus, type UserTourStatus
+  userTourStatus, type UserTourStatus,
+  type TimeOffRequest, type InsertTimeOffRequest,
+  type TimeOffRequestDay, type InsertTimeOffRequestDay,
+  type TimeOffHoliday, type InsertTimeOffHoliday,
+  type TimeOffRequestWithDays, type TimeOffType, type TimeOffStatus,
+  timeOffRequests, timeOffRequestDays, timeOffHolidays,
+  TIME_OFF_TYPES, TIME_OFF_STATUSES
 } from "@shared/schema";
 import { authUsers } from "@shared/models/auth";
 import { randomUUID } from "crypto";
@@ -334,6 +340,22 @@ export interface IStorage {
   getBreakSessionsByShift(shiftSessionId: string): Promise<BreakSession[]>;
   createBreakSession(session: InsertBreakSession): Promise<BreakSession>;
   updateBreakSession(id: string, updates: Partial<BreakSession>): Promise<BreakSession | undefined>;
+
+  // Time-Off Requests
+  createTimeOffRequest(request: InsertTimeOffRequest, dates: Date[]): Promise<TimeOffRequestWithDays>;
+  getTimeOffRequest(id: string): Promise<TimeOffRequestWithDays | undefined>;
+  getTimeOffRequestsByUser(userId: string): Promise<TimeOffRequestWithDays[]>;
+  getTimeOffRequestsByDepartment(departmentId: string, status?: TimeOffStatus): Promise<TimeOffRequestWithDays[]>;
+  getPendingTimeOffRequestsByDepartment(departmentId: string): Promise<TimeOffRequestWithDays[]>;
+  updateTimeOffRequestStatus(id: string, status: TimeOffStatus, reviewedBy: string, managerNotes?: string): Promise<TimeOffRequestWithDays | undefined>;
+  cancelTimeOffRequest(id: string): Promise<boolean>;
+  getTimeOffCalendarByDepartment(departmentId: string, year: number, month: number): Promise<{date: Date, userId: string, userName: string, type: TimeOffType, status: TimeOffStatus}[]>;
+  getOverlappingRequests(departmentId: string, dates: Date[]): Promise<{date: Date, userId: string, userName: string, type: TimeOffType}[]>;
+
+  // Holidays
+  getHolidaysByCountry(country: string, year: number): Promise<TimeOffHoliday[]>;
+  createHoliday(holiday: InsertTimeOffHoliday): Promise<TimeOffHoliday>;
+  seedHolidays(): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2379,6 +2401,294 @@ export class DatabaseStorage implements IStorage {
   async updateBreakSession(id: string, updates: Partial<BreakSession>): Promise<BreakSession | undefined> {
     const [result] = await db!.update(breakSessions).set(updates).where(eq(breakSessions.id, id)).returning();
     return result;
+  }
+
+  // ============ TIME-OFF REQUESTS (DatabaseStorage) ============
+
+  async createTimeOffRequest(request: InsertTimeOffRequest, dates: Date[]): Promise<TimeOffRequestWithDays> {
+    const [createdRequest] = await db!.insert(timeOffRequests).values(request).returning();
+    
+    const createdDays: TimeOffRequestDay[] = [];
+    for (const date of dates) {
+      const [day] = await db!.insert(timeOffRequestDays).values({
+        requestId: createdRequest.id,
+        date,
+      }).returning();
+      createdDays.push(day);
+    }
+
+    const user = await this.getUser(createdRequest.userId);
+    
+    return {
+      ...createdRequest,
+      days: createdDays,
+      userName: user?.displayName,
+      userAvatar: user?.avatar || undefined,
+    };
+  }
+
+  async getTimeOffRequest(id: string): Promise<TimeOffRequestWithDays | undefined> {
+    const [request] = await db!.select().from(timeOffRequests).where(eq(timeOffRequests.id, id));
+    if (!request) return undefined;
+
+    const days = await db!.select().from(timeOffRequestDays).where(eq(timeOffRequestDays.requestId, id));
+    const user = await this.getUser(request.userId);
+
+    return {
+      ...request,
+      days,
+      userName: user?.displayName,
+      userAvatar: user?.avatar || undefined,
+    };
+  }
+
+  async getTimeOffRequestsByUser(userId: string): Promise<TimeOffRequestWithDays[]> {
+    const requests = await db!.select().from(timeOffRequests)
+      .where(eq(timeOffRequests.userId, userId))
+      .orderBy(desc(timeOffRequests.createdAt));
+
+    const user = await this.getUser(userId);
+    const results: TimeOffRequestWithDays[] = [];
+
+    for (const request of requests) {
+      const days = await db!.select().from(timeOffRequestDays).where(eq(timeOffRequestDays.requestId, request.id));
+      results.push({
+        ...request,
+        days,
+        userName: user?.displayName,
+        userAvatar: user?.avatar || undefined,
+      });
+    }
+
+    return results;
+  }
+
+  async getTimeOffRequestsByDepartment(departmentId: string, status?: TimeOffStatus): Promise<TimeOffRequestWithDays[]> {
+    const requests = status
+      ? await db!.select().from(timeOffRequests).where(and(eq(timeOffRequests.departmentId, departmentId), eq(timeOffRequests.status, status))).orderBy(desc(timeOffRequests.createdAt))
+      : await db!.select().from(timeOffRequests).where(eq(timeOffRequests.departmentId, departmentId)).orderBy(desc(timeOffRequests.createdAt));
+
+    const results: TimeOffRequestWithDays[] = [];
+
+    for (const request of requests) {
+      const days = await db!.select().from(timeOffRequestDays).where(eq(timeOffRequestDays.requestId, request.id));
+      const user = await this.getUser(request.userId);
+      results.push({
+        ...request,
+        days,
+        userName: user?.displayName,
+        userAvatar: user?.avatar || undefined,
+      });
+    }
+
+    return results;
+  }
+
+  async getPendingTimeOffRequestsByDepartment(departmentId: string): Promise<TimeOffRequestWithDays[]> {
+    return this.getTimeOffRequestsByDepartment(departmentId, "pending");
+  }
+
+  async updateTimeOffRequestStatus(id: string, status: TimeOffStatus, reviewedBy: string, managerNotes?: string): Promise<TimeOffRequestWithDays | undefined> {
+    const existingRequest = await this.getTimeOffRequest(id);
+    if (!existingRequest) return undefined;
+
+    const previousStatus = existingRequest.status;
+    
+    const [updated] = await db!.update(timeOffRequests).set({
+      status,
+      reviewedBy,
+      reviewedAt: new Date(),
+      managerNotes: managerNotes || null,
+      updatedAt: new Date(),
+    }).where(eq(timeOffRequests.id, id)).returning();
+
+    if (!updated) return undefined;
+
+    if (existingRequest.type === "pto") {
+      const numDays = existingRequest.days.length;
+      
+      if (status === "approved" && previousStatus !== "approved") {
+        const user = await this.getUser(existingRequest.userId);
+        if (user) {
+          const newPtoUsed = (user.ptoDaysUsed || 0) + numDays;
+          await this.updateUser(existingRequest.userId, { ptoDaysUsed: newPtoUsed });
+        }
+      } else if ((status === "denied" || status === "cancelled") && previousStatus === "approved") {
+        const user = await this.getUser(existingRequest.userId);
+        if (user) {
+          const newPtoUsed = Math.max(0, (user.ptoDaysUsed || 0) - numDays);
+          await this.updateUser(existingRequest.userId, { ptoDaysUsed: newPtoUsed });
+        }
+      }
+    }
+
+    return this.getTimeOffRequest(id);
+  }
+
+  async cancelTimeOffRequest(id: string): Promise<boolean> {
+    const request = await this.getTimeOffRequest(id);
+    if (!request || request.status !== "pending") return false;
+
+    await db!.update(timeOffRequests).set({
+      status: "cancelled",
+      updatedAt: new Date(),
+    }).where(eq(timeOffRequests.id, id));
+
+    return true;
+  }
+
+  async getTimeOffCalendarByDepartment(departmentId: string, year: number, month: number): Promise<{date: Date, userId: string, userName: string, type: TimeOffType, status: TimeOffStatus}[]> {
+    const startDate = new Date(year, month - 1, 1);
+    const endDate = new Date(year, month, 0, 23, 59, 59);
+
+    const requests = await db!.select().from(timeOffRequests)
+      .where(and(
+        eq(timeOffRequests.departmentId, departmentId),
+        or(eq(timeOffRequests.status, "approved"), eq(timeOffRequests.status, "pending"))
+      ));
+
+    const results: {date: Date, userId: string, userName: string, type: TimeOffType, status: TimeOffStatus}[] = [];
+
+    for (const request of requests) {
+      const days = await db!.select().from(timeOffRequestDays)
+        .where(and(
+          eq(timeOffRequestDays.requestId, request.id),
+          gte(timeOffRequestDays.date, startDate),
+          lte(timeOffRequestDays.date, endDate)
+        ));
+
+      const user = await this.getUser(request.userId);
+      
+      for (const day of days) {
+        results.push({
+          date: day.date,
+          userId: request.userId,
+          userName: user?.displayName || "Unknown",
+          type: request.type as TimeOffType,
+          status: request.status as TimeOffStatus,
+        });
+      }
+    }
+
+    return results;
+  }
+
+  async getOverlappingRequests(departmentId: string, dates: Date[]): Promise<{date: Date, userId: string, userName: string, type: TimeOffType}[]> {
+    if (dates.length === 0) return [];
+
+    const requests = await db!.select().from(timeOffRequests)
+      .where(and(
+        eq(timeOffRequests.departmentId, departmentId),
+        eq(timeOffRequests.status, "approved")
+      ));
+
+    const results: {date: Date, userId: string, userName: string, type: TimeOffType}[] = [];
+
+    for (const request of requests) {
+      const days = await db!.select().from(timeOffRequestDays)
+        .where(eq(timeOffRequestDays.requestId, request.id));
+
+      const user = await this.getUser(request.userId);
+
+      for (const day of days) {
+        const dayTime = new Date(day.date).setHours(0, 0, 0, 0);
+        for (const checkDate of dates) {
+          const checkTime = new Date(checkDate).setHours(0, 0, 0, 0);
+          if (dayTime === checkTime) {
+            results.push({
+              date: day.date,
+              userId: request.userId,
+              userName: user?.displayName || "Unknown",
+              type: request.type as TimeOffType,
+            });
+          }
+        }
+      }
+    }
+
+    return results;
+  }
+
+  // ============ HOLIDAYS (DatabaseStorage) ============
+
+  async getHolidaysByCountry(country: string, year: number): Promise<TimeOffHoliday[]> {
+    return await db!.select().from(timeOffHolidays)
+      .where(and(
+        eq(timeOffHolidays.country, country),
+        eq(timeOffHolidays.year, year)
+      ))
+      .orderBy(timeOffHolidays.date);
+  }
+
+  async createHoliday(holiday: InsertTimeOffHoliday): Promise<TimeOffHoliday> {
+    const [result] = await db!.insert(timeOffHolidays).values(holiday).returning();
+    return result;
+  }
+
+  async seedHolidays(): Promise<void> {
+    const existingHolidays = await db!.select().from(timeOffHolidays).limit(1);
+    if (existingHolidays.length > 0) {
+      console.log("[DatabaseStorage] Holidays already seeded, skipping...");
+      return;
+    }
+
+    console.log("[DatabaseStorage] Seeding holidays for USA and Romania (2025-2026)...");
+
+    const holidays: InsertTimeOffHoliday[] = [
+      { name: "New Year's Day", date: new Date("2025-01-01"), country: "US", year: 2025 },
+      { name: "Martin Luther King Jr. Day", date: new Date("2025-01-20"), country: "US", year: 2025 },
+      { name: "Presidents Day", date: new Date("2025-02-17"), country: "US", year: 2025 },
+      { name: "Memorial Day", date: new Date("2025-05-26"), country: "US", year: 2025 },
+      { name: "Independence Day", date: new Date("2025-07-04"), country: "US", year: 2025 },
+      { name: "Labor Day", date: new Date("2025-09-01"), country: "US", year: 2025 },
+      { name: "Columbus Day", date: new Date("2025-10-13"), country: "US", year: 2025 },
+      { name: "Veterans Day", date: new Date("2025-11-11"), country: "US", year: 2025 },
+      { name: "Thanksgiving Day", date: new Date("2025-11-27"), country: "US", year: 2025 },
+      { name: "Christmas Day", date: new Date("2025-12-25"), country: "US", year: 2025 },
+      { name: "New Year's Day", date: new Date("2026-01-01"), country: "US", year: 2026 },
+      { name: "Martin Luther King Jr. Day", date: new Date("2026-01-19"), country: "US", year: 2026 },
+      { name: "Presidents Day", date: new Date("2026-02-16"), country: "US", year: 2026 },
+      { name: "Memorial Day", date: new Date("2026-05-25"), country: "US", year: 2026 },
+      { name: "Independence Day (Observed)", date: new Date("2026-07-03"), country: "US", year: 2026 },
+      { name: "Labor Day", date: new Date("2026-09-07"), country: "US", year: 2026 },
+      { name: "Columbus Day", date: new Date("2026-10-12"), country: "US", year: 2026 },
+      { name: "Veterans Day", date: new Date("2026-11-11"), country: "US", year: 2026 },
+      { name: "Thanksgiving Day", date: new Date("2026-11-26"), country: "US", year: 2026 },
+      { name: "Christmas Day", date: new Date("2026-12-25"), country: "US", year: 2026 },
+      { name: "New Year's Day", date: new Date("2025-01-01"), country: "RO", year: 2025 },
+      { name: "Day After New Year", date: new Date("2025-01-02"), country: "RO", year: 2025 },
+      { name: "Unification Day", date: new Date("2025-01-24"), country: "RO", year: 2025 },
+      { name: "Orthodox Easter Sunday", date: new Date("2025-04-20"), country: "RO", year: 2025 },
+      { name: "Orthodox Easter Monday", date: new Date("2025-04-21"), country: "RO", year: 2025 },
+      { name: "Labour Day", date: new Date("2025-05-01"), country: "RO", year: 2025 },
+      { name: "Children's Day", date: new Date("2025-06-01"), country: "RO", year: 2025 },
+      { name: "Pentecost Sunday", date: new Date("2025-06-08"), country: "RO", year: 2025 },
+      { name: "Pentecost Monday", date: new Date("2025-06-09"), country: "RO", year: 2025 },
+      { name: "Assumption of Mary", date: new Date("2025-08-15"), country: "RO", year: 2025 },
+      { name: "St. Andrew's Day", date: new Date("2025-11-30"), country: "RO", year: 2025 },
+      { name: "National Day", date: new Date("2025-12-01"), country: "RO", year: 2025 },
+      { name: "Christmas Day", date: new Date("2025-12-25"), country: "RO", year: 2025 },
+      { name: "Second Day of Christmas", date: new Date("2025-12-26"), country: "RO", year: 2025 },
+      { name: "New Year's Day", date: new Date("2026-01-01"), country: "RO", year: 2026 },
+      { name: "Day After New Year", date: new Date("2026-01-02"), country: "RO", year: 2026 },
+      { name: "Unification Day", date: new Date("2026-01-24"), country: "RO", year: 2026 },
+      { name: "Orthodox Easter Sunday", date: new Date("2026-04-12"), country: "RO", year: 2026 },
+      { name: "Orthodox Easter Monday", date: new Date("2026-04-13"), country: "RO", year: 2026 },
+      { name: "Labour Day", date: new Date("2026-05-01"), country: "RO", year: 2026 },
+      { name: "Pentecost Sunday", date: new Date("2026-05-31"), country: "RO", year: 2026 },
+      { name: "Children's Day / Pentecost Monday", date: new Date("2026-06-01"), country: "RO", year: 2026 },
+      { name: "Assumption of Mary", date: new Date("2026-08-15"), country: "RO", year: 2026 },
+      { name: "St. Andrew's Day", date: new Date("2026-11-30"), country: "RO", year: 2026 },
+      { name: "National Day", date: new Date("2026-12-01"), country: "RO", year: 2026 },
+      { name: "Christmas Day", date: new Date("2026-12-25"), country: "RO", year: 2026 },
+      { name: "Second Day of Christmas", date: new Date("2026-12-26"), country: "RO", year: 2026 },
+    ];
+
+    for (const holiday of holidays) {
+      await db!.insert(timeOffHolidays).values(holiday).onConflictDoNothing();
+    }
+
+    console.log("[DatabaseStorage] Holidays seeded successfully");
   }
 }
 
@@ -4890,6 +5200,303 @@ export class MemStorage implements IStorage {
   async updateBreakSession(id: string, updates: Partial<BreakSession>): Promise<BreakSession | undefined> {
     const [result] = await db!.update(breakSessions).set(updates).where(eq(breakSessions.id, id)).returning();
     return result;
+  }
+
+  // ============ TIME-OFF REQUESTS ============
+
+  async createTimeOffRequest(request: InsertTimeOffRequest, dates: Date[]): Promise<TimeOffRequestWithDays> {
+    const [createdRequest] = await db!.insert(timeOffRequests).values(request).returning();
+    
+    const createdDays: TimeOffRequestDay[] = [];
+    for (const date of dates) {
+      const [day] = await db!.insert(timeOffRequestDays).values({
+        requestId: createdRequest.id,
+        date,
+      }).returning();
+      createdDays.push(day);
+    }
+
+    const user = await this.getUser(createdRequest.userId);
+    
+    return {
+      ...createdRequest,
+      days: createdDays,
+      userName: user?.displayName,
+      userAvatar: user?.avatar || undefined,
+    };
+  }
+
+  async getTimeOffRequest(id: string): Promise<TimeOffRequestWithDays | undefined> {
+    const [request] = await db!.select().from(timeOffRequests).where(eq(timeOffRequests.id, id));
+    if (!request) return undefined;
+
+    const days = await db!.select().from(timeOffRequestDays).where(eq(timeOffRequestDays.requestId, id));
+    const user = await this.getUser(request.userId);
+
+    return {
+      ...request,
+      days,
+      userName: user?.displayName,
+      userAvatar: user?.avatar || undefined,
+    };
+  }
+
+  async getTimeOffRequestsByUser(userId: string): Promise<TimeOffRequestWithDays[]> {
+    const requests = await db!.select().from(timeOffRequests)
+      .where(eq(timeOffRequests.userId, userId))
+      .orderBy(desc(timeOffRequests.createdAt));
+
+    const user = await this.getUser(userId);
+    const results: TimeOffRequestWithDays[] = [];
+
+    for (const request of requests) {
+      const days = await db!.select().from(timeOffRequestDays).where(eq(timeOffRequestDays.requestId, request.id));
+      results.push({
+        ...request,
+        days,
+        userName: user?.displayName,
+        userAvatar: user?.avatar || undefined,
+      });
+    }
+
+    return results;
+  }
+
+  async getTimeOffRequestsByDepartment(departmentId: string, status?: TimeOffStatus): Promise<TimeOffRequestWithDays[]> {
+    let query = db!.select().from(timeOffRequests).where(eq(timeOffRequests.departmentId, departmentId));
+    
+    const requests = status
+      ? await db!.select().from(timeOffRequests).where(and(eq(timeOffRequests.departmentId, departmentId), eq(timeOffRequests.status, status))).orderBy(desc(timeOffRequests.createdAt))
+      : await db!.select().from(timeOffRequests).where(eq(timeOffRequests.departmentId, departmentId)).orderBy(desc(timeOffRequests.createdAt));
+
+    const results: TimeOffRequestWithDays[] = [];
+
+    for (const request of requests) {
+      const days = await db!.select().from(timeOffRequestDays).where(eq(timeOffRequestDays.requestId, request.id));
+      const user = await this.getUser(request.userId);
+      results.push({
+        ...request,
+        days,
+        userName: user?.displayName,
+        userAvatar: user?.avatar || undefined,
+      });
+    }
+
+    return results;
+  }
+
+  async getPendingTimeOffRequestsByDepartment(departmentId: string): Promise<TimeOffRequestWithDays[]> {
+    return this.getTimeOffRequestsByDepartment(departmentId, "pending");
+  }
+
+  async updateTimeOffRequestStatus(id: string, status: TimeOffStatus, reviewedBy: string, managerNotes?: string): Promise<TimeOffRequestWithDays | undefined> {
+    const existingRequest = await this.getTimeOffRequest(id);
+    if (!existingRequest) return undefined;
+
+    const previousStatus = existingRequest.status;
+    
+    const [updated] = await db!.update(timeOffRequests).set({
+      status,
+      reviewedBy,
+      reviewedAt: new Date(),
+      managerNotes: managerNotes || null,
+      updatedAt: new Date(),
+    }).where(eq(timeOffRequests.id, id)).returning();
+
+    if (!updated) return undefined;
+
+    // Handle PTO balance adjustments
+    if (existingRequest.type === "pto") {
+      const numDays = existingRequest.days.length;
+      
+      if (status === "approved" && previousStatus !== "approved") {
+        // Deduct PTO days when approving
+        const user = await this.getUser(existingRequest.userId);
+        if (user) {
+          const newPtoUsed = (user.ptoDaysUsed || 0) + numDays;
+          await this.updateUser(existingRequest.userId, { ptoDaysUsed: newPtoUsed });
+        }
+      } else if ((status === "denied" || status === "cancelled") && previousStatus === "approved") {
+        // Restore PTO days when denying/cancelling an approved request
+        const user = await this.getUser(existingRequest.userId);
+        if (user) {
+          const newPtoUsed = Math.max(0, (user.ptoDaysUsed || 0) - numDays);
+          await this.updateUser(existingRequest.userId, { ptoDaysUsed: newPtoUsed });
+        }
+      }
+    }
+
+    return this.getTimeOffRequest(id);
+  }
+
+  async cancelTimeOffRequest(id: string): Promise<boolean> {
+    const request = await this.getTimeOffRequest(id);
+    if (!request || request.status !== "pending") return false;
+
+    await db!.update(timeOffRequests).set({
+      status: "cancelled",
+      updatedAt: new Date(),
+    }).where(eq(timeOffRequests.id, id));
+
+    return true;
+  }
+
+  async getTimeOffCalendarByDepartment(departmentId: string, year: number, month: number): Promise<{date: Date, userId: string, userName: string, type: TimeOffType, status: TimeOffStatus}[]> {
+    const startDate = new Date(year, month - 1, 1);
+    const endDate = new Date(year, month, 0, 23, 59, 59);
+
+    const requests = await db!.select().from(timeOffRequests)
+      .where(and(
+        eq(timeOffRequests.departmentId, departmentId),
+        or(eq(timeOffRequests.status, "approved"), eq(timeOffRequests.status, "pending"))
+      ));
+
+    const results: {date: Date, userId: string, userName: string, type: TimeOffType, status: TimeOffStatus}[] = [];
+
+    for (const request of requests) {
+      const days = await db!.select().from(timeOffRequestDays)
+        .where(and(
+          eq(timeOffRequestDays.requestId, request.id),
+          gte(timeOffRequestDays.date, startDate),
+          lte(timeOffRequestDays.date, endDate)
+        ));
+
+      const user = await this.getUser(request.userId);
+      
+      for (const day of days) {
+        results.push({
+          date: day.date,
+          userId: request.userId,
+          userName: user?.displayName || "Unknown",
+          type: request.type as TimeOffType,
+          status: request.status as TimeOffStatus,
+        });
+      }
+    }
+
+    return results;
+  }
+
+  async getOverlappingRequests(departmentId: string, dates: Date[]): Promise<{date: Date, userId: string, userName: string, type: TimeOffType}[]> {
+    if (dates.length === 0) return [];
+
+    const requests = await db!.select().from(timeOffRequests)
+      .where(and(
+        eq(timeOffRequests.departmentId, departmentId),
+        eq(timeOffRequests.status, "approved")
+      ));
+
+    const results: {date: Date, userId: string, userName: string, type: TimeOffType}[] = [];
+
+    for (const request of requests) {
+      const days = await db!.select().from(timeOffRequestDays)
+        .where(eq(timeOffRequestDays.requestId, request.id));
+
+      const user = await this.getUser(request.userId);
+
+      for (const day of days) {
+        const dayTime = new Date(day.date).setHours(0, 0, 0, 0);
+        for (const checkDate of dates) {
+          const checkTime = new Date(checkDate).setHours(0, 0, 0, 0);
+          if (dayTime === checkTime) {
+            results.push({
+              date: day.date,
+              userId: request.userId,
+              userName: user?.displayName || "Unknown",
+              type: request.type as TimeOffType,
+            });
+          }
+        }
+      }
+    }
+
+    return results;
+  }
+
+  // ============ HOLIDAYS ============
+
+  async getHolidaysByCountry(country: string, year: number): Promise<TimeOffHoliday[]> {
+    return await db!.select().from(timeOffHolidays)
+      .where(and(
+        eq(timeOffHolidays.country, country),
+        eq(timeOffHolidays.year, year)
+      ))
+      .orderBy(timeOffHolidays.date);
+  }
+
+  async createHoliday(holiday: InsertTimeOffHoliday): Promise<TimeOffHoliday> {
+    const [result] = await db!.insert(timeOffHolidays).values(holiday).returning();
+    return result;
+  }
+
+  async seedHolidays(): Promise<void> {
+    const existingHolidays = await db!.select().from(timeOffHolidays).limit(1);
+    if (existingHolidays.length > 0) {
+      console.log("[DatabaseStorage] Holidays already seeded, skipping...");
+      return;
+    }
+
+    console.log("[DatabaseStorage] Seeding holidays for USA and Romania (2025-2026)...");
+
+    const holidays: InsertTimeOffHoliday[] = [
+      // USA 2025
+      { name: "New Year's Day", date: new Date("2025-01-01"), country: "US", year: 2025 },
+      { name: "Martin Luther King Jr. Day", date: new Date("2025-01-20"), country: "US", year: 2025 },
+      { name: "Presidents Day", date: new Date("2025-02-17"), country: "US", year: 2025 },
+      { name: "Memorial Day", date: new Date("2025-05-26"), country: "US", year: 2025 },
+      { name: "Independence Day", date: new Date("2025-07-04"), country: "US", year: 2025 },
+      { name: "Labor Day", date: new Date("2025-09-01"), country: "US", year: 2025 },
+      { name: "Columbus Day", date: new Date("2025-10-13"), country: "US", year: 2025 },
+      { name: "Veterans Day", date: new Date("2025-11-11"), country: "US", year: 2025 },
+      { name: "Thanksgiving Day", date: new Date("2025-11-27"), country: "US", year: 2025 },
+      { name: "Christmas Day", date: new Date("2025-12-25"), country: "US", year: 2025 },
+      // USA 2026
+      { name: "New Year's Day", date: new Date("2026-01-01"), country: "US", year: 2026 },
+      { name: "Martin Luther King Jr. Day", date: new Date("2026-01-19"), country: "US", year: 2026 },
+      { name: "Presidents Day", date: new Date("2026-02-16"), country: "US", year: 2026 },
+      { name: "Memorial Day", date: new Date("2026-05-25"), country: "US", year: 2026 },
+      { name: "Independence Day (Observed)", date: new Date("2026-07-03"), country: "US", year: 2026 },
+      { name: "Labor Day", date: new Date("2026-09-07"), country: "US", year: 2026 },
+      { name: "Columbus Day", date: new Date("2026-10-12"), country: "US", year: 2026 },
+      { name: "Veterans Day", date: new Date("2026-11-11"), country: "US", year: 2026 },
+      { name: "Thanksgiving Day", date: new Date("2026-11-26"), country: "US", year: 2026 },
+      { name: "Christmas Day", date: new Date("2026-12-25"), country: "US", year: 2026 },
+      // Romania 2025
+      { name: "New Year's Day", date: new Date("2025-01-01"), country: "RO", year: 2025 },
+      { name: "Day After New Year", date: new Date("2025-01-02"), country: "RO", year: 2025 },
+      { name: "Unification Day", date: new Date("2025-01-24"), country: "RO", year: 2025 },
+      { name: "Orthodox Easter Sunday", date: new Date("2025-04-20"), country: "RO", year: 2025 },
+      { name: "Orthodox Easter Monday", date: new Date("2025-04-21"), country: "RO", year: 2025 },
+      { name: "Labour Day", date: new Date("2025-05-01"), country: "RO", year: 2025 },
+      { name: "Children's Day", date: new Date("2025-06-01"), country: "RO", year: 2025 },
+      { name: "Pentecost Sunday", date: new Date("2025-06-08"), country: "RO", year: 2025 },
+      { name: "Pentecost Monday", date: new Date("2025-06-09"), country: "RO", year: 2025 },
+      { name: "Assumption of Mary", date: new Date("2025-08-15"), country: "RO", year: 2025 },
+      { name: "St. Andrew's Day", date: new Date("2025-11-30"), country: "RO", year: 2025 },
+      { name: "National Day", date: new Date("2025-12-01"), country: "RO", year: 2025 },
+      { name: "Christmas Day", date: new Date("2025-12-25"), country: "RO", year: 2025 },
+      { name: "Second Day of Christmas", date: new Date("2025-12-26"), country: "RO", year: 2025 },
+      // Romania 2026
+      { name: "New Year's Day", date: new Date("2026-01-01"), country: "RO", year: 2026 },
+      { name: "Day After New Year", date: new Date("2026-01-02"), country: "RO", year: 2026 },
+      { name: "Unification Day", date: new Date("2026-01-24"), country: "RO", year: 2026 },
+      { name: "Orthodox Easter Sunday", date: new Date("2026-04-12"), country: "RO", year: 2026 },
+      { name: "Orthodox Easter Monday", date: new Date("2026-04-13"), country: "RO", year: 2026 },
+      { name: "Labour Day", date: new Date("2026-05-01"), country: "RO", year: 2026 },
+      { name: "Pentecost Sunday", date: new Date("2026-05-31"), country: "RO", year: 2026 },
+      { name: "Children's Day / Pentecost Monday", date: new Date("2026-06-01"), country: "RO", year: 2026 },
+      { name: "Assumption of Mary", date: new Date("2026-08-15"), country: "RO", year: 2026 },
+      { name: "St. Andrew's Day", date: new Date("2026-11-30"), country: "RO", year: 2026 },
+      { name: "National Day", date: new Date("2026-12-01"), country: "RO", year: 2026 },
+      { name: "Christmas Day", date: new Date("2026-12-25"), country: "RO", year: 2026 },
+      { name: "Second Day of Christmas", date: new Date("2026-12-26"), country: "RO", year: 2026 },
+    ];
+
+    for (const holiday of holidays) {
+      await db!.insert(timeOffHolidays).values(holiday).onConflictDoNothing();
+    }
+
+    console.log("[DatabaseStorage] Holidays seeded successfully");
   }
 }
 

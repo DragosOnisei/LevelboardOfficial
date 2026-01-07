@@ -5273,6 +5273,260 @@ export async function registerRoutes(
     }
   });
 
+  // ============ TIME-OFF REQUEST ROUTES ============
+
+  // Create new time-off request (employee)
+  app.post("/api/time-off/requests", async (req, res) => {
+    try {
+      const authUser = (req as any).user;
+      if (!authUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const { type, notes, dates } = req.body;
+
+      if (!type || !dates || !Array.isArray(dates) || dates.length === 0) {
+        return res.status(400).json({ error: "type and dates array are required" });
+      }
+
+      if (!["pto", "sick", "remote"].includes(type)) {
+        return res.status(400).json({ error: "Invalid type. Must be pto, sick, or remote" });
+      }
+
+      // Get user to find their department
+      const user = await storage.getUser(authUser.id);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      // Check PTO balance if requesting PTO
+      if (type === "pto") {
+        const ptoDaysTotal = user.ptoDaysTotal || 0;
+        const ptoDaysUsed = user.ptoDaysUsed || 0;
+        const ptoAvailable = ptoDaysTotal - ptoDaysUsed;
+        if (dates.length > ptoAvailable) {
+          return res.status(400).json({ 
+            error: `Insufficient PTO balance. Requesting ${dates.length} days but only ${ptoAvailable} available.` 
+          });
+        }
+      }
+
+      const parsedDates = dates.map((d: string) => new Date(d));
+
+      const request = await storage.createTimeOffRequest(
+        {
+          userId: authUser.id,
+          departmentId: user.departmentId || null,
+          type,
+          notes: notes || null,
+          status: "pending",
+        },
+        parsedDates
+      );
+
+      // Create notification for department manager if department exists
+      if (user.departmentId) {
+        const deptUsers = await storage.getUsersByDepartment(user.departmentId);
+        const managers = deptUsers.filter(u => u.role === "manager" || u.role === "owner");
+        for (const manager of managers) {
+          await storage.createNotification({
+            userId: manager.id,
+            type: "approval",
+            title: "New Time-Off Request",
+            message: `${user.displayName} has submitted a ${type.toUpperCase()} request for ${dates.length} day(s).`,
+            link: `/time-off/pending`,
+          });
+        }
+      }
+
+      res.json(request);
+    } catch (error) {
+      console.error("Create time-off request error:", error);
+      res.status(500).json({ error: "Failed to create time-off request" });
+    }
+  });
+
+  // Get time-off requests (filter by userId or departmentId)
+  app.get("/api/time-off/requests", async (req, res) => {
+    try {
+      const { userId, departmentId, status } = req.query;
+
+      if (userId) {
+        const requests = await storage.getTimeOffRequestsByUser(userId as string);
+        return res.json(requests);
+      }
+
+      if (departmentId) {
+        const requests = await storage.getTimeOffRequestsByDepartment(
+          departmentId as string,
+          status as any
+        );
+        return res.json(requests);
+      }
+
+      // Return empty array if no filter provided
+      res.json([]);
+    } catch (error) {
+      console.error("Get time-off requests error:", error);
+      res.status(500).json({ error: "Failed to get time-off requests" });
+    }
+  });
+
+  // Get single time-off request
+  app.get("/api/time-off/requests/:id", async (req, res) => {
+    try {
+      const request = await storage.getTimeOffRequest(req.params.id);
+      if (!request) {
+        return res.status(404).json({ error: "Request not found" });
+      }
+      res.json(request);
+    } catch (error) {
+      console.error("Get time-off request error:", error);
+      res.status(500).json({ error: "Failed to get time-off request" });
+    }
+  });
+
+  // Update time-off request status (manager approve/deny)
+  app.patch("/api/time-off/requests/:id", async (req, res) => {
+    try {
+      const authUser = (req as any).user;
+      if (!authUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const { status, managerNotes } = req.body;
+
+      if (!status || !["approved", "denied"].includes(status)) {
+        return res.status(400).json({ error: "status must be 'approved' or 'denied'" });
+      }
+
+      const updated = await storage.updateTimeOffRequestStatus(
+        req.params.id,
+        status,
+        authUser.id,
+        managerNotes
+      );
+
+      if (!updated) {
+        return res.status(404).json({ error: "Request not found" });
+      }
+
+      // Notify the employee
+      await storage.createNotification({
+        userId: updated.userId,
+        type: status === "approved" ? "success" : "error",
+        title: `Time-Off Request ${status === "approved" ? "Approved" : "Denied"}`,
+        message: `Your ${updated.type.toUpperCase()} request has been ${status}${managerNotes ? `: ${managerNotes}` : "."}`,
+        link: `/time-off`,
+      });
+
+      res.json(updated);
+    } catch (error) {
+      console.error("Update time-off request error:", error);
+      res.status(500).json({ error: "Failed to update time-off request" });
+    }
+  });
+
+  // Cancel time-off request (employee only, if pending)
+  app.delete("/api/time-off/requests/:id", async (req, res) => {
+    try {
+      const authUser = (req as any).user;
+      if (!authUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const request = await storage.getTimeOffRequest(req.params.id);
+      if (!request) {
+        return res.status(404).json({ error: "Request not found" });
+      }
+
+      // Only the requester can cancel their own request
+      if (request.userId !== authUser.id) {
+        return res.status(403).json({ error: "You can only cancel your own requests" });
+      }
+
+      if (request.status !== "pending") {
+        return res.status(400).json({ error: "Can only cancel pending requests" });
+      }
+
+      const cancelled = await storage.cancelTimeOffRequest(req.params.id);
+      if (!cancelled) {
+        return res.status(400).json({ error: "Failed to cancel request" });
+      }
+
+      res.json({ success: true, message: "Request cancelled" });
+    } catch (error) {
+      console.error("Cancel time-off request error:", error);
+      res.status(500).json({ error: "Failed to cancel time-off request" });
+    }
+  });
+
+  // Get calendar data for department/month
+  app.get("/api/time-off/calendar", async (req, res) => {
+    try {
+      const { departmentId, year, month } = req.query;
+
+      if (!departmentId || !year || !month) {
+        return res.status(400).json({ error: "departmentId, year, and month are required" });
+      }
+
+      const calendarData = await storage.getTimeOffCalendarByDepartment(
+        departmentId as string,
+        parseInt(year as string),
+        parseInt(month as string)
+      );
+
+      res.json(calendarData);
+    } catch (error) {
+      console.error("Get time-off calendar error:", error);
+      res.status(500).json({ error: "Failed to get calendar data" });
+    }
+  });
+
+  // Get holidays by country/year
+  app.get("/api/time-off/holidays", async (req, res) => {
+    try {
+      const { country, year } = req.query;
+
+      if (!country || !year) {
+        return res.status(400).json({ error: "country and year are required" });
+      }
+
+      const holidays = await storage.getHolidaysByCountry(
+        country as string,
+        parseInt(year as string)
+      );
+
+      res.json(holidays);
+    } catch (error) {
+      console.error("Get holidays error:", error);
+      res.status(500).json({ error: "Failed to get holidays" });
+    }
+  });
+
+  // Check overlapping requests for given dates
+  app.get("/api/time-off/overlaps", async (req, res) => {
+    try {
+      const { departmentId, dates } = req.query;
+
+      if (!departmentId || !dates) {
+        return res.status(400).json({ error: "departmentId and dates are required" });
+      }
+
+      const parsedDates = (dates as string).split(",").map(d => new Date(d.trim()));
+
+      const overlaps = await storage.getOverlappingRequests(
+        departmentId as string,
+        parsedDates
+      );
+
+      res.json(overlaps);
+    } catch (error) {
+      console.error("Get overlapping requests error:", error);
+      res.status(500).json({ error: "Failed to check overlaps" });
+    }
+  });
+
   // ============ AUTO-END SHIFT SAFETY FEATURE ============
   // Automatically end shifts that exceed 23 hours 59 minutes (86,340 seconds)
   const MAX_SHIFT_SECONDS = 23 * 60 * 60 + 59 * 60; // 23:59 = 86,340 seconds
@@ -5340,6 +5594,9 @@ export async function registerRoutes(
   
   // Also run once on startup to catch any overdue shifts
   autoEndOverdueShifts();
+
+  // Seed holidays on startup (only runs if no holidays exist)
+  storage.seedHolidays().catch(err => console.error("Failed to seed holidays:", err));
 
   return httpServer;
 }
