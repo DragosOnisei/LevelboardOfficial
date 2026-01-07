@@ -884,6 +884,7 @@ export interface TimeOffRequestWithDays extends TimeOffRequest {
   days: TimeOffRequestDay[];
   userName?: string;
   userAvatar?: string;
+  userRole?: string;
 }
 
 // Export auth models

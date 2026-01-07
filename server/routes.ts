@@ -5368,6 +5368,28 @@ export async function registerRoutes(
     }
   });
 
+  // Get all pending time-off requests (owner-only endpoint)
+  app.get("/api/time-off/requests/pending-all", async (req, res) => {
+    try {
+      const authUser = (req as any).user;
+      if (!authUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      // Verify user is an owner
+      const user = await storage.getUser(authUser.id);
+      if (!user || user.role !== "owner") {
+        return res.status(403).json({ error: "Only owners can access all pending requests" });
+      }
+
+      const requests = await storage.getAllPendingTimeOffRequests();
+      res.json(requests);
+    } catch (error) {
+      console.error("Get all pending time-off requests error:", error);
+      res.status(500).json({ error: "Failed to get pending time-off requests" });
+    }
+  });
+
   // Get time-off requests (filter by userId or departmentId)
   app.get("/api/time-off/requests", async (req, res) => {
     try {

@@ -351,6 +351,7 @@ export interface IStorage {
   cancelTimeOffRequest(id: string): Promise<boolean>;
   getTimeOffCalendarByDepartment(departmentId: string, year: number, month: number): Promise<{date: Date, userId: string, userName: string, type: TimeOffType, status: TimeOffStatus}[]>;
   getOverlappingRequests(departmentId: string, dates: Date[]): Promise<{date: Date, userId: string, userName: string, type: TimeOffType}[]>;
+  getAllPendingTimeOffRequests(): Promise<TimeOffRequestWithDays[]>;
 
   // Holidays
   getHolidaysByCountry(country: string, year: number): Promise<TimeOffHoliday[]>;
@@ -2486,6 +2487,28 @@ export class DatabaseStorage implements IStorage {
 
   async getPendingTimeOffRequestsByDepartment(departmentId: string): Promise<TimeOffRequestWithDays[]> {
     return this.getTimeOffRequestsByDepartment(departmentId, "pending");
+  }
+
+  async getAllPendingTimeOffRequests(): Promise<TimeOffRequestWithDays[]> {
+    const requests = await db!.select().from(timeOffRequests)
+      .where(eq(timeOffRequests.status, "pending"))
+      .orderBy(desc(timeOffRequests.createdAt));
+
+    const results: TimeOffRequestWithDays[] = [];
+
+    for (const request of requests) {
+      const days = await db!.select().from(timeOffRequestDays).where(eq(timeOffRequestDays.requestId, request.id));
+      const user = await this.getUser(request.userId);
+      results.push({
+        ...request,
+        days,
+        userName: user?.displayName,
+        userAvatar: user?.avatar || undefined,
+        userRole: user?.role,
+      });
+    }
+
+    return results;
   }
 
   async updateTimeOffRequestStatus(id: string, status: TimeOffStatus, reviewedBy: string, managerNotes?: string): Promise<TimeOffRequestWithDays | undefined> {
@@ -5287,6 +5310,28 @@ export class MemStorage implements IStorage {
 
   async getPendingTimeOffRequestsByDepartment(departmentId: string): Promise<TimeOffRequestWithDays[]> {
     return this.getTimeOffRequestsByDepartment(departmentId, "pending");
+  }
+
+  async getAllPendingTimeOffRequests(): Promise<TimeOffRequestWithDays[]> {
+    const requests = await db!.select().from(timeOffRequests)
+      .where(eq(timeOffRequests.status, "pending"))
+      .orderBy(desc(timeOffRequests.createdAt));
+
+    const results: TimeOffRequestWithDays[] = [];
+
+    for (const request of requests) {
+      const days = await db!.select().from(timeOffRequestDays).where(eq(timeOffRequestDays.requestId, request.id));
+      const user = await this.getUser(request.userId);
+      results.push({
+        ...request,
+        days,
+        userName: user?.displayName,
+        userAvatar: user?.avatar || undefined,
+        userRole: user?.role,
+      });
+    }
+
+    return results;
   }
 
   async updateTimeOffRequestStatus(id: string, status: TimeOffStatus, reviewedBy: string, managerNotes?: string): Promise<TimeOffRequestWithDays | undefined> {

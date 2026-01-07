@@ -57,8 +57,10 @@ import {
 import { HouseBadge } from "@/components/game/house-badge";
 import { ManageHousesList, AssignHouseDialog } from "@/components/game/house-management";
 import { HouseLeaderboard } from "@/components/game/house-leaderboard";
-import type { Department, Team, User, House, CareerPathState, CareerPathTransition, CareerTemplate } from "@shared/schema";
+import type { Department, Team, User, House, CareerPathState, CareerPathTransition, CareerTemplate, TimeOffRequestWithDays } from "@shared/schema";
 import { CORPORATE_TITLES, ROLE_TIERS, type RoleTier, getTierFromTitle, legacyRoleToTier } from "@shared/schema";
+import { format } from "date-fns";
+import { Check, X, Calendar, Clock } from "lucide-react";
 import { OwnerShiftOverview } from "@/components/shift/shift-overview";
 
 // Helper to determine a user's tier
@@ -340,6 +342,11 @@ export default function OwnerDashboard() {
   // Deletion schedule state
   const [isCancellingDeletion, setIsCancellingDeletion] = useState(false);
 
+  // Pending time-off approvals state
+  const [denyDialogOpen, setDenyDialogOpen] = useState(false);
+  const [selectedRequestToDeny, setSelectedRequestToDeny] = useState<TimeOffRequestWithDays | null>(null);
+  const [denyNotes, setDenyNotes] = useState("");
+
   const { data: stats, isLoading } = useQuery<OwnerDashboardStats>({
     queryKey: [`/api/dashboard/stats?role=owner`],
     enabled: !!user,
@@ -397,6 +404,68 @@ export default function OwnerDashboard() {
   } | null>({
     queryKey: ['/api/company/deletion-schedule'],
     enabled: user?.role === "owner",
+  });
+
+  // Fetch all pending time-off requests (owner only)
+  const { data: pendingTimeOffRequests = [], isLoading: isLoadingPendingRequests } = useQuery<TimeOffRequestWithDays[]>({
+    queryKey: ["/api/time-off/requests/pending-all"],
+    enabled: user?.role === "owner",
+  });
+
+  // Approve time-off request mutation
+  const approveTimeOffMutation = useMutation({
+    mutationFn: async (requestId: string) => {
+      const response = await apiRequest("PATCH", `/api/time-off/requests/${requestId}`, {
+        status: "approved",
+        reviewedBy: user?.id,
+      });
+      if (!response.ok) throw new Error("Failed to approve request");
+      return response.json();
+    },
+    onSuccess: () => {
+      toast({
+        title: "Request Approved",
+        description: "The time-off request has been approved.",
+      });
+      queryClient.invalidateQueries({ queryKey: ["/api/time-off/requests/pending-all"] });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to approve request",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Deny time-off request mutation
+  const denyTimeOffMutation = useMutation({
+    mutationFn: async ({ requestId, notes }: { requestId: string; notes?: string }) => {
+      const response = await apiRequest("PATCH", `/api/time-off/requests/${requestId}`, {
+        status: "denied",
+        reviewedBy: user?.id,
+        managerNotes: notes,
+      });
+      if (!response.ok) throw new Error("Failed to deny request");
+      return response.json();
+    },
+    onSuccess: () => {
+      toast({
+        title: "Request Denied",
+        description: "The time-off request has been denied.",
+      });
+      queryClient.invalidateQueries({ queryKey: ["/api/time-off/requests/pending-all"] });
+      setDenyDialogOpen(false);
+      setSelectedRequestToDeny(null);
+      setDenyNotes("");
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to deny request",
+        variant: "destructive",
+      });
+    },
   });
   
   // Calculate days remaining until deletion
@@ -1372,6 +1441,202 @@ export default function OwnerDashboard() {
           color="warning"
         />
       </motion.div>
+
+      {/* Pending Approvals Section */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.15 }}
+      >
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between gap-4">
+            <CardTitle className="flex items-center gap-2">
+              <Clock className="h-5 w-5 text-amber-500" />
+              Pending Approvals
+              {pendingTimeOffRequests.length > 0 && (
+                <Badge variant="secondary" className="ml-2">
+                  {pendingTimeOffRequests.length}
+                </Badge>
+              )}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {isLoadingPendingRequests ? (
+              <div className="space-y-3">
+                <Skeleton className="h-20 w-full" />
+                <Skeleton className="h-20 w-full" />
+              </div>
+            ) : pendingTimeOffRequests.length === 0 ? (
+              <div className="text-center py-8 text-muted-foreground">
+                <Calendar className="h-12 w-12 mx-auto mb-3 opacity-50" />
+                <p>No pending approvals</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {pendingTimeOffRequests.map((request) => {
+                  const sortedDays = [...request.days].sort((a, b) => 
+                    new Date(a.date).getTime() - new Date(b.date).getTime()
+                  );
+                  const startDate = sortedDays[0]?.date ? new Date(sortedDays[0].date) : null;
+                  const endDate = sortedDays[sortedDays.length - 1]?.date ? new Date(sortedDays[sortedDays.length - 1].date) : null;
+                  const dateRangeText = startDate && endDate
+                    ? startDate.getTime() === endDate.getTime()
+                      ? format(startDate, "MMM d, yyyy")
+                      : `${format(startDate, "MMM d")}-${format(endDate, "d, yyyy")}`
+                    : "No dates";
+
+                  const typeColors: Record<string, string> = {
+                    pto: "bg-blue-500/10 text-blue-600 dark:text-blue-400",
+                    sick: "bg-red-500/10 text-red-600 dark:text-red-400",
+                    remote: "bg-green-500/10 text-green-600 dark:text-green-400",
+                  };
+
+                  const roleColors: Record<string, string> = {
+                    manager: "bg-purple-500/10 text-purple-600 dark:text-purple-400",
+                    employee: "bg-gray-500/10 text-gray-600 dark:text-gray-400",
+                    owner: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
+                  };
+
+                  return (
+                    <div
+                      key={request.id}
+                      className="p-4 border rounded-lg space-y-3"
+                      data-testid={`timeoff-request-${request.id}`}
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-center gap-3">
+                          <Avatar className="h-10 w-10">
+                            <AvatarImage src={request.userAvatar} />
+                            <AvatarFallback>
+                              {request.userName?.charAt(0)?.toUpperCase() || "?"}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div>
+                            <p className="font-medium" data-testid={`text-requester-name-${request.id}`}>
+                              {request.userName || "Unknown User"}
+                            </p>
+                            <div className="flex items-center gap-2 flex-wrap mt-1">
+                              <Badge 
+                                variant="outline" 
+                                className={typeColors[request.type] || ""}
+                                data-testid={`badge-type-${request.id}`}
+                              >
+                                {request.type.toUpperCase()}
+                              </Badge>
+                              {request.userRole && (
+                                <Badge 
+                                  variant="outline" 
+                                  className={roleColors[request.userRole] || ""}
+                                  data-testid={`badge-role-${request.id}`}
+                                >
+                                  {request.userRole.charAt(0).toUpperCase() + request.userRole.slice(1)}
+                                </Badge>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="space-y-1 text-sm">
+                        <div className="flex items-center gap-2 text-muted-foreground">
+                          <Calendar className="h-4 w-4" />
+                          <span data-testid={`text-dates-${request.id}`}>
+                            {dateRangeText} ({request.days.length} {request.days.length === 1 ? "day" : "days"})
+                          </span>
+                        </div>
+                        {request.employeeNotes && (
+                          <p className="text-muted-foreground italic" data-testid={`text-notes-${request.id}`}>
+                            "{request.employeeNotes}"
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2 pt-2">
+                        <Button
+                          size="sm"
+                          variant="default"
+                          onClick={() => approveTimeOffMutation.mutate(request.id)}
+                          disabled={approveTimeOffMutation.isPending}
+                          data-testid={`button-approve-${request.id}`}
+                        >
+                          <Check className="h-4 w-4 mr-1" />
+                          Approve
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setSelectedRequestToDeny(request);
+                            setDenyDialogOpen(true);
+                          }}
+                          disabled={denyTimeOffMutation.isPending}
+                          data-testid={`button-deny-${request.id}`}
+                        >
+                          <X className="h-4 w-4 mr-1" />
+                          Deny
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </motion.div>
+
+      {/* Deny Time-Off Request Dialog */}
+      <Dialog open={denyDialogOpen} onOpenChange={setDenyDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Deny Time-Off Request</DialogTitle>
+            <DialogDescription>
+              You are about to deny {selectedRequestToDeny?.userName}'s {selectedRequestToDeny?.type.toUpperCase()} request.
+              You can optionally provide a reason.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="deny-notes">Reason for Denial (Optional)</Label>
+              <Textarea
+                id="deny-notes"
+                placeholder="Enter a reason for denying this request..."
+                value={denyNotes}
+                onChange={(e) => setDenyNotes(e.target.value)}
+                data-testid="input-deny-notes"
+              />
+            </div>
+          </div>
+          <div className="flex justify-end gap-3">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setDenyDialogOpen(false);
+                setSelectedRequestToDeny(null);
+                setDenyNotes("");
+              }}
+              data-testid="button-cancel-deny"
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                if (selectedRequestToDeny) {
+                  denyTimeOffMutation.mutate({
+                    requestId: selectedRequestToDeny.id,
+                    notes: denyNotes || undefined,
+                  });
+                }
+              }}
+              disabled={denyTimeOffMutation.isPending}
+              data-testid="button-confirm-deny"
+            >
+              {denyTimeOffMutation.isPending ? "Denying..." : "Deny Request"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* 3-Column Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
