@@ -434,6 +434,11 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
   const [rejectionReason, setRejectionReason] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploadingDocId, setUploadingDocId] = useState<string | null>(null);
+  const [downloadedDocs, setDownloadedDocs] = useState<Set<string>>(new Set());
+  
+  const markAsDownloaded = (docId: string) => {
+    setDownloadedDocs(prev => new Set(prev).add(docId));
+  };
   
   const [assignForm, setAssignForm] = useState({
     title: "",
@@ -953,14 +958,21 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
                         className="bg-green-600 hover:bg-green-700 text-white border-green-600"
                         data-testid={`button-download-${doc.id}`}
                       >
-                        <a href={doc.fileUrl} download target="_blank" rel="noopener noreferrer">
+                        <a 
+                          href={doc.fileUrl} 
+                          download 
+                          target="_blank" 
+                          rel="noopener noreferrer"
+                          onClick={() => markAsDownloaded(doc.id)}
+                        >
                           <Download className="h-4 w-4 mr-2" />
                           Download
                         </a>
                       </Button>
                     )}
                     
-                    {activeSubTab === "inbox" && (doc.status === "pending" || doc.status === "rejected") && (
+                    {/* Upload Signed button - only show after download */}
+                    {activeSubTab === "inbox" && (doc.status === "pending" || doc.status === "rejected") && downloadedDocs.has(doc.id) && (
                       <>
                         <input
                           type="file"
