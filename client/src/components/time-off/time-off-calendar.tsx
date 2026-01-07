@@ -1,0 +1,352 @@
+import { useState, useMemo } from 'react';
+import {
+  format,
+  startOfMonth,
+  endOfMonth,
+  eachDayOfInterval,
+  isSameMonth,
+  isSameDay,
+  isToday,
+  isPast,
+  addMonths,
+  subMonths,
+  startOfWeek,
+  endOfWeek,
+  getDay,
+} from 'date-fns';
+import { ChevronLeft, ChevronRight, Calendar } from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Badge } from '@/components/ui/badge';
+import { cn } from '@/lib/utils';
+
+interface TimeOffEntry {
+  date: Date;
+  userId: string;
+  userName: string;
+  type: string;
+  status: string;
+}
+
+interface Holiday {
+  name: string;
+  date: Date;
+  country: string;
+}
+
+interface TimeOffCalendarProps {
+  departmentId?: string;
+  userId?: string;
+  mode: 'view' | 'select';
+  selectedDates?: Date[];
+  onDatesChange?: (dates: Date[]) => void;
+  holidays?: Holiday[];
+  timeOffData?: TimeOffEntry[];
+}
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December'
+];
+
+const TIME_OFF_COLORS: Record<string, { bg: string; text: string; dot: string }> = {
+  PTO: { bg: 'bg-blue-100 dark:bg-blue-900/30', text: 'text-blue-700 dark:text-blue-300', dot: 'bg-blue-500' },
+  Sick: { bg: 'bg-red-100 dark:bg-red-900/30', text: 'text-red-700 dark:text-red-300', dot: 'bg-red-500' },
+  Remote: { bg: 'bg-green-100 dark:bg-green-900/30', text: 'text-green-700 dark:text-green-300', dot: 'bg-green-500' },
+};
+
+function getYearOptions() {
+  const currentYear = new Date().getFullYear();
+  const years: number[] = [];
+  for (let i = currentYear - 2; i <= currentYear + 2; i++) {
+    years.push(i);
+  }
+  return years;
+}
+
+export function TimeOffCalendar({
+  mode,
+  selectedDates = [],
+  onDatesChange,
+  holidays = [],
+  timeOffData = [],
+}: TimeOffCalendarProps) {
+  const [currentMonth, setCurrentMonth] = useState(new Date());
+
+  const calendarDays = useMemo(() => {
+    const monthStart = startOfMonth(currentMonth);
+    const monthEnd = endOfMonth(currentMonth);
+    const calendarStart = startOfWeek(monthStart, { weekStartsOn: 0 });
+    const calendarEnd = endOfWeek(monthEnd, { weekStartsOn: 0 });
+    return eachDayOfInterval({ start: calendarStart, end: calendarEnd });
+  }, [currentMonth]);
+
+  const handlePrevMonth = () => {
+    setCurrentMonth(subMonths(currentMonth, 1));
+  };
+
+  const handleNextMonth = () => {
+    setCurrentMonth(addMonths(currentMonth, 1));
+  };
+
+  const handleMonthChange = (month: string) => {
+    const newDate = new Date(currentMonth);
+    newDate.setMonth(parseInt(month));
+    setCurrentMonth(newDate);
+  };
+
+  const handleYearChange = (year: string) => {
+    const newDate = new Date(currentMonth);
+    newDate.setFullYear(parseInt(year));
+    setCurrentMonth(newDate);
+  };
+
+  const isDateSelected = (date: Date): boolean => {
+    return selectedDates.some(d => isSameDay(d, date));
+  };
+
+  const getHolidayForDate = (date: Date): Holiday | undefined => {
+    return holidays.find(h => isSameDay(new Date(h.date), date));
+  };
+
+  const getTimeOffForDate = (date: Date): TimeOffEntry[] => {
+    return timeOffData.filter(t => isSameDay(new Date(t.date), date));
+  };
+
+  const handleDateClick = (date: Date) => {
+    if (mode !== 'select') return;
+    if (isPast(date) && !isToday(date)) return;
+
+    const isSelected = isDateSelected(date);
+    let newSelectedDates: Date[];
+
+    if (isSelected) {
+      newSelectedDates = selectedDates.filter(d => !isSameDay(d, date));
+    } else {
+      newSelectedDates = [...selectedDates, date];
+    }
+
+    onDatesChange?.(newSelectedDates);
+  };
+
+  const renderDayContent = (date: Date) => {
+    const holiday = getHolidayForDate(date);
+    const timeOffs = getTimeOffForDate(date);
+    const isSelected = isDateSelected(date);
+    const isCurrentMonth = isSameMonth(date, currentMonth);
+    const isPastDate = isPast(date) && !isToday(date);
+    const isTodayDate = isToday(date);
+
+    const dayClasses = cn(
+      'relative flex flex-col items-center justify-start p-1 min-h-[60px] rounded-md transition-colors',
+      isCurrentMonth ? 'text-foreground' : 'text-muted-foreground/50',
+      mode === 'select' && !isPastDate && 'cursor-pointer hover-elevate',
+      mode === 'select' && isPastDate && 'cursor-not-allowed opacity-50',
+      isSelected && 'bg-primary/10 ring-2 ring-primary',
+      holiday && !isSelected && 'bg-amber-50 dark:bg-amber-900/20',
+      isTodayDate && !isSelected && !holiday && 'bg-muted'
+    );
+
+    const dayNumberClasses = cn(
+      'text-sm font-medium',
+      isTodayDate && 'bg-primary text-primary-foreground rounded-full w-6 h-6 flex items-center justify-center'
+    );
+
+    const hasTimeOffs = timeOffs.length > 0;
+    const tooltipContent = (
+      <div className="space-y-2 max-w-[200px]">
+        {holiday && (
+          <div className="text-amber-600 dark:text-amber-400 font-medium">
+            {holiday.name}
+          </div>
+        )}
+        {timeOffs.map((t, idx) => {
+          const colors = TIME_OFF_COLORS[t.type] || TIME_OFF_COLORS.PTO;
+          return (
+            <div key={idx} className="flex items-center gap-2">
+              <div className={cn('w-2 h-2 rounded-full', colors.dot)} />
+              <span className="text-sm">{t.userName}</span>
+              <Badge variant="outline" className={cn('text-xs', colors.text)}>
+                {t.type}
+              </Badge>
+            </div>
+          );
+        })}
+      </div>
+    );
+
+    const dayElement = (
+      <div
+        className={dayClasses}
+        onClick={() => handleDateClick(date)}
+        data-testid={`calendar-day-${format(date, 'yyyy-MM-dd')}`}
+      >
+        <span className={dayNumberClasses}>{format(date, 'd')}</span>
+        
+        {(hasTimeOffs || holiday) && (
+          <div className="flex flex-wrap gap-0.5 mt-1 justify-center">
+            {holiday && (
+              <div className="w-1.5 h-1.5 rounded-full bg-amber-500" title={holiday.name} />
+            )}
+            {timeOffs.slice(0, 3).map((t, idx) => {
+              const colors = TIME_OFF_COLORS[t.type] || TIME_OFF_COLORS.PTO;
+              return (
+                <div
+                  key={idx}
+                  className={cn('w-1.5 h-1.5 rounded-full', colors.dot)}
+                />
+              );
+            })}
+            {timeOffs.length > 3 && (
+              <span className="text-[10px] text-muted-foreground">+{timeOffs.length - 3}</span>
+            )}
+          </div>
+        )}
+      </div>
+    );
+
+    if (hasTimeOffs || holiday) {
+      return (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            {dayElement}
+          </TooltipTrigger>
+          <TooltipContent side="top" align="center">
+            {tooltipContent}
+          </TooltipContent>
+        </Tooltip>
+      );
+    }
+
+    return dayElement;
+  };
+
+  return (
+    <Card>
+      <CardHeader className="pb-4">
+        <div className="flex items-center justify-between gap-4 flex-wrap">
+          <div className="flex items-center gap-2">
+            <Calendar className="h-5 w-5 text-muted-foreground" />
+            <CardTitle className="text-lg">
+              {mode === 'select' ? 'Select Dates' : 'Time Off Calendar'}
+            </CardTitle>
+          </div>
+          
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={handlePrevMonth}
+              data-testid="calendar-prev-month"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+            
+            <div className="flex items-center gap-2">
+              <Select
+                value={currentMonth.getMonth().toString()}
+                onValueChange={handleMonthChange}
+              >
+                <SelectTrigger className="w-[120px]" data-testid="calendar-month-select">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {MONTHS.map((month, idx) => (
+                    <SelectItem key={month} value={idx.toString()}>
+                      {month}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              
+              <Select
+                value={currentMonth.getFullYear().toString()}
+                onValueChange={handleYearChange}
+              >
+                <SelectTrigger className="w-[90px]" data-testid="calendar-year-select">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {getYearOptions().map(year => (
+                    <SelectItem key={year} value={year.toString()}>
+                      {year}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={handleNextMonth}
+              data-testid="calendar-next-month"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+        
+        {mode === 'select' && selectedDates.length > 0 && (
+          <div className="flex items-center gap-2 mt-3">
+            <Badge variant="secondary" data-testid="selected-days-count">
+              {selectedDates.length} day{selectedDates.length !== 1 ? 's' : ''} selected
+            </Badge>
+          </div>
+        )}
+      </CardHeader>
+      
+      <CardContent>
+        <div className="grid grid-cols-7 gap-1">
+          {WEEKDAYS.map(day => (
+            <div
+              key={day}
+              className="text-center text-sm font-medium text-muted-foreground py-2"
+            >
+              {day}
+            </div>
+          ))}
+          
+          {calendarDays.map((date, idx) => (
+            <div key={idx}>
+              {renderDayContent(date)}
+            </div>
+          ))}
+        </div>
+        
+        <div className="flex items-center gap-4 mt-6 pt-4 border-t flex-wrap">
+          <div className="text-sm text-muted-foreground">Legend:</div>
+          <div className="flex items-center gap-2">
+            <div className="w-2 h-2 rounded-full bg-blue-500" />
+            <span className="text-sm">PTO</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="w-2 h-2 rounded-full bg-red-500" />
+            <span className="text-sm">Sick</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="w-2 h-2 rounded-full bg-green-500" />
+            <span className="text-sm">Remote</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="w-2 h-2 rounded-full bg-amber-500" />
+            <span className="text-sm">Holiday</span>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
