@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
-import { Link } from "wouter";
+import { Link, useSearch } from "wouter";
 import { 
   Trophy, Clock, Users, Zap, Home, Calendar, Settings2, 
   ChevronDown, ChevronUp, Medal, Crown, Star, TrendingUp
@@ -386,9 +386,19 @@ function HouseCard({
 export default function HousesDashboard() {
   const { user } = useAuth();
   const { toast } = useToast();
-  const [expandedHouseId, setExpandedHouseId] = useState<string | null>(null);
+  const searchString = useSearch();
+  const searchParams = new URLSearchParams(searchString);
+  const houseIdFromUrl = searchParams.get("house");
+  
+  const [expandedHouseId, setExpandedHouseId] = useState<string | null>(houseIdFromUrl);
   const [editDeadlineOpen, setEditDeadlineOpen] = useState(false);
   const [newDeadline, setNewDeadline] = useState("");
+  
+  useEffect(() => {
+    if (houseIdFromUrl) {
+      setExpandedHouseId(houseIdFromUrl);
+    }
+  }, [houseIdFromUrl]);
   
   const canEditDeadline = user?.role === "manager" || user?.role === "owner";
   

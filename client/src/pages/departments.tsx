@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
+import { Link } from "wouter";
 import { 
   Building2, Users, Plus, Pencil, Trash2, 
-  MoreVertical, UserPlus, Home, Trophy
+  MoreVertical, UserPlus, Home, Trophy, ExternalLink
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -410,20 +411,27 @@ export default function DepartmentsPage() {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: index * 0.05 }}
                 >
-                  <Card>
+                  <Card className="hover-elevate">
                     <CardContent className="p-4">
                       <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-3">
+                        <Link 
+                          href={`/houses?house=${house.id}`}
+                          className="flex items-center gap-3 flex-1 cursor-pointer"
+                          data-testid={`link-house-${house.id}`}
+                        >
                           <div className={`p-2 rounded-lg ${colorClass.split(" ")[0]}`}>
                             <Home className={`h-4 w-4 ${colorClass.split(" ")[1]}`} />
                           </div>
-                          <div>
-                            <p className="font-medium">{house.name}</p>
+                          <div className="flex-1">
+                            <p className="font-medium flex items-center gap-2">
+                              {house.name}
+                              <ExternalLink className="h-3 w-3 text-muted-foreground" />
+                            </p>
                             {house.description && (
                               <p className="text-sm text-muted-foreground">{house.description}</p>
                             )}
                           </div>
-                        </div>
+                        </Link>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button variant="ghost" size="icon" data-testid={`button-house-menu-${house.id}`}>
