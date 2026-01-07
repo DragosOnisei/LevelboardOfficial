@@ -52,6 +52,7 @@ interface TimeOffCalendarProps {
   mode: 'view' | 'select';
   selectedDates?: Date[];
   onDatesChange?: (dates: Date[]) => void;
+  onMonthChange?: (date: Date) => void;
   holidays?: Holiday[];
   timeOffData?: TimeOffEntry[];
 }
@@ -83,10 +84,17 @@ export function TimeOffCalendar({
   mode,
   selectedDates = [],
   onDatesChange,
+  onMonthChange,
   holidays = [],
   timeOffData = [],
 }: TimeOffCalendarProps) {
   const [currentMonth, setCurrentMonth] = useState(new Date());
+  
+  // Notify parent when month changes
+  const updateMonth = (newMonth: Date) => {
+    setCurrentMonth(newMonth);
+    onMonthChange?.(newMonth);
+  };
 
   const calendarDays = useMemo(() => {
     const monthStart = startOfMonth(currentMonth);
@@ -97,23 +105,23 @@ export function TimeOffCalendar({
   }, [currentMonth]);
 
   const handlePrevMonth = () => {
-    setCurrentMonth(subMonths(currentMonth, 1));
+    updateMonth(subMonths(currentMonth, 1));
   };
 
   const handleNextMonth = () => {
-    setCurrentMonth(addMonths(currentMonth, 1));
+    updateMonth(addMonths(currentMonth, 1));
   };
 
   const handleMonthChange = (month: string) => {
     const newDate = new Date(currentMonth);
     newDate.setMonth(parseInt(month));
-    setCurrentMonth(newDate);
+    updateMonth(newDate);
   };
 
   const handleYearChange = (year: string) => {
     const newDate = new Date(currentMonth);
     newDate.setFullYear(parseInt(year));
-    setCurrentMonth(newDate);
+    updateMonth(newDate);
   };
 
   const isDateSelected = (date: Date): boolean => {

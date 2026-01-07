@@ -1555,6 +1555,8 @@ function TimeOffTab({
   
   const currentYear = new Date().getFullYear();
   
+  const [calendarMonth, setCalendarMonth] = useState(new Date());
+  
   const { data: holidays = [] } = useQuery<TimeOffHoliday[]>({
     queryKey: ["/api/time-off/holidays", { country: "US", year: currentYear }],
     queryFn: async () => {
@@ -1562,6 +1564,18 @@ function TimeOffTab({
       if (!response.ok) return [];
       return response.json();
     },
+  });
+  
+  // Fetch department-wide calendar data (all approved time-off in the department)
+  const { data: departmentCalendarData = [] } = useQuery<{ date: Date; userId: string; userName: string; type: string; status: string }[]>({
+    queryKey: ["/api/time-off/calendar", { departmentId, year: calendarMonth.getFullYear(), month: calendarMonth.getMonth() + 1 }],
+    queryFn: async () => {
+      if (!departmentId) return [];
+      const response = await fetch(`/api/time-off/calendar?departmentId=${departmentId}&year=${calendarMonth.getFullYear()}&month=${calendarMonth.getMonth() + 1}`);
+      if (!response.ok) return [];
+      return response.json();
+    },
+    enabled: !!departmentId,
   });
   
   const { data: requests = [], isLoading: isLoadingRequests } = useQuery<TimeOffRequestWithDays[]>({
@@ -1632,26 +1646,17 @@ function TimeOffTab({
     });
   };
   
-  // Convert approved requests to timeOffData format for calendar display
+  // Use department-wide calendar data for showing all team members' approved time-off
   const approvedTimeOffData = useMemo(() => {
-    const data: { date: Date; userId: string; userName: string; type: string; status: string }[] = [];
-    
-    for (const request of requests) {
-      if (request.status === "approved" && request.days) {
-        for (const day of request.days) {
-          data.push({
-            date: new Date(day.date),
-            userId: request.userId,
-            userName: request.userName || "You",
-            type: request.type.toUpperCase(),
-            status: request.status,
-          });
-        }
-      }
-    }
-    
-    return data;
-  }, [requests]);
+    // Convert department calendar data to the format expected by TimeOffCalendar
+    return departmentCalendarData.map(entry => ({
+      date: new Date(entry.date),
+      userId: entry.userId,
+      userName: entry.userName,
+      type: entry.type.toUpperCase(),
+      status: entry.status,
+    }));
+  }, [departmentCalendarData]);
   
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -1691,6 +1696,7 @@ function TimeOffTab({
           mode="select"
           selectedDates={selectedDates}
           onDatesChange={setSelectedDates}
+          onMonthChange={setCalendarMonth}
           holidays={holidays}
           timeOffData={approvedTimeOffData}
         />
