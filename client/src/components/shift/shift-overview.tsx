@@ -247,12 +247,15 @@ export function OwnerShiftOverview() {
     );
   }
 
-  const departments = data?.departments || [];
+  const allDepartments = data?.departments || [];
+  
+  // Only show departments that have employees
+  const departments = allDepartments.filter(d => d.employees.length > 0);
   
   // Calculate totals
-  const totalWorking = departments.reduce((sum, d) => sum + d.summary.working, 0);
-  const totalOnBreak = departments.reduce((sum, d) => sum + d.summary.onBreak, 0);
-  const totalNotStarted = departments.reduce((sum, d) => sum + d.summary.notStarted, 0);
+  const totalWorking = allDepartments.reduce((sum, d) => sum + d.summary.working, 0);
+  const totalOnBreak = allDepartments.reduce((sum, d) => sum + d.summary.onBreak, 0);
+  const totalNotStarted = allDepartments.reduce((sum, d) => sum + d.summary.notStarted, 0);
 
   return (
     <Card>
@@ -278,24 +281,18 @@ export function OwnerShiftOverview() {
       <CardContent>
         {departments.length === 0 ? (
           <p className="text-muted-foreground text-center py-8">
-            No departments found
+            No employees found
           </p>
         ) : (
           <div className="space-y-6">
             {departments.map(dept => (
               <div key={dept.department.id}>
                 <h3 className="font-semibold text-sm mb-2">{dept.department.name}</h3>
-                {dept.employees.length === 0 ? (
-                  <p className="text-xs text-muted-foreground py-2">
-                    No employees in this department
-                  </p>
-                ) : (
-                  <div className="space-y-2">
-                    {dept.employees.map(employee => (
-                      <EmployeeShiftCard key={employee.user.id} employee={employee} />
-                    ))}
-                  </div>
-                )}
+                <div className="space-y-2">
+                  {dept.employees.map(employee => (
+                    <EmployeeShiftCard key={employee.user.id} employee={employee} />
+                  ))}
+                </div>
               </div>
             ))}
           </div>
