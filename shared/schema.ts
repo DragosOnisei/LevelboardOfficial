@@ -816,5 +816,75 @@ export const insertUserTourStatusSchema = createInsertSchema(userTourStatus).omi
 export type UserTourStatus = typeof userTourStatus.$inferSelect;
 export type InsertUserTourStatus = z.infer<typeof insertUserTourStatusSchema>;
 
+// ============ TIME-OFF REQUEST SYSTEM ============
+
+// Time-off request types
+export const TIME_OFF_TYPES = ["pto", "sick", "remote"] as const;
+export type TimeOffType = typeof TIME_OFF_TYPES[number];
+
+// Time-off request statuses
+export const TIME_OFF_STATUSES = ["pending", "approved", "denied", "cancelled"] as const;
+export type TimeOffStatus = typeof TIME_OFF_STATUSES[number];
+
+// Time-off requests table
+export const timeOffRequests = pgTable("time_off_requests", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  departmentId: varchar("department_id"),
+  type: text("type").notNull(), // pto, sick, remote
+  status: text("status").notNull().default("pending"), // pending, approved, denied, cancelled
+  notes: text("notes"), // Employee notes when submitting
+  managerNotes: text("manager_notes"), // Manager notes when approving/denying
+  reviewedBy: varchar("reviewed_by"), // Manager who reviewed
+  reviewedAt: timestamp("reviewed_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertTimeOffRequestSchema = createInsertSchema(timeOffRequests).omit({
+  id: true,
+  reviewedBy: true,
+  reviewedAt: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export type TimeOffRequest = typeof timeOffRequests.$inferSelect;
+export type InsertTimeOffRequest = z.infer<typeof insertTimeOffRequestSchema>;
+
+// Time-off request days (each request can have multiple days)
+export const timeOffRequestDays = pgTable("time_off_request_days", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  requestId: varchar("request_id").notNull(),
+  date: timestamp("date").notNull(), // The specific date requested
+});
+
+export const insertTimeOffRequestDaySchema = createInsertSchema(timeOffRequestDays).omit({
+  id: true,
+});
+export type TimeOffRequestDay = typeof timeOffRequestDays.$inferSelect;
+export type InsertTimeOffRequestDay = z.infer<typeof insertTimeOffRequestDaySchema>;
+
+// Government holidays table
+export const timeOffHolidays = pgTable("time_off_holidays", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  date: timestamp("date").notNull(),
+  country: text("country").notNull(), // "US", "RO"
+  year: integer("year").notNull(),
+});
+
+export const insertTimeOffHolidaySchema = createInsertSchema(timeOffHolidays).omit({
+  id: true,
+});
+export type TimeOffHoliday = typeof timeOffHolidays.$inferSelect;
+export type InsertTimeOffHoliday = z.infer<typeof insertTimeOffHolidaySchema>;
+
+// Extended type for time-off request with days included
+export interface TimeOffRequestWithDays extends TimeOffRequest {
+  days: TimeOffRequestDay[];
+  userName?: string;
+  userAvatar?: string;
+}
+
 // Export auth models
 export * from "./models/auth";
