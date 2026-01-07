@@ -1906,7 +1906,6 @@ export default function OwnerDashboard() {
                           <Badge variant="outline" className="bg-cyan-500/10 text-cyan-600 border-cyan-500/30">
                             Staff
                           </Badge>
-                          <span className="text-xs text-muted-foreground">({staffTier.length} employees)</span>
                         </div>
                         <div className="space-y-4">
                           {Object.entries(byDept).map(([deptId, people]) => {
