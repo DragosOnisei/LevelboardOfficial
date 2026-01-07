@@ -46,6 +46,7 @@ import {
 } from "recharts";
 import type { User, RewardRequest, Rank } from "@shared/schema";
 import { RANK_POINT_THRESHOLDS } from "@shared/schema";
+import { ManagerShiftOverview } from "@/components/shift/shift-overview";
 
 // Demo data for charts - different datasets for different time ranges
 const xpActivityData7Days = [
@@ -486,6 +487,16 @@ export default function ManagerDashboard() {
             </div>
           </CardContent>
         </Card>
+      </motion.div>
+
+      {/* Shift Overview */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.5 }}
+        data-testid="manager-shift-overview-section"
+      >
+        <ManagerShiftOverview />
       </motion.div>
 
       {/* Award House Points Dialog */}

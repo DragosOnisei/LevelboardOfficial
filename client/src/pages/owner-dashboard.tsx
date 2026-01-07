@@ -58,6 +58,7 @@ import { ManageHousesList, AssignHouseDialog } from "@/components/game/house-man
 import { HouseLeaderboard } from "@/components/game/house-leaderboard";
 import type { Department, Team, User, House, CareerPathState, CareerPathTransition, CareerTemplate } from "@shared/schema";
 import { CORPORATE_TITLES, ROLE_TIERS, type RoleTier, getTierFromTitle, legacyRoleToTier } from "@shared/schema";
+import { OwnerShiftOverview } from "@/components/shift/shift-overview";
 
 // Helper to determine a user's tier
 function getUserTier(user: User): RoleTier {
@@ -2018,6 +2019,16 @@ export default function OwnerDashboard() {
             </Card>
           </TabsContent>
         </Tabs>
+      </motion.div>
+
+      {/* Company Shift Overview */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.6 }}
+        data-testid="owner-shift-overview-section"
+      >
+        <OwnerShiftOverview />
       </motion.div>
 
       {managerForHouse && (
