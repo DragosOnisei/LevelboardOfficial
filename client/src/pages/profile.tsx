@@ -1,6 +1,6 @@
 import { useState, useRef, useCallback, useEffect, useMemo } from "react";
 import { motion } from "framer-motion";
-import { useParams, useLocation } from "wouter";
+import { useParams } from "wouter";
 import { 
   User, Calendar as CalendarIcon, Award, TrendingUp,
   Camera, Zap, Clock, Target, Home, Building2, Users,
@@ -1453,23 +1453,32 @@ export default function ProfilePage() {
   const { toast } = useToast();
   const { user: authContextUser, updateUser } = useAuth();
   const params = useParams<{ userId?: string }>();
-  const [location] = useLocation();
   const viewingUserId = params.userId;
   const isViewingOther = viewingUserId && viewingUserId !== authContextUser?.id;
   
-  // Read tab from URL query parameter
-  const urlParams = new URLSearchParams(location.split('?')[1] || '');
-  const tabFromUrl = urlParams.get('tab');
-  const validTabs = ['overview', 'badges', 'documents', 'settings'];
-  const initialTab = tabFromUrl && validTabs.includes(tabFromUrl) ? tabFromUrl : 'overview';
-  const [activeTab, setActiveTab] = useState(initialTab);
+  // Read tab from URL query parameter using window.location.search
+  // (wouter's useLocation doesn't include query params)
+  const getTabFromUrl = () => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const tab = urlParams.get('tab');
+    const validTabs = ['overview', 'badges', 'documents', 'settings'];
+    return tab && validTabs.includes(tab) ? tab : 'overview';
+  };
   
-  // Update tab when URL changes
+  const [activeTab, setActiveTab] = useState(getTabFromUrl);
+  
+  // Update tab when URL changes (for navigation from notifications)
   useEffect(() => {
-    if (tabFromUrl && validTabs.includes(tabFromUrl)) {
-      setActiveTab(tabFromUrl);
-    }
-  }, [tabFromUrl]);
+    const handlePopState = () => {
+      setActiveTab(getTabFromUrl());
+    };
+    
+    // Check on mount and when search params change
+    setActiveTab(getTabFromUrl());
+    
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
 
   // Use dashboard stats as the single source of truth (same as employee dashboard)
   // This ensures profile page shows the same data as the dashboard
