@@ -4532,6 +4532,34 @@ export async function registerRoutes(
     }
   });
 
+  // GET /api/shifts/history - Get shift history for authenticated user
+  app.get("/api/shifts/history", async (req, res) => {
+    try {
+      const authUser = (req as any).user;
+      if (!authUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const userRecord = await storage.getUserByEmail(authUser.email);
+      if (!userRecord) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      const shifts = await storage.getShiftHistoryByUser(userRecord.id);
+      
+      // Get breaks for each shift
+      const shiftsWithBreaks = await Promise.all(shifts.map(async (shift) => {
+        const breaks = await storage.getBreakSessionsByShift(shift.id);
+        return { ...shift, breaks };
+      }));
+
+      res.json({ shifts: shiftsWithBreaks });
+    } catch (error) {
+      console.error("Get shift history error:", error);
+      res.status(500).json({ error: "Failed to get shift history" });
+    }
+  });
+
   // POST /api/shifts/start - Start a new shift
   app.post("/api/shifts/start", async (req, res) => {
     try {

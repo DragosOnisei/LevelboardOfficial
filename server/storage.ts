@@ -325,6 +325,7 @@ export interface IStorage {
   getShiftSessionsByDate(userId: string, date: string): Promise<ShiftSession[]>;
   getShiftSessionsByDepartment(departmentId: string): Promise<ShiftSession[]>;
   getAllActiveShifts(): Promise<ShiftSession[]>;
+  getShiftHistoryByUser(userId: string): Promise<ShiftSession[]>;
   createShiftSession(session: InsertShiftSession): Promise<ShiftSession>;
   updateShiftSession(id: string, updates: Partial<ShiftSession>): Promise<ShiftSession | undefined>;
   
@@ -2333,6 +2334,12 @@ export class DatabaseStorage implements IStorage {
   async getAllActiveShifts(): Promise<ShiftSession[]> {
     return await db!.select().from(shiftSessions)
       .where(isNull(shiftSessions.shiftEndAt))
+      .orderBy(desc(shiftSessions.shiftStartAt));
+  }
+
+  async getShiftHistoryByUser(userId: string): Promise<ShiftSession[]> {
+    return await db!.select().from(shiftSessions)
+      .where(eq(shiftSessions.userId, userId))
       .orderBy(desc(shiftSessions.shiftStartAt));
   }
 
@@ -4839,6 +4846,12 @@ export class MemStorage implements IStorage {
   async getAllActiveShifts(): Promise<ShiftSession[]> {
     return await db!.select().from(shiftSessions)
       .where(isNull(shiftSessions.shiftEndAt))
+      .orderBy(desc(shiftSessions.shiftStartAt));
+  }
+
+  async getShiftHistoryByUser(userId: string): Promise<ShiftSession[]> {
+    return await db!.select().from(shiftSessions)
+      .where(eq(shiftSessions.userId, userId))
       .orderBy(desc(shiftSessions.shiftStartAt));
   }
 
