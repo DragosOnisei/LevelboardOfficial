@@ -31,6 +31,10 @@ import {
   type CompanyDeletionSchedule, type InsertCompanyDeletionSchedule,
   type EmployeeInvitation, type InsertEmployeeInvitation,
   type EmployeeDocument, type InsertEmployeeDocument,
+  type ShiftSession, type InsertShiftSession,
+  type BreakSession, type InsertBreakSession,
+  shiftSessions,
+  breakSessions,
   type UserRole,
   RANKS, RANK_XP_THRESHOLDS, RANK_POINT_THRESHOLDS, type Rank,
   users,
@@ -315,6 +319,20 @@ export interface IStorage {
   getDocument(id: string): Promise<EmployeeDocument | undefined>;
   updateDocument(id: string, updates: Partial<EmployeeDocument>): Promise<EmployeeDocument | undefined>;
   deleteDocument(id: string): Promise<boolean>;
+
+  // Shift/Break Tracking
+  getCurrentShiftSession(userId: string): Promise<ShiftSession | undefined>;
+  getShiftSessionsByDate(userId: string, date: string): Promise<ShiftSession[]>;
+  getShiftSessionsByDepartment(departmentId: string): Promise<ShiftSession[]>;
+  getAllActiveShifts(): Promise<ShiftSession[]>;
+  createShiftSession(session: InsertShiftSession): Promise<ShiftSession>;
+  updateShiftSession(id: string, updates: Partial<ShiftSession>): Promise<ShiftSession | undefined>;
+  
+  // Break Sessions
+  getActiveBreakSession(shiftSessionId: string): Promise<BreakSession | undefined>;
+  getBreakSessionsByShift(shiftSessionId: string): Promise<BreakSession[]>;
+  createBreakSession(session: InsertBreakSession): Promise<BreakSession>;
+  updateBreakSession(id: string, updates: Partial<BreakSession>): Promise<BreakSession | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2283,6 +2301,77 @@ export class DatabaseStorage implements IStorage {
   async deleteDocument(id: string): Promise<boolean> {
     await db!.delete(employeeDocuments).where(eq(employeeDocuments.id, id));
     return true;
+  }
+
+  // Shift/Break Tracking Implementation
+  async getCurrentShiftSession(userId: string): Promise<ShiftSession | undefined> {
+    const [result] = await db!.select().from(shiftSessions)
+      .where(and(
+        eq(shiftSessions.userId, userId),
+        isNull(shiftSessions.shiftEndAt)
+      ))
+      .orderBy(desc(shiftSessions.shiftStartAt))
+      .limit(1);
+    return result;
+  }
+
+  async getShiftSessionsByDate(userId: string, date: string): Promise<ShiftSession[]> {
+    return await db!.select().from(shiftSessions)
+      .where(and(
+        eq(shiftSessions.userId, userId),
+        eq(shiftSessions.sessionDate, date)
+      ))
+      .orderBy(desc(shiftSessions.shiftStartAt));
+  }
+
+  async getShiftSessionsByDepartment(departmentId: string): Promise<ShiftSession[]> {
+    return await db!.select().from(shiftSessions)
+      .where(eq(shiftSessions.departmentId, departmentId))
+      .orderBy(desc(shiftSessions.shiftStartAt));
+  }
+
+  async getAllActiveShifts(): Promise<ShiftSession[]> {
+    return await db!.select().from(shiftSessions)
+      .where(isNull(shiftSessions.shiftEndAt))
+      .orderBy(desc(shiftSessions.shiftStartAt));
+  }
+
+  async createShiftSession(session: InsertShiftSession): Promise<ShiftSession> {
+    const [result] = await db!.insert(shiftSessions).values(session).returning();
+    return result;
+  }
+
+  async updateShiftSession(id: string, updates: Partial<ShiftSession>): Promise<ShiftSession | undefined> {
+    const [result] = await db!.update(shiftSessions).set(updates).where(eq(shiftSessions.id, id)).returning();
+    return result;
+  }
+
+  // Break Sessions Implementation
+  async getActiveBreakSession(shiftSessionId: string): Promise<BreakSession | undefined> {
+    const [result] = await db!.select().from(breakSessions)
+      .where(and(
+        eq(breakSessions.shiftSessionId, shiftSessionId),
+        isNull(breakSessions.breakEndAt)
+      ))
+      .orderBy(desc(breakSessions.breakStartAt))
+      .limit(1);
+    return result;
+  }
+
+  async getBreakSessionsByShift(shiftSessionId: string): Promise<BreakSession[]> {
+    return await db!.select().from(breakSessions)
+      .where(eq(breakSessions.shiftSessionId, shiftSessionId))
+      .orderBy(desc(breakSessions.breakStartAt));
+  }
+
+  async createBreakSession(session: InsertBreakSession): Promise<BreakSession> {
+    const [result] = await db!.insert(breakSessions).values(session).returning();
+    return result;
+  }
+
+  async updateBreakSession(id: string, updates: Partial<BreakSession>): Promise<BreakSession | undefined> {
+    const [result] = await db!.update(breakSessions).set(updates).where(eq(breakSessions.id, id)).returning();
+    return result;
   }
 }
 
@@ -4718,6 +4807,76 @@ export class MemStorage implements IStorage {
   async deleteDocument(id: string): Promise<boolean> {
     await db!.delete(employeeDocuments).where(eq(employeeDocuments.id, id));
     return true;
+  }
+
+  // Shift/Break Tracking Implementation (MemStorage stubs - uses DB)
+  async getCurrentShiftSession(userId: string): Promise<ShiftSession | undefined> {
+    const [result] = await db!.select().from(shiftSessions)
+      .where(and(
+        eq(shiftSessions.userId, userId),
+        isNull(shiftSessions.shiftEndAt)
+      ))
+      .orderBy(desc(shiftSessions.shiftStartAt))
+      .limit(1);
+    return result;
+  }
+
+  async getShiftSessionsByDate(userId: string, date: string): Promise<ShiftSession[]> {
+    return await db!.select().from(shiftSessions)
+      .where(and(
+        eq(shiftSessions.userId, userId),
+        eq(shiftSessions.sessionDate, date)
+      ))
+      .orderBy(desc(shiftSessions.shiftStartAt));
+  }
+
+  async getShiftSessionsByDepartment(departmentId: string): Promise<ShiftSession[]> {
+    return await db!.select().from(shiftSessions)
+      .where(eq(shiftSessions.departmentId, departmentId))
+      .orderBy(desc(shiftSessions.shiftStartAt));
+  }
+
+  async getAllActiveShifts(): Promise<ShiftSession[]> {
+    return await db!.select().from(shiftSessions)
+      .where(isNull(shiftSessions.shiftEndAt))
+      .orderBy(desc(shiftSessions.shiftStartAt));
+  }
+
+  async createShiftSession(session: InsertShiftSession): Promise<ShiftSession> {
+    const [result] = await db!.insert(shiftSessions).values(session).returning();
+    return result;
+  }
+
+  async updateShiftSession(id: string, updates: Partial<ShiftSession>): Promise<ShiftSession | undefined> {
+    const [result] = await db!.update(shiftSessions).set(updates).where(eq(shiftSessions.id, id)).returning();
+    return result;
+  }
+
+  async getActiveBreakSession(shiftSessionId: string): Promise<BreakSession | undefined> {
+    const [result] = await db!.select().from(breakSessions)
+      .where(and(
+        eq(breakSessions.shiftSessionId, shiftSessionId),
+        isNull(breakSessions.breakEndAt)
+      ))
+      .orderBy(desc(breakSessions.breakStartAt))
+      .limit(1);
+    return result;
+  }
+
+  async getBreakSessionsByShift(shiftSessionId: string): Promise<BreakSession[]> {
+    return await db!.select().from(breakSessions)
+      .where(eq(breakSessions.shiftSessionId, shiftSessionId))
+      .orderBy(desc(breakSessions.breakStartAt));
+  }
+
+  async createBreakSession(session: InsertBreakSession): Promise<BreakSession> {
+    const [result] = await db!.insert(breakSessions).values(session).returning();
+    return result;
+  }
+
+  async updateBreakSession(id: string, updates: Partial<BreakSession>): Promise<BreakSession | undefined> {
+    const [result] = await db!.update(breakSessions).set(updates).where(eq(breakSessions.id, id)).returning();
+    return result;
   }
 }
 
