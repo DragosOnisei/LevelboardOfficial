@@ -251,16 +251,7 @@ export function OwnerShiftOverview() {
           <div className="space-y-6">
             {departments.map(dept => (
               <div key={dept.department.id}>
-                <div className="flex items-center justify-between mb-2">
-                  <h3 className="font-semibold text-sm">{dept.department.name}</h3>
-                  <div className="flex gap-1 text-xs">
-                    <span className="text-green-600 dark:text-green-400">{dept.summary.working}W</span>
-                    <span className="text-muted-foreground">/</span>
-                    <span className="text-orange-600 dark:text-orange-400">{dept.summary.onBreak}B</span>
-                    <span className="text-muted-foreground">/</span>
-                    <span>{dept.summary.notStarted}N</span>
-                  </div>
-                </div>
+                <h3 className="font-semibold text-sm mb-2">{dept.department.name}</h3>
                 {dept.employees.length === 0 ? (
                   <p className="text-xs text-muted-foreground py-2">
                     No employees in this department
