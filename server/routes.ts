@@ -5324,17 +5324,39 @@ export async function registerRoutes(
         parsedDates
       );
 
-      // Create notification for department manager if department exists
-      if (user.departmentId) {
+      // Create notification for approvers based on submitter's role
+      // Managers/Owners submit requests → notify company owners (excluding themselves)
+      // Employees submit requests → notify department managers (excluding themselves)
+      if (user.role === "manager" || user.role === "owner") {
+        // Manager/Owner submitting - notify all company owners except themselves
+        const allUsers = await storage.getAllUsers();
+        const companyOwners = allUsers.filter(u => 
+          u.role === "owner" && 
+          u.id !== user.id // Don't notify yourself
+        );
+        for (const owner of companyOwners) {
+          await storage.createNotification({
+            userId: owner.id,
+            type: "approval",
+            title: "New Time-Off Request",
+            message: `${user.displayName} (${user.role === "owner" ? "Owner" : "Manager"}) has submitted a ${type.toUpperCase()} request for ${dates.length} day(s).`,
+            link: `/manager`,
+          });
+        }
+      } else if (user.departmentId) {
+        // Employee submitting - notify department managers
         const deptUsers = await storage.getUsersByDepartment(user.departmentId);
-        const managers = deptUsers.filter(u => u.role === "manager" || u.role === "owner");
+        const managers = deptUsers.filter(u => 
+          (u.role === "manager" || u.role === "owner") && 
+          u.id !== user.id // Don't notify yourself
+        );
         for (const manager of managers) {
           await storage.createNotification({
             userId: manager.id,
             type: "approval",
             title: "New Time-Off Request",
             message: `${user.displayName} has submitted a ${type.toUpperCase()} request for ${dates.length} day(s).`,
-            link: `/time-off/pending`,
+            link: `/manager`,
           });
         }
       }
