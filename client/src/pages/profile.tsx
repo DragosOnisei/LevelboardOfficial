@@ -7,7 +7,7 @@ import {
   Briefcase, FileText, Bell, Shield, Sun, Moon,
   Check, AlertCircle, ChevronRight, ChevronDown, LogOut,
   Download, Upload, Send, Eye, X, Plus, Inbox, Send as SendIcon,
-  CloudUpload, Trash2
+  CloudUpload, Trash2, Laptop, Palmtree, Thermometer
 } from "lucide-react";
 import { format } from "date-fns";
 import { Calendar } from "@/components/ui/calendar";
@@ -1614,6 +1614,28 @@ export default function ProfilePage() {
     enabled: user?.role === "owner",
   });
 
+  const updateStatusMutation = useMutation({
+    mutationFn: async (workStatus: string) => {
+      const res = await apiRequest("PATCH", `/api/users/${profileUserId}`, { workStatus });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/dashboard/stats?role=employee'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/users', profileUserId] });
+      toast({
+        title: "Status Updated",
+        description: "Your work status has been updated.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to update status. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [isSavingAvatar, setIsSavingAvatar] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -1788,6 +1810,54 @@ export default function ProfilePage() {
                   <p className="text-sm mt-2" data-testid="text-bio">{user.bio}</p>
                 )}
               </div>
+
+              {!isViewingOther && (
+                <div className="flex items-start">
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <Button variant="outline" size="sm" className="gap-2" data-testid="button-set-status">
+                        {(user.workStatus === "vacation") && <Palmtree className="h-4 w-4 text-amber-500" />}
+                        {(user.workStatus === "sick") && <Thermometer className="h-4 w-4 text-red-500" />}
+                        {(user.workStatus === "remote") && <Laptop className="h-4 w-4 text-blue-500" />}
+                        {(!user.workStatus || user.workStatus === "home") && <Home className="h-4 w-4 text-green-500" />}
+                        <span className="hidden sm:inline">
+                          {user.workStatus === "vacation" ? "Vacation" :
+                           user.workStatus === "sick" ? "Sick" :
+                           user.workStatus === "remote" ? "Remote" : "Home"}
+                        </span>
+                        <ChevronDown className="h-3 w-3" />
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-48 p-2" align="end">
+                      <div className="space-y-1">
+                        <p className="text-xs font-medium text-muted-foreground px-2 py-1">Set Status</p>
+                        {[
+                          { value: "home", label: "Home", icon: Home, color: "text-green-500" },
+                          { value: "vacation", label: "Vacation", icon: Palmtree, color: "text-amber-500" },
+                          { value: "sick", label: "Sick", icon: Thermometer, color: "text-red-500" },
+                          { value: "remote", label: "Remote", icon: Laptop, color: "text-blue-500" },
+                        ].map((status) => (
+                          <Button
+                            key={status.value}
+                            variant="ghost"
+                            size="sm"
+                            className={`w-full justify-start gap-2 ${user.workStatus === status.value ? 'bg-accent' : ''}`}
+                            onClick={() => updateStatusMutation.mutate(status.value)}
+                            disabled={updateStatusMutation.isPending}
+                            data-testid={`button-status-${status.value}`}
+                          >
+                            <status.icon className={`h-4 w-4 ${status.color}`} />
+                            {status.label}
+                            {user.workStatus === status.value && (
+                              <Check className="h-3 w-3 ml-auto" />
+                            )}
+                          </Button>
+                        ))}
+                      </div>
+                    </PopoverContent>
+                  </Popover>
+                </div>
+              )}
 
             </div>
           </CardContent>

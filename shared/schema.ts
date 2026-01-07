@@ -142,6 +142,8 @@ export const users = pgTable("users", {
   ptoDaysTotal: integer("pto_days_total").notNull().default(21),
   ptoDaysUsed: integer("pto_days_used").notNull().default(0),
   employmentStartDate: timestamp("employment_start_date"),
+  // Work status (home, vacation, sick, remote)
+  workStatus: text("work_status").notNull().default("home"),
 });
 
 // Notifications table
