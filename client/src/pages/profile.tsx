@@ -7,7 +7,7 @@ import {
   Briefcase, FileText, Bell, Shield, Sun, Moon,
   Check, AlertCircle, ChevronRight, ChevronDown, LogOut,
   Download, Upload, Send, Eye, X, Plus, Inbox, Send as SendIcon,
-  CloudUpload, Trash2, Laptop, Palmtree, Thermometer
+  CloudUpload, Trash2, Laptop, Palmtree, Thermometer, CalendarDays
 } from "lucide-react";
 import { format } from "date-fns";
 import { Calendar } from "@/components/ui/calendar";
@@ -46,7 +46,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useToast } from "@/hooks/use-toast";
+import { TimeOffCalendar } from "@/components/time-off/time-off-calendar";
 import { useAuth } from "@/lib/auth-context";
 import { useTheme } from "@/lib/theme-provider";
 import { RankBadge } from "@/components/game/rank-badge";
@@ -1517,6 +1519,317 @@ function SettingsTab({ userId }: { userId: string }) {
   );
 }
 
+interface TimeOffRequest {
+  id: string;
+  userId: string;
+  departmentId: string | null;
+  type: "PTO" | "Sick" | "Remote";
+  notes: string | null;
+  dates: string[];
+  status: "pending" | "approved" | "denied" | "cancelled";
+  managerNotes: string | null;
+  createdAt: string;
+  reviewedAt: string | null;
+  reviewedBy: string | null;
+}
+
+interface TimeOffHoliday {
+  name: string;
+  date: Date;
+  country: string;
+}
+
+function TimeOffTab({ 
+  userId, 
+  departmentId, 
+  ptoAvailable 
+}: { 
+  userId: string; 
+  departmentId: string | null;
+  ptoAvailable: number;
+}) {
+  const { toast } = useToast();
+  const [selectedDates, setSelectedDates] = useState<Date[]>([]);
+  const [requestType, setRequestType] = useState<"PTO" | "Sick" | "Remote">("PTO");
+  const [notes, setNotes] = useState("");
+  
+  const currentYear = new Date().getFullYear();
+  
+  const { data: holidays = [] } = useQuery<TimeOffHoliday[]>({
+    queryKey: ["/api/time-off/holidays", { country: "US", year: currentYear }],
+    queryFn: async () => {
+      const response = await fetch(`/api/time-off/holidays?country=US&year=${currentYear}`);
+      if (!response.ok) return [];
+      return response.json();
+    },
+  });
+  
+  const { data: requests = [], isLoading: isLoadingRequests } = useQuery<TimeOffRequest[]>({
+    queryKey: ["/api/time-off/requests", { userId }],
+    queryFn: async () => {
+      const response = await fetch(`/api/time-off/requests?userId=${userId}`);
+      if (!response.ok) return [];
+      return response.json();
+    },
+    enabled: !!userId,
+  });
+  
+  const submitMutation = useMutation({
+    mutationFn: async (data: { userId: string; departmentId: string | null; type: string; notes: string; dates: string[] }) => {
+      const res = await apiRequest("POST", "/api/time-off/requests", data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/time-off/requests"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/time-off/calendar"] });
+      toast({
+        title: "Request Submitted",
+        description: "Your time off request has been submitted for approval.",
+      });
+      setSelectedDates([]);
+      setNotes("");
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to submit request. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+  
+  const cancelMutation = useMutation({
+    mutationFn: async (requestId: string) => {
+      const res = await apiRequest("DELETE", `/api/time-off/requests/${requestId}`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/time-off/requests"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/time-off/calendar"] });
+      toast({
+        title: "Request Cancelled",
+        description: "Your time off request has been cancelled.",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to cancel request. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+  
+  const handleSubmit = () => {
+    if (selectedDates.length === 0) return;
+    
+    submitMutation.mutate({
+      userId,
+      departmentId,
+      type: requestType,
+      notes: notes.trim() || "",
+      dates: selectedDates.map(d => format(d, "yyyy-MM-dd")),
+    });
+  };
+  
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case "pending":
+        return <Badge className="bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 border-amber-300 dark:border-amber-700">Pending</Badge>;
+      case "approved":
+        return <Badge className="bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 border-green-300 dark:border-green-700">Approved</Badge>;
+      case "denied":
+        return <Badge className="bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400 border-red-300 dark:border-red-700">Denied</Badge>;
+      case "cancelled":
+        return <Badge className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-600">Cancelled</Badge>;
+      default:
+        return <Badge variant="outline">{status}</Badge>;
+    }
+  };
+  
+  const getTypeBadge = (type: string) => {
+    switch (type) {
+      case "PTO":
+        return <Badge variant="outline" className="text-blue-600 dark:text-blue-400 border-blue-300 dark:border-blue-600">PTO</Badge>;
+      case "Sick":
+        return <Badge variant="outline" className="text-red-600 dark:text-red-400 border-red-300 dark:border-red-600">Sick</Badge>;
+      case "Remote":
+        return <Badge variant="outline" className="text-green-600 dark:text-green-400 border-green-300 dark:border-green-600">Remote</Badge>;
+      default:
+        return <Badge variant="outline">{type}</Badge>;
+    }
+  };
+  
+  const wouldExceedBalance = requestType === "PTO" && selectedDates.length > ptoAvailable;
+  
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <TimeOffCalendar
+          mode="select"
+          selectedDates={selectedDates}
+          onDatesChange={setSelectedDates}
+          holidays={holidays}
+        />
+        
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <CalendarDays className="h-5 w-5" />
+              Request Time Off
+            </CardTitle>
+            <CardDescription>
+              Select dates on the calendar and fill in the details below
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <div className="space-y-3">
+              <Label>Request Type</Label>
+              <RadioGroup
+                value={requestType}
+                onValueChange={(value) => setRequestType(value as "PTO" | "Sick" | "Remote")}
+                className="flex flex-wrap gap-4"
+              >
+                <div className="flex items-center space-x-2">
+                  <RadioGroupItem value="PTO" id="type-pto" data-testid="radio-pto" />
+                  <Label htmlFor="type-pto" className="cursor-pointer">PTO</Label>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <RadioGroupItem value="Sick" id="type-sick" data-testid="radio-sick" />
+                  <Label htmlFor="type-sick" className="cursor-pointer">Sick</Label>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <RadioGroupItem value="Remote" id="type-remote" data-testid="radio-remote" />
+                  <Label htmlFor="type-remote" className="cursor-pointer">Remote</Label>
+                </div>
+              </RadioGroup>
+            </div>
+            
+            <div className="p-4 rounded-lg bg-muted/50 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-muted-foreground">Selected Days</span>
+                <span className="font-semibold" data-testid="text-selected-days">{selectedDates.length}</span>
+              </div>
+              {requestType === "PTO" && (
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-muted-foreground">PTO Available</span>
+                  <span className="font-semibold text-green-600 dark:text-green-400" data-testid="text-pto-available">{ptoAvailable} days</span>
+                </div>
+              )}
+            </div>
+            
+            {wouldExceedBalance && (
+              <div className="flex items-center gap-2 p-3 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800">
+                <AlertCircle className="h-4 w-4 text-amber-600 dark:text-amber-400 flex-shrink-0" />
+                <p className="text-sm text-amber-700 dark:text-amber-300" data-testid="text-pto-warning">
+                  This request exceeds your available PTO balance ({ptoAvailable} days available, {selectedDates.length} days requested)
+                </p>
+              </div>
+            )}
+            
+            <div className="space-y-2">
+              <Label htmlFor="notes">Notes (Optional)</Label>
+              <Textarea
+                id="notes"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Add any additional notes for your manager..."
+                rows={3}
+                data-testid="input-time-off-notes"
+              />
+            </div>
+            
+            <Button
+              className="w-full"
+              onClick={handleSubmit}
+              disabled={selectedDates.length === 0 || submitMutation.isPending}
+              data-testid="button-submit-time-off"
+            >
+              {submitMutation.isPending ? "Submitting..." : "Submit Request"}
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+      
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Clock className="h-5 w-5" />
+            Request History
+          </CardTitle>
+          <CardDescription>
+            Your past and pending time off requests
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {isLoadingRequests ? (
+            <div className="space-y-3">
+              {[1, 2, 3].map(i => (
+                <Skeleton key={i} className="h-16 rounded-lg" />
+              ))}
+            </div>
+          ) : requests.length === 0 ? (
+            <div className="text-center py-8">
+              <CalendarDays className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+              <p className="text-muted-foreground">No time off requests yet</p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {requests.map((request) => (
+                <Card key={request.id} data-testid={`request-card-${request.id}`}>
+                  <CardContent className="p-4">
+                    <div className="flex items-start justify-between gap-4 flex-wrap">
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          {getTypeBadge(request.type)}
+                          {getStatusBadge(request.status)}
+                        </div>
+                        <p className="text-sm font-medium">
+                          {request.dates.length === 1 
+                            ? format(new Date(request.dates[0]), "MMM d, yyyy")
+                            : `${format(new Date(request.dates[0]), "MMM d")} - ${format(new Date(request.dates[request.dates.length - 1]), "MMM d, yyyy")}`
+                          }
+                          <span className="text-muted-foreground ml-2">
+                            ({request.dates.length} day{request.dates.length !== 1 ? 's' : ''})
+                          </span>
+                        </p>
+                        {request.notes && (
+                          <p className="text-sm text-muted-foreground">{request.notes}</p>
+                        )}
+                        {request.managerNotes && (
+                          <p className="text-sm text-muted-foreground italic">
+                            Manager: {request.managerNotes}
+                          </p>
+                        )}
+                        <p className="text-xs text-muted-foreground">
+                          Submitted {format(new Date(request.createdAt), "MMM d, yyyy 'at' h:mm a")}
+                        </p>
+                      </div>
+                      
+                      {request.status === "pending" && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => cancelMutation.mutate(request.id)}
+                          disabled={cancelMutation.isPending}
+                          data-testid={`button-cancel-request-${request.id}`}
+                        >
+                          <X className="h-4 w-4 mr-1" />
+                          Cancel
+                        </Button>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
 interface DashboardStats {
   user: UserType & { houseName?: string | null; departmentName?: string | null };
 }
@@ -1533,7 +1846,7 @@ export default function ProfilePage() {
   const getTabFromUrl = () => {
     const urlParams = new URLSearchParams(window.location.search);
     const tab = urlParams.get('tab');
-    const validTabs = ['overview', 'badges', 'documents', 'settings'];
+    const validTabs = ['overview', 'badges', 'documents', 'timeoff', 'settings'];
     return tab && validTabs.includes(tab) ? tab : 'overview';
   };
   
@@ -1869,10 +2182,11 @@ export default function ProfilePage() {
       </motion.div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList className="grid w-full grid-cols-4">
+        <TabsList className="grid w-full grid-cols-5">
           <TabsTrigger value="overview" data-testid="tab-overview">Overview</TabsTrigger>
           <TabsTrigger value="badges" data-testid="tab-badges">Badges</TabsTrigger>
           <TabsTrigger value="documents" data-testid="tab-documents">Documents</TabsTrigger>
+          <TabsTrigger value="timeoff" data-testid="tab-timeoff">Time Off</TabsTrigger>
           <TabsTrigger value="settings" data-testid="tab-settings">Settings</TabsTrigger>
         </TabsList>
 
@@ -1906,6 +2220,25 @@ export default function ProfilePage() {
                 <FileText className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
                 <p className="text-muted-foreground">
                   You can only view documents for your own profile.
+                </p>
+              </CardContent>
+            </Card>
+          )}
+        </TabsContent>
+
+        <TabsContent value="timeoff">
+          {!isViewingOther && profileUserId ? (
+            <TimeOffTab 
+              userId={profileUserId} 
+              departmentId={user?.departmentId || null}
+              ptoAvailable={(user?.ptoDaysTotal || 21) - (user?.ptoDaysUsed || 0)}
+            />
+          ) : (
+            <Card>
+              <CardContent className="py-12 text-center">
+                <CalendarDays className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                <p className="text-muted-foreground">
+                  You can only manage time off for your own profile.
                 </p>
               </CardContent>
             </Card>

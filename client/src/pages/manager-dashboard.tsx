@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { Link } from "wouter";
 import { motion } from "framer-motion";
+import { format, parseISO } from "date-fns";
 import { 
   Users, TrendingUp, Clock, CheckCircle, ChevronRight,
-  BarChart3, Award, Gift, AlertCircle, Plus, Zap
+  BarChart3, Award, Gift, AlertCircle, Plus, Zap,
+  Calendar, AlertTriangle, X
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -44,7 +46,7 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from "recharts";
-import type { User, RewardRequest, Rank } from "@shared/schema";
+import type { User, RewardRequest, Rank, TimeOffRequestWithDays } from "@shared/schema";
 import { RANK_POINT_THRESHOLDS } from "@shared/schema";
 import { ManagerShiftOverview } from "@/components/shift/shift-overview";
 
@@ -130,6 +132,146 @@ interface ManagerDashboardStats {
   avgQualityScore: number;
 }
 
+// Helper function to format date range
+function formatDateRange(days: { date: Date | string }[]): string {
+  if (!days || days.length === 0) return "No dates";
+  
+  const sortedDays = [...days].sort((a, b) => 
+    new Date(a.date).getTime() - new Date(b.date).getTime()
+  );
+  
+  const firstDate = new Date(sortedDays[0].date);
+  const lastDate = new Date(sortedDays[sortedDays.length - 1].date);
+  
+  if (days.length === 1) {
+    return format(firstDate, "MMM d, yyyy");
+  }
+  
+  if (firstDate.getMonth() === lastDate.getMonth() && firstDate.getFullYear() === lastDate.getFullYear()) {
+    return `${format(firstDate, "MMM d")}-${format(lastDate, "d, yyyy")} (${days.length} day${days.length > 1 ? 's' : ''})`;
+  }
+  
+  return `${format(firstDate, "MMM d")} - ${format(lastDate, "MMM d, yyyy")} (${days.length} day${days.length > 1 ? 's' : ''})`;
+}
+
+// Get badge variant and class based on time-off type
+function getTimeOffBadgeStyles(type: string): { variant: "default" | "destructive" | "outline" | "secondary"; className: string } {
+  switch (type.toLowerCase()) {
+    case "pto":
+      return { variant: "default", className: "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400" };
+    case "sick":
+      return { variant: "destructive", className: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400" };
+    case "remote":
+      return { variant: "default", className: "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400" };
+    default:
+      return { variant: "secondary", className: "" };
+  }
+}
+
+// Time-Off Request Card Component with Overlap Detection
+function TimeOffRequestCard({ 
+  request, 
+  departmentId,
+  onApprove, 
+  onDeny,
+  isApproving 
+}: { 
+  request: TimeOffRequestWithDays;
+  departmentId?: string;
+  onApprove: (requestId: string) => void;
+  onDeny: (request: TimeOffRequestWithDays) => void;
+  isApproving: boolean;
+}) {
+  // Fetch overlapping requests
+  const datesParam = request.days?.map(d => new Date(d.date).toISOString().split('T')[0]).join(',') || '';
+  
+  const { data: overlaps = [] } = useQuery<Array<{ userName: string; type: string; dates: string[] }>>({
+    queryKey: ['/api/time-off/overlaps', departmentId, datesParam],
+    queryFn: async () => {
+      if (!departmentId || !datesParam) return [];
+      const response = await fetch(`/api/time-off/overlaps?departmentId=${departmentId}&dates=${datesParam}`);
+      if (!response.ok) return [];
+      const data = await response.json();
+      // Filter out the current user's request
+      return data.filter((o: { userId?: string }) => o.userId !== request.userId);
+    },
+    enabled: !!departmentId && !!datesParam,
+  });
+
+  const badgeStyles = getTimeOffBadgeStyles(request.type);
+
+  return (
+    <div
+      className="flex flex-col gap-3 p-4 rounded-lg border"
+      data-testid={`timeoff-request-${request.id}`}
+    >
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <Avatar className="h-10 w-10">
+            {request.userAvatar && <AvatarImage src={request.userAvatar} alt={request.userName || "Employee"} />}
+            <AvatarFallback>
+              {request.userName?.split(" ").map(n => n[0]).join("") || "?"}
+            </AvatarFallback>
+          </Avatar>
+          <div>
+            <p className="text-sm font-medium">{request.userName || "Unknown Employee"}</p>
+            <div className="flex items-center gap-2 flex-wrap">
+              <Badge className={badgeStyles.className}>
+                {request.type.toUpperCase()}
+              </Badge>
+              <span className="text-sm text-muted-foreground flex items-center gap-1">
+                <Calendar className="h-3 w-3" />
+                {formatDateRange(request.days || [])}
+              </span>
+            </div>
+          </div>
+        </div>
+        
+        <div className="flex gap-2">
+          <Button 
+            size="sm" 
+            variant="outline" 
+            onClick={() => onDeny(request)}
+            data-testid={`button-deny-timeoff-${request.id}`}
+          >
+            Deny
+          </Button>
+          <Button 
+            size="sm" 
+            onClick={() => onApprove(request.id)}
+            disabled={isApproving}
+            data-testid={`button-approve-timeoff-${request.id}`}
+          >
+            <CheckCircle className="h-4 w-4 mr-1" />
+            Approve
+          </Button>
+        </div>
+      </div>
+      
+      {/* Employee notes */}
+      {request.notes && (
+        <p className="text-sm text-muted-foreground pl-13 ml-13">
+          <span className="font-medium">Note:</span> {request.notes}
+        </p>
+      )}
+      
+      {/* Overlap warning */}
+      {overlaps.length > 0 && (
+        <div className="flex items-start gap-2 p-2 rounded-md bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400 text-sm">
+          <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
+          <div>
+            {overlaps.map((overlap, idx) => (
+              <p key={idx}>
+                <span className="font-medium">{overlap.userName}</span> also has {overlap.type.toUpperCase()} on overlapping dates
+              </p>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function ManagerDashboard() {
   const { user } = useAuth();
   const [timeRange, setTimeRange] = useState("7days");
@@ -138,6 +280,9 @@ export default function ManagerDashboard() {
   const [selectedEmployee, setSelectedEmployee] = useState<User | null>(null);
   const [awardAmount, setAwardAmount] = useState("");
   const [awardReason, setAwardReason] = useState("");
+  const [denyDialogOpen, setDenyDialogOpen] = useState(false);
+  const [requestToDeny, setRequestToDeny] = useState<TimeOffRequestWithDays | null>(null);
+  const [denyNotes, setDenyNotes] = useState("");
   
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -179,6 +324,91 @@ export default function ManagerDashboard() {
     },
     enabled: !!user,
   });
+
+  // Fetch pending time-off requests for the manager's department
+  const { data: pendingTimeOffRequests = [] } = useQuery<TimeOffRequestWithDays[]>({
+    queryKey: ['/api/time-off/requests', 'pending', user?.departmentId],
+    queryFn: async () => {
+      const response = await fetch(`/api/time-off/requests?departmentId=${user?.departmentId}&status=pending`);
+      if (!response.ok) throw new Error('Failed to fetch time-off requests');
+      return response.json();
+    },
+    enabled: !!user?.departmentId,
+  });
+
+  // Mutation to approve time-off request
+  const approveTimeOffMutation = useMutation({
+    mutationFn: async ({ requestId }: { requestId: string }) => {
+      const response = await apiRequest("PATCH", `/api/time-off/requests/${requestId}`, {
+        status: "approved",
+        reviewedBy: user?.id,
+      });
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/time-off/requests'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/dashboard/stats'] });
+      toast({
+        title: "Request Approved",
+        description: "The time-off request has been approved.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to approve request. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Mutation to deny time-off request
+  const denyTimeOffMutation = useMutation({
+    mutationFn: async ({ requestId, managerNotes }: { requestId: string; managerNotes?: string }) => {
+      const response = await apiRequest("PATCH", `/api/time-off/requests/${requestId}`, {
+        status: "denied",
+        reviewedBy: user?.id,
+        managerNotes,
+      });
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/time-off/requests'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/dashboard/stats'] });
+      setDenyDialogOpen(false);
+      setRequestToDeny(null);
+      setDenyNotes("");
+      toast({
+        title: "Request Denied",
+        description: "The time-off request has been denied.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to deny request. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleApproveTimeOff = (requestId: string) => {
+    approveTimeOffMutation.mutate({ requestId });
+  };
+
+  const handleOpenDenyDialog = (request: TimeOffRequestWithDays) => {
+    setRequestToDeny(request);
+    setDenyNotes("");
+    setDenyDialogOpen(true);
+  };
+
+  const handleDenyTimeOff = () => {
+    if (!requestToDeny) return;
+    denyTimeOffMutation.mutate({
+      requestId: requestToDeny.id,
+      managerNotes: denyNotes || undefined,
+    });
+  };
 
   const awardPointsMutation = useMutation({
     mutationFn: async ({ userId, amount, reason }: { userId: string; amount: number; reason: string }) => {
@@ -257,7 +487,8 @@ export default function ManagerDashboard() {
   }
 
   const leaderboard = stats?.leaderboard || [];
-  const pendingApprovals = rewardRequests.filter(r => r.status === "pending");
+  const pendingRewardApprovals = rewardRequests.filter(r => r.status === "pending");
+  const totalPendingCount = pendingRewardApprovals.length + pendingTimeOffRequests.length;
 
   return (
     <div className="p-6 space-y-6 max-w-7xl mx-auto">
@@ -579,12 +810,25 @@ export default function ManagerDashboard() {
             <CardTitle className="flex items-center gap-2">
               <AlertCircle className="h-5 w-5 text-amber-500" />
               Pending Approvals
-              <Badge variant="secondary">{pendingApprovals.length}</Badge>
+              <Badge variant="secondary">{totalPendingCount}</Badge>
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="space-y-3">
-              {pendingApprovals.length > 0 ? pendingApprovals.map((item) => (
+              {/* Time-Off Requests */}
+              {pendingTimeOffRequests.map((request) => (
+                <TimeOffRequestCard
+                  key={request.id}
+                  request={request}
+                  departmentId={user?.departmentId ?? undefined}
+                  onApprove={handleApproveTimeOff}
+                  onDeny={handleOpenDenyDialog}
+                  isApproving={approveTimeOffMutation.isPending}
+                />
+              ))}
+              
+              {/* Reward/Point Requests */}
+              {pendingRewardApprovals.map((item) => (
                 <div
                   key={item.id}
                   className="flex items-center justify-between gap-4 p-4 rounded-lg border"
@@ -627,7 +871,10 @@ export default function ManagerDashboard() {
                     </div>
                   </div>
                 </div>
-              )) : (
+              ))}
+              
+              {/* Empty state */}
+              {totalPendingCount === 0 && (
                 <p className="text-sm text-muted-foreground text-center py-4">
                   No pending approvals
                 </p>
@@ -732,6 +979,53 @@ export default function ManagerDashboard() {
               data-testid="button-confirm-award"
             >
               {awardPointsMutation.isPending ? "Awarding..." : "Award House Points"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Deny Time-Off Request Dialog */}
+      <Dialog open={denyDialogOpen} onOpenChange={setDenyDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <X className="h-5 w-5 text-red-500" />
+              Deny Time-Off Request
+            </DialogTitle>
+            <DialogDescription>
+              {requestToDeny && (
+                <>
+                  Denying {requestToDeny.type.toUpperCase()} request from{" "}
+                  <span className="font-medium">{requestToDeny.userName}</span> for{" "}
+                  {formatDateRange(requestToDeny.days || [])}
+                </>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="deny-notes">Reason for Denial (Optional)</Label>
+              <Textarea
+                id="deny-notes"
+                placeholder="Provide a reason for denying this request..."
+                value={denyNotes}
+                onChange={(e) => setDenyNotes(e.target.value)}
+                className="min-h-[100px]"
+                data-testid="input-deny-notes"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDenyDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button 
+              variant="destructive"
+              onClick={handleDenyTimeOff}
+              disabled={denyTimeOffMutation.isPending}
+              data-testid="button-confirm-deny"
+            >
+              {denyTimeOffMutation.isPending ? "Denying..." : "Deny Request"}
             </Button>
           </DialogFooter>
         </DialogContent>
