@@ -154,6 +154,7 @@ export const notifications = pgTable("notifications", {
   title: text("title").notNull(),
   message: text("message").notNull(),
   data: jsonb("data"), // Additional data like XP amount, badge info, etc.
+  link: text("link"), // Optional link to navigate to when notification is clicked
   read: boolean("read").notNull().default(false),
   createdAt: timestamp("created_at").defaultNow(),
 });

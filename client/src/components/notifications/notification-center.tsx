@@ -47,6 +47,11 @@ function getNotificationIcon(type: string) {
 }
 
 function getNotificationRoute(notification: Notification): string | null {
+  // If notification has a direct link, use it
+  if (notification.link) {
+    return notification.link;
+  }
+  
   const data = notification.data as Record<string, any> | null;
   
   switch (notification.type) {
@@ -80,9 +85,10 @@ function getNotificationRoute(notification: Notification): string | null {
     case "welcome":
       return "/";
     
-    // Approval requests -> Dashboard (manager view)
+    // Approval requests -> Manager dashboard pending approvals
+    case "approval":
     case "approval_request":
-      return "/";
+      return "/manager#pending-approvals";
     
     // System notifications - no specific route
     case "system":
@@ -245,7 +251,29 @@ export function NotificationCenter() {
         markReadMutation.mutate(notification.id);
       }
       setIsOpen(false);
-      setLocation(route);
+      
+      // Parse route for path and hash
+      const [path, hash] = route.split('#');
+      
+      // Navigate to the path
+      setLocation(path || '/');
+      
+      // If there's a hash, scroll to the element after navigation
+      if (hash) {
+        setTimeout(() => {
+          const element = document.getElementById(hash);
+          if (element) {
+            // Scroll to center the element
+            element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            
+            // Add highlight animation
+            element.classList.add('highlight-flash');
+            setTimeout(() => {
+              element.classList.remove('highlight-flash');
+            }, 2000);
+          }
+        }, 600);
+      }
     }
   };
 

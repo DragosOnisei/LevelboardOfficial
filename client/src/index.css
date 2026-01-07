@@ -205,6 +205,29 @@
   50% { box-shadow: 0 0 20px hsl(var(--primary) / 0.6); }
 }
 
+@keyframes highlight-flash {
+  0% { 
+    box-shadow: 0 0 0 0 hsl(var(--primary) / 0.7);
+    transform: scale(1);
+  }
+  20% { 
+    box-shadow: 0 0 0 8px hsl(var(--primary) / 0.4);
+    transform: scale(1.01);
+  }
+  50% {
+    box-shadow: 0 0 0 12px hsl(var(--primary) / 0.2);
+    transform: scale(1.005);
+  }
+  100% { 
+    box-shadow: 0 0 0 0 hsl(var(--primary) / 0);
+    transform: scale(1);
+  }
+}
+
+.highlight-flash {
+  animation: highlight-flash 1.5s ease-out;
+}
+
 @layer utilities {
 
   /* Hide ugly search cancel button in Chrome until we can style it properly */
