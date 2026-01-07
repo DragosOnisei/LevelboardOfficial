@@ -484,10 +484,32 @@ export default function ManagerDashboard() {
               Award House Points
             </DialogTitle>
             <DialogDescription>
-              Award House Points to {selectedEmployee?.displayName} for their achievements
+              Award House Points to {selectedEmployee?.displayName || "a team member"} for their achievements
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
+            {/* Employee selector - show when no employee pre-selected */}
+            <div className="space-y-2">
+              <Label htmlFor="employee">Select Employee</Label>
+              <Select 
+                value={selectedEmployee?.id || ""} 
+                onValueChange={(value) => {
+                  const employee = leaderboard.find(m => m.id === value);
+                  if (employee) setSelectedEmployee(employee);
+                }}
+              >
+                <SelectTrigger data-testid="select-award-employee">
+                  <SelectValue placeholder="Choose an employee..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {leaderboard.map((member) => (
+                    <SelectItem key={member.id} value={member.id}>
+                      {member.displayName} - {member.currentRank} L{member.currentLevel}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
             <div className="space-y-2">
               <Label htmlFor="amount">House Points Amount</Label>
               <Input
@@ -528,7 +550,7 @@ export default function ManagerDashboard() {
             </Button>
             <Button 
               onClick={handleAwardPoints}
-              disabled={!awardAmount || !awardReason || awardPointsMutation.isPending}
+              disabled={!selectedEmployee || !awardAmount || !awardReason || awardPointsMutation.isPending}
               data-testid="button-confirm-award"
             >
               {awardPointsMutation.isPending ? "Awarding..." : "Award House Points"}
