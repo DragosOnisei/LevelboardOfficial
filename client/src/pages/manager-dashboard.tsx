@@ -133,6 +133,19 @@ export default function ManagerDashboard() {
     enabled: !!selectedTeam,
   });
 
+  // Fetch all employees for the award dialog (excludes owners)
+  const { data: allEmployees = [] } = useQuery<User[]>({
+    queryKey: ['/api/users', 'awardable'],
+    queryFn: async () => {
+      const response = await fetch('/api/users');
+      if (!response.ok) throw new Error('Failed to fetch employees');
+      const users = await response.json();
+      // Filter to only show employees (not owners or the current user)
+      return users.filter((u: User) => u.role !== 'owner' && u.id !== user?.id);
+    },
+    enabled: !!user,
+  });
+
   const awardPointsMutation = useMutation({
     mutationFn: async ({ userId, amount, reason }: { userId: string; amount: number; reason: string }) => {
       const response = await apiRequest("POST", `/api/users/${userId}/award-points`, {
@@ -494,7 +507,7 @@ export default function ManagerDashboard() {
               <Select 
                 value={selectedEmployee?.id || ""} 
                 onValueChange={(value) => {
-                  const employee = leaderboard.find(m => m.id === value);
+                  const employee = allEmployees.find(m => m.id === value);
                   if (employee) setSelectedEmployee(employee);
                 }}
               >
@@ -502,11 +515,17 @@ export default function ManagerDashboard() {
                   <SelectValue placeholder="Choose an employee..." />
                 </SelectTrigger>
                 <SelectContent>
-                  {leaderboard.map((member) => (
-                    <SelectItem key={member.id} value={member.id}>
-                      {member.displayName} - {member.currentRank} L{member.currentLevel}
-                    </SelectItem>
-                  ))}
+                  {allEmployees.length === 0 ? (
+                    <div className="px-2 py-4 text-sm text-muted-foreground text-center">
+                      No employees available
+                    </div>
+                  ) : (
+                    allEmployees.map((member) => (
+                      <SelectItem key={member.id} value={member.id}>
+                        {member.displayName} - {member.currentRank} L{member.currentLevel}
+                      </SelectItem>
+                    ))
+                  )}
                 </SelectContent>
               </Select>
             </div>
