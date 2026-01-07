@@ -81,9 +81,12 @@ function getInitials(name: string): string {
 
 interface ShiftControlsProps {
   userRole?: "employee" | "manager" | "owner";
+  viewOnly?: boolean;
+  targetUserId?: string;
+  viewerRole?: "employee" | "manager" | "owner";
 }
 
-export function ShiftControls({ userRole = "employee" }: ShiftControlsProps) {
+export function ShiftControls({ userRole = "employee", viewOnly = false, targetUserId, viewerRole }: ShiftControlsProps) {
   const { toast } = useToast();
   const [elapsedTime, setElapsedTime] = useState(0);
   const [breakTime, setBreakTime] = useState(0);
@@ -98,20 +101,42 @@ export function ShiftControls({ userRole = "employee" }: ShiftControlsProps) {
   const [staffSelectedMonth, setStaffSelectedMonth] = useState<string>(currentMonth);
 
   const isManagerOrOwner = userRole === "manager" || userRole === "owner";
+  const canViewOthersShifts = viewerRole === "manager" || viewerRole === "owner";
 
+  // Fetch current shift - for own profile or target user if viewing another's profile
   const { data, isLoading } = useQuery<CurrentShiftResponse>({
-    queryKey: ["/api/shifts/current"],
+    queryKey: viewOnly && targetUserId 
+      ? ["/api/shifts/user", targetUserId, "current"] 
+      : ["/api/shifts/current"],
+    queryFn: viewOnly && targetUserId && canViewOthersShifts
+      ? async () => {
+          const res = await fetch(`/api/shifts/user/${targetUserId}/current`);
+          if (!res.ok) throw new Error("Failed to fetch shift");
+          return res.json();
+        }
+      : undefined,
     refetchInterval: 30000,
+    enabled: !viewOnly || (viewOnly && canViewOthersShifts),
   });
 
+  // Fetch shift history - for own profile or target user if viewing another's profile
   const { data: historyData, isLoading: historyLoading } = useQuery<ShiftHistoryResponse>({
-    queryKey: ["/api/shifts/history"],
-    enabled: activeTab === "my-activity",
+    queryKey: viewOnly && targetUserId 
+      ? ["/api/shifts/user", targetUserId, "history"] 
+      : ["/api/shifts/history"],
+    queryFn: viewOnly && targetUserId && canViewOthersShifts
+      ? async () => {
+          const res = await fetch(`/api/shifts/user/${targetUserId}/history`);
+          if (!res.ok) throw new Error("Failed to fetch shift history");
+          return res.json();
+        }
+      : undefined,
+    enabled: activeTab === "my-activity" && (!viewOnly || (viewOnly && canViewOthersShifts)),
   });
 
   const { data: deptHistoryData, isLoading: deptHistoryLoading } = useQuery<ShiftHistoryResponse>({
     queryKey: ["/api/shifts/department-history"],
-    enabled: activeTab === "staff-activity" && isManagerOrOwner,
+    enabled: activeTab === "staff-activity" && isManagerOrOwner && !viewOnly,
   });
 
   const currentShift = data?.shift;
@@ -433,13 +458,13 @@ export function ShiftControls({ userRole = "employee" }: ShiftControlsProps) {
           <TabsList className="w-full">
             <TabsTrigger value="controls" className="flex-1" data-testid="tab-shift-controls">
               <Clock className="w-4 h-4 mr-2" />
-              Controls
+              {viewOnly ? "Status" : "Controls"}
             </TabsTrigger>
             <TabsTrigger value="my-activity" className="flex-1" data-testid="tab-my-activity">
               <History className="w-4 h-4 mr-2" />
-              My Activity
+              {viewOnly ? "Activity" : "My Activity"}
             </TabsTrigger>
-            {isManagerOrOwner && (
+            {isManagerOrOwner && !viewOnly && (
               <TabsTrigger value="staff-activity" className="flex-1" data-testid="tab-staff-activity">
                 <Users className="w-4 h-4 mr-2" />
                 Staff Activity
@@ -465,58 +490,70 @@ export function ShiftControls({ userRole = "employee" }: ShiftControlsProps) {
                   </div>
                 </div>
 
-                <div className="flex gap-2">
-                  {isOnBreak ? (
-                    <Button
-                      onClick={() => endBreakMutation.mutate()}
-                      disabled={endBreakMutation.isPending}
-                      className="flex-1 bg-amber-700 hover:bg-amber-800 text-white"
-                      data-testid="button-end-break"
-                    >
-                      <ArrowRightCircle className="w-4 h-4 mr-2" />
-                      {endBreakMutation.isPending ? "Ending..." : "End Break"}
-                    </Button>
-                  ) : (
-                    <Button
-                      onClick={() => startBreakMutation.mutate()}
-                      disabled={startBreakMutation.isPending}
-                      className="flex-1 bg-orange-500 hover:bg-orange-600 text-white"
-                      data-testid="button-start-break"
-                    >
-                      <Coffee className="w-4 h-4 mr-2" />
-                      {startBreakMutation.isPending ? "Starting..." : "Start Break"}
-                    </Button>
-                  )}
-                  <Button
-                    onClick={() => endShiftMutation.mutate()}
-                    disabled={endShiftMutation.isPending || isOnBreak}
-                    className="flex-1 bg-red-600 hover:bg-red-700 text-white"
-                    data-testid="button-end-shift"
-                  >
-                    <StopCircle className="w-4 h-4 mr-2" />
-                    {endShiftMutation.isPending ? "Ending..." : "End Shift"}
-                  </Button>
-                </div>
+                {!viewOnly && (
+                  <>
+                    <div className="flex gap-2">
+                      {isOnBreak ? (
+                        <Button
+                          onClick={() => endBreakMutation.mutate()}
+                          disabled={endBreakMutation.isPending}
+                          className="flex-1 bg-amber-700 hover:bg-amber-800 text-white"
+                          data-testid="button-end-break"
+                        >
+                          <ArrowRightCircle className="w-4 h-4 mr-2" />
+                          {endBreakMutation.isPending ? "Ending..." : "End Break"}
+                        </Button>
+                      ) : (
+                        <Button
+                          onClick={() => startBreakMutation.mutate()}
+                          disabled={startBreakMutation.isPending}
+                          className="flex-1 bg-orange-500 hover:bg-orange-600 text-white"
+                          data-testid="button-start-break"
+                        >
+                          <Coffee className="w-4 h-4 mr-2" />
+                          {startBreakMutation.isPending ? "Starting..." : "Start Break"}
+                        </Button>
+                      )}
+                      <Button
+                        onClick={() => endShiftMutation.mutate()}
+                        disabled={endShiftMutation.isPending || isOnBreak}
+                        className="flex-1 bg-red-600 hover:bg-red-700 text-white"
+                        data-testid="button-end-shift"
+                      >
+                        <StopCircle className="w-4 h-4 mr-2" />
+                        {endShiftMutation.isPending ? "Ending..." : "End Shift"}
+                      </Button>
+                    </div>
 
-                {isOnBreak && (
+                    {isOnBreak && (
+                      <p className="text-sm text-center text-muted-foreground">
+                        End your break before ending your shift
+                      </p>
+                    )}
+                  </>
+                )}
+
+                {viewOnly && (
                   <p className="text-sm text-center text-muted-foreground">
-                    End your break before ending your shift
+                    {isOnBreak ? "Currently on break" : "Shift in progress"}
                   </p>
                 )}
               </>
             ) : (
               <div className="text-center space-y-4">
                 <p className="text-muted-foreground">No active shift</p>
-                <Button
-                  onClick={() => startShiftMutation.mutate()}
-                  disabled={startShiftMutation.isPending}
-                  className="w-full bg-green-600 hover:bg-green-700 text-white"
-                  size="lg"
-                  data-testid="button-start-shift"
-                >
-                  <PlayCircle className="w-5 h-5 mr-2" />
-                  {startShiftMutation.isPending ? "Starting..." : "Start Shift"}
-                </Button>
+                {!viewOnly && (
+                  <Button
+                    onClick={() => startShiftMutation.mutate()}
+                    disabled={startShiftMutation.isPending}
+                    className="w-full bg-green-600 hover:bg-green-700 text-white"
+                    size="lg"
+                    data-testid="button-start-shift"
+                  >
+                    <PlayCircle className="w-5 h-5 mr-2" />
+                    {startShiftMutation.isPending ? "Starting..." : "Start Shift"}
+                  </Button>
+                )}
               </div>
             )}
           </TabsContent>

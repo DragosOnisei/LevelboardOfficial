@@ -198,6 +198,9 @@ function OverviewTab({
   careerTemplate,
   totalEmployees,
   totalDepartments,
+  isViewingOther,
+  targetUserId,
+  viewerRole,
 }: { 
   user: UserType | null; 
   departmentName: string | null;
@@ -205,6 +208,9 @@ function OverviewTab({
   careerTemplate: CareerTemplate | null;
   totalEmployees?: number;
   totalDepartments?: number;
+  isViewingOther?: boolean;
+  targetUserId?: string;
+  viewerRole?: "employee" | "manager" | "owner";
 }) {
   if (!user) return null;
   
@@ -328,7 +334,12 @@ function OverviewTab({
         </CardContent>
       </Card>
 
-      <ShiftControls userRole={user.role as "employee" | "manager" | "owner"} />
+      <ShiftControls 
+        userRole={user.role as "employee" | "manager" | "owner"} 
+        viewOnly={isViewingOther}
+        targetUserId={targetUserId}
+        viewerRole={viewerRole}
+      />
     </div>
   );
 }
@@ -1799,6 +1810,9 @@ export default function ProfilePage() {
             careerTemplate={careerTemplate || null}
             totalEmployees={allUsers.filter(u => u.role !== "owner").length}
             totalDepartments={allDepartments.length}
+            isViewingOther={!!isViewingOther}
+            targetUserId={viewingUserId}
+            viewerRole={authContextUser?.role as "employee" | "manager" | "owner"}
           />
         </TabsContent>
 

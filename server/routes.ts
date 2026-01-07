@@ -4532,6 +4532,98 @@ export async function registerRoutes(
     }
   });
 
+  // GET /api/shifts/user/:userId/current - Get current shift for a specific user (managers/owners only)
+  app.get("/api/shifts/user/:userId/current", async (req, res) => {
+    try {
+      const authUser = (req as any).user;
+      if (!authUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const currentUser = await storage.getUserByEmail(authUser.email);
+      if (!currentUser) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      // Only managers and owners can view other users' shifts
+      if (currentUser.role !== "manager" && currentUser.role !== "owner") {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      const targetUserId = req.params.userId;
+      const targetUser = await storage.getUser(targetUserId);
+      if (!targetUser) {
+        return res.status(404).json({ error: "Target user not found" });
+      }
+
+      // Managers can only view shifts of users in their department
+      if (currentUser.role === "manager" && targetUser.departmentId !== currentUser.departmentId) {
+        return res.status(403).json({ error: "Access denied - user is not in your department" });
+      }
+
+      const currentShift = await storage.getCurrentShiftSession(targetUserId);
+      if (!currentShift) {
+        return res.json({ shift: null, activeBreak: null });
+      }
+
+      const activeBreak = await storage.getActiveBreakSession(currentShift.id);
+      const allBreaks = await storage.getBreakSessionsByShift(currentShift.id);
+
+      res.json({ 
+        shift: currentShift, 
+        activeBreak,
+        breaks: allBreaks
+      });
+    } catch (error) {
+      console.error("Get user current shift error:", error);
+      res.status(500).json({ error: "Failed to get user current shift" });
+    }
+  });
+
+  // GET /api/shifts/user/:userId/history - Get shift history for a specific user (managers/owners only)
+  app.get("/api/shifts/user/:userId/history", async (req, res) => {
+    try {
+      const authUser = (req as any).user;
+      if (!authUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const currentUser = await storage.getUserByEmail(authUser.email);
+      if (!currentUser) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      // Only managers and owners can view other users' shifts
+      if (currentUser.role !== "manager" && currentUser.role !== "owner") {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      const targetUserId = req.params.userId;
+      const targetUser = await storage.getUser(targetUserId);
+      if (!targetUser) {
+        return res.status(404).json({ error: "Target user not found" });
+      }
+
+      // Managers can only view shifts of users in their department
+      if (currentUser.role === "manager" && targetUser.departmentId !== currentUser.departmentId) {
+        return res.status(403).json({ error: "Access denied - user is not in your department" });
+      }
+
+      const shifts = await storage.getShiftHistoryByUser(targetUserId);
+      
+      // Get breaks for each shift
+      const shiftsWithBreaks = await Promise.all(shifts.map(async (shift) => {
+        const breaks = await storage.getBreakSessionsByShift(shift.id);
+        return { ...shift, breaks };
+      }));
+
+      res.json({ shifts: shiftsWithBreaks });
+    } catch (error) {
+      console.error("Get user shift history error:", error);
+      res.status(500).json({ error: "Failed to get user shift history" });
+    }
+  });
+
   // GET /api/shifts/history - Get shift history for authenticated user
   app.get("/api/shifts/history", async (req, res) => {
     try {
