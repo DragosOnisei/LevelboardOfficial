@@ -1624,53 +1624,6 @@ export default function OwnerDashboard() {
           </Card>
         </motion.div>
 
-        {/* System Activity Feed */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.4 }}
-        >
-          <Card className="h-full">
-            <CardHeader className="flex flex-row items-center justify-between gap-4">
-              <CardTitle className="flex items-center gap-2">
-                <Activity className="h-5 w-5 text-green-500" />
-                System Activity
-              </CardTitle>
-              <Button variant="ghost" size="sm" className="gap-1">
-                Audit Logs <ChevronRight className="h-4 w-4" />
-              </Button>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {auditLogEntries.length > 0 ? (
-                auditLogEntries.map((entry) => (
-                  <div
-                    key={entry.id}
-                    className="flex items-start gap-3 p-3 rounded-lg bg-muted/30"
-                  >
-                    <div className="p-1.5 rounded-full bg-primary/10">
-                      <Activity className="h-3 w-3 text-primary" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="text-sm font-medium">{entry.action}</p>
-                        <span className="text-xs text-muted-foreground">
-                          {formatTimeAgo(entry.timestamp)}
-                        </span>
-                      </div>
-                      <p className="text-sm text-muted-foreground truncate">{entry.details}</p>
-                      <p className="text-xs text-muted-foreground/70">by {entry.user}</p>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <p className="text-sm text-muted-foreground text-center py-4">
-                  No activity yet
-                </p>
-              )}
-            </CardContent>
-          </Card>
-        </motion.div>
-
       </div>
 
       {/* Tabs for Org Chart and Analytics */}
