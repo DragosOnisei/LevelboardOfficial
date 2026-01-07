@@ -51,6 +51,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useTheme } from "@/lib/theme-provider";
 import { RankBadge } from "@/components/game/rank-badge";
 import { HouseBadge } from "@/components/game/house-badge";
+import { ShiftControls } from "@/components/shift/shift-controls";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import type { 
@@ -326,6 +327,8 @@ function OverviewTab({
 
         </CardContent>
       </Card>
+
+      <ShiftControls />
     </div>
   );
 }
