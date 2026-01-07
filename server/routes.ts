@@ -285,6 +285,9 @@ export async function registerRoutes(
       const { avatar, displayName, role, currentRank, bio, titleLabel, level, workStatus } = req.body;
       const updates: Partial<{ avatar: string | null; displayName: string; role: string; currentRank: string; bio: string | null; titleLabel: string; level: number; workStatus: string }> = {};
       
+      // Get user before update to check for status change
+      const userBeforeUpdate = await storage.getUser(req.params.id);
+      
       if (avatar !== undefined) {
         if (typeof avatar === "string" && avatar.length > 10000000) {
           return res.status(400).json({ error: "Avatar image is too large. Maximum size is 10MB." });
@@ -316,6 +319,39 @@ export async function registerRoutes(
       if (!user) {
         return res.status(404).json({ error: "User not found" });
       }
+      
+      // Notify managers when an employee changes their work status
+      if (workStatus !== undefined && userBeforeUpdate && userBeforeUpdate.workStatus !== workStatus) {
+        // Only notify if user is an employee (not manager or owner)
+        if (user.role === "employee" && user.departmentId) {
+          // Find all managers in the same department
+          const allUsers = await storage.getUsers();
+          const departmentManagers = allUsers.filter(
+            u => u.role === "manager" && u.departmentId === user.departmentId
+          );
+          
+          const statusLabels: Record<string, string> = {
+            home: "Home",
+            vacation: "Vacation",
+            sick: "Sick",
+            remote: "Remote"
+          };
+          
+          const newStatusLabel = statusLabels[workStatus] || workStatus;
+          
+          // Send notification to each manager
+          for (const manager of departmentManagers) {
+            await storage.createNotification({
+              userId: manager.id,
+              type: "system",
+              title: "Employee Status Changed",
+              message: `${user.displayName || "An employee"} changed their status to ${newStatusLabel}.`,
+              read: false,
+            });
+          }
+        }
+      }
+      
       res.json(user);
     } catch (error: any) {
       console.error("Update user error:", error);
