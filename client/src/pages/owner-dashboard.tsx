@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
 import { motion } from "framer-motion";
+import { Link } from "wouter";
 import { 
   Building2, Users, TrendingUp, TrendingDown, Activity, ChevronRight,
   Shield, Link2, FileText, CheckCircle, AlertTriangle,
@@ -1713,24 +1714,26 @@ export default function OwnerDashboard() {
                         </Badge>
                       </div>
                       <div className="flex flex-wrap justify-center gap-4">
-                        <div
-                          className="flex flex-col items-center p-5 rounded-lg border-2 border-purple-500/50 bg-gradient-to-br from-purple-500/10 to-indigo-500/10 min-w-[160px] shadow-lg"
-                          data-testid="org-person-owner"
-                        >
-                          <Avatar className="h-14 w-14 mb-2 ring-2 ring-purple-500">
-                            {user.avatar && <AvatarImage src={user.avatar} alt={user.displayName} />}
-                            <AvatarFallback className="bg-gradient-to-br from-purple-500 to-indigo-600 text-white font-bold">
-                              {user.displayName
-                                .split(" ")
-                                .map(n => n[0])
-                                .join("")
-                                .toUpperCase()
-                                .slice(0, 2)}
-                            </AvatarFallback>
-                          </Avatar>
-                          <p className="font-bold text-sm text-center">{user.displayName}</p>
-                          <p className="text-xs font-medium text-purple-600 dark:text-purple-400">{user.titleLabel || "Owner Level 2"}</p>
-                        </div>
+                        <Link href={`/profile/${user.id}`}>
+                          <div
+                            className="flex flex-col items-center p-5 rounded-lg border-2 border-purple-500/50 bg-gradient-to-br from-purple-500/10 to-indigo-500/10 min-w-[160px] shadow-lg cursor-pointer hover-elevate"
+                            data-testid="org-person-owner"
+                          >
+                            <Avatar className="h-14 w-14 mb-2 ring-2 ring-purple-500">
+                              {user.avatar && <AvatarImage src={user.avatar} alt={user.displayName} />}
+                              <AvatarFallback className="bg-gradient-to-br from-purple-500 to-indigo-600 text-white font-bold">
+                                {user.displayName
+                                  .split(" ")
+                                  .map(n => n[0])
+                                  .join("")
+                                  .toUpperCase()
+                                  .slice(0, 2)}
+                              </AvatarFallback>
+                            </Avatar>
+                            <p className="font-bold text-sm text-center">{user.displayName}</p>
+                            <p className="text-xs font-medium text-purple-600 dark:text-purple-400">{user.titleLabel || "Owner Level 2"}</p>
+                          </div>
+                        </Link>
                       </div>
                       <div className="flex justify-center">
                         <div className="w-px h-6 bg-border" />
@@ -1759,21 +1762,22 @@ export default function OwnerDashboard() {
                               .toUpperCase()
                               .slice(0, 2);
                             return (
-                              <div
-                                key={person.id}
-                                className="flex flex-col items-center p-4 rounded-lg border-2 border-amber-500/30 bg-amber-500/5 min-w-[140px]"
-                                data-testid={`org-person-${person.id}`}
-                              >
-                                <Avatar className="h-12 w-12 mb-2 ring-2 ring-amber-500/50">
-                                  {person.avatar && <AvatarImage src={person.avatar} alt={person.displayName} />}
-                                  <AvatarFallback className="bg-amber-500/20 text-amber-700 dark:text-amber-300">
-                                    {initials}
-                                  </AvatarFallback>
-                                </Avatar>
-                                <p className="font-semibold text-sm text-center">{person.displayName}</p>
-                                <p className="text-xs text-amber-600 dark:text-amber-400">{person.titleLabel || person.currentRank}</p>
-                                {dept && <p className="text-xs text-muted-foreground">{dept.name}</p>}
-                              </div>
+                              <Link key={person.id} href={`/profile/${person.id}`}>
+                                <div
+                                  className="flex flex-col items-center p-4 rounded-lg border-2 border-amber-500/30 bg-amber-500/5 min-w-[140px] cursor-pointer hover-elevate"
+                                  data-testid={`org-person-${person.id}`}
+                                >
+                                  <Avatar className="h-12 w-12 mb-2 ring-2 ring-amber-500/50">
+                                    {person.avatar && <AvatarImage src={person.avatar} alt={person.displayName} />}
+                                    <AvatarFallback className="bg-amber-500/20 text-amber-700 dark:text-amber-300">
+                                      {initials}
+                                    </AvatarFallback>
+                                  </Avatar>
+                                  <p className="font-semibold text-sm text-center">{person.displayName}</p>
+                                  <p className="text-xs text-amber-600 dark:text-amber-400">{person.titleLabel || person.currentRank}</p>
+                                  {dept && <p className="text-xs text-muted-foreground">{dept.name}</p>}
+                                </div>
+                              </Link>
                             );
                           })}
                         </div>
@@ -1805,21 +1809,22 @@ export default function OwnerDashboard() {
                               .toUpperCase()
                               .slice(0, 2);
                             return (
-                              <div
-                                key={person.id}
-                                className="flex flex-col items-center p-4 rounded-lg border-2 border-purple-500/30 bg-purple-500/5 min-w-[140px]"
-                                data-testid={`org-person-${person.id}`}
-                              >
-                                <Avatar className="h-10 w-10 mb-2 ring-2 ring-purple-500/50">
-                                  {person.avatar && <AvatarImage src={person.avatar} alt={person.displayName} />}
-                                  <AvatarFallback className="bg-purple-500/20 text-purple-700 dark:text-purple-300">
-                                    {initials}
-                                  </AvatarFallback>
-                                </Avatar>
-                                <p className="font-medium text-sm text-center">{person.displayName}</p>
-                                <p className="text-xs text-purple-600 dark:text-purple-400">{person.titleLabel || person.currentRank}</p>
-                                {dept && <p className="text-xs text-muted-foreground">{dept.name}</p>}
-                              </div>
+                              <Link key={person.id} href={`/profile/${person.id}`}>
+                                <div
+                                  className="flex flex-col items-center p-4 rounded-lg border-2 border-purple-500/30 bg-purple-500/5 min-w-[140px] cursor-pointer hover-elevate"
+                                  data-testid={`org-person-${person.id}`}
+                                >
+                                  <Avatar className="h-10 w-10 mb-2 ring-2 ring-purple-500/50">
+                                    {person.avatar && <AvatarImage src={person.avatar} alt={person.displayName} />}
+                                    <AvatarFallback className="bg-purple-500/20 text-purple-700 dark:text-purple-300">
+                                      {initials}
+                                    </AvatarFallback>
+                                  </Avatar>
+                                  <p className="font-medium text-sm text-center">{person.displayName}</p>
+                                  <p className="text-xs text-purple-600 dark:text-purple-400">{person.titleLabel || person.currentRank}</p>
+                                  {dept && <p className="text-xs text-muted-foreground">{dept.name}</p>}
+                                </div>
+                              </Link>
                             );
                           })}
                         </div>
@@ -1852,25 +1857,26 @@ export default function OwnerDashboard() {
                               .toUpperCase()
                               .slice(0, 2);
                             return (
-                              <div
-                                key={person.id}
-                                className="flex flex-col items-center p-3 rounded-lg border border-green-500/30 bg-green-500/5 min-w-[130px]"
-                                data-testid={`org-person-${person.id}`}
-                              >
-                                <Avatar className="h-9 w-9 mb-2 ring-2 ring-green-500/50">
-                                  {person.avatar && <AvatarImage src={person.avatar} alt={person.displayName} />}
-                                  <AvatarFallback className="bg-green-500/20 text-green-700 dark:text-green-300 text-xs">
-                                    {initials}
-                                  </AvatarFallback>
-                                </Avatar>
-                                <p className="font-medium text-sm text-center">{person.displayName}</p>
-                                <p className="text-xs text-green-600 dark:text-green-400">{person.titleLabel || person.currentRank}</p>
-                                {(dept || team) && (
-                                  <p className="text-xs text-muted-foreground">
-                                    {team?.name || dept?.name}
-                                  </p>
-                                )}
-                              </div>
+                              <Link key={person.id} href={`/profile/${person.id}`}>
+                                <div
+                                  className="flex flex-col items-center p-3 rounded-lg border border-green-500/30 bg-green-500/5 min-w-[130px] cursor-pointer hover-elevate"
+                                  data-testid={`org-person-${person.id}`}
+                                >
+                                  <Avatar className="h-9 w-9 mb-2 ring-2 ring-green-500/50">
+                                    {person.avatar && <AvatarImage src={person.avatar} alt={person.displayName} />}
+                                    <AvatarFallback className="bg-green-500/20 text-green-700 dark:text-green-300 text-xs">
+                                      {initials}
+                                    </AvatarFallback>
+                                  </Avatar>
+                                  <p className="font-medium text-sm text-center">{person.displayName}</p>
+                                  <p className="text-xs text-green-600 dark:text-green-400">{person.titleLabel || person.currentRank}</p>
+                                  {(dept || team) && (
+                                    <p className="text-xs text-muted-foreground">
+                                      {team?.name || dept?.name}
+                                    </p>
+                                  )}
+                                </div>
+                              </Link>
                             );
                           })}
                         </div>
@@ -1919,22 +1925,23 @@ export default function OwnerDashboard() {
                                       .toUpperCase()
                                       .slice(0, 2);
                                     return (
-                                      <div
-                                        key={person.id}
-                                        className="flex items-center gap-2 p-2 rounded-lg border bg-muted/30 hover-elevate"
-                                        data-testid={`org-person-${person.id}`}
-                                      >
-                                        <Avatar className="h-7 w-7">
-                                          {person.avatar && <AvatarImage src={person.avatar} alt={person.displayName} />}
-                                          <AvatarFallback className="bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 text-xs">
-                                            {initials}
-                                          </AvatarFallback>
-                                        </Avatar>
-                                        <div className="min-w-0">
-                                          <p className="text-sm font-medium truncate">{person.displayName}</p>
-                                          <p className="text-xs text-muted-foreground">{person.titleLabel || person.currentRank}</p>
+                                      <Link key={person.id} href={`/profile/${person.id}`}>
+                                        <div
+                                          className="flex items-center gap-2 p-2 rounded-lg border bg-muted/30 cursor-pointer hover-elevate"
+                                          data-testid={`org-person-${person.id}`}
+                                        >
+                                          <Avatar className="h-7 w-7">
+                                            {person.avatar && <AvatarImage src={person.avatar} alt={person.displayName} />}
+                                            <AvatarFallback className="bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 text-xs">
+                                              {initials}
+                                            </AvatarFallback>
+                                          </Avatar>
+                                          <div className="min-w-0">
+                                            <p className="text-sm font-medium truncate">{person.displayName}</p>
+                                            <p className="text-xs text-muted-foreground">{person.titleLabel || person.currentRank}</p>
+                                          </div>
                                         </div>
-                                      </div>
+                                      </Link>
                                     );
                                   })}
                                 </div>
