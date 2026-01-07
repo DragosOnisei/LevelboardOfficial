@@ -3,7 +3,7 @@ import { Link } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Clock, Coffee, PlayCircle, PauseCircle, Users } from "lucide-react";
+import { Clock, Coffee, PlayCircle, PauseCircle, Users, Home, Palmtree, Thermometer, Laptop } from "lucide-react";
 
 interface ShiftUser {
   id: string;
@@ -11,6 +11,7 @@ interface ShiftUser {
   avatar: string | null;
   role: string;
   departmentId?: string;
+  workStatus?: string;
 }
 
 interface ShiftData {
@@ -88,6 +89,19 @@ function StatusBadge({ status }: { status: EmployeeShiftStatus["status"] }) {
   }
 }
 
+function WorkStatusIcon({ workStatus }: { workStatus?: string }) {
+  switch (workStatus) {
+    case "vacation":
+      return <Palmtree className="h-3.5 w-3.5 text-amber-500" />;
+    case "sick":
+      return <Thermometer className="h-3.5 w-3.5 text-red-500" />;
+    case "remote":
+      return <Laptop className="h-3.5 w-3.5 text-blue-500" />;
+    default:
+      return <Home className="h-3.5 w-3.5 text-green-500" />;
+  }
+}
+
 function EmployeeShiftCard({ employee }: { employee: EmployeeShiftStatus }) {
   const { user, status, shift } = employee;
   
@@ -105,7 +119,10 @@ function EmployeeShiftCard({ employee }: { employee: EmployeeShiftStatus }) {
         </Avatar>
         
         <div className="flex-1 min-w-0">
-          <p className="font-medium truncate">{user.displayName}</p>
+          <div className="flex items-center gap-1.5">
+            <p className="font-medium truncate">{user.displayName}</p>
+            <WorkStatusIcon workStatus={user.workStatus} />
+          </div>
           {shift && (
             <p className="text-xs text-muted-foreground">
               Started {formatElapsedTime(shift.shiftStartAt)} ago
