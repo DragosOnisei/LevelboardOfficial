@@ -2146,13 +2146,9 @@ export default function ProfilePage() {
   });
 
   const updateStatusMutation = useMutation({
-    mutationFn: async ({ workStatus, userId }: { workStatus: string; userId: string }) => {
-      // Ensure we have a valid user ID
-      if (!userId) {
-        throw new Error("User ID not available");
-      }
-      console.log("[Status Update] Updating user:", userId, "to status:", workStatus);
-      const res = await apiRequest("PATCH", `/api/users/${userId}`, { workStatus });
+    mutationFn: async (workStatus: string) => {
+      console.log("[Status Update] Updating status to:", workStatus);
+      const res = await apiRequest("POST", "/api/me/status", { workStatus });
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({}));
         console.error("[Status Update] Failed:", errorData);
@@ -2160,9 +2156,16 @@ export default function ProfilePage() {
       }
       return res.json();
     },
-    onSuccess: (_, variables) => {
+    onSuccess: () => {
+      // Invalidate all relevant queries to refresh the UI with the new status
+      queryClient.invalidateQueries({ queryKey: ['/api/dashboard/stats'] });
       queryClient.invalidateQueries({ queryKey: ['/api/dashboard/stats?role=employee'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/users', variables.userId] });
+      queryClient.invalidateQueries({ queryKey: ['/api/dashboard/stats?role=manager'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/dashboard/stats?role=owner'] });
+      // Also invalidate the user profile query if we have the ID
+      if (profileUserId) {
+        queryClient.invalidateQueries({ queryKey: ['/api/users', profileUserId] });
+      }
       toast({
         title: "Status Updated",
         description: "Your work status has been updated.",
@@ -2398,18 +2401,10 @@ export default function ProfilePage() {
                             variant="ghost"
                             className={`w-full justify-start gap-3 ${user.workStatus === status.value ? `${status.selectedBg} text-white` : ''}`}
                             onClick={() => {
-                              if (!profileUserId) {
-                                toast({
-                                  title: "Error",
-                                  description: "Unable to update status. Please refresh the page.",
-                                  variant: "destructive",
-                                });
-                                return;
-                              }
-                              updateStatusMutation.mutate({ workStatus: status.value, userId: profileUserId });
+                              updateStatusMutation.mutate(status.value);
                               setStatusPopoverOpen(false);
                             }}
-                            disabled={updateStatusMutation.isPending || !profileUserId}
+                            disabled={updateStatusMutation.isPending}
                             data-testid={`button-status-${status.value}`}
                           >
                             <status.icon className={`h-5 w-5 ${user.workStatus === status.value ? status.selectedIcon : status.color}`} />

@@ -281,6 +281,117 @@ export async function registerRoutes(
     }
   });
 
+  // ============ DEDICATED WORK STATUS UPDATE ENDPOINT ============
+  // This endpoint resolves the user from the authenticated session, avoiding ID mismatch issues
+  app.post("/api/me/status", async (req, res) => {
+    try {
+      const authUser = (req as any).user;
+      
+      // Guard: Check if user is authenticated at all
+      if (!authUser) {
+        console.log(`[POST /api/me/status] No auth user in request`);
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      // Get auth user ID from session - handle both dev (direct id) and prod (claims.sub) formats
+      const authUserId = authUser.id || authUser.claims?.sub;
+      const authEmail = authUser.email || authUser.claims?.email;
+      
+      console.log(`[POST /api/me/status] Auth context:`, { 
+        authUserId: authUserId ? "present" : "missing", 
+        authEmail: authEmail ? authEmail : "missing",
+        hasClaims: !!authUser.claims
+      });
+      
+      if (!authUserId && !authEmail) {
+        console.log(`[POST /api/me/status] No identifying info in auth context`);
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      const { workStatus } = req.body;
+      if (!workStatus || !["home", "vacation", "sick", "remote"].includes(workStatus)) {
+        return res.status(400).json({ error: "Invalid work status. Must be: home, vacation, sick, or remote" });
+      }
+      
+      // Robust user resolution: prioritize authStorage lookup for reliability
+      let user = null;
+      let resolvedEmail = authEmail;
+      
+      // Step 1: If we have an auth ID, look up the auth_users record to get canonical email
+      if (authUserId) {
+        const authUserRecord = await authStorage.getUser(authUserId);
+        console.log(`[POST /api/me/status] Auth user record lookup for ID ${authUserId}:`, authUserRecord ? `found with email: ${authUserRecord.email}` : 'not found');
+        
+        if (authUserRecord?.email) {
+          // Use the email from auth_users as the canonical email
+          resolvedEmail = authUserRecord.email;
+        }
+      }
+      
+      // Step 2: Find the user in the users table by the resolved email
+      if (resolvedEmail) {
+        user = await storage.getUserByEmail(resolvedEmail);
+        console.log(`[POST /api/me/status] User lookup by email ${resolvedEmail}:`, user ? `found with ID: ${user.id}` : 'not found');
+      }
+      
+      // Step 3: If still not found, try looking up directly by auth ID as the users table ID
+      if (!user && authUserId) {
+        user = await storage.getUser(authUserId);
+        if (user) {
+          console.log(`[POST /api/me/status] User found by direct auth ID lookup: ${user.id}`);
+        }
+      }
+      
+      if (!user) {
+        console.log(`[POST /api/me/status] User not found in users table for auth: ${resolvedEmail || authUserId}`);
+        return res.status(404).json({ error: "User profile not found. Please complete onboarding first." });
+      }
+      
+      console.log(`[POST /api/me/status] Found user: ${user.id}, current status: ${user.workStatus}, new status: ${workStatus}`);
+      
+      // Step 3: Update the user's work status
+      const previousStatus = user.workStatus;
+      const updatedUser = await storage.updateUser(user.id, { workStatus });
+      
+      if (!updatedUser) {
+        console.log(`[POST /api/me/status] Failed to update user ${user.id}`);
+        return res.status(500).json({ error: "Failed to update status" });
+      }
+      
+      console.log(`[POST /api/me/status] Successfully updated status for ${user.id}: ${previousStatus} -> ${workStatus}`);
+      
+      // Step 4: Notify managers when an employee changes their work status
+      if (previousStatus !== workStatus && user.role === "employee" && user.departmentId) {
+        const allUsers = await storage.getAllUsers();
+        const departmentManagers = allUsers.filter(
+          u => u.role === "manager" && u.departmentId === user.departmentId
+        );
+        
+        const statusLabels: Record<string, string> = {
+          home: "Home",
+          vacation: "Vacation", 
+          sick: "Sick",
+          remote: "Remote"
+        };
+        const newStatusLabel = statusLabels[workStatus] || workStatus;
+        
+        for (const manager of departmentManagers) {
+          await storage.createNotification({
+            userId: manager.id,
+            type: "status_change",
+            title: "Employee Status Changed",
+            message: `${user.displayName} changed status to ${newStatusLabel}`,
+          });
+        }
+      }
+      
+      res.json({ success: true, user: updatedUser });
+    } catch (error) {
+      console.error("[POST /api/me/status] Error:", error);
+      res.status(500).json({ error: "Failed to update status" });
+    }
+  });
+
   // Update user (avatar, displayName, etc.)
   app.patch("/api/users/:id", async (req, res) => {
     try {
