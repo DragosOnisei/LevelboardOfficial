@@ -2098,11 +2098,7 @@ export default function ProfilePage() {
 
   // Use dashboard stats user (correct data) instead of authContext user
   const user = isViewingOther ? otherUser : (dashboardStats?.user || authContextUser);
-  // IMPORTANT: Only use dashboardStats.user.id for the profile user ID
-  // authContextUser.id is the Google OAuth ID which doesn't match the users table ID
-  const profileUserId = isViewingOther ? viewingUserId : dashboardStats?.user?.id;
-  // Track if we have the correct user ID (from users table, not from auth)
-  const hasCorrectUserId = isViewingOther ? !!viewingUserId : !!dashboardStats?.user?.id;
+  const profileUserId = isViewingOther ? viewingUserId : (dashboardStats?.user?.id || authContextUser?.id);
 
   const { data: currentHouse } = useQuery<House | null>({
     queryKey: ["/api/users", profileUserId, "house"],
@@ -2146,33 +2142,22 @@ export default function ProfilePage() {
   });
 
   const updateStatusMutation = useMutation({
-    mutationFn: async ({ workStatus, userId }: { workStatus: string; userId: string }) => {
-      // Ensure we have a valid user ID
-      if (!userId) {
-        throw new Error("User ID not available");
-      }
-      console.log("[Status Update] Updating user:", userId, "to status:", workStatus);
-      const res = await apiRequest("PATCH", `/api/users/${userId}`, { workStatus });
-      if (!res.ok) {
-        const errorData = await res.json().catch(() => ({}));
-        console.error("[Status Update] Failed:", errorData);
-        throw new Error(errorData.error || "Failed to update status");
-      }
+    mutationFn: async (workStatus: string) => {
+      const res = await apiRequest("PATCH", `/api/users/${profileUserId}`, { workStatus });
       return res.json();
     },
-    onSuccess: (_, variables) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/dashboard/stats?role=employee'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/users', variables.userId] });
+      queryClient.invalidateQueries({ queryKey: ['/api/users', profileUserId] });
       toast({
         title: "Status Updated",
         description: "Your work status has been updated.",
       });
     },
-    onError: (error: Error) => {
-      console.error("[Status Update] Error:", error.message);
+    onError: () => {
       toast({
         title: "Error",
-        description: error.message || "Failed to update status. Please try again.",
+        description: "Failed to update status. Please try again.",
         variant: "destructive",
       });
     },
@@ -2369,7 +2354,6 @@ export default function ProfilePage() {
                             ? "bg-blue-600 hover:bg-blue-700 border-blue-500" 
                             : "bg-[#1a4b2c] hover:bg-[#153d24] border-[#315d41]"
                         }`}
-                        disabled={!hasCorrectUserId || isLoadingStats}
                         data-testid="button-set-status"
                       >
                         {(user.workStatus === "vacation") && <Palmtree className="h-5 w-5 text-amber-200" />}
@@ -2398,18 +2382,10 @@ export default function ProfilePage() {
                             variant="ghost"
                             className={`w-full justify-start gap-3 ${user.workStatus === status.value ? `${status.selectedBg} text-white` : ''}`}
                             onClick={() => {
-                              if (!profileUserId) {
-                                toast({
-                                  title: "Error",
-                                  description: "Unable to update status. Please refresh the page.",
-                                  variant: "destructive",
-                                });
-                                return;
-                              }
-                              updateStatusMutation.mutate({ workStatus: status.value, userId: profileUserId });
+                              updateStatusMutation.mutate(status.value);
                               setStatusPopoverOpen(false);
                             }}
-                            disabled={updateStatusMutation.isPending || !profileUserId}
+                            disabled={updateStatusMutation.isPending}
                             data-testid={`button-status-${status.value}`}
                           >
                             <status.icon className={`h-5 w-5 ${user.workStatus === status.value ? status.selectedIcon : status.color}`} />
