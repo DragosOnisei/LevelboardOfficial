@@ -5461,7 +5461,7 @@ export async function registerRoutes(
         type: status === "approved" ? "success" : "error",
         title: `Time-Off Request ${status === "approved" ? "Approved" : "Denied"}`,
         message: `Your ${updated.type.toUpperCase()} request has been ${status}${managerNotes ? `: ${managerNotes}` : "."}`,
-        link: `/time-off`,
+        link: `/profile?tab=time-off#request-history`,
       });
 
       res.json(updated);

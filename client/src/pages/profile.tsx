@@ -1780,7 +1780,7 @@ function TimeOffTab({
         </Card>
       </div>
       
-      <Card>
+      <Card id="request-history">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Clock className="h-5 w-5" />
@@ -1881,6 +1881,8 @@ export default function ProfilePage() {
   const getTabFromUrl = () => {
     const urlParams = new URLSearchParams(window.location.search);
     const tab = urlParams.get('tab');
+    // Support both 'timeoff' and 'time-off' formats
+    if (tab === 'time-off') return 'timeoff';
     const validTabs = ['overview', 'badges', 'documents', 'timeoff', 'settings'];
     return tab && validTabs.includes(tab) ? tab : 'overview';
   };
@@ -1894,7 +1896,23 @@ export default function ProfilePage() {
     };
     
     // Check on mount and when search params change
-    setActiveTab(getTabFromUrl());
+    const newTab = getTabFromUrl();
+    setActiveTab(newTab);
+    
+    // Handle hash scrolling after tab change
+    const hash = window.location.hash.replace('#', '');
+    if (hash) {
+      setTimeout(() => {
+        const element = document.getElementById(hash);
+        if (element) {
+          element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          element.classList.add('highlight-flash');
+          setTimeout(() => {
+            element.classList.remove('highlight-flash');
+          }, 2000);
+        }
+      }, 300);
+    }
     
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
