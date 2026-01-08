@@ -535,12 +535,13 @@ export async function registerRoutes(
         });
       }
 
-      // Create position update notification
+      // Create position update notification with link to career page
       await storage.createNotification({
         userId: req.params.id,
         type: isDemotion ? "system" : "promotion",
         title: "Position Update",
         message: `Your position has been updated to ${currentRank} Level ${targetLevel}.${role === "manager" ? " You can now manage team members and assignments." : ""}`,
+        link: "/career",
         read: false,
       });
 
