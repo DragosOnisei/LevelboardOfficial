@@ -349,6 +349,7 @@ export interface IStorage {
   getPendingTimeOffRequestsByDepartment(departmentId: string): Promise<TimeOffRequestWithDays[]>;
   updateTimeOffRequestStatus(id: string, status: TimeOffStatus, reviewedBy: string, managerNotes?: string): Promise<TimeOffRequestWithDays | undefined>;
   cancelTimeOffRequest(id: string): Promise<boolean>;
+  deleteTimeOffRequestDay(dayId: string): Promise<boolean>;
   getTimeOffCalendarByDepartment(departmentId: string, year: number, month: number): Promise<{date: Date, userId: string, userName: string, type: TimeOffType, status: TimeOffStatus}[]>;
   getOverlappingRequests(departmentId: string, dates: Date[]): Promise<{date: Date, userId: string, userName: string, type: TimeOffType}[]>;
   getAllPendingTimeOffRequests(): Promise<TimeOffRequestWithDays[]>;
@@ -2557,6 +2558,11 @@ export class DatabaseStorage implements IStorage {
       updatedAt: new Date(),
     }).where(eq(timeOffRequests.id, id));
 
+    return true;
+  }
+
+  async deleteTimeOffRequestDay(dayId: string): Promise<boolean> {
+    await db!.delete(timeOffRequestDays).where(eq(timeOffRequestDays.id, dayId));
     return true;
   }
 
@@ -5387,6 +5393,11 @@ export class MemStorage implements IStorage {
       updatedAt: new Date(),
     }).where(eq(timeOffRequests.id, id));
 
+    return true;
+  }
+
+  async deleteTimeOffRequestDay(dayId: string): Promise<boolean> {
+    await db!.delete(timeOffRequestDays).where(eq(timeOffRequestDays.id, dayId));
     return true;
   }
 

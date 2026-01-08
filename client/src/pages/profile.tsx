@@ -1694,6 +1694,8 @@ function TimeOffTab({
         return <Badge variant="outline" className="text-red-600 dark:text-red-400 border-red-300 dark:border-red-600">Sick</Badge>;
       case "remote":
         return <Badge variant="outline" className="text-green-600 dark:text-green-400 border-green-300 dark:border-green-600">Remote</Badge>;
+      case "removal":
+        return <Badge variant="outline" className="text-amber-600 dark:text-amber-400 border-amber-300 dark:border-amber-600">Removal</Badge>;
       default:
         return <Badge variant="outline">{type}</Badge>;
     }

@@ -163,6 +163,8 @@ function getTimeOffBadgeStyles(type: string): { variant: "default" | "destructiv
       return { variant: "destructive", className: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400" };
     case "remote":
       return { variant: "default", className: "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400" };
+    case "removal":
+      return { variant: "destructive", className: "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400" };
     default:
       return { variant: "secondary", className: "" };
   }

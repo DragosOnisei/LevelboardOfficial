@@ -5445,6 +5445,12 @@ export async function registerRoutes(
         return res.status(400).json({ error: "status must be 'approved' or 'denied'" });
       }
 
+      // Get the request before updating
+      const existingRequest = await storage.getTimeOffRequest(req.params.id);
+      if (!existingRequest) {
+        return res.status(404).json({ error: "Request not found" });
+      }
+
       const updated = await storage.updateTimeOffRequestStatus(
         req.params.id,
         status,
@@ -5456,14 +5462,76 @@ export async function registerRoutes(
         return res.status(404).json({ error: "Request not found" });
       }
 
-      // Notify the employee
-      await storage.createNotification({
-        userId: updated.userId,
-        type: status === "approved" ? "success" : "error",
-        title: `Time-Off Request ${status === "approved" ? "Approved" : "Denied"}`,
-        message: `Your ${updated.type.toUpperCase()} request has been ${status}${managerNotes ? `: ${managerNotes}` : "."}`,
-        link: `/profile?tab=time-off#request-history`,
-      });
+      // Handle removal request approval specially
+      if (updated.type === "removal" && status === "approved") {
+        // Extract original request info from notes (format: "Original type: X")
+        const notesMatch = updated.notes?.match(/Original type: (\w+)/i);
+        const originalType = notesMatch?.[1]?.toLowerCase();
+        
+        // Get the removal request days from the updated request (already includes days)
+        const removalDays = updated.days || [];
+        
+        // Find and update original approved requests
+        const allRequests = await storage.getTimeOffRequestsByUser(updated.userId);
+        const approvedRequests = allRequests.filter(r => r.status === "approved" && r.id !== updated.id);
+        
+        let daysRemoved = 0;
+        const affectedRequestIds: Set<string> = new Set();
+        
+        for (const request of approvedRequests) {
+          for (const day of request.days || []) {
+            const dayDate = format(new Date(day.date), "yyyy-MM-dd");
+            const isRemovalDay = removalDays.some(rd => 
+              format(new Date(rd.date), "yyyy-MM-dd") === dayDate
+            );
+            if (isRemovalDay) {
+              // Mark this day as removed by deleting it from the original request
+              await storage.deleteTimeOffRequestDay(day.id);
+              affectedRequestIds.add(request.id);
+              daysRemoved++;
+            }
+          }
+        }
+        
+        // For each affected request, check if all days were removed and cancel if so
+        for (const reqId of affectedRequestIds) {
+          const updatedRequest = await storage.getTimeOffRequest(reqId);
+          if (updatedRequest && (!updatedRequest.days || updatedRequest.days.length === 0)) {
+            // All days removed - cancel the original request
+            await storage.updateTimeOffRequestStatus(reqId, "cancelled", existingRequest.reviewedBy || authUser.id, "Cancelled via removal request approval");
+          }
+        }
+        
+        // Refund PTO if the original type was PTO
+        if (originalType === "pto" && daysRemoved > 0) {
+          const user = await storage.getUser(updated.userId);
+          if (user) {
+            // Refund by decreasing ptoDaysUsed
+            const newPtoDaysUsed = Math.max(0, (user.ptoDaysUsed || 0) - daysRemoved);
+            await storage.updateUser(updated.userId, {
+              ptoDaysUsed: newPtoDaysUsed,
+            });
+          }
+        }
+        
+        // Notify the employee about the removal approval
+        await storage.createNotification({
+          userId: updated.userId,
+          type: "success",
+          title: "Time-Off Removal Approved",
+          message: `Your request to remove ${daysRemoved} ${originalType?.toUpperCase() || ""} day(s) has been approved.${originalType === "pto" ? ` ${daysRemoved} PTO day(s) have been refunded.` : ""}`,
+          link: `/profile?tab=time-off#request-history`,
+        });
+      } else {
+        // Regular time-off request notification
+        await storage.createNotification({
+          userId: updated.userId,
+          type: status === "approved" ? "success" : "error",
+          title: `Time-Off Request ${status === "approved" ? "Approved" : "Denied"}`,
+          message: `Your ${updated.type.toUpperCase()} request has been ${status}${managerNotes ? `: ${managerNotes}` : "."}`,
+          link: `/profile?tab=time-off#request-history`,
+        });
+      }
 
       res.json(updated);
     } catch (error) {
@@ -5532,7 +5600,7 @@ export async function registerRoutes(
       }
 
       // Get all approved requests for this user to find matching dates
-      const allRequests = await storage.getTimeOffRequestsByUserId(userId);
+      const allRequests = await storage.getTimeOffRequestsByUser(userId);
       const approvedRequests = allRequests.filter(r => r.status === "approved");
       
       // Find request days that match the removal dates
@@ -5541,8 +5609,8 @@ export async function registerRoutes(
       let removalType: string | null = null;
       
       for (const request of approvedRequests) {
-        const requestDays = await storage.getTimeOffRequestDays(request.id);
-        for (const day of requestDays) {
+        // getTimeOffRequestsByUser returns TimeOffRequestWithDays which includes days array
+        for (const day of request.days || []) {
           const dayDate = format(new Date(day.date), "yyyy-MM-dd");
           if (dates.includes(dayDate)) {
             matchedRequestIds.add(request.id);
@@ -5556,25 +5624,19 @@ export async function registerRoutes(
         return res.status(400).json({ error: "No approved time-off found for the specified dates" });
       }
 
-      // Create a removal request
+      // Create a removal request with the dates to remove
+      const removalDates = dates.map(d => new Date(d));
       const removalRequest = await storage.createTimeOffRequest({
         userId,
         departmentId: user.departmentId,
         type: "removal",
         status: "pending",
         notes: notes ? `Removal request: ${notes}\nOriginal type: ${removalType}\nOriginal request IDs: ${Array.from(matchedRequestIds).join(", ")}` : `Removal request for ${removalType} days. Original request IDs: ${Array.from(matchedRequestIds).join(", ")}`,
-      });
+      }, removalDates);
 
-      // Add the days to the removal request
-      for (const dateStr of dates) {
-        await storage.createTimeOffRequestDay({
-          requestId: removalRequest.id,
-          date: new Date(dateStr),
-        });
-      }
-
-      // Notify manager about the removal request
-      const managers = await storage.getManagersForDepartment(user.departmentId);
+      // Notify managers in the department about the removal request
+      const departmentUsers = await storage.getUsersByDepartment(user.departmentId);
+      const managers = departmentUsers.filter(u => u.role === "manager" || u.role === "owner");
       for (const manager of managers) {
         await storage.createNotification({
           userId: manager.id,
