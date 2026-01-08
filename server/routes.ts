@@ -5344,22 +5344,15 @@ export async function registerRoutes(
             link: `/#pending-approvals`,
           });
         }
-      } else if (user.departmentId) {
-        // Employee submitting - notify department managers
-        const deptUsers = await storage.getUsersByDepartment(user.departmentId);
-        const managers = deptUsers.filter(u => 
-          (u.role === "manager" || u.role === "owner") && 
-          u.id !== user.id // Don't notify yourself
-        );
-        for (const manager of managers) {
-          await storage.createNotification({
-            userId: manager.id,
-            type: "approval",
-            title: "New Time-Off Request",
-            message: `${user.displayName} has submitted a ${type.toUpperCase()} request for ${dates.length} day(s).`,
-            link: `/#pending-approvals`,
-          });
-        }
+      } else if (user.managerId) {
+        // Employee submitting - notify their direct manager only
+        await storage.createNotification({
+          userId: user.managerId,
+          type: "approval",
+          title: "New Time-Off Request",
+          message: `${user.displayName} has submitted a ${type.toUpperCase()} request for ${dates.length} day(s).`,
+          link: `/#pending-approvals`,
+        });
       }
 
       res.json(request);
@@ -5634,12 +5627,10 @@ export async function registerRoutes(
         notes: notes ? `Removal request: ${notes}\nOriginal type: ${removalType}\nOriginal request IDs: ${Array.from(matchedRequestIds).join(", ")}` : `Removal request for ${removalType} days. Original request IDs: ${Array.from(matchedRequestIds).join(", ")}`,
       }, removalDates);
 
-      // Notify managers in the department about the removal request
-      const departmentUsers = await storage.getUsersByDepartment(user.departmentId);
-      const managers = departmentUsers.filter(u => u.role === "manager" || u.role === "owner");
-      for (const manager of managers) {
+      // Notify the user's direct manager about the removal request
+      if (user.managerId) {
         await storage.createNotification({
-          userId: manager.id,
+          userId: user.managerId,
           type: "time_off_removal",
           title: "Time Off Removal Request",
           message: `${user.displayName || user.username} is requesting to cancel ${matchedDaysCount} ${removalType} day(s)`,
