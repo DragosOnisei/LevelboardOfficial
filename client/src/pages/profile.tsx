@@ -1815,14 +1815,6 @@ function TimeOffTab({
                       </Label>
                     </div>
                     <div className="flex items-center space-x-2">
-                      <RadioGroupItem value="Sick" id="type-sick" data-testid="radio-sick" />
-                      <Label htmlFor="type-sick" className="cursor-pointer">Sick</Label>
-                    </div>
-                    <div className="flex items-center space-x-2">
-                      <RadioGroupItem value="Remote" id="type-remote" data-testid="radio-remote" />
-                      <Label htmlFor="type-remote" className="cursor-pointer">Remote</Label>
-                    </div>
-                    <div className="flex items-center space-x-2">
                       <RadioGroupItem value="UTO" id="type-uto" data-testid="radio-uto" />
                       <Label htmlFor="type-uto" className="cursor-pointer flex items-center gap-1">
                         UTO
@@ -1835,6 +1827,14 @@ function TimeOffTab({
                           </TooltipContent>
                         </Tooltip>
                       </Label>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <RadioGroupItem value="Sick" id="type-sick" data-testid="radio-sick" />
+                      <Label htmlFor="type-sick" className="cursor-pointer">Sick</Label>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <RadioGroupItem value="Remote" id="type-remote" data-testid="radio-remote" />
+                      <Label htmlFor="type-remote" className="cursor-pointer">Remote</Label>
                     </div>
                   </RadioGroup>
                 </div>
