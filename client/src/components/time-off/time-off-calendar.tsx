@@ -48,7 +48,7 @@ interface Holiday {
 
 interface TimeOffCalendarProps {
   departmentId?: string;
-  userId?: string;
+  currentUserId?: string; // The currently logged-in user ID - for allowing selection of their approved dates
   mode: 'view' | 'select';
   selectedDates?: Date[];
   onDatesChange?: (dates: Date[]) => void;
@@ -82,6 +82,7 @@ function getYearOptions() {
 
 export function TimeOffCalendar({
   mode,
+  currentUserId,
   selectedDates = [],
   onDatesChange,
   onMonthChange,
@@ -136,11 +137,27 @@ export function TimeOffCalendar({
     return timeOffData.filter(t => isSameDay(new Date(t.date), date));
   };
 
+  // Check if a date has the current user's approved time-off
+  const getUserApprovedTimeOffForDate = (date: Date): TimeOffEntry | undefined => {
+    if (!currentUserId) return undefined;
+    return timeOffData.find(t => 
+      isSameDay(new Date(t.date), date) && 
+      t.userId === currentUserId && 
+      t.status === 'approved'
+    );
+  };
+
   const handleDateClick = (date: Date) => {
     if (mode !== 'select') return;
-    if (isPast(date) && !isToday(date)) return;
+    
     const dayOfWeek = getDay(date);
     if (dayOfWeek === 0 || dayOfWeek === 6) return; // Don't allow weekend selection
+    
+    // Check if this is the user's approved day - allow selection for removal requests
+    const userApprovedTimeOff = getUserApprovedTimeOffForDate(date);
+    
+    // For past dates, only allow clicking if it's the user's approved time-off
+    if (isPast(date) && !isToday(date) && !userApprovedTimeOff) return;
 
     const isSelected = isDateSelected(date);
     let newSelectedDates: Date[];
@@ -164,12 +181,16 @@ export function TimeOffCalendar({
     const dayOfWeek = getDay(date);
     const isWeekend = dayOfWeek === 0 || dayOfWeek === 6; // Sunday = 0, Saturday = 6
     const hasHolidays = dateHolidays.length > 0;
+    
+    // Check if this is the user's approved time-off (can be clicked for removal)
+    const userApprovedTimeOff = getUserApprovedTimeOffForDate(date);
+    const canClick = !isWeekend && (!isPastDate || userApprovedTimeOff);
 
     const dayClasses = cn(
       'relative flex flex-col items-center justify-start p-1 min-h-[60px] rounded-md transition-colors',
       isCurrentMonth && !isWeekend ? 'text-foreground' : 'text-muted-foreground/50',
-      mode === 'select' && !isPastDate && !isWeekend && 'cursor-pointer hover-elevate',
-      mode === 'select' && (isPastDate || isWeekend) && 'cursor-not-allowed',
+      mode === 'select' && canClick && 'cursor-pointer hover-elevate',
+      mode === 'select' && !canClick && 'cursor-not-allowed',
       isSelected && 'bg-primary/10 ring-2 ring-primary',
       hasHolidays && !isSelected && 'bg-amber-50 dark:bg-amber-900/20',
       isTodayDate && !isSelected && !hasHolidays && 'bg-muted'
