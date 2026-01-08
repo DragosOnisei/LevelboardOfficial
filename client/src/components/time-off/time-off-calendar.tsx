@@ -128,8 +128,8 @@ export function TimeOffCalendar({
     return selectedDates.some(d => isSameDay(d, date));
   };
 
-  const getHolidayForDate = (date: Date): Holiday | undefined => {
-    return holidays.find(h => isSameDay(new Date(h.date), date));
+  const getHolidaysForDate = (date: Date): Holiday[] => {
+    return holidays.filter(h => isSameDay(new Date(h.date), date));
   };
 
   const getTimeOffForDate = (date: Date): TimeOffEntry[] => {
@@ -155,7 +155,7 @@ export function TimeOffCalendar({
   };
 
   const renderDayContent = (date: Date) => {
-    const holiday = getHolidayForDate(date);
+    const dateHolidays = getHolidaysForDate(date);
     const timeOffs = getTimeOffForDate(date);
     const isSelected = isDateSelected(date);
     const isCurrentMonth = isSameMonth(date, currentMonth);
@@ -163,6 +163,7 @@ export function TimeOffCalendar({
     const isTodayDate = isToday(date);
     const dayOfWeek = getDay(date);
     const isWeekend = dayOfWeek === 0 || dayOfWeek === 6; // Sunday = 0, Saturday = 6
+    const hasHolidays = dateHolidays.length > 0;
 
     const dayClasses = cn(
       'relative flex flex-col items-center justify-start p-1 min-h-[60px] rounded-md transition-colors',
@@ -170,8 +171,8 @@ export function TimeOffCalendar({
       mode === 'select' && !isPastDate && !isWeekend && 'cursor-pointer hover-elevate',
       mode === 'select' && (isPastDate || isWeekend) && 'cursor-not-allowed',
       isSelected && 'bg-primary/10 ring-2 ring-primary',
-      holiday && !isSelected && 'bg-amber-50 dark:bg-amber-900/20',
-      isTodayDate && !isSelected && !holiday && 'bg-muted'
+      hasHolidays && !isSelected && 'bg-amber-50 dark:bg-amber-900/20',
+      isTodayDate && !isSelected && !hasHolidays && 'bg-muted'
     );
 
     const dayNumberClasses = cn(
@@ -182,11 +183,11 @@ export function TimeOffCalendar({
     const hasTimeOffs = timeOffs.length > 0;
     const tooltipContent = (
       <div className="space-y-2 max-w-[200px]">
-        {holiday && (
-          <div className="text-amber-600 dark:text-amber-400 font-medium">
-            {holiday.name}
+        {dateHolidays.map((holiday, idx) => (
+          <div key={idx} className="text-amber-600 dark:text-amber-400 font-medium">
+            {holiday.country === 'US' ? '🇺🇸' : holiday.country === 'RO' ? '🇷🇴' : ''} {holiday.name}
           </div>
-        )}
+        ))}
         {timeOffs.map((t, idx) => {
           const isApproved = t.status === 'approved';
           // Use purple for approved time-off
@@ -213,10 +214,10 @@ export function TimeOffCalendar({
       >
         <span className={dayNumberClasses}>{format(date, 'd')}</span>
         
-        {(hasTimeOffs || holiday) && (
-          <div className="flex flex-wrap gap-0.5 mt-1 justify-center">
-            {holiday && (
-              <div className="text-[10px] leading-none" title={holiday.name}>
+        {(hasTimeOffs || hasHolidays) && (
+          <div className="flex flex-col gap-0.5 mt-1 items-center">
+            {dateHolidays.map((holiday, idx) => (
+              <div key={idx} className="text-[10px] leading-none" title={holiday.name}>
                 {holiday.country === 'US' ? (
                   <span>🇺🇸</span>
                 ) : holiday.country === 'RO' ? (
@@ -225,27 +226,31 @@ export function TimeOffCalendar({
                   <span className="w-1.5 h-1.5 rounded-full bg-amber-500 inline-block" />
                 )}
               </div>
-            )}
-            {timeOffs.slice(0, 3).map((t, idx) => {
-              // Use purple for approved time-off to distinguish from holidays (amber)
-              const isApproved = t.status === 'approved';
-              const dotColor = isApproved ? 'bg-purple-500' : (TIME_OFF_COLORS[t.type]?.dot || 'bg-blue-500');
-              return (
-                <div
-                  key={idx}
-                  className={cn('w-1.5 h-1.5 rounded-full', dotColor)}
-                />
-              );
-            })}
-            {timeOffs.length > 3 && (
-              <span className="text-[10px] text-muted-foreground">+{timeOffs.length - 3}</span>
+            ))}
+            {hasTimeOffs && (
+              <div className="flex flex-wrap gap-0.5 justify-center">
+                {timeOffs.slice(0, 3).map((t, idx) => {
+                  // Use purple for approved time-off to distinguish from holidays (amber)
+                  const isApproved = t.status === 'approved';
+                  const dotColor = isApproved ? 'bg-purple-500' : (TIME_OFF_COLORS[t.type]?.dot || 'bg-blue-500');
+                  return (
+                    <div
+                      key={idx}
+                      className={cn('w-1.5 h-1.5 rounded-full', dotColor)}
+                    />
+                  );
+                })}
+                {timeOffs.length > 3 && (
+                  <span className="text-[10px] text-muted-foreground">+{timeOffs.length - 3}</span>
+                )}
+              </div>
             )}
           </div>
         )}
       </div>
     );
 
-    if (hasTimeOffs || holiday) {
+    if (hasTimeOffs || hasHolidays) {
       return (
         <Tooltip>
           <TooltipTrigger asChild>
