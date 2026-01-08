@@ -2579,6 +2579,9 @@ export class DatabaseStorage implements IStorage {
     const results: {date: Date, userId: string, userName: string, type: TimeOffType, status: TimeOffStatus}[] = [];
 
     for (const request of requests) {
+      // Skip removal requests - they shouldn't appear as dots on the calendar
+      if (request.type === "removal") continue;
+      
       const days = await db!.select().from(timeOffRequestDays)
         .where(and(
           eq(timeOffRequestDays.requestId, request.id),
@@ -5414,6 +5417,9 @@ export class MemStorage implements IStorage {
     const results: {date: Date, userId: string, userName: string, type: TimeOffType, status: TimeOffStatus}[] = [];
 
     for (const request of requests) {
+      // Skip removal requests - they shouldn't appear as dots on the calendar
+      if (request.type === "removal") continue;
+      
       const days = await db!.select().from(timeOffRequestDays)
         .where(and(
           eq(timeOffRequestDays.requestId, request.id),
