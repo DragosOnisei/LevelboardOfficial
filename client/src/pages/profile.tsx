@@ -2146,26 +2146,33 @@ export default function ProfilePage() {
   });
 
   const updateStatusMutation = useMutation({
-    mutationFn: async (workStatus: string) => {
-      // Ensure we have the correct user ID before making the request
-      if (!profileUserId) {
-        throw new Error("User ID not available yet");
+    mutationFn: async ({ workStatus, userId }: { workStatus: string; userId: string }) => {
+      // Ensure we have a valid user ID
+      if (!userId) {
+        throw new Error("User ID not available");
       }
-      const res = await apiRequest("PATCH", `/api/users/${profileUserId}`, { workStatus });
+      console.log("[Status Update] Updating user:", userId, "to status:", workStatus);
+      const res = await apiRequest("PATCH", `/api/users/${userId}`, { workStatus });
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        console.error("[Status Update] Failed:", errorData);
+        throw new Error(errorData.error || "Failed to update status");
+      }
       return res.json();
     },
-    onSuccess: () => {
+    onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['/api/dashboard/stats?role=employee'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/users', profileUserId] });
+      queryClient.invalidateQueries({ queryKey: ['/api/users', variables.userId] });
       toast({
         title: "Status Updated",
         description: "Your work status has been updated.",
       });
     },
-    onError: () => {
+    onError: (error: Error) => {
+      console.error("[Status Update] Error:", error.message);
       toast({
         title: "Error",
-        description: "Failed to update status. Please try again.",
+        description: error.message || "Failed to update status. Please try again.",
         variant: "destructive",
       });
     },
@@ -2391,10 +2398,18 @@ export default function ProfilePage() {
                             variant="ghost"
                             className={`w-full justify-start gap-3 ${user.workStatus === status.value ? `${status.selectedBg} text-white` : ''}`}
                             onClick={() => {
-                              updateStatusMutation.mutate(status.value);
+                              if (!profileUserId) {
+                                toast({
+                                  title: "Error",
+                                  description: "Unable to update status. Please refresh the page.",
+                                  variant: "destructive",
+                                });
+                                return;
+                              }
+                              updateStatusMutation.mutate({ workStatus: status.value, userId: profileUserId });
                               setStatusPopoverOpen(false);
                             }}
-                            disabled={updateStatusMutation.isPending}
+                            disabled={updateStatusMutation.isPending || !profileUserId}
                             data-testid={`button-status-${status.value}`}
                           >
                             <status.icon className={`h-5 w-5 ${user.workStatus === status.value ? status.selectedIcon : status.color}`} />
