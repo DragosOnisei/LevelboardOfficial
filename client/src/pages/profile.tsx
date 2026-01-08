@@ -1951,9 +1951,20 @@ function TimeOffTab({
                             <span className="text-muted-foreground">No dates specified</span>
                           )}
                         </p>
-                        {request.notes && (
-                          <p className="text-sm text-muted-foreground">{request.notes}</p>
-                        )}
+                        {request.notes && (() => {
+                          // Clean up notes by removing internal metadata
+                          let cleanNotes = request.notes
+                            .replace(/\nOriginal type: \w+/gi, '')
+                            .replace(/Original type: \w+/gi, '')
+                            .replace(/\nOriginal request IDs:.*$/gi, '')
+                            .replace(/Original request IDs:.*$/gi, '')
+                            .replace(/^Removal request: /i, '')
+                            .replace(/^Removal request for \w+ days\. $/gi, '')
+                            .trim();
+                          return cleanNotes ? (
+                            <p className="text-sm text-muted-foreground">{cleanNotes}</p>
+                          ) : null;
+                        })()}
                         {request.managerNotes && (
                           <p className="text-sm text-muted-foreground italic">
                             Manager: {request.managerNotes}
