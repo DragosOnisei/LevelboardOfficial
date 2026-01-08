@@ -139,6 +139,8 @@ export function TimeOffCalendar({
   const handleDateClick = (date: Date) => {
     if (mode !== 'select') return;
     if (isPast(date) && !isToday(date)) return;
+    const dayOfWeek = getDay(date);
+    if (dayOfWeek === 0 || dayOfWeek === 6) return; // Don't allow weekend selection
 
     const isSelected = isDateSelected(date);
     let newSelectedDates: Date[];
@@ -165,8 +167,8 @@ export function TimeOffCalendar({
     const dayClasses = cn(
       'relative flex flex-col items-center justify-start p-1 min-h-[60px] rounded-md transition-colors',
       isCurrentMonth && !isWeekend ? 'text-foreground' : 'text-muted-foreground/50',
-      mode === 'select' && !isPastDate && 'cursor-pointer hover-elevate',
-      mode === 'select' && isPastDate && 'cursor-not-allowed opacity-50',
+      mode === 'select' && !isPastDate && !isWeekend && 'cursor-pointer hover-elevate',
+      mode === 'select' && (isPastDate || isWeekend) && 'cursor-not-allowed',
       isSelected && 'bg-primary/10 ring-2 ring-primary',
       holiday && !isSelected && 'bg-amber-50 dark:bg-amber-900/20',
       isTodayDate && !isSelected && !holiday && 'bg-muted'
