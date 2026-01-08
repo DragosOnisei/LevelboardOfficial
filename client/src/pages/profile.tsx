@@ -2345,19 +2345,27 @@ export default function ProfilePage() {
                     <PopoverTrigger asChild>
                       <Button 
                         variant="outline" 
-                        className="gap-2 px-4 bg-accent/30 border-accent/50" 
+                        className={`gap-2 px-4 text-white ${
+                          user.workStatus === "vacation" 
+                            ? "bg-amber-600 hover:bg-amber-700 border-amber-500" 
+                            : user.workStatus === "sick" 
+                            ? "bg-red-600 hover:bg-red-700 border-red-500" 
+                            : user.workStatus === "remote" 
+                            ? "bg-blue-600 hover:bg-blue-700 border-blue-500" 
+                            : "bg-[#1a4b2c] hover:bg-[#153d24] border-[#315d41]"
+                        }`}
                         data-testid="button-set-status"
                       >
-                        {(user.workStatus === "vacation") && <Palmtree className="h-5 w-5 text-amber-500" />}
-                        {(user.workStatus === "sick") && <Thermometer className="h-5 w-5 text-red-500" />}
-                        {(user.workStatus === "remote") && <Laptop className="h-5 w-5 text-blue-500" />}
-                        {(!user.workStatus || user.workStatus === "home") && <Home className="h-5 w-5 text-green-500" />}
+                        {(user.workStatus === "vacation") && <Palmtree className="h-5 w-5 text-amber-200" />}
+                        {(user.workStatus === "sick") && <Thermometer className="h-5 w-5 text-red-200" />}
+                        {(user.workStatus === "remote") && <Laptop className="h-5 w-5 text-blue-200" />}
+                        {(!user.workStatus || user.workStatus === "home") && <Home className="h-5 w-5 text-green-300" />}
                         <span>
                           {user.workStatus === "vacation" ? "Vacation" :
                            user.workStatus === "sick" ? "Sick" :
                            user.workStatus === "remote" ? "Remote" : "Home"}
                         </span>
-                        <ChevronDown className="h-4 w-4 opacity-60" />
+                        <ChevronDown className="h-4 w-4 opacity-70" />
                       </Button>
                     </PopoverTrigger>
                     <PopoverContent className="w-52 p-2" align="end">
