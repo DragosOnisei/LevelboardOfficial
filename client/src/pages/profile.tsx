@@ -2357,8 +2357,33 @@ export default function ProfilePage() {
                 )}
               </div>
 
-              {!isViewingOther && (
-                <div className="flex items-start">
+              <div className="flex items-start">
+                {isViewingOther ? (
+                  /* Read-only status display for viewing other users' profiles */
+                  <div 
+                    className={`flex items-center gap-2 px-4 py-2 rounded-md text-white ${
+                      user.workStatus === "vacation" 
+                        ? "bg-amber-600 border border-amber-500" 
+                        : user.workStatus === "sick" 
+                        ? "bg-red-600 border border-red-500" 
+                        : user.workStatus === "remote" 
+                        ? "bg-blue-600 border border-blue-500" 
+                        : "bg-[#1a4b2c] border border-[#315d41]"
+                    }`}
+                    data-testid="display-status-readonly"
+                  >
+                    {(user.workStatus === "vacation") && <Palmtree className="h-5 w-5 text-amber-200" />}
+                    {(user.workStatus === "sick") && <Thermometer className="h-5 w-5 text-red-200" />}
+                    {(user.workStatus === "remote") && <Laptop className="h-5 w-5 text-blue-200" />}
+                    {(!user.workStatus || user.workStatus === "home") && <Home className="h-5 w-5 text-green-300" />}
+                    <span>
+                      {user.workStatus === "vacation" ? "Vacation" :
+                       user.workStatus === "sick" ? "Sick" :
+                       user.workStatus === "remote" ? "Remote" : "Home"}
+                    </span>
+                  </div>
+                ) : (
+                  /* Interactive status selector for own profile */
                   <Popover open={statusPopoverOpen} onOpenChange={setStatusPopoverOpen}>
                     <PopoverTrigger asChild>
                       <Button 
@@ -2417,8 +2442,8 @@ export default function ProfilePage() {
                       </div>
                     </PopoverContent>
                   </Popover>
-                </div>
-              )}
+                )}
+              </div>
 
             </div>
           </CardContent>
