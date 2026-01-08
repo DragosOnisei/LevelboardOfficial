@@ -286,8 +286,6 @@ export async function registerRoutes(
       const { avatar, displayName, role, currentRank, bio, titleLabel, level, workStatus } = req.body;
       const updates: Partial<{ avatar: string | null; displayName: string; role: string; currentRank: string; bio: string | null; titleLabel: string; level: number; workStatus: string }> = {};
       
-      console.log(`[PATCH /api/users/${req.params.id}] Request body:`, { workStatus, displayName, avatar: avatar ? "present" : "none" });
-      
       // Get user before update to check for status change
       const userBeforeUpdate = await storage.getUser(req.params.id);
       
@@ -310,51 +308,16 @@ export async function registerRoutes(
       
       // If not found, try email-based lookup (for Google OAuth ID mismatch)
       if (!user) {
-        console.log(`[PATCH /api/users] User not found by ID ${req.params.id}, trying email lookup`);
         const authUser = (req as any).user;
         if (authUser?.email) {
-          console.log(`[PATCH /api/users] Looking up user by email: ${authUser.email}`);
           const userByEmail = await storage.getUserByEmail(authUser.email);
           if (userByEmail) {
-            console.log(`[PATCH /api/users] Found user by email with ID: ${userByEmail.id}`);
             user = await storage.updateUser(userByEmail.id, updates);
-          } else {
-            // User doesn't exist in users table - try to auto-create them
-            console.log(`[PATCH /api/users] User not found in users table, attempting auto-create for: ${authUser.email}`);
-            try {
-              const authUserRecord = await storage.getAuthUser(authUser.id);
-              if (authUserRecord?.companyId) {
-                // Create the user record
-                const newUser = await storage.createUser({
-                  id: `user-${authUser.id}`,
-                  username: authUser.email.split("@")[0],
-                  email: authUser.email,
-                  displayName: `${authUser.firstName || ""} ${authUser.lastName || ""}`.trim() || authUser.email.split("@")[0],
-                  password: "oauth",
-                  role: "employee",
-                  currentRank: "Entry",
-                  currentLevel: 1,
-                  currentPoints: 0,
-                  totalXpLifetime: 0,
-                  lifetimePoints: 0,
-                  status: "active",
-                  ptoDaysTotal: 21,
-                  ptoDaysUsed: 0,
-                  employmentStartDate: new Date(),
-                });
-                console.log(`[PATCH /api/users] Auto-created user: ${newUser.id}`);
-                // Now update with the requested changes
-                user = await storage.updateUser(newUser.id, updates);
-              }
-            } catch (createErr) {
-              console.error(`[PATCH /api/users] Failed to auto-create user:`, createErr);
-            }
           }
         }
       }
       
       if (!user) {
-        console.log(`[PATCH /api/users] Final result: User not found for ID ${req.params.id}`);
         return res.status(404).json({ error: "User not found" });
       }
       
