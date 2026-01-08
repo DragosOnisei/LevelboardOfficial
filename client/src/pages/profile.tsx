@@ -2345,42 +2345,34 @@ export default function ProfilePage() {
                     <PopoverTrigger asChild>
                       <Button 
                         variant="outline" 
-                        className={`gap-2 px-4 text-white ${
-                          user.workStatus === "vacation" 
-                            ? "bg-amber-600 hover:bg-amber-700 border-amber-500" 
-                            : user.workStatus === "sick" 
-                            ? "bg-red-600 hover:bg-red-700 border-red-500" 
-                            : user.workStatus === "remote" 
-                            ? "bg-blue-600 hover:bg-blue-700 border-blue-500" 
-                            : "bg-[#1a4b2c] hover:bg-[#153d24] border-[#315d41]"
-                        }`}
+                        className="gap-2 px-4 bg-accent/30 border-accent/50" 
                         data-testid="button-set-status"
                       >
-                        {(user.workStatus === "vacation") && <Palmtree className="h-5 w-5 text-amber-200" />}
-                        {(user.workStatus === "sick") && <Thermometer className="h-5 w-5 text-red-200" />}
-                        {(user.workStatus === "remote") && <Laptop className="h-5 w-5 text-blue-200" />}
-                        {(!user.workStatus || user.workStatus === "home") && <Home className="h-5 w-5 text-green-300" />}
+                        {(user.workStatus === "vacation") && <Palmtree className="h-5 w-5 text-amber-500" />}
+                        {(user.workStatus === "sick") && <Thermometer className="h-5 w-5 text-red-500" />}
+                        {(user.workStatus === "remote") && <Laptop className="h-5 w-5 text-blue-500" />}
+                        {(!user.workStatus || user.workStatus === "home") && <Home className="h-5 w-5 text-green-500" />}
                         <span>
                           {user.workStatus === "vacation" ? "Vacation" :
                            user.workStatus === "sick" ? "Sick" :
                            user.workStatus === "remote" ? "Remote" : "Home"}
                         </span>
-                        <ChevronDown className="h-4 w-4 opacity-70" />
+                        <ChevronDown className="h-4 w-4 opacity-60" />
                       </Button>
                     </PopoverTrigger>
                     <PopoverContent className="w-52 p-2" align="end">
                       <div className="space-y-1">
                         <p className="text-xs font-medium text-muted-foreground px-2 py-1.5">Set Status</p>
                         {[
-                          { value: "home", label: "Home", icon: Home, color: "text-green-500", selectedBg: "bg-[#1a4b2c]", selectedIcon: "text-green-300" },
-                          { value: "vacation", label: "Vacation", icon: Palmtree, color: "text-amber-500", selectedBg: "bg-amber-600", selectedIcon: "text-amber-200" },
-                          { value: "sick", label: "Sick", icon: Thermometer, color: "text-red-500", selectedBg: "bg-red-600", selectedIcon: "text-red-200" },
-                          { value: "remote", label: "Remote", icon: Laptop, color: "text-blue-500", selectedBg: "bg-blue-600", selectedIcon: "text-blue-200" },
+                          { value: "home", label: "Home", icon: Home, color: "text-green-500" },
+                          { value: "vacation", label: "Vacation", icon: Palmtree, color: "text-amber-500" },
+                          { value: "sick", label: "Sick", icon: Thermometer, color: "text-red-500" },
+                          { value: "remote", label: "Remote", icon: Laptop, color: "text-blue-500" },
                         ].map((status) => (
                           <Button
                             key={status.value}
                             variant="ghost"
-                            className={`w-full justify-start gap-3 ${user.workStatus === status.value ? `${status.selectedBg} text-white` : ''}`}
+                            className={`w-full justify-start gap-3 ${user.workStatus === status.value ? 'bg-accent' : ''}`}
                             onClick={() => {
                               updateStatusMutation.mutate(status.value);
                               setStatusPopoverOpen(false);
@@ -2388,10 +2380,10 @@ export default function ProfilePage() {
                             disabled={updateStatusMutation.isPending}
                             data-testid={`button-status-${status.value}`}
                           >
-                            <status.icon className={`h-5 w-5 ${user.workStatus === status.value ? status.selectedIcon : status.color}`} />
+                            <status.icon className={`h-5 w-5 ${status.color}`} />
                             {status.label}
                             {user.workStatus === status.value && (
-                              <Check className="h-4 w-4 ml-auto text-white" />
+                              <Check className="h-4 w-4 ml-auto text-primary" />
                             )}
                           </Button>
                         ))}
