@@ -552,7 +552,7 @@ export function ShiftControls({ userRole = "employee", viewOnly = false, targetU
                   <Button
                     onClick={() => startShiftMutation.mutate()}
                     disabled={startShiftMutation.isPending}
-                    className="w-full bg-green-700 hover:bg-green-800 text-white"
+                    className="w-full bg-[#1a4b2c] hover:bg-[#153d24] text-white"
                     size="lg"
                     data-testid="button-start-shift"
                   >
