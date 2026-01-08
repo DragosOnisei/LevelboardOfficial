@@ -2,7 +2,7 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
   Zap, Plus, Pencil, Trash2, Save, X,
-  BookOpen, Trophy, Users, FileText, Star
+  BookOpen, Trophy, Users, FileText, Star, Clock, Lock
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -70,7 +70,64 @@ const sourceLabels: Record<string, string> = {
   peer_recognition: "Peer Recognition",
   notion: "Notion Task",
   house_points: "House Points",
+  shift: "Shift Tracking",
 };
+
+// Built-in system rules that cannot be edited or deleted
+const SYSTEM_RULES = [
+  {
+    id: "system-shift-xp",
+    name: "Shift Completion",
+    description: "1 XP for starting and ending a shift (7+ hours worked, manually ended)",
+    xpAmount: 1,
+    source: "shift",
+    isSystem: true,
+  },
+];
+
+function SystemRuleCard({ rule }: { rule: typeof SYSTEM_RULES[0] }) {
+  return (
+    <motion.div
+      layout
+      initial={{ opacity: 0, scale: 0.95 }}
+      animate={{ opacity: 1, scale: 1 }}
+    >
+      <Card className="border-dashed">
+        <CardContent className="p-4">
+          <div className="flex items-start gap-4">
+            <div className="p-2 rounded-lg bg-muted">
+              <Clock className="h-5 w-5 text-muted-foreground" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="font-semibold">{rule.name}</h3>
+                    <Badge variant="outline" className="text-xs gap-1">
+                      <Lock className="h-3 w-3" />
+                      System
+                    </Badge>
+                  </div>
+                  <p className="text-sm text-muted-foreground mt-0.5">
+                    {rule.description}
+                  </p>
+                </div>
+                <Badge variant="secondary" className="flex-shrink-0 text-lg px-3">
+                  +{rule.xpAmount} XP
+                </Badge>
+              </div>
+              <div className="flex items-center mt-3">
+                <Badge variant="outline" className="text-xs">
+                  {sourceLabels[rule.source] || rule.source}
+                </Badge>
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </motion.div>
+  );
+}
 
 function XpRuleCard({ rule, onEdit, onDelete }: { rule: XpRule; onEdit: () => void; onDelete: () => void }) {
   const Icon = sourceIcons[rule.source] || sourceIcons.default;
@@ -410,8 +467,17 @@ export default function XpRulesPage() {
         </Dialog>
       </motion.div>
 
-      {/* Rules List */}
+      {/* System Rules */}
       <div className="space-y-4">
+        <h2 className="text-sm font-medium text-muted-foreground">System Rules</h2>
+        {SYSTEM_RULES.map((rule) => (
+          <SystemRuleCard key={rule.id} rule={rule} />
+        ))}
+      </div>
+
+      {/* Custom Rules List */}
+      <div className="space-y-4">
+        <h2 className="text-sm font-medium text-muted-foreground">Custom Rules</h2>
         <AnimatePresence mode="popLayout">
           {rules.length > 0 ? rules.map((rule) => (
             <XpRuleCard
@@ -428,13 +494,13 @@ export default function XpRulesPage() {
               <Card className="text-center py-12">
                 <CardContent>
                   <Zap className="h-12 w-12 mx-auto text-muted-foreground/50 mb-4" />
-                  <h3 className="text-lg font-semibold mb-2">No XP rules configured</h3>
+                  <h3 className="text-lg font-semibold mb-2">No custom XP rules configured</h3>
                   <p className="text-muted-foreground mb-4">
-                    Add your first XP rule to define how team members earn experience points.
+                    Add custom XP rules to define additional ways team members can earn experience points.
                   </p>
                   <Button onClick={openCreateDialog}>
                     <Plus className="h-4 w-4 mr-2" />
-                    Add First Rule
+                    Add Custom Rule
                   </Button>
                 </CardContent>
               </Card>
