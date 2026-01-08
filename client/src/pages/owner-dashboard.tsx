@@ -1503,6 +1503,17 @@ export default function OwnerDashboard() {
                     pto: "bg-blue-500/10 text-blue-600 dark:text-blue-400",
                     sick: "bg-red-500/10 text-red-600 dark:text-red-400",
                     remote: "bg-green-500/10 text-green-600 dark:text-green-400",
+                    removal: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
+                  };
+                  
+                  // For removal requests, extract the original type from notes to display "PTO REMOVAL" etc.
+                  const getTypeDisplayText = () => {
+                    if (request.type === "removal") {
+                      const match = request.notes?.match(/Original type: (\w+)/i);
+                      const originalType = match?.[1]?.toUpperCase() || "";
+                      return `${originalType} REMOVAL`;
+                    }
+                    return request.type.toUpperCase();
                   };
 
                   const roleColors: Record<string, string> = {
@@ -1535,7 +1546,7 @@ export default function OwnerDashboard() {
                                 className={typeColors[request.type] || ""}
                                 data-testid={`badge-type-${request.id}`}
                               >
-                                {request.type.toUpperCase()}
+                                {getTypeDisplayText()}
                               </Badge>
                               {request.userRole && (
                                 <Badge 
