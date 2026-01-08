@@ -313,27 +313,34 @@ export async function registerRoutes(
       if (!user) {
         console.log(`[PATCH /api/users] User not found by ID ${req.params.id}, trying email lookup`);
         const authUser = (req as any).user;
-        if (authUser?.email) {
-          console.log(`[PATCH /api/users] Looking up user by email: ${authUser.email}`);
-          const userByEmail = await storage.getUserByEmail(authUser.email);
+        // In production with Replit OAuth, email is in claims.email, not directly on user
+        const authEmail = authUser?.email || authUser?.claims?.email;
+        if (authEmail) {
+          console.log(`[PATCH /api/users] Looking up user by email: ${authEmail}`);
+          const userByEmail = await storage.getUserByEmail(authEmail);
           if (userByEmail) {
             console.log(`[PATCH /api/users] Found user by email with ID: ${userByEmail.id}`);
             user = await storage.updateUser(userByEmail.id, updates);
           } else {
             // User doesn't exist in users table - try to auto-create them
-            console.log(`[PATCH /api/users] User not found in users table, attempting auto-create for: ${authUser.email}`);
+            console.log(`[PATCH /api/users] User not found in users table, attempting auto-create for: ${authEmail}`);
             try {
               // First check if we have the auth user record with company info
-              const authUserRecord = await authStorage.getUser(authUser.id);
+              // In production, the auth user ID is in claims.sub
+              const authUserId = authUser?.id || authUser?.claims?.sub;
+              const authUserRecord = await authStorage.getUser(authUserId);
               console.log(`[PATCH /api/users] Auth user record:`, authUserRecord ? `found with companyId: ${authUserRecord.companyId}` : 'not found');
               
               if (authUserRecord?.companyId) {
                 // Create the user record with proper ID as second parameter
-                const userId = `user-${authUser.id}`;
+                const userId = `user-${authUserId}`;
+                // Get first/last name from claims if available
+                const firstName = authUser?.firstName || authUser?.claims?.first_name || "";
+                const lastName = authUser?.lastName || authUser?.claims?.last_name || "";
                 const newUser = await storage.createUser({
-                  username: authUser.email.split("@")[0],
-                  email: authUser.email,
-                  displayName: `${authUser.firstName || ""} ${authUser.lastName || ""}`.trim() || authUser.email.split("@")[0],
+                  username: authEmail.split("@")[0],
+                  email: authEmail,
+                  displayName: `${firstName} ${lastName}`.trim() || authEmail.split("@")[0],
                   password: "oauth",
                   role: "employee",
                   currentRank: "Entry",
