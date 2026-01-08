@@ -90,6 +90,12 @@ function getNotificationRoute(notification: Notification): string | null {
     case "approval_request":
       return "/#pending-approvals";
     
+    // Time-off response notifications -> Profile time-off tab
+    case "success":
+    case "error":
+      // These are typically time-off approval/denial notifications
+      return "/profile?tab=time-off#request-history";
+    
     // System notifications - no specific route
     case "system":
     default:
