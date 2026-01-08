@@ -2098,7 +2098,11 @@ export default function ProfilePage() {
 
   // Use dashboard stats user (correct data) instead of authContext user
   const user = isViewingOther ? otherUser : (dashboardStats?.user || authContextUser);
-  const profileUserId = isViewingOther ? viewingUserId : (dashboardStats?.user?.id || authContextUser?.id);
+  // IMPORTANT: Only use dashboardStats.user.id for the profile user ID
+  // authContextUser.id is the Google OAuth ID which doesn't match the users table ID
+  const profileUserId = isViewingOther ? viewingUserId : dashboardStats?.user?.id;
+  // Track if we have the correct user ID (from users table, not from auth)
+  const hasCorrectUserId = isViewingOther ? !!viewingUserId : !!dashboardStats?.user?.id;
 
   const { data: currentHouse } = useQuery<House | null>({
     queryKey: ["/api/users", profileUserId, "house"],
@@ -2143,6 +2147,10 @@ export default function ProfilePage() {
 
   const updateStatusMutation = useMutation({
     mutationFn: async (workStatus: string) => {
+      // Ensure we have the correct user ID before making the request
+      if (!profileUserId) {
+        throw new Error("User ID not available yet");
+      }
       const res = await apiRequest("PATCH", `/api/users/${profileUserId}`, { workStatus });
       return res.json();
     },
@@ -2354,6 +2362,7 @@ export default function ProfilePage() {
                             ? "bg-blue-600 hover:bg-blue-700 border-blue-500" 
                             : "bg-[#1a4b2c] hover:bg-[#153d24] border-[#315d41]"
                         }`}
+                        disabled={!hasCorrectUserId || isLoadingStats}
                         data-testid="button-set-status"
                       >
                         {(user.workStatus === "vacation") && <Palmtree className="h-5 w-5 text-amber-200" />}
