@@ -5632,8 +5632,8 @@ export async function registerRoutes(
         await storage.createNotification({
           userId: user.managerId,
           type: "time_off_removal",
-          title: "Time Off Removal Request",
-          message: `${user.displayName || user.username} is requesting to cancel ${matchedDaysCount} ${removalType} day(s)`,
+          title: `${removalType?.toUpperCase() || "Time Off"} Removal Request`,
+          message: `${user.displayName || user.username} is requesting to cancel ${matchedDaysCount} approved ${removalType?.toUpperCase() || "time off"} day(s)`,
           link: `/manager?tab=approvals`,
         });
       }

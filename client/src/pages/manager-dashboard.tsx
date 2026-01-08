@@ -219,7 +219,13 @@ function TimeOffRequestCard({
             <p className="text-sm font-medium">{request.userName || "Unknown Employee"}</p>
             <div className="flex items-center gap-2 flex-wrap">
               <Badge className={badgeStyles.className}>
-                {request.type.toUpperCase()}
+                {request.type === "removal" 
+                  ? (() => {
+                      const match = request.notes?.match(/Original type: (\w+)/i);
+                      const originalType = match?.[1]?.toUpperCase() || "";
+                      return `${originalType} REMOVAL`;
+                    })()
+                  : request.type.toUpperCase()}
               </Badge>
               <span className="text-sm text-muted-foreground flex items-center gap-1">
                 <Calendar className="h-3 w-3" />
