@@ -2343,22 +2343,26 @@ export default function ProfilePage() {
                 <div className="flex items-start">
                   <Popover open={statusPopoverOpen} onOpenChange={setStatusPopoverOpen}>
                     <PopoverTrigger asChild>
-                      <Button variant="outline" size="sm" className="gap-2" data-testid="button-set-status">
-                        {(user.workStatus === "vacation") && <Palmtree className="h-4 w-4 text-amber-500" />}
-                        {(user.workStatus === "sick") && <Thermometer className="h-4 w-4 text-red-500" />}
-                        {(user.workStatus === "remote") && <Laptop className="h-4 w-4 text-blue-500" />}
-                        {(!user.workStatus || user.workStatus === "home") && <Home className="h-4 w-4 text-green-500" />}
-                        <span className="hidden sm:inline">
+                      <Button 
+                        variant="outline" 
+                        className="gap-2 px-4 bg-accent/30 border-accent/50" 
+                        data-testid="button-set-status"
+                      >
+                        {(user.workStatus === "vacation") && <Palmtree className="h-5 w-5 text-amber-500" />}
+                        {(user.workStatus === "sick") && <Thermometer className="h-5 w-5 text-red-500" />}
+                        {(user.workStatus === "remote") && <Laptop className="h-5 w-5 text-blue-500" />}
+                        {(!user.workStatus || user.workStatus === "home") && <Home className="h-5 w-5 text-green-500" />}
+                        <span>
                           {user.workStatus === "vacation" ? "Vacation" :
                            user.workStatus === "sick" ? "Sick" :
                            user.workStatus === "remote" ? "Remote" : "Home"}
                         </span>
-                        <ChevronDown className="h-3 w-3" />
+                        <ChevronDown className="h-4 w-4 opacity-60" />
                       </Button>
                     </PopoverTrigger>
-                    <PopoverContent className="w-48 p-2" align="end">
+                    <PopoverContent className="w-52 p-2" align="end">
                       <div className="space-y-1">
-                        <p className="text-xs font-medium text-muted-foreground px-2 py-1">Set Status</p>
+                        <p className="text-xs font-medium text-muted-foreground px-2 py-1.5">Set Status</p>
                         {[
                           { value: "home", label: "Home", icon: Home, color: "text-green-500" },
                           { value: "vacation", label: "Vacation", icon: Palmtree, color: "text-amber-500" },
@@ -2368,8 +2372,7 @@ export default function ProfilePage() {
                           <Button
                             key={status.value}
                             variant="ghost"
-                            size="sm"
-                            className={`w-full justify-start gap-2 ${user.workStatus === status.value ? 'bg-accent' : ''}`}
+                            className={`w-full justify-start gap-3 ${user.workStatus === status.value ? 'bg-accent' : ''}`}
                             onClick={() => {
                               updateStatusMutation.mutate(status.value);
                               setStatusPopoverOpen(false);
@@ -2377,10 +2380,10 @@ export default function ProfilePage() {
                             disabled={updateStatusMutation.isPending}
                             data-testid={`button-status-${status.value}`}
                           >
-                            <status.icon className={`h-4 w-4 ${status.color}`} />
+                            <status.icon className={`h-5 w-5 ${status.color}`} />
                             {status.label}
                             {user.workStatus === status.value && (
-                              <Check className="h-3 w-3 ml-auto" />
+                              <Check className="h-4 w-4 ml-auto text-primary" />
                             )}
                           </Button>
                         ))}
