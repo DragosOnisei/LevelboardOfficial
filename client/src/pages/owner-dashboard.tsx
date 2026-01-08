@@ -441,6 +441,8 @@ export default function OwnerDashboard() {
         description: "The time-off request has been approved.",
       });
       queryClient.invalidateQueries({ queryKey: ["/api/time-off/requests/pending-all"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/time-off/requests"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/time-off/calendar"] });
     },
     onError: (error: Error) => {
       toast({

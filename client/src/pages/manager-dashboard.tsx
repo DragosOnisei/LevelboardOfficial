@@ -369,6 +369,7 @@ export default function ManagerDashboard() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/time-off/requests'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/time-off/calendar'] });
       queryClient.invalidateQueries({ queryKey: ['/api/dashboard/stats'] });
       toast({
         title: "Request Approved",
