@@ -820,7 +820,7 @@ export type InsertUserTourStatus = z.infer<typeof insertUserTourStatusSchema>;
 // ============ TIME-OFF REQUEST SYSTEM ============
 
 // Time-off request types
-export const TIME_OFF_TYPES = ["pto", "sick", "remote"] as const;
+export const TIME_OFF_TYPES = ["pto", "sick", "remote", "uto"] as const;
 export type TimeOffType = typeof TIME_OFF_TYPES[number];
 
 // Time-off request statuses

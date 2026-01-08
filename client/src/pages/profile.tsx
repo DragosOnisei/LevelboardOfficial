@@ -7,7 +7,7 @@ import {
   Briefcase, FileText, Bell, Shield, Sun, Moon,
   Check, AlertCircle, ChevronRight, ChevronDown, LogOut,
   Download, Upload, Send, Eye, X, Plus, Inbox, Send as SendIcon,
-  CloudUpload, Trash2, Laptop, Palmtree, Thermometer, CalendarDays
+  CloudUpload, Trash2, Laptop, Palmtree, Thermometer, CalendarDays, Info
 } from "lucide-react";
 import { format } from "date-fns";
 import { Calendar } from "@/components/ui/calendar";
@@ -47,6 +47,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
 import { TimeOffCalendar } from "@/components/time-off/time-off-calendar";
 import { useAuth } from "@/lib/auth-context";
@@ -1523,7 +1524,7 @@ interface TimeOffRequest {
   id: string;
   userId: string;
   departmentId: string | null;
-  type: "PTO" | "Sick" | "Remote";
+  type: "PTO" | "Sick" | "Remote" | "UTO";
   notes: string | null;
   dates: string[];
   status: "pending" | "approved" | "denied" | "cancelled";
@@ -1550,7 +1551,7 @@ function TimeOffTab({
 }) {
   const { toast } = useToast();
   const [selectedDates, setSelectedDates] = useState<Date[]>([]);
-  const [requestType, setRequestType] = useState<"PTO" | "Sick" | "Remote">("PTO");
+  const [requestType, setRequestType] = useState<"PTO" | "Sick" | "Remote" | "UTO">("PTO");
   const [notes, setNotes] = useState("");
   
   const currentYear = new Date().getFullYear();
@@ -1694,6 +1695,8 @@ function TimeOffTab({
         return <Badge variant="outline" className="text-red-600 dark:text-red-400 border-red-300 dark:border-red-600">Sick</Badge>;
       case "remote":
         return <Badge variant="outline" className="text-green-600 dark:text-green-400 border-green-300 dark:border-green-600">Remote</Badge>;
+      case "uto":
+        return <Badge variant="outline" className="text-orange-600 dark:text-orange-400 border-orange-300 dark:border-orange-600">UTO</Badge>;
       case "removal":
         return <Badge variant="outline" className="text-amber-600 dark:text-amber-400 border-amber-300 dark:border-amber-600">Removal</Badge>;
       default:
@@ -1794,7 +1797,7 @@ function TimeOffTab({
                   <Label>Request Type</Label>
                   <RadioGroup
                     value={requestType}
-                    onValueChange={(value) => setRequestType(value as "PTO" | "Sick" | "Remote")}
+                    onValueChange={(value) => setRequestType(value as "PTO" | "Sick" | "Remote" | "UTO")}
                     className="flex flex-wrap gap-4"
                   >
                     <div className="flex items-center space-x-2">
@@ -1808,6 +1811,20 @@ function TimeOffTab({
                     <div className="flex items-center space-x-2">
                       <RadioGroupItem value="Remote" id="type-remote" data-testid="radio-remote" />
                       <Label htmlFor="type-remote" className="cursor-pointer">Remote</Label>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <RadioGroupItem value="UTO" id="type-uto" data-testid="radio-uto" />
+                      <Label htmlFor="type-uto" className="cursor-pointer flex items-center gap-1">
+                        UTO
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Info className="h-3.5 w-3.5 text-muted-foreground cursor-help" />
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            <p>Unpaid Time Off</p>
+                          </TooltipContent>
+                        </Tooltip>
+                      </Label>
                     </div>
                   </RadioGroup>
                 </div>
