@@ -159,10 +159,12 @@ export function TimeOffCalendar({
     const isCurrentMonth = isSameMonth(date, currentMonth);
     const isPastDate = isPast(date) && !isToday(date);
     const isTodayDate = isToday(date);
+    const dayOfWeek = getDay(date);
+    const isWeekend = dayOfWeek === 0 || dayOfWeek === 6; // Sunday = 0, Saturday = 6
 
     const dayClasses = cn(
       'relative flex flex-col items-center justify-start p-1 min-h-[60px] rounded-md transition-colors',
-      isCurrentMonth ? 'text-foreground' : 'text-muted-foreground/50',
+      isCurrentMonth && !isWeekend ? 'text-foreground' : 'text-muted-foreground/50',
       mode === 'select' && !isPastDate && 'cursor-pointer hover-elevate',
       mode === 'select' && isPastDate && 'cursor-not-allowed opacity-50',
       isSelected && 'bg-primary/10 ring-2 ring-primary',
