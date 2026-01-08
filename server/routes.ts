@@ -6,6 +6,7 @@ import { z } from "zod";
 import { setupGoogleAuth } from "./auth/googleAuth";
 import { randomUUID } from "crypto";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
+import { authStorage } from "./replit_integrations/auth/storage";
 import { format } from "date-fns";
 
 const REPLIT_SIDECAR_ENDPOINT = "http://127.0.0.1:1106";
@@ -322,11 +323,14 @@ export async function registerRoutes(
             // User doesn't exist in users table - try to auto-create them
             console.log(`[PATCH /api/users] User not found in users table, attempting auto-create for: ${authUser.email}`);
             try {
-              const authUserRecord = await storage.getAuthUser(authUser.id);
+              // First check if we have the auth user record with company info
+              const authUserRecord = await authStorage.getUser(authUser.id);
+              console.log(`[PATCH /api/users] Auth user record:`, authUserRecord ? `found with companyId: ${authUserRecord.companyId}` : 'not found');
+              
               if (authUserRecord?.companyId) {
-                // Create the user record
+                // Create the user record with proper ID as second parameter
+                const userId = `user-${authUser.id}`;
                 const newUser = await storage.createUser({
-                  id: `user-${authUser.id}`,
                   username: authUser.email.split("@")[0],
                   email: authUser.email,
                   displayName: `${authUser.firstName || ""} ${authUser.lastName || ""}`.trim() || authUser.email.split("@")[0],
@@ -337,14 +341,24 @@ export async function registerRoutes(
                   currentPoints: 0,
                   totalXpLifetime: 0,
                   lifetimePoints: 0,
-                  status: "active",
                   ptoDaysTotal: 21,
                   ptoDaysUsed: 0,
                   employmentStartDate: new Date(),
-                });
+                }, userId);
                 console.log(`[PATCH /api/users] Auto-created user: ${newUser.id}`);
-                // Now update with the requested changes
-                user = await storage.updateUser(newUser.id, updates);
+                
+                // Now update with the requested changes and return the updated user
+                const updatedUser = await storage.updateUser(newUser.id, updates);
+                if (updatedUser) {
+                  user = updatedUser;
+                  console.log(`[PATCH /api/users] Successfully updated auto-created user`);
+                } else {
+                  // If update failed, just use the created user with updates applied
+                  user = { ...newUser, ...updates } as any;
+                  console.log(`[PATCH /api/users] Using auto-created user with updates applied directly`);
+                }
+              } else {
+                console.log(`[PATCH /api/users] Cannot auto-create: no company associated with auth user`);
               }
             } catch (createErr) {
               console.error(`[PATCH /api/users] Failed to auto-create user:`, createErr);
