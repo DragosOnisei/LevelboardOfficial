@@ -1701,11 +1701,70 @@ function TimeOffTab({
   
   const wouldExceedBalance = requestType === "PTO" && selectedDates.length > ptoAvailable;
   
+  // Check if selected dates are the user's own approved time-off days (for removal mode)
+  const selectedApprovedDays = useMemo(() => {
+    return selectedDates.filter(selectedDate => 
+      approvedTimeOffData.some(entry => 
+        entry.userId === userId &&
+        entry.status === 'approved' &&
+        format(new Date(entry.date), 'yyyy-MM-dd') === format(selectedDate, 'yyyy-MM-dd')
+      )
+    );
+  }, [selectedDates, approvedTimeOffData, userId]);
+  
+  const isRemovalMode = selectedApprovedDays.length > 0 && selectedApprovedDays.length === selectedDates.length;
+  
+  // Get the type of time-off being removed (for display)
+  const removalType = useMemo(() => {
+    if (!isRemovalMode || selectedApprovedDays.length === 0) return null;
+    const firstApprovedEntry = approvedTimeOffData.find(entry =>
+      entry.userId === userId &&
+      entry.status === 'approved' &&
+      format(new Date(entry.date), 'yyyy-MM-dd') === format(selectedApprovedDays[0], 'yyyy-MM-dd')
+    );
+    return firstApprovedEntry?.type || null;
+  }, [isRemovalMode, selectedApprovedDays, approvedTimeOffData, userId]);
+  
+  // Mutation for requesting removal
+  const removalMutation = useMutation({
+    mutationFn: async (data: { userId: string; dates: string[]; notes: string }) => {
+      const res = await apiRequest("POST", "/api/time-off/removal-request", data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/time-off/requests"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/time-off/calendar"] });
+      toast({
+        title: "Removal Request Submitted",
+        description: "Your request to remove these time-off days has been submitted for approval.",
+      });
+      setSelectedDates([]);
+      setNotes("");
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to submit removal request. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+  
+  const handleRemovalSubmit = () => {
+    if (selectedApprovedDays.length === 0) return;
+    removalMutation.mutate({
+      userId,
+      dates: selectedApprovedDays.map(d => format(d, "yyyy-MM-dd")),
+      notes: notes.trim() || "",
+    });
+  };
+  
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <TimeOffCalendar
           mode="select"
+          currentUserId={userId}
           selectedDates={selectedDates}
           onDatesChange={setSelectedDates}
           onMonthChange={setCalendarMonth}
@@ -1717,77 +1776,127 @@ function TimeOffTab({
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <CalendarDays className="h-5 w-5" />
-              Request Time Off
+              {isRemovalMode ? "Request Removal" : "Request Time Off"}
             </CardTitle>
             <CardDescription>
-              Select dates on the calendar and fill in the details below
+              {isRemovalMode 
+                ? "Request to cancel your approved time off days"
+                : "Select dates on the calendar and fill in the details below"
+              }
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
-            <div className="space-y-3">
-              <Label>Request Type</Label>
-              <RadioGroup
-                value={requestType}
-                onValueChange={(value) => setRequestType(value as "PTO" | "Sick" | "Remote")}
-                className="flex flex-wrap gap-4"
-              >
-                <div className="flex items-center space-x-2">
-                  <RadioGroupItem value="PTO" id="type-pto" data-testid="radio-pto" />
-                  <Label htmlFor="type-pto" className="cursor-pointer">PTO</Label>
+            {!isRemovalMode ? (
+              <>
+                <div className="space-y-3">
+                  <Label>Request Type</Label>
+                  <RadioGroup
+                    value={requestType}
+                    onValueChange={(value) => setRequestType(value as "PTO" | "Sick" | "Remote")}
+                    className="flex flex-wrap gap-4"
+                  >
+                    <div className="flex items-center space-x-2">
+                      <RadioGroupItem value="PTO" id="type-pto" data-testid="radio-pto" />
+                      <Label htmlFor="type-pto" className="cursor-pointer">PTO</Label>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <RadioGroupItem value="Sick" id="type-sick" data-testid="radio-sick" />
+                      <Label htmlFor="type-sick" className="cursor-pointer">Sick</Label>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <RadioGroupItem value="Remote" id="type-remote" data-testid="radio-remote" />
+                      <Label htmlFor="type-remote" className="cursor-pointer">Remote</Label>
+                    </div>
+                  </RadioGroup>
                 </div>
-                <div className="flex items-center space-x-2">
-                  <RadioGroupItem value="Sick" id="type-sick" data-testid="radio-sick" />
-                  <Label htmlFor="type-sick" className="cursor-pointer">Sick</Label>
+                
+                <div className="p-4 rounded-lg bg-muted/50 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-muted-foreground">Selected Days</span>
+                    <span className="font-semibold" data-testid="text-selected-days">{selectedDates.length}</span>
+                  </div>
+                  {requestType === "PTO" && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm text-muted-foreground">PTO Available</span>
+                      <span className="font-semibold text-green-600 dark:text-green-400" data-testid="text-pto-available">{ptoAvailable} days</span>
+                    </div>
+                  )}
                 </div>
-                <div className="flex items-center space-x-2">
-                  <RadioGroupItem value="Remote" id="type-remote" data-testid="radio-remote" />
-                  <Label htmlFor="type-remote" className="cursor-pointer">Remote</Label>
+                
+                {wouldExceedBalance && (
+                  <div className="flex items-center gap-2 p-3 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800">
+                    <AlertCircle className="h-4 w-4 text-amber-600 dark:text-amber-400 flex-shrink-0" />
+                    <p className="text-sm text-amber-700 dark:text-amber-300" data-testid="text-pto-warning">
+                      This request exceeds your available PTO balance ({ptoAvailable} days available, {selectedDates.length} days requested)
+                    </p>
+                  </div>
+                )}
+                
+                <div className="space-y-2">
+                  <Label htmlFor="notes">Notes (Optional)</Label>
+                  <Textarea
+                    id="notes"
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="Add any additional notes for your manager..."
+                    rows={3}
+                    data-testid="input-time-off-notes"
+                  />
                 </div>
-              </RadioGroup>
-            </div>
-            
-            <div className="p-4 rounded-lg bg-muted/50 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-muted-foreground">Selected Days</span>
-                <span className="font-semibold" data-testid="text-selected-days">{selectedDates.length}</span>
-              </div>
-              {requestType === "PTO" && (
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-muted-foreground">PTO Available</span>
-                  <span className="font-semibold text-green-600 dark:text-green-400" data-testid="text-pto-available">{ptoAvailable} days</span>
+                
+                <Button
+                  className="w-full"
+                  onClick={handleSubmit}
+                  disabled={selectedDates.length === 0 || submitMutation.isPending}
+                  data-testid="button-submit-time-off"
+                >
+                  {submitMutation.isPending ? "Submitting..." : "Submit Request"}
+                </Button>
+              </>
+            ) : (
+              <>
+                <div className="p-4 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-muted-foreground">Days to Remove</span>
+                    <span className="font-semibold text-red-600 dark:text-red-400" data-testid="text-removal-days">{selectedApprovedDays.length}</span>
+                  </div>
+                  {removalType && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm text-muted-foreground">Type</span>
+                      <Badge variant="outline">{removalType}</Badge>
+                    </div>
+                  )}
+                  {removalType?.toUpperCase() === "PTO" && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm text-muted-foreground">PTO to Refund</span>
+                      <span className="font-semibold text-green-600 dark:text-green-400">{selectedApprovedDays.length} days</span>
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
-            
-            {wouldExceedBalance && (
-              <div className="flex items-center gap-2 p-3 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800">
-                <AlertCircle className="h-4 w-4 text-amber-600 dark:text-amber-400 flex-shrink-0" />
-                <p className="text-sm text-amber-700 dark:text-amber-300" data-testid="text-pto-warning">
-                  This request exceeds your available PTO balance ({ptoAvailable} days available, {selectedDates.length} days requested)
-                </p>
-              </div>
+                
+                <div className="space-y-2">
+                  <Label htmlFor="removal-notes">Reason for Removal (Optional)</Label>
+                  <Textarea
+                    id="removal-notes"
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="Why do you need to cancel this time off?"
+                    rows={3}
+                    data-testid="input-removal-notes"
+                  />
+                </div>
+                
+                <Button
+                  className="w-full"
+                  variant="destructive"
+                  onClick={handleRemovalSubmit}
+                  disabled={selectedApprovedDays.length === 0 || removalMutation.isPending}
+                  data-testid="button-request-removal"
+                >
+                  {removalMutation.isPending ? "Submitting..." : "Request Remove"}
+                </Button>
+              </>
             )}
-            
-            <div className="space-y-2">
-              <Label htmlFor="notes">Notes (Optional)</Label>
-              <Textarea
-                id="notes"
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Add any additional notes for your manager..."
-                rows={3}
-                data-testid="input-time-off-notes"
-              />
-            </div>
-            
-            <Button
-              className="w-full"
-              onClick={handleSubmit}
-              disabled={selectedDates.length === 0 || submitMutation.isPending}
-              data-testid="button-submit-time-off"
-            >
-              {submitMutation.isPending ? "Submitting..." : "Submit Request"}
-            </Button>
           </CardContent>
         </Card>
       </div>
