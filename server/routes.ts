@@ -4804,16 +4804,28 @@ export async function registerRoutes(
         status: "active",
       });
 
-      // Send notification to department managers (unless user is owner)
+      // Send notification to the person responsible for this user
+      // Employees → notify their department managers
+      // Managers → notify owners
+      // Owners → no notification needed
       if (userRecord.role !== "owner" && userRecord.departmentId) {
         const allUsers = await storage.getAllUsers();
-        const departmentManagers = allUsers.filter(u => 
-          u.role === "manager" && u.departmentId === userRecord.departmentId
-        );
+        
+        let notifyUsers: typeof allUsers = [];
+        
+        if (userRecord.role === "employee") {
+          // Employees: notify department managers (excluding themselves)
+          notifyUsers = allUsers.filter(u => 
+            u.role === "manager" && u.departmentId === userRecord.departmentId && u.id !== userRecord.id
+          );
+        } else if (userRecord.role === "manager") {
+          // Managers: notify owners
+          notifyUsers = allUsers.filter(u => u.role === "owner");
+        }
 
-        for (const manager of departmentManagers) {
+        for (const supervisor of notifyUsers) {
           await storage.createNotification({
-            userId: manager.id,
+            userId: supervisor.id,
             type: "shift_start",
             title: "Shift Started",
             message: `${userRecord.displayName} has started their shift at ${now.toLocaleTimeString()}`,
@@ -4932,19 +4944,31 @@ export async function registerRoutes(
         });
       }
 
-      // Send notification to department managers (unless user is owner)
+      // Send notification to the person responsible for this user
+      // Employees → notify their department managers
+      // Managers → notify owners
+      // Owners → no notification needed
       if (userRecord.role !== "owner" && userRecord.departmentId) {
         const allUsers = await storage.getAllUsers();
-        const departmentManagers = allUsers.filter(u => 
-          u.role === "manager" && u.departmentId === userRecord.departmentId
-        );
+        
+        let notifyUsers: typeof allUsers = [];
+        
+        if (userRecord.role === "employee") {
+          // Employees: notify department managers (excluding themselves)
+          notifyUsers = allUsers.filter(u => 
+            u.role === "manager" && u.departmentId === userRecord.departmentId && u.id !== userRecord.id
+          );
+        } else if (userRecord.role === "manager") {
+          // Managers: notify owners
+          notifyUsers = allUsers.filter(u => u.role === "owner");
+        }
 
         const overtimeStr = overtimeSeconds > 0 ? ` (Overtime: ${Math.floor(overtimeSeconds/3600)}h ${Math.floor((overtimeSeconds%3600)/60)}m)` : "";
         const deficitStr = deficitSeconds > 0 ? ` (Deficit: ${Math.floor(deficitSeconds/3600)}h ${Math.floor((deficitSeconds%3600)/60)}m)` : "";
 
-        for (const manager of departmentManagers) {
+        for (const supervisor of notifyUsers) {
           await storage.createNotification({
-            userId: manager.id,
+            userId: supervisor.id,
             type: "shift_end",
             title: "Shift Ended",
             message: `${userRecord.displayName} has ended their shift at ${now.toLocaleTimeString()}${overtimeStr}${deficitStr}`,
