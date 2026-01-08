@@ -6,6 +6,7 @@ import { z } from "zod";
 import { setupGoogleAuth } from "./auth/googleAuth";
 import { randomUUID } from "crypto";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
+import { authStorage } from "./replit_integrations/auth/storage";
 import { format } from "date-fns";
 
 const REPLIT_SIDECAR_ENDPOINT = "http://127.0.0.1:1106";
@@ -286,6 +287,8 @@ export async function registerRoutes(
       const { avatar, displayName, role, currentRank, bio, titleLabel, level, workStatus } = req.body;
       const updates: Partial<{ avatar: string | null; displayName: string; role: string; currentRank: string; bio: string | null; titleLabel: string; level: number; workStatus: string }> = {};
       
+      console.log(`[PATCH /api/users/${req.params.id}] Request body:`, { workStatus, displayName, avatar: avatar ? "present" : "none" });
+      
       // Get user before update to check for status change
       const userBeforeUpdate = await storage.getUser(req.params.id);
       
@@ -308,16 +311,64 @@ export async function registerRoutes(
       
       // If not found, try email-based lookup (for Google OAuth ID mismatch)
       if (!user) {
+        console.log(`[PATCH /api/users] User not found by ID ${req.params.id}, trying email lookup`);
         const authUser = (req as any).user;
         if (authUser?.email) {
+          console.log(`[PATCH /api/users] Looking up user by email: ${authUser.email}`);
           const userByEmail = await storage.getUserByEmail(authUser.email);
           if (userByEmail) {
+            console.log(`[PATCH /api/users] Found user by email with ID: ${userByEmail.id}`);
             user = await storage.updateUser(userByEmail.id, updates);
+          } else {
+            // User doesn't exist in users table - try to auto-create them
+            console.log(`[PATCH /api/users] User not found in users table, attempting auto-create for: ${authUser.email}`);
+            try {
+              // First check if we have the auth user record with company info
+              const authUserRecord = await authStorage.getUser(authUser.id);
+              console.log(`[PATCH /api/users] Auth user record:`, authUserRecord ? `found with companyId: ${authUserRecord.companyId}` : 'not found');
+              
+              if (authUserRecord?.companyId) {
+                // Create the user record with proper ID as second parameter
+                const userId = `user-${authUser.id}`;
+                const newUser = await storage.createUser({
+                  username: authUser.email.split("@")[0],
+                  email: authUser.email,
+                  displayName: `${authUser.firstName || ""} ${authUser.lastName || ""}`.trim() || authUser.email.split("@")[0],
+                  password: "oauth",
+                  role: "employee",
+                  currentRank: "Entry",
+                  currentLevel: 1,
+                  currentPoints: 0,
+                  totalXpLifetime: 0,
+                  lifetimePoints: 0,
+                  ptoDaysTotal: 21,
+                  ptoDaysUsed: 0,
+                  employmentStartDate: new Date(),
+                }, userId);
+                console.log(`[PATCH /api/users] Auto-created user: ${newUser.id}`);
+                
+                // Now update with the requested changes and return the updated user
+                const updatedUser = await storage.updateUser(newUser.id, updates);
+                if (updatedUser) {
+                  user = updatedUser;
+                  console.log(`[PATCH /api/users] Successfully updated auto-created user`);
+                } else {
+                  // If update failed, just use the created user with updates applied
+                  user = { ...newUser, ...updates } as any;
+                  console.log(`[PATCH /api/users] Using auto-created user with updates applied directly`);
+                }
+              } else {
+                console.log(`[PATCH /api/users] Cannot auto-create: no company associated with auth user`);
+              }
+            } catch (createErr) {
+              console.error(`[PATCH /api/users] Failed to auto-create user:`, createErr);
+            }
           }
         }
       }
       
       if (!user) {
+        console.log(`[PATCH /api/users] Final result: User not found for ID ${req.params.id}`);
         return res.status(404).json({ error: "User not found" });
       }
       
@@ -4804,16 +4855,28 @@ export async function registerRoutes(
         status: "active",
       });
 
-      // Send notification to department managers (unless user is owner)
+      // Send notification to the person responsible for this user
+      // Employees → notify their department managers
+      // Managers → notify owners
+      // Owners → no notification needed
       if (userRecord.role !== "owner" && userRecord.departmentId) {
         const allUsers = await storage.getAllUsers();
-        const departmentManagers = allUsers.filter(u => 
-          u.role === "manager" && u.departmentId === userRecord.departmentId
-        );
+        
+        let notifyUsers: typeof allUsers = [];
+        
+        if (userRecord.role === "employee") {
+          // Employees: notify department managers (excluding themselves)
+          notifyUsers = allUsers.filter(u => 
+            u.role === "manager" && u.departmentId === userRecord.departmentId && u.id !== userRecord.id
+          );
+        } else if (userRecord.role === "manager") {
+          // Managers: notify owners
+          notifyUsers = allUsers.filter(u => u.role === "owner");
+        }
 
-        for (const manager of departmentManagers) {
+        for (const supervisor of notifyUsers) {
           await storage.createNotification({
-            userId: manager.id,
+            userId: supervisor.id,
             type: "shift_start",
             title: "Shift Started",
             message: `${userRecord.displayName} has started their shift at ${now.toLocaleTimeString()}`,
@@ -4932,19 +4995,31 @@ export async function registerRoutes(
         });
       }
 
-      // Send notification to department managers (unless user is owner)
+      // Send notification to the person responsible for this user
+      // Employees → notify their department managers
+      // Managers → notify owners
+      // Owners → no notification needed
       if (userRecord.role !== "owner" && userRecord.departmentId) {
         const allUsers = await storage.getAllUsers();
-        const departmentManagers = allUsers.filter(u => 
-          u.role === "manager" && u.departmentId === userRecord.departmentId
-        );
+        
+        let notifyUsers: typeof allUsers = [];
+        
+        if (userRecord.role === "employee") {
+          // Employees: notify department managers (excluding themselves)
+          notifyUsers = allUsers.filter(u => 
+            u.role === "manager" && u.departmentId === userRecord.departmentId && u.id !== userRecord.id
+          );
+        } else if (userRecord.role === "manager") {
+          // Managers: notify owners
+          notifyUsers = allUsers.filter(u => u.role === "owner");
+        }
 
         const overtimeStr = overtimeSeconds > 0 ? ` (Overtime: ${Math.floor(overtimeSeconds/3600)}h ${Math.floor((overtimeSeconds%3600)/60)}m)` : "";
         const deficitStr = deficitSeconds > 0 ? ` (Deficit: ${Math.floor(deficitSeconds/3600)}h ${Math.floor((deficitSeconds%3600)/60)}m)` : "";
 
-        for (const manager of departmentManagers) {
+        for (const supervisor of notifyUsers) {
           await storage.createNotification({
-            userId: manager.id,
+            userId: supervisor.id,
             type: "shift_end",
             title: "Shift Ended",
             message: `${userRecord.displayName} has ended their shift at ${now.toLocaleTimeString()}${overtimeStr}${deficitStr}`,

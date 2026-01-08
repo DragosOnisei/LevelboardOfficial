@@ -2098,7 +2098,11 @@ export default function ProfilePage() {
 
   // Use dashboard stats user (correct data) instead of authContext user
   const user = isViewingOther ? otherUser : (dashboardStats?.user || authContextUser);
-  const profileUserId = isViewingOther ? viewingUserId : (dashboardStats?.user?.id || authContextUser?.id);
+  // IMPORTANT: Only use dashboardStats.user.id for the profile user ID
+  // authContextUser.id is the Google OAuth ID which doesn't match the users table ID
+  const profileUserId = isViewingOther ? viewingUserId : dashboardStats?.user?.id;
+  // Track if we have the correct user ID (from users table, not from auth)
+  const hasCorrectUserId = isViewingOther ? !!viewingUserId : !!dashboardStats?.user?.id;
 
   const { data: currentHouse } = useQuery<House | null>({
     queryKey: ["/api/users", profileUserId, "house"],
@@ -2142,22 +2146,33 @@ export default function ProfilePage() {
   });
 
   const updateStatusMutation = useMutation({
-    mutationFn: async (workStatus: string) => {
-      const res = await apiRequest("PATCH", `/api/users/${profileUserId}`, { workStatus });
+    mutationFn: async ({ workStatus, userId }: { workStatus: string; userId: string }) => {
+      // Ensure we have a valid user ID
+      if (!userId) {
+        throw new Error("User ID not available");
+      }
+      console.log("[Status Update] Updating user:", userId, "to status:", workStatus);
+      const res = await apiRequest("PATCH", `/api/users/${userId}`, { workStatus });
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        console.error("[Status Update] Failed:", errorData);
+        throw new Error(errorData.error || "Failed to update status");
+      }
       return res.json();
     },
-    onSuccess: () => {
+    onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['/api/dashboard/stats?role=employee'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/users', profileUserId] });
+      queryClient.invalidateQueries({ queryKey: ['/api/users', variables.userId] });
       toast({
         title: "Status Updated",
         description: "Your work status has been updated.",
       });
     },
-    onError: () => {
+    onError: (error: Error) => {
+      console.error("[Status Update] Error:", error.message);
       toast({
         title: "Error",
-        description: "Failed to update status. Please try again.",
+        description: error.message || "Failed to update status. Please try again.",
         variant: "destructive",
       });
     },
@@ -2343,44 +2358,64 @@ export default function ProfilePage() {
                 <div className="flex items-start">
                   <Popover open={statusPopoverOpen} onOpenChange={setStatusPopoverOpen}>
                     <PopoverTrigger asChild>
-                      <Button variant="outline" size="sm" className="gap-2" data-testid="button-set-status">
-                        {(user.workStatus === "vacation") && <Palmtree className="h-4 w-4 text-amber-500" />}
-                        {(user.workStatus === "sick") && <Thermometer className="h-4 w-4 text-red-500" />}
-                        {(user.workStatus === "remote") && <Laptop className="h-4 w-4 text-blue-500" />}
-                        {(!user.workStatus || user.workStatus === "home") && <Home className="h-4 w-4 text-green-500" />}
-                        <span className="hidden sm:inline">
+                      <Button 
+                        variant="outline" 
+                        className={`gap-2 px-4 text-white ${
+                          user.workStatus === "vacation" 
+                            ? "bg-amber-600 hover:bg-amber-700 border-amber-500" 
+                            : user.workStatus === "sick" 
+                            ? "bg-red-600 hover:bg-red-700 border-red-500" 
+                            : user.workStatus === "remote" 
+                            ? "bg-blue-600 hover:bg-blue-700 border-blue-500" 
+                            : "bg-[#1a4b2c] hover:bg-[#153d24] border-[#315d41]"
+                        }`}
+                        disabled={!hasCorrectUserId || isLoadingStats}
+                        data-testid="button-set-status"
+                      >
+                        {(user.workStatus === "vacation") && <Palmtree className="h-5 w-5 text-amber-200" />}
+                        {(user.workStatus === "sick") && <Thermometer className="h-5 w-5 text-red-200" />}
+                        {(user.workStatus === "remote") && <Laptop className="h-5 w-5 text-blue-200" />}
+                        {(!user.workStatus || user.workStatus === "home") && <Home className="h-5 w-5 text-green-300" />}
+                        <span>
                           {user.workStatus === "vacation" ? "Vacation" :
                            user.workStatus === "sick" ? "Sick" :
                            user.workStatus === "remote" ? "Remote" : "Home"}
                         </span>
-                        <ChevronDown className="h-3 w-3" />
+                        <ChevronDown className="h-4 w-4 opacity-70" />
                       </Button>
                     </PopoverTrigger>
-                    <PopoverContent className="w-48 p-2" align="end">
+                    <PopoverContent className="w-52 p-2" align="end">
                       <div className="space-y-1">
-                        <p className="text-xs font-medium text-muted-foreground px-2 py-1">Set Status</p>
+                        <p className="text-xs font-medium text-muted-foreground px-2 py-1.5">Set Status</p>
                         {[
-                          { value: "home", label: "Home", icon: Home, color: "text-green-500" },
-                          { value: "vacation", label: "Vacation", icon: Palmtree, color: "text-amber-500" },
-                          { value: "sick", label: "Sick", icon: Thermometer, color: "text-red-500" },
-                          { value: "remote", label: "Remote", icon: Laptop, color: "text-blue-500" },
+                          { value: "home", label: "Home", icon: Home, color: "text-green-500", selectedBg: "bg-[#1a4b2c]", selectedIcon: "text-green-300" },
+                          { value: "vacation", label: "Vacation", icon: Palmtree, color: "text-amber-500", selectedBg: "bg-amber-600", selectedIcon: "text-amber-200" },
+                          { value: "sick", label: "Sick", icon: Thermometer, color: "text-red-500", selectedBg: "bg-red-600", selectedIcon: "text-red-200" },
+                          { value: "remote", label: "Remote", icon: Laptop, color: "text-blue-500", selectedBg: "bg-blue-600", selectedIcon: "text-blue-200" },
                         ].map((status) => (
                           <Button
                             key={status.value}
                             variant="ghost"
-                            size="sm"
-                            className={`w-full justify-start gap-2 ${user.workStatus === status.value ? 'bg-accent' : ''}`}
+                            className={`w-full justify-start gap-3 ${user.workStatus === status.value ? `${status.selectedBg} text-white` : ''}`}
                             onClick={() => {
-                              updateStatusMutation.mutate(status.value);
+                              if (!profileUserId) {
+                                toast({
+                                  title: "Error",
+                                  description: "Unable to update status. Please refresh the page.",
+                                  variant: "destructive",
+                                });
+                                return;
+                              }
+                              updateStatusMutation.mutate({ workStatus: status.value, userId: profileUserId });
                               setStatusPopoverOpen(false);
                             }}
-                            disabled={updateStatusMutation.isPending}
+                            disabled={updateStatusMutation.isPending || !profileUserId}
                             data-testid={`button-status-${status.value}`}
                           >
-                            <status.icon className={`h-4 w-4 ${status.color}`} />
+                            <status.icon className={`h-5 w-5 ${user.workStatus === status.value ? status.selectedIcon : status.color}`} />
                             {status.label}
                             {user.workStatus === status.value && (
-                              <Check className="h-3 w-3 ml-auto" />
+                              <Check className="h-4 w-4 ml-auto text-white" />
                             )}
                           </Button>
                         ))}
