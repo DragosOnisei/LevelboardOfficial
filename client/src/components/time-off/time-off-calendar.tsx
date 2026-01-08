@@ -385,7 +385,7 @@ export function TimeOffCalendar({
           <div className="text-sm text-muted-foreground">Legend:</div>
           <div className="flex items-center gap-2">
             <div className="w-2 h-2 rounded-full bg-purple-500" />
-            <span className="text-sm">Approved Time Off</span>
+            <span className="text-sm">Approved</span>
           </div>
           <div className="flex items-center gap-2">
             <span className="text-sm">🇺🇸</span>
