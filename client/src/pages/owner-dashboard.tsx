@@ -694,6 +694,8 @@ export default function OwnerDashboard() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/users"] });
       queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/xp-events"] });
       setPromoteDialogOpen(false);
       setSelectedEmployeeToPromote("");
       setEmployeeSearchQuery("");
@@ -702,8 +704,8 @@ export default function OwnerDashboard() {
       setSelectedLevel(1);
       const titleInfo = CORPORATE_TITLES[selectedTier].find(t => t.key === selectedTitleKey);
       toast({
-        title: "Employee Promoted",
-        description: `Employee has been promoted to ${titleInfo?.label || selectedTitleKey}${selectedTier === "staff" ? ` Level ${selectedLevel}` : ""}.`,
+        title: "Position Updated",
+        description: `Employee position has been updated to ${titleInfo?.label || selectedTitleKey}${selectedTier === "staff" ? ` Level ${selectedLevel}` : ""}.`,
       });
     },
     onError: (error: Error) => {

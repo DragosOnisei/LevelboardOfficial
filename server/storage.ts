@@ -3454,18 +3454,18 @@ export class MemStorage implements IStorage {
     const updated = { ...user, ...updates };
     this.usersMap.set(id, updated);
     
-    if (db && (updates.avatar !== undefined || updates.displayName !== undefined)) {
-      const dbUpdates: { avatar?: string | null; displayName?: string } = {};
-      if (updates.avatar !== undefined) dbUpdates.avatar = updates.avatar;
-      if (updates.displayName !== undefined) dbUpdates.displayName = updates.displayName;
-      
-      try {
-        await db.update(users).set(dbUpdates).where(eq(users.id, id));
-        console.log(`[storage] Updated user ${id} in database`);
-      } catch (err) {
-        console.error(`[storage] Failed to update user ${id} in database:`, err);
+    // Sync ALL update fields to the database if available
+    if (db) {
+      const { id: _, ...dbUpdates } = updates;
+      if (Object.keys(dbUpdates).length > 0) {
+        try {
+          await db.update(users).set(dbUpdates).where(eq(users.id, id));
+          console.log(`[storage] Updated user ${id} in database with fields:`, Object.keys(dbUpdates));
+        } catch (err) {
+          console.error(`[storage] Failed to update user ${id} in database:`, err);
+        }
       }
-    } else if (!db && (updates.avatar !== undefined || updates.displayName !== undefined)) {
+    } else {
       console.warn(`[storage] Database not available - user ${id} changes only saved to memory`);
     }
     
