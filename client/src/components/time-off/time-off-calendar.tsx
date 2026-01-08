@@ -220,11 +220,7 @@ export function TimeOffCalendar({
                 {holiday.country === 'US' ? (
                   <span>🇺🇸</span>
                 ) : holiday.country === 'RO' ? (
-                  <span className="inline-flex w-3 h-2 rounded-[1px] overflow-hidden">
-                    <span className="w-1 h-full bg-blue-600" />
-                    <span className="w-1 h-full bg-yellow-400" />
-                    <span className="w-1 h-full bg-red-500" />
-                  </span>
+                  <span>🇷🇴</span>
                 ) : (
                   <span className="w-1.5 h-1.5 rounded-full bg-amber-500 inline-block" />
                 )}
@@ -369,11 +365,7 @@ export function TimeOffCalendar({
             <span className="text-sm">US Holiday</span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="inline-flex w-4 h-3 rounded-[1px] overflow-hidden">
-              <span className="w-1.5 h-full bg-blue-600" />
-              <span className="w-1.5 h-full bg-yellow-400" />
-              <span className="w-1.5 h-full bg-red-500" />
-            </span>
+            <span className="text-sm">🇷🇴</span>
             <span className="text-sm">RO Holiday</span>
           </div>
         </div>
