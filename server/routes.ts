@@ -451,16 +451,24 @@ export async function registerRoutes(
 
       const targetLevel = currentLevel || 1;
 
-      // Calculate XP to add if user doesn't have enough
-      const xpNeeded = Math.max(0, minXpRequired - existingUser.totalXpLifetime);
+      // Calculate XP difference - positive for promotion, negative for demotion
+      const xpDifference = minXpRequired - existingUser.totalXpLifetime;
+      const isPromotion = xpDifference > 0;
+      const isDemotion = xpDifference < 0;
 
       console.log("[Promote] XP calculation:", {
         existingXp: existingUser.totalXpLifetime,
         minXpRequired,
-        xpNeeded,
+        xpDifference,
+        isPromotion,
+        isDemotion,
         existingRank: existingUser.currentRank,
         newRank: currentRank,
       });
+
+      // For demotions, set XP to the minimum for the target position
+      // For promotions, boost XP to meet the minimum requirement
+      const newTotalXp = isDemotion ? minXpRequired : Math.max(existingUser.totalXpLifetime, minXpRequired);
 
       // Update the user with new role, rank, level, and adjusted XP
       const updates: any = {
@@ -469,7 +477,7 @@ export async function registerRoutes(
         currentLevel: targetLevel,
         currentPoints: 0, // Reset current points for new rank
         lifetimePoints: Math.max(existingUser.lifetimePoints, minPointsRequired),
-        totalXpLifetime: Math.max(existingUser.totalXpLifetime, minXpRequired),
+        totalXpLifetime: newTotalXp,
       };
       
       // Handle leadership title (Minister, Head Master, Head of House)
@@ -514,21 +522,23 @@ export async function registerRoutes(
         }
       }
 
-      // If XP was added, log it as an XP event
-      if (xpNeeded > 0 && promotedBy) {
+      // Log XP changes for both promotions and demotions
+      if (xpDifference !== 0 && promotedBy) {
         await storage.createXpEvent({
           userId: req.params.id,
-          amount: xpNeeded,
-          source: "promotion",
-          reason: `Position adjustment to ${currentRank} Level ${targetLevel}`,
-          metadata: { promotedBy, type: "position_change" },
+          amount: xpDifference, // Positive for promotion, negative for demotion
+          source: isDemotion ? "demotion" : "promotion",
+          reason: isDemotion 
+            ? `Position adjusted down to ${currentRank} Level ${targetLevel}` 
+            : `Position adjustment to ${currentRank} Level ${targetLevel}`,
+          metadata: { promotedBy, type: "position_change", isDemotion },
         });
       }
 
-      // Create promotion notification
+      // Create position update notification
       await storage.createNotification({
         userId: req.params.id,
-        type: "promotion",
+        type: isDemotion ? "system" : "promotion",
         title: "Position Update",
         message: `Your position has been updated to ${currentRank} Level ${targetLevel}.${role === "manager" ? " You can now manage team members and assignments." : ""}`,
         read: false,
