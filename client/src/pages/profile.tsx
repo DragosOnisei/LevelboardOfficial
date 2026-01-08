@@ -1557,7 +1557,8 @@ function TimeOffTab({
   
   const [calendarMonth, setCalendarMonth] = useState(new Date());
   
-  const { data: holidays = [] } = useQuery<TimeOffHoliday[]>({
+  // Fetch both US and RO holidays
+  const { data: usHolidays = [] } = useQuery<TimeOffHoliday[]>({
     queryKey: ["/api/time-off/holidays", { country: "US", year: currentYear }],
     queryFn: async () => {
       const response = await fetch(`/api/time-off/holidays?country=US&year=${currentYear}`);
@@ -1565,6 +1566,17 @@ function TimeOffTab({
       return response.json();
     },
   });
+  
+  const { data: roHolidays = [] } = useQuery<TimeOffHoliday[]>({
+    queryKey: ["/api/time-off/holidays", { country: "RO", year: currentYear }],
+    queryFn: async () => {
+      const response = await fetch(`/api/time-off/holidays?country=RO&year=${currentYear}`);
+      if (!response.ok) return [];
+      return response.json();
+    },
+  });
+  
+  const holidays = [...usHolidays, ...roHolidays];
   
   // Fetch department-wide calendar data (all approved time-off in the department)
   const { data: departmentCalendarData = [] } = useQuery<{ date: Date; userId: string; userName: string; type: string; status: string }[]>({
