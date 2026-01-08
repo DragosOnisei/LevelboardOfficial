@@ -2372,15 +2372,15 @@ export default function ProfilePage() {
                       <div className="space-y-1">
                         <p className="text-xs font-medium text-muted-foreground px-2 py-1.5">Set Status</p>
                         {[
-                          { value: "home", label: "Home", icon: Home, color: "text-green-500" },
-                          { value: "vacation", label: "Vacation", icon: Palmtree, color: "text-amber-500" },
-                          { value: "sick", label: "Sick", icon: Thermometer, color: "text-red-500" },
-                          { value: "remote", label: "Remote", icon: Laptop, color: "text-blue-500" },
+                          { value: "home", label: "Home", icon: Home, color: "text-green-500", selectedBg: "bg-[#1a4b2c]", selectedIcon: "text-green-300" },
+                          { value: "vacation", label: "Vacation", icon: Palmtree, color: "text-amber-500", selectedBg: "bg-amber-600", selectedIcon: "text-amber-200" },
+                          { value: "sick", label: "Sick", icon: Thermometer, color: "text-red-500", selectedBg: "bg-red-600", selectedIcon: "text-red-200" },
+                          { value: "remote", label: "Remote", icon: Laptop, color: "text-blue-500", selectedBg: "bg-blue-600", selectedIcon: "text-blue-200" },
                         ].map((status) => (
                           <Button
                             key={status.value}
                             variant="ghost"
-                            className={`w-full justify-start gap-3 ${user.workStatus === status.value ? 'bg-accent' : ''}`}
+                            className={`w-full justify-start gap-3 ${user.workStatus === status.value ? `${status.selectedBg} text-white` : ''}`}
                             onClick={() => {
                               updateStatusMutation.mutate(status.value);
                               setStatusPopoverOpen(false);
@@ -2388,10 +2388,10 @@ export default function ProfilePage() {
                             disabled={updateStatusMutation.isPending}
                             data-testid={`button-status-${status.value}`}
                           >
-                            <status.icon className={`h-5 w-5 ${status.color}`} />
+                            <status.icon className={`h-5 w-5 ${user.workStatus === status.value ? status.selectedIcon : status.color}`} />
                             {status.label}
                             {user.workStatus === status.value && (
-                              <Check className="h-4 w-4 ml-auto text-primary" />
+                              <Check className="h-4 w-4 ml-auto text-white" />
                             )}
                           </Button>
                         ))}
