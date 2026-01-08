@@ -1802,7 +1802,17 @@ function TimeOffTab({
                   >
                     <div className="flex items-center space-x-2">
                       <RadioGroupItem value="PTO" id="type-pto" data-testid="radio-pto" />
-                      <Label htmlFor="type-pto" className="cursor-pointer">PTO</Label>
+                      <Label htmlFor="type-pto" className="cursor-pointer flex items-center gap-1">
+                        PTO
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Info className="h-3.5 w-3.5 text-muted-foreground cursor-help" />
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            <p>Paid Time Off</p>
+                          </TooltipContent>
+                        </Tooltip>
+                      </Label>
                     </div>
                     <div className="flex items-center space-x-2">
                       <RadioGroupItem value="Sick" id="type-sick" data-testid="radio-sick" />
