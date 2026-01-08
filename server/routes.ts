@@ -6,6 +6,7 @@ import { z } from "zod";
 import { setupGoogleAuth } from "./auth/googleAuth";
 import { randomUUID } from "crypto";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
+import { format } from "date-fns";
 
 const REPLIT_SIDECAR_ENDPOINT = "http://127.0.0.1:1106";
 
@@ -5502,6 +5503,97 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Cancel time-off request error:", error);
       res.status(500).json({ error: "Failed to cancel time-off request" });
+    }
+  });
+
+  // Request removal of approved time-off days (employee)
+  app.post("/api/time-off/removal-request", async (req, res) => {
+    try {
+      const authUser = (req as any).user;
+      if (!authUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const { userId, dates, notes } = req.body;
+
+      if (!userId || !dates || !Array.isArray(dates) || dates.length === 0) {
+        return res.status(400).json({ error: "userId and dates array are required" });
+      }
+
+      // Verify the user is requesting removal for their own time-off
+      if (userId !== authUser.id) {
+        return res.status(403).json({ error: "You can only request removal of your own time-off" });
+      }
+
+      // Find the approved request days for these dates
+      const user = await storage.getUser(userId);
+      if (!user || !user.departmentId) {
+        return res.status(400).json({ error: "User or department not found" });
+      }
+
+      // Get all approved requests for this user to find matching dates
+      const allRequests = await storage.getTimeOffRequestsByUserId(userId);
+      const approvedRequests = allRequests.filter(r => r.status === "approved");
+      
+      // Find request days that match the removal dates
+      let matchedRequestIds: Set<string> = new Set();
+      let matchedDaysCount = 0;
+      let removalType: string | null = null;
+      
+      for (const request of approvedRequests) {
+        const requestDays = await storage.getTimeOffRequestDays(request.id);
+        for (const day of requestDays) {
+          const dayDate = format(new Date(day.date), "yyyy-MM-dd");
+          if (dates.includes(dayDate)) {
+            matchedRequestIds.add(request.id);
+            matchedDaysCount++;
+            if (!removalType) removalType = request.type;
+          }
+        }
+      }
+
+      if (matchedDaysCount === 0) {
+        return res.status(400).json({ error: "No approved time-off found for the specified dates" });
+      }
+
+      // Create a removal request
+      const removalRequest = await storage.createTimeOffRequest({
+        userId,
+        departmentId: user.departmentId,
+        type: "removal",
+        status: "pending",
+        notes: notes ? `Removal request: ${notes}\nOriginal type: ${removalType}\nOriginal request IDs: ${Array.from(matchedRequestIds).join(", ")}` : `Removal request for ${removalType} days. Original request IDs: ${Array.from(matchedRequestIds).join(", ")}`,
+      });
+
+      // Add the days to the removal request
+      for (const dateStr of dates) {
+        await storage.createTimeOffRequestDay({
+          requestId: removalRequest.id,
+          date: new Date(dateStr),
+        });
+      }
+
+      // Notify manager about the removal request
+      const managers = await storage.getManagersForDepartment(user.departmentId);
+      for (const manager of managers) {
+        await storage.createNotification({
+          userId: manager.id,
+          type: "time_off_removal",
+          title: "Time Off Removal Request",
+          message: `${user.displayName || user.username} is requesting to cancel ${matchedDaysCount} ${removalType} day(s)`,
+          link: `/manager?tab=approvals`,
+        });
+      }
+
+      res.status(201).json({
+        success: true,
+        request: removalRequest,
+        matchedDays: matchedDaysCount,
+        originalType: removalType,
+      });
+    } catch (error) {
+      console.error("Create removal request error:", error);
+      res.status(500).json({ error: "Failed to create removal request" });
     }
   });
 
