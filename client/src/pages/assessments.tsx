@@ -136,6 +136,7 @@ function DatePickerField({
           mode="single"
           selected={value}
           onSelect={onChange}
+          defaultMonth={value}
           initialFocus
         />
       </PopoverContent>
