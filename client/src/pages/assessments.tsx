@@ -1,10 +1,14 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { Link, useLocation } from "wouter";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
 import { 
   ClipboardList, Calendar, Users, Settings, CheckCircle, 
-  Clock, MessageSquare, ChevronRight, Plus, FileText, Building2
+  Clock, MessageSquare, ChevronRight, Plus, FileText, Building2,
+  CalendarIcon, Play, XCircle, Loader2
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -13,8 +17,38 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Progress } from "@/components/ui/progress";
+import { Input } from "@/components/ui/input";
+import { Calendar as CalendarComponent } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+  FormDescription,
+} from "@/components/ui/form";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useAuth } from "@/lib/auth-context";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import { format, isPast, isFuture, differenceInDays } from "date-fns";
+import { cn } from "@/lib/utils";
 import type { 
   AssessmentCycle, 
   AssessmentAssignment, 
@@ -47,6 +81,317 @@ interface AssessmentAssignmentWithDetails extends AssessmentAssignment {
   assesseeAvatar?: string;
   assessorName: string;
   cycleName: string;
+}
+
+const createCycleSchema = z.object({
+  name: z.string().min(1, "Cycle name is required").max(200, "Name must be 200 characters or less"),
+  year: z.number().min(2020).max(2100),
+  cycleType: z.enum(["mid_year", "end_of_year"]),
+  kickoffDate: z.date({ required_error: "Kick-off date is required" }),
+  selfAssessmentDeadline: z.date({ required_error: "Self-assessment deadline is required" }),
+  managerAssessmentDeadline: z.date({ required_error: "Manager assessment deadline is required" }),
+  discussionDeadline: z.date({ required_error: "Discussion deadline is required" }),
+}).refine(
+  (data) => data.kickoffDate < data.selfAssessmentDeadline,
+  { message: "Self-assessment deadline must be after kick-off date", path: ["selfAssessmentDeadline"] }
+).refine(
+  (data) => data.selfAssessmentDeadline < data.managerAssessmentDeadline,
+  { message: "Manager assessment deadline must be after self-assessment deadline", path: ["managerAssessmentDeadline"] }
+).refine(
+  (data) => data.managerAssessmentDeadline < data.discussionDeadline,
+  { message: "Discussion deadline must be after manager assessment deadline", path: ["discussionDeadline"] }
+);
+
+type CreateCycleFormData = z.infer<typeof createCycleSchema>;
+
+function DatePickerField({ 
+  value, 
+  onChange, 
+  placeholder = "Pick a date",
+  disabled = false 
+}: { 
+  value?: Date; 
+  onChange: (date: Date | undefined) => void;
+  placeholder?: string;
+  disabled?: boolean;
+}) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button
+          variant="outline"
+          className={cn(
+            "w-full justify-start text-left font-normal",
+            !value && "text-muted-foreground"
+          )}
+          disabled={disabled}
+          data-testid="date-picker-trigger"
+        >
+          <CalendarIcon className="mr-2 h-4 w-4" />
+          {value ? format(value, "PPP") : placeholder}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-auto p-0" align="start">
+        <CalendarComponent
+          mode="single"
+          selected={value}
+          onSelect={onChange}
+          initialFocus
+        />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function CreateCycleDialog({ 
+  open, 
+  onOpenChange,
+  userId 
+}: { 
+  open: boolean; 
+  onOpenChange: (open: boolean) => void;
+  userId: string;
+}) {
+  const { toast } = useToast();
+  const currentYear = new Date().getFullYear();
+  
+  const form = useForm<CreateCycleFormData>({
+    resolver: zodResolver(createCycleSchema),
+    defaultValues: {
+      name: "",
+      year: currentYear,
+      cycleType: "mid_year",
+      kickoffDate: undefined,
+      selfAssessmentDeadline: undefined,
+      managerAssessmentDeadline: undefined,
+      discussionDeadline: undefined,
+    },
+  });
+
+  const createCycleMutation = useMutation({
+    mutationFn: async (data: CreateCycleFormData) => {
+      const response = await apiRequest("POST", "/api/assessments/cycles", {
+        name: data.name,
+        year: data.year,
+        cycleType: data.cycleType,
+        kickoffDate: data.kickoffDate.toISOString(),
+        selfAssessmentDeadline: data.selfAssessmentDeadline.toISOString(),
+        managerAssessmentDeadline: data.managerAssessmentDeadline.toISOString(),
+        discussionDeadline: data.discussionDeadline.toISOString(),
+        createdBy: userId,
+        status: "draft",
+      });
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/assessments/cycles"] });
+      toast({
+        title: "Cycle Created",
+        description: "Your assessment cycle has been created as a draft.",
+      });
+      form.reset();
+      onOpenChange(false);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to create assessment cycle",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const onSubmit = (data: CreateCycleFormData) => {
+    createCycleMutation.mutate(data);
+  };
+
+  const yearOptions = Array.from({ length: 10 }, (_, i) => currentYear - 2 + i);
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Create Assessment Cycle</DialogTitle>
+          <DialogDescription>
+            Set up a new performance review cycle with custom deadlines.
+          </DialogDescription>
+        </DialogHeader>
+        
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <FormField
+              control={form.control}
+              name="name"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Cycle Name</FormLabel>
+                  <FormControl>
+                    <Input 
+                      placeholder="e.g., Mid Year Performance Review - 2025 Q1/Q2" 
+                      {...field} 
+                      data-testid="input-cycle-name"
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <div className="grid grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="year"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Year</FormLabel>
+                    <Select 
+                      value={String(field.value)} 
+                      onValueChange={(v) => field.onChange(Number(v))}
+                    >
+                      <FormControl>
+                        <SelectTrigger data-testid="select-year">
+                          <SelectValue placeholder="Select year" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {yearOptions.map((year) => (
+                          <SelectItem key={year} value={String(year)}>
+                            {year}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="cycleType"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Cycle Type</FormLabel>
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <FormControl>
+                        <SelectTrigger data-testid="select-cycle-type">
+                          <SelectValue placeholder="Select type" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="mid_year">Mid-Year Review</SelectItem>
+                        <SelectItem value="end_of_year">End-of-Year Review</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            <div className="space-y-4 pt-2">
+              <h4 className="text-sm font-medium">Key Dates</h4>
+              
+              <FormField
+                control={form.control}
+                name="kickoffDate"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Kick-off Date</FormLabel>
+                    <FormControl>
+                      <DatePickerField
+                        value={field.value}
+                        onChange={field.onChange}
+                        placeholder="When review cycle starts"
+                      />
+                    </FormControl>
+                    <FormDescription>When the review cycle officially begins</FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="selfAssessmentDeadline"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Self-Assessment Deadline</FormLabel>
+                    <FormControl>
+                      <DatePickerField
+                        value={field.value}
+                        onChange={field.onChange}
+                        placeholder="Self-assessment due date"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="managerAssessmentDeadline"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Manager Assessment Deadline</FormLabel>
+                    <FormControl>
+                      <DatePickerField
+                        value={field.value}
+                        onChange={field.onChange}
+                        placeholder="Manager assessment due date"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="discussionDeadline"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Discussion Deadline</FormLabel>
+                    <FormControl>
+                      <DatePickerField
+                        value={field.value}
+                        onChange={field.onChange}
+                        placeholder="Final discussions due date"
+                      />
+                    </FormControl>
+                    <FormDescription>When all 1:1 discussions should be completed</FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            <DialogFooter className="pt-4">
+              <Button 
+                type="button" 
+                variant="outline" 
+                onClick={() => onOpenChange(false)}
+                disabled={createCycleMutation.isPending}
+              >
+                Cancel
+              </Button>
+              <Button 
+                type="submit" 
+                disabled={createCycleMutation.isPending}
+                data-testid="button-submit-cycle"
+              >
+                {createCycleMutation.isPending && (
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                )}
+                Create Cycle
+              </Button>
+            </DialogFooter>
+          </form>
+        </Form>
+      </DialogContent>
+    </Dialog>
+  );
 }
 
 function AssessmentCard({ 
@@ -125,10 +470,23 @@ function AssessmentCard({
   );
 }
 
-function CycleCard({ cycle }: { cycle: AssessmentCycleWithStats }) {
-  const now = new Date();
+function CycleCard({ 
+  cycle,
+  onActivate,
+  onClose,
+  isActivating,
+  isClosing
+}: { 
+  cycle: AssessmentCycleWithStats;
+  onActivate?: (cycleId: string) => void;
+  onClose?: (cycleId: string) => void;
+  isActivating?: boolean;
+  isClosing?: boolean;
+}) {
   const selfDeadline = new Date(cycle.selfAssessmentDeadline);
   const managerDeadline = new Date(cycle.managerAssessmentDeadline);
+  const kickoffDate = cycle.kickoffDate ? new Date(cycle.kickoffDate) : null;
+  const discussionDeadline = cycle.discussionDeadline ? new Date(cycle.discussionDeadline) : null;
   
   const progress = cycle.totalAssignments > 0 
     ? Math.round((cycle.completedAssignments / cycle.totalAssignments) * 100)
@@ -139,7 +497,7 @@ function CycleCard({ cycle }: { cycle: AssessmentCycleWithStats }) {
       <CardContent className="p-4">
         <div className="flex items-start justify-between gap-4 mb-3">
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <h3 className="font-medium truncate">{cycle.name}</h3>
               <Badge className={cycleStatusColors[cycle.status as keyof typeof cycleStatusColors]}>
                 {cycle.status.charAt(0).toUpperCase() + cycle.status.slice(1)}
@@ -152,18 +510,32 @@ function CycleCard({ cycle }: { cycle: AssessmentCycleWithStats }) {
         </div>
         
         <div className="space-y-2 text-sm">
+          {kickoffDate && (
+            <div className="flex justify-between text-muted-foreground">
+              <span>Kick-off Date</span>
+              <span>{format(kickoffDate, "MMM d, yyyy")}</span>
+            </div>
+          )}
           <div className="flex justify-between text-muted-foreground">
             <span>Self-Assessment Deadline</span>
-            <span className={isPast(selfDeadline) ? "text-red-500" : ""}>
+            <span className={isPast(selfDeadline) && cycle.status === "active" ? "text-red-500" : ""}>
               {format(selfDeadline, "MMM d, yyyy")}
             </span>
           </div>
           <div className="flex justify-between text-muted-foreground">
             <span>Manager Assessment Deadline</span>
-            <span className={isPast(managerDeadline) ? "text-red-500" : ""}>
+            <span className={isPast(managerDeadline) && cycle.status === "active" ? "text-red-500" : ""}>
               {format(managerDeadline, "MMM d, yyyy")}
             </span>
           </div>
+          {discussionDeadline && (
+            <div className="flex justify-between text-muted-foreground">
+              <span>Discussion Deadline</span>
+              <span className={isPast(discussionDeadline) && cycle.status === "active" ? "text-red-500" : ""}>
+                {format(discussionDeadline, "MMM d, yyyy")}
+              </span>
+            </div>
+          )}
         </div>
         
         {cycle.status === "active" && (
@@ -173,6 +545,48 @@ function CycleCard({ cycle }: { cycle: AssessmentCycleWithStats }) {
               <span>{cycle.completedAssignments} / {cycle.totalAssignments}</span>
             </div>
             <Progress value={progress} className="h-2" />
+          </div>
+        )}
+
+        {(cycle.status === "draft" || cycle.status === "active") && (
+          <div className="flex gap-2 mt-4">
+            {cycle.status === "draft" && onActivate && (
+              <Button
+                size="sm"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onActivate(cycle.id);
+                }}
+                disabled={isActivating}
+                data-testid={`button-activate-cycle-${cycle.id}`}
+              >
+                {isActivating ? (
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                ) : (
+                  <Play className="h-4 w-4 mr-2" />
+                )}
+                Activate
+              </Button>
+            )}
+            {cycle.status === "active" && onClose && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onClose(cycle.id);
+                }}
+                disabled={isClosing}
+                data-testid={`button-close-cycle-${cycle.id}`}
+              >
+                {isClosing ? (
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                ) : (
+                  <XCircle className="h-4 w-4 mr-2" />
+                )}
+                Close Cycle
+              </Button>
+            )}
           </div>
         )}
       </CardContent>
@@ -511,6 +925,10 @@ function ManagerView({ userId, departmentId }: { userId: string; departmentId?: 
 
 function OwnerView({ userId }: { userId: string }) {
   const [, navigate] = useLocation();
+  const { toast } = useToast();
+  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
+  const [activatingCycleId, setActivatingCycleId] = useState<string | null>(null);
+  const [closingCycleId, setClosingCycleId] = useState<string | null>(null);
 
   const { data: cycles, isLoading: loadingCycles } = useQuery<AssessmentCycleWithStats[]>({
     queryKey: ['/api/assessments/cycles'],
@@ -520,6 +938,63 @@ function OwnerView({ userId }: { userId: string }) {
     queryKey: ['/api/assessments/assignments'],
   });
 
+  const activateCycleMutation = useMutation({
+    mutationFn: async (cycleId: string) => {
+      const response = await apiRequest("POST", `/api/assessments/cycles/${cycleId}/activate`);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/assessments/cycles"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/assessments/assignments"] });
+      toast({
+        title: "Cycle Activated",
+        description: "The assessment cycle is now active and notifications have been sent.",
+      });
+      setActivatingCycleId(null);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to activate cycle",
+        variant: "destructive",
+      });
+      setActivatingCycleId(null);
+    },
+  });
+
+  const closeCycleMutation = useMutation({
+    mutationFn: async (cycleId: string) => {
+      const response = await apiRequest("POST", `/api/assessments/cycles/${cycleId}/close`);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/assessments/cycles"] });
+      toast({
+        title: "Cycle Closed",
+        description: "The assessment cycle has been closed.",
+      });
+      setClosingCycleId(null);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to close cycle",
+        variant: "destructive",
+      });
+      setClosingCycleId(null);
+    },
+  });
+
+  const handleActivate = (cycleId: string) => {
+    setActivatingCycleId(cycleId);
+    activateCycleMutation.mutate(cycleId);
+  };
+
+  const handleClose = (cycleId: string) => {
+    setClosingCycleId(cycleId);
+    closeCycleMutation.mutate(cycleId);
+  };
+
   const activeCycles = cycles?.filter(c => c.status === "active") || [];
   const draftCycles = cycles?.filter(c => c.status === "draft") || [];
   const closedCycles = cycles?.filter(c => c.status === "closed") || [];
@@ -528,168 +1003,186 @@ function OwnerView({ userId }: { userId: string }) {
   const completedAssignments = allAssignments?.filter(a => a.status === "submitted" || a.status === "discussed") || [];
 
   return (
-    <Tabs defaultValue="cycles" className="w-full">
-      <TabsList className="mb-6 flex-wrap">
-        <TabsTrigger value="cycles" data-testid="tab-cycle-management">
-          Cycle Management
-        </TabsTrigger>
-        <TabsTrigger value="questions" data-testid="tab-question-setup">
-          Question Setup
-        </TabsTrigger>
-        <TabsTrigger value="all" data-testid="tab-all-assessments">
-          All Assessments
-          {pendingAssignments.length > 0 && (
-            <Badge variant="secondary" className="ml-2 text-xs">{pendingAssignments.length}</Badge>
-          )}
-        </TabsTrigger>
-      </TabsList>
-
-      <TabsContent value="cycles" className="space-y-6">
-        <div className="flex items-center justify-between">
-          <h3 className="font-medium">Assessment Cycles</h3>
-          <Button 
-            onClick={() => navigate("/assessments/cycles/new")}
-            data-testid="button-create-cycle"
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            Create Cycle
-          </Button>
-        </div>
-
-        {loadingCycles ? (
-          <LoadingSkeleton />
-        ) : (
-          <>
-            {activeCycles.length > 0 && (
-              <div>
-                <h4 className="text-sm font-medium text-muted-foreground mb-3">Active Cycles</h4>
-                <div className="grid gap-3 md:grid-cols-2">
-                  {activeCycles.map(cycle => (
-                    <CycleCard key={cycle.id} cycle={cycle} />
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {draftCycles.length > 0 && (
-              <div>
-                <h4 className="text-sm font-medium text-muted-foreground mb-3">Draft Cycles</h4>
-                <div className="grid gap-3 md:grid-cols-2">
-                  {draftCycles.map(cycle => (
-                    <CycleCard key={cycle.id} cycle={cycle} />
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {closedCycles.length > 0 && (
-              <div>
-                <h4 className="text-sm font-medium text-muted-foreground mb-3">Closed Cycles</h4>
-                <div className="grid gap-3 md:grid-cols-2">
-                  {closedCycles.map(cycle => (
-                    <CycleCard key={cycle.id} cycle={cycle} />
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {cycles?.length === 0 && (
-              <EmptyState 
-                title="No Assessment Cycles"
-                description="Create your first assessment cycle to start the review process."
-                icon={Calendar}
-              />
-            )}
-          </>
-        )}
-      </TabsContent>
-
-      <TabsContent value="questions" className="space-y-6">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">Question Setup</CardTitle>
-            <CardDescription>
-              Configure assessment questions for all departments and career paths.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <p className="text-sm text-muted-foreground">
-              Create question groups by department and career path. Questions can be configured to require 
-              responses from both parties (self and assessor) or just the assessor.
-            </p>
-            <Button 
-              onClick={() => navigate("/assessments/questions")}
-              data-testid="button-manage-questions"
-            >
-              <Settings className="h-4 w-4 mr-2" />
-              Manage Questions
-            </Button>
-          </CardContent>
-        </Card>
-      </TabsContent>
-
-      <TabsContent value="all" className="space-y-6">
-        {loadingAssignments ? (
-          <LoadingSkeleton />
-        ) : (
-          <>
+    <>
+      <Tabs defaultValue="cycles" className="w-full">
+        <TabsList className="mb-6 flex-wrap">
+          <TabsTrigger value="cycles" data-testid="tab-cycle-management">
+            Cycle Management
+          </TabsTrigger>
+          <TabsTrigger value="questions" data-testid="tab-question-setup">
+            Question Setup
+          </TabsTrigger>
+          <TabsTrigger value="all" data-testid="tab-all-assessments">
+            All Assessments
             {pendingAssignments.length > 0 && (
-              <div>
-                <h3 className="font-medium mb-3 flex items-center gap-2">
-                  <Clock className="h-4 w-4 text-amber-500" />
-                  Pending ({pendingAssignments.length})
-                </h3>
-                <div className="grid gap-3">
-                  {pendingAssignments.slice(0, 10).map(assignment => (
-                    <AssessmentCard 
-                      key={assignment.id} 
-                      assignment={assignment} 
-                      cycle={cycles?.find(c => c.id === assignment.cycleId)}
-                    />
-                  ))}
-                  {pendingAssignments.length > 10 && (
-                    <p className="text-sm text-muted-foreground text-center py-2">
-                      And {pendingAssignments.length - 10} more...
-                    </p>
-                  )}
+              <Badge variant="secondary" className="ml-2 text-xs">{pendingAssignments.length}</Badge>
+            )}
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="cycles" className="space-y-6">
+          <div className="flex items-center justify-between gap-4 flex-wrap">
+            <h3 className="font-medium">Assessment Cycles</h3>
+            <Button 
+              onClick={() => setIsCreateDialogOpen(true)}
+              data-testid="button-create-cycle"
+            >
+              <Plus className="h-4 w-4 mr-2" />
+              Create Cycle
+            </Button>
+          </div>
+
+          {loadingCycles ? (
+            <LoadingSkeleton />
+          ) : (
+            <>
+              {activeCycles.length > 0 && (
+                <div>
+                  <h4 className="text-sm font-medium text-muted-foreground mb-3">Active Cycles</h4>
+                  <div className="grid gap-3 md:grid-cols-2">
+                    {activeCycles.map(cycle => (
+                      <CycleCard 
+                        key={cycle.id} 
+                        cycle={cycle}
+                        onClose={handleClose}
+                        isClosing={closingCycleId === cycle.id}
+                      />
+                    ))}
+                  </div>
                 </div>
-              </div>
-            )}
-            
-            {completedAssignments.length > 0 && (
-              <div>
-                <h3 className="font-medium mb-3 flex items-center gap-2">
-                  <CheckCircle className="h-4 w-4 text-green-500" />
-                  Completed ({completedAssignments.length})
-                </h3>
-                <div className="grid gap-3">
-                  {completedAssignments.slice(0, 10).map(assignment => (
-                    <AssessmentCard 
-                      key={assignment.id} 
-                      assignment={assignment} 
-                      cycle={cycles?.find(c => c.id === assignment.cycleId)}
-                    />
-                  ))}
-                  {completedAssignments.length > 10 && (
-                    <p className="text-sm text-muted-foreground text-center py-2">
-                      And {completedAssignments.length - 10} more...
-                    </p>
-                  )}
+              )}
+
+              {draftCycles.length > 0 && (
+                <div>
+                  <h4 className="text-sm font-medium text-muted-foreground mb-3">Draft Cycles</h4>
+                  <div className="grid gap-3 md:grid-cols-2">
+                    {draftCycles.map(cycle => (
+                      <CycleCard 
+                        key={cycle.id} 
+                        cycle={cycle}
+                        onActivate={handleActivate}
+                        isActivating={activatingCycleId === cycle.id}
+                      />
+                    ))}
+                  </div>
                 </div>
-              </div>
-            )}
-            
-            {allAssignments?.length === 0 && (
-              <EmptyState 
-                title="No Assessments"
-                description="Assessments will appear here once a cycle is activated and assignments are created."
-                icon={ClipboardList}
-              />
-            )}
-          </>
-        )}
-      </TabsContent>
-    </Tabs>
+              )}
+
+              {closedCycles.length > 0 && (
+                <div>
+                  <h4 className="text-sm font-medium text-muted-foreground mb-3">Closed Cycles</h4>
+                  <div className="grid gap-3 md:grid-cols-2">
+                    {closedCycles.map(cycle => (
+                      <CycleCard key={cycle.id} cycle={cycle} />
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {cycles?.length === 0 && (
+                <EmptyState 
+                  title="No Assessment Cycles"
+                  description="Create your first assessment cycle to start the review process."
+                  icon={Calendar}
+                />
+              )}
+            </>
+          )}
+        </TabsContent>
+
+        <TabsContent value="questions" className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Question Setup</CardTitle>
+              <CardDescription>
+                Configure assessment questions for all departments and career paths.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <p className="text-sm text-muted-foreground">
+                Create question groups by department and career path. Questions can be configured to require 
+                responses from both parties (self and assessor) or just the assessor.
+              </p>
+              <Button 
+                onClick={() => navigate("/assessments/questions")}
+                data-testid="button-manage-questions"
+              >
+                <Settings className="h-4 w-4 mr-2" />
+                Manage Questions
+              </Button>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="all" className="space-y-6">
+          {loadingAssignments ? (
+            <LoadingSkeleton />
+          ) : (
+            <>
+              {pendingAssignments.length > 0 && (
+                <div>
+                  <h3 className="font-medium mb-3 flex items-center gap-2">
+                    <Clock className="h-4 w-4 text-amber-500" />
+                    Pending ({pendingAssignments.length})
+                  </h3>
+                  <div className="grid gap-3">
+                    {pendingAssignments.slice(0, 10).map(assignment => (
+                      <AssessmentCard 
+                        key={assignment.id} 
+                        assignment={assignment} 
+                        cycle={cycles?.find(c => c.id === assignment.cycleId)}
+                      />
+                    ))}
+                    {pendingAssignments.length > 10 && (
+                      <p className="text-sm text-muted-foreground text-center py-2">
+                        And {pendingAssignments.length - 10} more...
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+              
+              {completedAssignments.length > 0 && (
+                <div>
+                  <h3 className="font-medium mb-3 flex items-center gap-2">
+                    <CheckCircle className="h-4 w-4 text-green-500" />
+                    Completed ({completedAssignments.length})
+                  </h3>
+                  <div className="grid gap-3">
+                    {completedAssignments.slice(0, 10).map(assignment => (
+                      <AssessmentCard 
+                        key={assignment.id} 
+                        assignment={assignment} 
+                        cycle={cycles?.find(c => c.id === assignment.cycleId)}
+                      />
+                    ))}
+                    {completedAssignments.length > 10 && (
+                      <p className="text-sm text-muted-foreground text-center py-2">
+                        And {completedAssignments.length - 10} more...
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+              
+              {allAssignments?.length === 0 && (
+                <EmptyState 
+                  title="No Assessments"
+                  description="Assessments will appear here once a cycle is activated and assignments are created."
+                  icon={ClipboardList}
+                />
+              )}
+            </>
+          )}
+        </TabsContent>
+      </Tabs>
+
+      <CreateCycleDialog 
+        open={isCreateDialogOpen} 
+        onOpenChange={setIsCreateDialogOpen}
+        userId={userId}
+      />
+    </>
   );
 }
 
