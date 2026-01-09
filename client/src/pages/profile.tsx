@@ -1432,24 +1432,6 @@ function SettingsTab({ userId }: { userId: string }) {
         <CardContent className="space-y-4">
           <div className="flex items-center justify-between">
             <div className="space-y-0.5">
-              <Label htmlFor="email-notif">Email Notifications</Label>
-              <p className="text-sm text-muted-foreground">
-                Receive updates about level-ups, badges, and achievements
-              </p>
-            </div>
-            <Switch
-              id="email-notif"
-              checked={emailNotifications}
-              onCheckedChange={(checked) => {
-                setEmailNotifications(checked);
-                handleUpdate({ emailNotifications: checked });
-              }}
-              data-testid="switch-email-notifications"
-            />
-          </div>
-          <Separator />
-          <div className="flex items-center justify-between">
-            <div className="space-y-0.5">
               <Label htmlFor="push-notif">Push Notifications</Label>
               <p className="text-sm text-muted-foreground">
                 {pushPermission === 'denied' 

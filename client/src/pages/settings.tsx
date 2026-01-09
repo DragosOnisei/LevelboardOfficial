@@ -87,21 +87,6 @@ function EmployeeSettings({ settings, onUpdate }: { settings: UserSettings | nul
         <CardContent className="space-y-4">
           <div className="flex items-center justify-between">
             <div className="space-y-0.5">
-              <Label htmlFor="email-notif">Email Notifications</Label>
-              <p className="text-sm text-muted-foreground">
-                Receive updates about level-ups, badges, and achievements
-              </p>
-            </div>
-            <Switch
-              id="email-notif"
-              checked={emailNotifications}
-              onCheckedChange={handleEmailChange}
-              data-testid="switch-email-notifications"
-            />
-          </div>
-          <Separator />
-          <div className="flex items-center justify-between">
-            <div className="space-y-0.5">
               <Label htmlFor="push-notif">Push Notifications</Label>
               <p className="text-sm text-muted-foreground">
                 Get instant notifications in your browser
