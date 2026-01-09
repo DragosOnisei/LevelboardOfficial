@@ -6621,6 +6621,7 @@ export async function registerRoutes(
       const managers = allUsers.filter(u => u.role === "manager" || u.role === "owner");
       
       const createdAssignments = [];
+      const notificationsToSend: Array<{ userId: string; notification: any }> = [];
       
       for (const employee of employees) {
         // Create self-assessment assignment
@@ -6633,6 +6634,16 @@ export async function registerRoutes(
           status: "pending",
         });
         createdAssignments.push(selfAssignment);
+        
+        // Queue notification for self-assessment
+        const selfNotification = {
+          userId: employee.id,
+          type: "assessment_assigned" as const,
+          title: "Self-Assessment Due",
+          message: `Your self-assessment for "${cycle.name}" is now open. Please complete it by the deadline.`,
+          link: `/assessments/${selfAssignment.id}`,
+        };
+        notificationsToSend.push({ userId: employee.id, notification: selfNotification });
         
         // Find the manager for this employee (based on department)
         const departmentManagers = managers.filter(m => 
@@ -6650,7 +6661,28 @@ export async function registerRoutes(
             status: "pending",
           });
           createdAssignments.push(managerAssignment);
+          
+          // Queue notification for manager assessment
+          const managerNotification = {
+            userId: departmentManagers[0].id,
+            type: "assessment_assigned" as const,
+            title: "Employee Assessment Due",
+            message: `You need to assess ${employee.displayName} for "${cycle.name}".`,
+            link: `/assessments/${managerAssignment.id}`,
+          };
+          notificationsToSend.push({ userId: departmentManagers[0].id, notification: managerNotification });
         }
+      }
+      
+      // Send notifications asynchronously (don't block response)
+      for (const { userId, notification } of notificationsToSend) {
+        storage.createNotification(notification).then(async (createdNotif) => {
+          sendPushNotification(userId, notification).catch(err => {
+            console.error('[Push] Failed to send assessment notification:', err);
+          });
+        }).catch(err => {
+          console.error('[Notification] Failed to create notification:', err);
+        });
       }
       
       res.status(201).json({ success: true, createdCount: createdAssignments.length, assignments: createdAssignments });
