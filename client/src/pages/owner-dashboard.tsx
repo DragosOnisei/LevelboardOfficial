@@ -2239,16 +2239,6 @@ export default function OwnerDashboard() {
                           />
                         ))}
                       </Pie>
-                      <Tooltip
-                        contentStyle={{
-                          backgroundColor: "hsl(var(--card))",
-                          border: "1px solid hsl(var(--border))",
-                          borderRadius: "12px",
-                          boxShadow: "0 4px 12px rgba(0,0,0,0.15)",
-                          padding: "12px 16px"
-                        }}
-                        formatter={(value: number, name: string) => [`${value}`, name]}
-                      />
                     </RechartsPie>
                   </ResponsiveContainer>
                   <div className="flex-1 grid grid-cols-2 sm:grid-cols-3 gap-3 w-full">
