@@ -6076,6 +6076,10 @@ export async function registerRoutes(
       
       const validatedData = insertAssessmentCycleSchema.parse({
         ...req.body,
+        kickoffDate: req.body.kickoffDate ? new Date(req.body.kickoffDate) : undefined,
+        selfAssessmentDeadline: req.body.selfAssessmentDeadline ? new Date(req.body.selfAssessmentDeadline) : undefined,
+        managerAssessmentDeadline: req.body.managerAssessmentDeadline ? new Date(req.body.managerAssessmentDeadline) : undefined,
+        discussionDeadline: req.body.discussionDeadline ? new Date(req.body.discussionDeadline) : undefined,
         createdBy: currentUser.id,
       });
       
