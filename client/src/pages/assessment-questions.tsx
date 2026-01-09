@@ -200,14 +200,14 @@ function CreateGroupDialog({
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Department (Optional)</FormLabel>
-                  <Select value={field.value || ""} onValueChange={field.onChange}>
+                  <Select value={field.value || "__all__"} onValueChange={(val) => field.onChange(val === "__all__" ? null : val)}>
                     <FormControl>
                       <SelectTrigger data-testid="select-group-department">
                         <SelectValue placeholder="All Departments" />
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      <SelectItem value="">All Departments</SelectItem>
+                      <SelectItem value="__all__">All Departments</SelectItem>
                       {filteredDepartments.map((dept) => (
                         <SelectItem key={dept.id} value={dept.id}>
                           {dept.name}
@@ -229,14 +229,14 @@ function CreateGroupDialog({
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Career Path (Optional)</FormLabel>
-                  <Select value={field.value || ""} onValueChange={field.onChange}>
+                  <Select value={field.value || "__all__"} onValueChange={(val) => field.onChange(val === "__all__" ? null : val)}>
                     <FormControl>
                       <SelectTrigger data-testid="select-group-career-path">
                         <SelectValue placeholder="All Career Paths" />
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      <SelectItem value="">All Career Paths</SelectItem>
+                      <SelectItem value="__all__">All Career Paths</SelectItem>
                       {careerPaths.map((path) => (
                         <SelectItem key={path.id} value={path.id}>
                           {path.name}
@@ -1016,12 +1016,12 @@ export default function AssessmentQuestionsPage() {
               {loadingDepartments ? (
                 <Skeleton className="h-10 w-full" />
               ) : (
-                <Select value={filterDepartmentId} onValueChange={setFilterDepartmentId}>
+                <Select value={filterDepartmentId || "__all__"} onValueChange={(val) => setFilterDepartmentId(val === "__all__" ? "" : val)}>
                   <SelectTrigger data-testid="select-filter-department">
                     <SelectValue placeholder="All Departments" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">All Departments</SelectItem>
+                    <SelectItem value="__all__">All Departments</SelectItem>
                     {filteredDepartments.map((dept) => (
                       <SelectItem key={dept.id} value={dept.id}>
                         {dept.name}
@@ -1037,12 +1037,12 @@ export default function AssessmentQuestionsPage() {
               {loadingCareerPaths ? (
                 <Skeleton className="h-10 w-full" />
               ) : (
-                <Select value={filterCareerPathId} onValueChange={setFilterCareerPathId}>
+                <Select value={filterCareerPathId || "__all__"} onValueChange={(val) => setFilterCareerPathId(val === "__all__" ? "" : val)}>
                   <SelectTrigger data-testid="select-filter-career-path">
                     <SelectValue placeholder="All Career Paths" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">All Career Paths</SelectItem>
+                    <SelectItem value="__all__">All Career Paths</SelectItem>
                     {careerPaths.map((path) => (
                       <SelectItem key={path.id} value={path.id}>
                         {path.name}
@@ -1055,12 +1055,12 @@ export default function AssessmentQuestionsPage() {
 
             <div>
               <label className="text-sm font-medium mb-1.5 block">Target Role</label>
-              <Select value={filterTargetRole} onValueChange={setFilterTargetRole}>
+              <Select value={filterTargetRole || "__all__"} onValueChange={(val) => setFilterTargetRole(val === "__all__" ? "" : val)}>
                 <SelectTrigger data-testid="select-filter-target-role">
                   <SelectValue placeholder="All Roles" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">All Roles</SelectItem>
+                  <SelectItem value="__all__">All Roles</SelectItem>
                   <SelectItem value="staff">Staff</SelectItem>
                   <SelectItem value="manager">Manager</SelectItem>
                 </SelectContent>
