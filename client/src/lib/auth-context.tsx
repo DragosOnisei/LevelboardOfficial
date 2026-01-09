@@ -93,6 +93,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           ptoDaysTotal: 21,
           ptoDaysUsed: 0,
           employmentStartDate: new Date(),
+          workStatus: "home",
         });
       }
     } catch {
