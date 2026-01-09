@@ -37,24 +37,17 @@ import { useToast } from "@/hooks/use-toast";
 import type { UserRole, UserSettings } from "@shared/schema";
 
 function EmployeeSettings({ settings, onUpdate }: { settings: UserSettings | null; onUpdate: (updates: Partial<UserSettings>) => void }) {
-  const [emailNotifications, setEmailNotifications] = useState(settings?.emailNotifications ?? true);
   const [pushNotifications, setPushNotifications] = useState(settings?.pushNotifications ?? true);
   const [showInLeaderboard, setShowInLeaderboard] = useState(settings?.showXpInLeaderboard ?? true);
   const [dailyGoal, setDailyGoal] = useState(String(settings?.dailyGoalXp ?? 100));
 
   useEffect(() => {
     if (settings) {
-      setEmailNotifications(settings.emailNotifications ?? true);
       setPushNotifications(settings.pushNotifications ?? true);
       setShowInLeaderboard(settings.showXpInLeaderboard ?? true);
       setDailyGoal(String(settings.dailyGoalXp ?? 100));
     }
   }, [settings]);
-
-  const handleEmailChange = (checked: boolean) => {
-    setEmailNotifications(checked);
-    onUpdate({ emailNotifications: checked });
-  };
 
   const handlePushChange = (checked: boolean) => {
     setPushNotifications(checked);

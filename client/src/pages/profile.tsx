@@ -1361,14 +1361,12 @@ function SettingsTab({ userId }: { userId: string }) {
     enabled: !!userId,
   });
 
-  const [emailNotifications, setEmailNotifications] = useState(true);
   const [pushNotifications, setPushNotifications] = useState(true);
   const [showInLeaderboard, setShowInLeaderboard] = useState(true);
   const [dailyGoal, setDailyGoal] = useState(100);
 
   useEffect(() => {
     if (settings) {
-      setEmailNotifications(settings.emailNotifications ?? true);
       setPushNotifications(settings.pushNotifications ?? true);
       setShowInLeaderboard(settings.showXpInLeaderboard ?? true);
       setDailyGoal(settings.dailyGoalXp ?? 100);

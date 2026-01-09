@@ -1,0 +1,47 @@
+Now, this is another big one.
+
+We need to implement a really important feature called Self-Assessment.
+
+Owners are doing Assessments for managers.
+
+Managers are doing Self-Assessments and Assessments for their staff.
+
+And the staff is only doing Self-Assessments.
+
+I will give you everything that you need to know with image examples of how it needs to look and work.
+
+First, we need this as an option on the left panel.
+
+Then this is what the owner will be able to do and see.
+
+To do:
+
+Set the questions for each quarter.
+
+By default, the owner can set the first quarter questions, and all other quarters have the exact same questions. But of course, if the owner decides, he can change the questions on other quarters.
+
+If he creates, for example, the Assessment questions for Post-Production department for all managers in Q1, the same questions will be used for Q2, Q3, and Q4.
+
+And then he creates the questions for the Post-Production department for a specific career path and sets the questions for Q1, those questions will be the same for Q2, Q3, and Q4, with the possibility to change them, of course. By default, they will all be the same, and next year the system will keep the same questions if nothing is edited.
+
+Now, managers can do the same for their department.
+
+The only difference is that the owner can create assessments for all departments, while the manager can create questions only for the career paths in his managing department.
+
+Now the questions will have a place where the persons can answer the question and a score that they can select from 1 to 5
+
+This is another important thing when an owner or manager is creating the assessment questions they need to have an option that specifies if this question is only for the person that created the assessment to answer or both parties need to answer that question... and for the question that just the person who creates the assessments needs to answer there is no score
+
+For example, if the owner creates a question for a post-production manager and doesn't select both parties need to answer, then just the owner answers that question when it's time for the assessment
+
+Oh and another important thing, we need to have the correct notifications for the staff, managers, and owner when it is time for the assessment.
+
+I have attached an example of how an assessment will look after completion
+
+So we need a submit assessment button
+
+and if I did not mention something, please implement it by yourself you have the freedom to improvise and make it easy to understand
+
+Please ask me questions if you do not understand something and need clarifications
+
+This is very important so please bring the architect or whoever you think is needed.
