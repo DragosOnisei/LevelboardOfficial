@@ -942,7 +942,7 @@ export default function AssessmentQuestionsPage() {
     queryKey: ["/api/career-templates"],
   });
 
-  const { data: questionGroups = [], isLoading: loadingGroups } = useQuery<AssessmentQuestionGroup[]>({
+  const { data: questionGroups = [], isLoading: loadingGroups, isPlaceholderData } = useQuery<AssessmentQuestionGroup[]>({
     queryKey: ["/api/assessments/question-groups", { 
       cycleId: selectedCycleId,
       departmentId: filterDepartmentId || undefined,
@@ -951,6 +951,8 @@ export default function AssessmentQuestionsPage() {
     enabled: !!selectedCycleId,
     placeholderData: keepPreviousData,
   });
+  
+  const showSkeleton = loadingGroups && !isPlaceholderData;
 
   const filteredDepartments = isManager && user?.departmentId
     ? departments.filter(d => d.id === user.departmentId)
@@ -1081,7 +1083,7 @@ export default function AssessmentQuestionsPage() {
             Choose an assessment cycle to view and manage question groups.
           </p>
         </div>
-      ) : loadingGroups ? (
+      ) : showSkeleton ? (
         <LoadingSkeleton />
       ) : filteredGroups.length === 0 ? (
         <EmptyState />
