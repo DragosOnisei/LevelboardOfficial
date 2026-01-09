@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery, useMutation, keepPreviousData } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -949,6 +949,7 @@ export default function AssessmentQuestionsPage() {
       careerPathId: filterCareerPathId || undefined,
     }],
     enabled: !!selectedCycleId,
+    placeholderData: keepPreviousData,
   });
 
   const filteredDepartments = isManager && user?.departmentId
