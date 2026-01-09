@@ -64,9 +64,9 @@ export function ActivityTimeline({ activities, maxItems = 10 }: ActivityTimeline
           <div className="flex-1 min-w-0">
             <div className="flex items-center justify-between gap-2">
               <p className="text-sm font-medium truncate">{activity.title}</p>
-              {activity.xpAmount && (
+              {activity.xpAmount !== undefined && activity.xpAmount !== 0 && (
                 <Badge variant="secondary" className="flex-shrink-0 text-xs">
-                  +{activity.xpAmount} XP
+                  {activity.xpAmount > 0 ? '+' : ''}{activity.xpAmount} XP
                 </Badge>
               )}
             </div>
