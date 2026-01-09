@@ -943,11 +943,17 @@ export default function AssessmentQuestionsPage() {
   });
 
   const { data: questionGroups = [], isLoading: loadingGroups, isPlaceholderData } = useQuery<AssessmentQuestionGroup[]>({
-    queryKey: ["/api/assessments/question-groups", { 
-      cycleId: selectedCycleId || undefined,
-      departmentId: filterDepartmentId || undefined,
-      careerPathId: filterCareerPathId || undefined,
-    }],
+    queryKey: ["/api/assessments/question-groups", selectedCycleId, filterDepartmentId, filterCareerPathId],
+    queryFn: async () => {
+      const params = new URLSearchParams();
+      if (selectedCycleId) params.append("cycleId", selectedCycleId);
+      if (filterDepartmentId) params.append("departmentId", filterDepartmentId);
+      if (filterCareerPathId) params.append("careerPathId", filterCareerPathId);
+      const url = `/api/assessments/question-groups${params.toString() ? `?${params.toString()}` : ""}`;
+      const response = await fetch(url, { credentials: "include" });
+      if (!response.ok) throw new Error("Failed to fetch question groups");
+      return response.json();
+    },
     placeholderData: keepPreviousData,
   });
   
