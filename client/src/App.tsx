@@ -47,8 +47,8 @@ import OnboardingPage from "@/pages/onboarding";
 import InvitePage from "@/pages/invite";
 import EditEmployeePage from "@/pages/edit-employee";
 import AssessmentsPage from "@/pages/assessments";
-import AssessmentDetailPage from "@/pages/assessment-detail";
 import AssessmentQuestionsPage from "@/pages/assessment-questions";
+import AssessmentFormPage from "@/pages/assessment-form";
 import type { UserRole } from "@shared/schema";
 
 function DashboardRouter() {
@@ -86,7 +86,7 @@ function Router() {
       <Route path="/assignments/:id/details" component={AssignmentDetailsPage} />
       <Route path="/assignments" component={AssignmentsPage} />
       <Route path="/assessments/questions" component={AssessmentQuestionsPage} />
-      <Route path="/assessments/:id" component={AssessmentDetailPage} />
+      <Route path="/assessments/:assignmentId" component={AssessmentFormPage} />
       <Route path="/assessments" component={AssessmentsPage} />
       <Route path="/houses" component={HousesDashboard} />
       <Route path="/team" component={TeamMembersPage} />
