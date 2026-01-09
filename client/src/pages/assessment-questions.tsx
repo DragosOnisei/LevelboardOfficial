@@ -993,7 +993,7 @@ export default function AssessmentQuestionsPage() {
 
       <Card>
         <CardContent className="p-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className={`grid grid-cols-1 gap-4 ${questionGroups.length > 0 ? 'md:grid-cols-2 lg:grid-cols-4' : ''}`}>
             <div>
               <label className="text-sm font-medium mb-1.5 block">Assessment Cycle</label>
               {loadingCycles ? (
@@ -1014,61 +1014,65 @@ export default function AssessmentQuestionsPage() {
               )}
             </div>
 
-            <div>
-              <label className="text-sm font-medium mb-1.5 block">Department</label>
-              {loadingDepartments ? (
-                <Skeleton className="h-10 w-full" />
-              ) : (
-                <Select value={filterDepartmentId || "__all__"} onValueChange={(val) => setFilterDepartmentId(val === "__all__" ? "" : val)}>
-                  <SelectTrigger data-testid="select-filter-department">
-                    <SelectValue placeholder="All Departments" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__all__">All Departments</SelectItem>
-                    {filteredDepartments.map((dept) => (
-                      <SelectItem key={dept.id} value={dept.id}>
-                        {dept.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
-            </div>
+            {questionGroups.length > 0 && (
+              <>
+                <div>
+                  <label className="text-sm font-medium mb-1.5 block">Department</label>
+                  {loadingDepartments ? (
+                    <Skeleton className="h-10 w-full" />
+                  ) : (
+                    <Select value={filterDepartmentId || "__all__"} onValueChange={(val) => setFilterDepartmentId(val === "__all__" ? "" : val)}>
+                      <SelectTrigger data-testid="select-filter-department">
+                        <SelectValue placeholder="All Departments" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="__all__">All Departments</SelectItem>
+                        {filteredDepartments.map((dept) => (
+                          <SelectItem key={dept.id} value={dept.id}>
+                            {dept.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                </div>
 
-            <div>
-              <label className="text-sm font-medium mb-1.5 block">Career Path</label>
-              {loadingCareerPaths ? (
-                <Skeleton className="h-10 w-full" />
-              ) : (
-                <Select value={filterCareerPathId || "__all__"} onValueChange={(val) => setFilterCareerPathId(val === "__all__" ? "" : val)}>
-                  <SelectTrigger data-testid="select-filter-career-path">
-                    <SelectValue placeholder="All Career Paths" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__all__">All Career Paths</SelectItem>
-                    {careerPaths.map((path) => (
-                      <SelectItem key={path.id} value={path.id}>
-                        {path.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
-            </div>
+                <div>
+                  <label className="text-sm font-medium mb-1.5 block">Career Path</label>
+                  {loadingCareerPaths ? (
+                    <Skeleton className="h-10 w-full" />
+                  ) : (
+                    <Select value={filterCareerPathId || "__all__"} onValueChange={(val) => setFilterCareerPathId(val === "__all__" ? "" : val)}>
+                      <SelectTrigger data-testid="select-filter-career-path">
+                        <SelectValue placeholder="All Career Paths" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="__all__">All Career Paths</SelectItem>
+                        {careerPaths.map((path) => (
+                          <SelectItem key={path.id} value={path.id}>
+                            {path.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                </div>
 
-            <div>
-              <label className="text-sm font-medium mb-1.5 block">Target Role</label>
-              <Select value={filterTargetRole || "__all__"} onValueChange={(val) => setFilterTargetRole(val === "__all__" ? "" : val)}>
-                <SelectTrigger data-testid="select-filter-target-role">
-                  <SelectValue placeholder="All Roles" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__all__">All Roles</SelectItem>
-                  <SelectItem value="staff">Staff</SelectItem>
-                  <SelectItem value="manager">Manager</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+                <div>
+                  <label className="text-sm font-medium mb-1.5 block">Target Role</label>
+                  <Select value={filterTargetRole || "__all__"} onValueChange={(val) => setFilterTargetRole(val === "__all__" ? "" : val)}>
+                    <SelectTrigger data-testid="select-filter-target-role">
+                      <SelectValue placeholder="All Roles" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__all__">All Roles</SelectItem>
+                      <SelectItem value="staff">Staff</SelectItem>
+                      <SelectItem value="manager">Manager</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </>
+            )}
           </div>
         </CardContent>
       </Card>
