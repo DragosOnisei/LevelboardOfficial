@@ -914,9 +914,9 @@ export async function registerRoutes(
   app.get("/api/notifications/push/public-key", (req, res) => {
     const publicKey = getVapidPublicKey();
     if (!publicKey) {
-      return res.status(503).json({ error: "Push notifications not configured" });
+      return res.json({ enabled: false, publicKey: null });
     }
-    res.json({ publicKey });
+    res.json({ enabled: true, publicKey });
   });
 
   app.post("/api/notifications/push/subscribe", async (req, res) => {

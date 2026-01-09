@@ -24,17 +24,25 @@ self.addEventListener('notificationclick', function(event) {
   event.notification.close();
   
   const link = event.notification.data?.link || '/';
+  const fullUrl = new URL(link, self.location.origin).href;
   
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function(clientList) {
       for (const client of clientList) {
-        if (client.url.includes(self.location.origin) && 'focus' in client) {
-          client.navigate(link);
-          return client.focus();
+        try {
+          const clientUrl = new URL(client.url);
+          if (clientUrl.origin === self.location.origin && 'focus' in client) {
+            if ('navigate' in client) {
+              client.navigate(fullUrl);
+            }
+            return client.focus();
+          }
+        } catch (e) {
+          continue;
         }
       }
       if (clients.openWindow) {
-        return clients.openWindow(link);
+        return clients.openWindow(fullUrl);
       }
     })
   );

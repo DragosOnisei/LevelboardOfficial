@@ -85,14 +85,25 @@ export function usePushNotifications(): UsePushNotificationsReturn {
         return false;
       }
 
-      const { publicKey } = await response.json();
+      const { enabled, publicKey } = await response.json();
+      
+      if (!enabled || !publicKey) {
+        console.warn('[Push] Push notifications not configured on server');
+        return false;
+      }
 
       const subscription = await registration.pushManager.subscribe({
         userVisibleOnly: true,
         applicationServerKey: urlBase64ToUint8Array(publicKey)
       });
 
-      await apiRequest('POST', '/api/notifications/push/subscribe', { subscription: subscription.toJSON() });
+      const subscribeResponse = await apiRequest('POST', '/api/notifications/push/subscribe', { subscription: subscription.toJSON() });
+      
+      if (!subscribeResponse.ok) {
+        console.error('[Push] Failed to save subscription to server');
+        await subscription.unsubscribe();
+        return false;
+      }
 
       setIsSubscribed(true);
       return true;

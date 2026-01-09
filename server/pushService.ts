@@ -32,15 +32,15 @@ export async function sendPushNotification(userId: string, notification: InsertN
     }
 
     const payload = JSON.stringify({
-      title: notification.title,
-      body: notification.message,
+      title: notification.title || 'Levelboard',
+      body: notification.message || 'You have a new notification',
       icon: '/favicon.ico',
       badge: '/favicon.ico',
-      tag: notification.type,
+      tag: notification.type || 'general',
       data: {
         link: notification.link || '/',
-        type: notification.type,
-        ...((notification.data as object) || {})
+        type: notification.type || 'general',
+        ...((notification.data && typeof notification.data === 'object') ? notification.data : {})
       }
     });
 
