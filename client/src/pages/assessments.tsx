@@ -48,6 +48,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { format, isPast, isFuture, differenceInDays, addBusinessDays } from "date-fns";
+import AssessmentQuestionsPage from "./assessment-questions";
 import { cn } from "@/lib/utils";
 import type { 
   AssessmentCycle, 
@@ -914,23 +915,7 @@ function ManagerView({ userId, departmentId }: { userId: string; departmentId?: 
       </TabsContent>
 
       <TabsContent value="questions" className="space-y-6">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">Question Setup</CardTitle>
-            <CardDescription>
-              Configure assessment questions for your department's career paths.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button 
-              onClick={() => navigate("/assessments/questions")}
-              data-testid="button-manage-questions"
-            >
-              <Settings className="h-4 w-4 mr-2" />
-              Manage Questions
-            </Button>
-          </CardContent>
-        </Card>
+        <AssessmentQuestionsPage />
       </TabsContent>
     </Tabs>
   );
@@ -1104,27 +1089,7 @@ function OwnerView({ userId }: { userId: string }) {
         </TabsContent>
 
         <TabsContent value="questions" className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">Question Setup</CardTitle>
-              <CardDescription>
-                Configure assessment questions for all departments and career paths.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <p className="text-sm text-muted-foreground">
-                Create question groups by department and career path. Questions can be configured to require 
-                responses from both parties (self and assessor) or just the assessor.
-              </p>
-              <Button 
-                onClick={() => navigate("/assessments/questions")}
-                data-testid="button-manage-questions"
-              >
-                <Settings className="h-4 w-4 mr-2" />
-                Manage Questions
-              </Button>
-            </CardContent>
-          </Card>
+          <AssessmentQuestionsPage />
         </TabsContent>
 
         <TabsContent value="all" className="space-y-6">
