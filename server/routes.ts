@@ -6208,12 +6208,8 @@ export async function registerRoutes(
       
       const { cycleId, departmentId, careerPathId } = req.query;
       
-      if (!cycleId) {
-        return res.status(400).json({ error: "cycleId is required" });
-      }
-      
       const groups = await storage.getAssessmentQuestionGroups(
-        cycleId as string,
+        cycleId as string | undefined,
         departmentId as string | undefined,
         careerPathId as string | undefined
       );

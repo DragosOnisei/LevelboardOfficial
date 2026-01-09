@@ -385,7 +385,7 @@ export interface IStorage {
   deleteAssessmentCycle(id: string): Promise<boolean>;
 
   // Assessment Question Groups
-  getAssessmentQuestionGroups(cycleId: string, departmentId?: string, careerPathId?: string): Promise<AssessmentQuestionGroup[]>;
+  getAssessmentQuestionGroups(cycleId?: string, departmentId?: string, careerPathId?: string): Promise<AssessmentQuestionGroup[]>;
   getAssessmentQuestionGroupById(id: string): Promise<AssessmentQuestionGroup | undefined>;
   createAssessmentQuestionGroup(group: InsertAssessmentQuestionGroup): Promise<AssessmentQuestionGroup>;
   updateAssessmentQuestionGroup(id: string, updates: Partial<InsertAssessmentQuestionGroup>): Promise<AssessmentQuestionGroup | undefined>;
@@ -2857,13 +2857,19 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Assessment Question Groups
-  async getAssessmentQuestionGroups(cycleId: string, departmentId?: string, careerPathId?: string): Promise<AssessmentQuestionGroup[]> {
-    let conditions = [eq(assessmentQuestionGroups.cycleId, cycleId)];
+  async getAssessmentQuestionGroups(cycleId?: string, departmentId?: string, careerPathId?: string): Promise<AssessmentQuestionGroup[]> {
+    let conditions: any[] = [];
+    if (cycleId) {
+      conditions.push(eq(assessmentQuestionGroups.cycleId, cycleId));
+    }
     if (departmentId) {
       conditions.push(eq(assessmentQuestionGroups.departmentId, departmentId));
     }
     if (careerPathId) {
       conditions.push(eq(assessmentQuestionGroups.careerPathId, careerPathId));
+    }
+    if (conditions.length === 0) {
+      return await db!.select().from(assessmentQuestionGroups);
     }
     return await db!.select().from(assessmentQuestionGroups).where(and(...conditions));
   }
@@ -5950,7 +5956,7 @@ export class MemStorage implements IStorage {
     throw new Error("Assessment system requires database storage");
   }
 
-  async getAssessmentQuestionGroups(_cycleId: string, _departmentId?: string, _careerPathId?: string): Promise<AssessmentQuestionGroup[]> {
+  async getAssessmentQuestionGroups(_cycleId?: string, _departmentId?: string, _careerPathId?: string): Promise<AssessmentQuestionGroup[]> {
     throw new Error("Assessment system requires database storage");
   }
 
