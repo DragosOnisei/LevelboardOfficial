@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useQuery, useMutation, keepPreviousData } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -942,22 +942,14 @@ export default function AssessmentQuestionsPage() {
     queryKey: ["/api/career-templates"],
   });
 
-  const { data: questionGroups = [], isLoading: loadingGroups, isPlaceholderData } = useQuery<AssessmentQuestionGroup[]>({
-    queryKey: ["/api/assessments/question-groups", selectedCycleId, filterDepartmentId, filterCareerPathId],
-    queryFn: async () => {
-      const params = new URLSearchParams();
-      if (selectedCycleId) params.append("cycleId", selectedCycleId);
-      if (filterDepartmentId) params.append("departmentId", filterDepartmentId);
-      if (filterCareerPathId) params.append("careerPathId", filterCareerPathId);
-      const url = `/api/assessments/question-groups${params.toString() ? `?${params.toString()}` : ""}`;
-      const response = await fetch(url, { credentials: "include" });
-      if (!response.ok) throw new Error("Failed to fetch question groups");
-      return response.json();
-    },
-    placeholderData: keepPreviousData,
+  const { data: questionGroups = [], isLoading: loadingGroups } = useQuery<AssessmentQuestionGroup[]>({
+    queryKey: ["/api/assessments/question-groups", { 
+      cycleId: selectedCycleId,
+      departmentId: filterDepartmentId || undefined,
+      careerPathId: filterCareerPathId || undefined,
+    }],
+    enabled: !!selectedCycleId,
   });
-  
-  const showSkeleton = loadingGroups && !isPlaceholderData;
 
   const filteredDepartments = isManager && user?.departmentId
     ? departments.filter(d => d.id === user.departmentId)
@@ -988,7 +980,7 @@ export default function AssessmentQuestionsPage() {
         </div>
         <Button
           onClick={() => setShowCreateDialog(true)}
-          disabled={cycles.length === 0}
+          disabled={!selectedCycleId}
           data-testid="button-create-group"
         >
           <Plus className="h-4 w-4 mr-2" />
@@ -996,104 +988,102 @@ export default function AssessmentQuestionsPage() {
         </Button>
       </div>
 
-      {questionGroups.length > 0 && (
-        <Card>
-          <CardContent className="p-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div>
-                <label className="text-sm font-medium mb-1.5 block">Assessment Cycle</label>
-                {loadingCycles ? (
-                  <Skeleton className="h-10 w-full" />
-                ) : (
-                  <Select value={selectedCycleId} onValueChange={setSelectedCycleId}>
-                    <SelectTrigger data-testid="select-filter-cycle">
-                      <SelectValue placeholder="Select cycle" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {cycles.map((cycle) => (
-                        <SelectItem key={cycle.id} value={cycle.id}>
-                          {cycle.name} ({cycle.year})
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-              </div>
-
-              <div>
-                <label className="text-sm font-medium mb-1.5 block">Department</label>
-                {loadingDepartments ? (
-                  <Skeleton className="h-10 w-full" />
-                ) : (
-                  <Select value={filterDepartmentId || "__all__"} onValueChange={(val) => setFilterDepartmentId(val === "__all__" ? "" : val)}>
-                    <SelectTrigger data-testid="select-filter-department">
-                      <SelectValue placeholder="All Departments" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="__all__">All Departments</SelectItem>
-                      {filteredDepartments.map((dept) => (
-                        <SelectItem key={dept.id} value={dept.id}>
-                          {dept.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-              </div>
-
-              <div>
-                <label className="text-sm font-medium mb-1.5 block">Career Path</label>
-                {loadingCareerPaths ? (
-                  <Skeleton className="h-10 w-full" />
-                ) : (
-                  <Select value={filterCareerPathId || "__all__"} onValueChange={(val) => setFilterCareerPathId(val === "__all__" ? "" : val)}>
-                    <SelectTrigger data-testid="select-filter-career-path">
-                      <SelectValue placeholder="All Career Paths" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="__all__">All Career Paths</SelectItem>
-                      {careerPaths.map((path) => (
-                        <SelectItem key={path.id} value={path.id}>
-                          {path.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-              </div>
-
-              <div>
-                <label className="text-sm font-medium mb-1.5 block">Target Role</label>
-                <Select value={filterTargetRole || "__all__"} onValueChange={(val) => setFilterTargetRole(val === "__all__" ? "" : val)}>
-                  <SelectTrigger data-testid="select-filter-target-role">
-                    <SelectValue placeholder="All Roles" />
+      <Card>
+        <CardContent className="p-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div>
+              <label className="text-sm font-medium mb-1.5 block">Assessment Cycle</label>
+              {loadingCycles ? (
+                <Skeleton className="h-10 w-full" />
+              ) : (
+                <Select value={selectedCycleId} onValueChange={setSelectedCycleId}>
+                  <SelectTrigger data-testid="select-filter-cycle">
+                    <SelectValue placeholder="Select cycle" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="__all__">All Roles</SelectItem>
-                    <SelectItem value="staff">Staff</SelectItem>
-                    <SelectItem value="manager">Manager</SelectItem>
+                    {cycles.map((cycle) => (
+                      <SelectItem key={cycle.id} value={cycle.id}>
+                        {cycle.name} ({cycle.year})
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
-              </div>
+              )}
             </div>
-          </CardContent>
-        </Card>
-      )}
 
-      {showSkeleton ? (
-        <LoadingSkeleton />
-      ) : questionGroups.length === 0 ? (
-        <EmptyState />
-      ) : filteredGroups.length === 0 ? (
+            <div>
+              <label className="text-sm font-medium mb-1.5 block">Department</label>
+              {loadingDepartments ? (
+                <Skeleton className="h-10 w-full" />
+              ) : (
+                <Select value={filterDepartmentId || "__all__"} onValueChange={(val) => setFilterDepartmentId(val === "__all__" ? "" : val)}>
+                  <SelectTrigger data-testid="select-filter-department">
+                    <SelectValue placeholder="All Departments" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__all__">All Departments</SelectItem>
+                    {filteredDepartments.map((dept) => (
+                      <SelectItem key={dept.id} value={dept.id}>
+                        {dept.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
+
+            <div>
+              <label className="text-sm font-medium mb-1.5 block">Career Path</label>
+              {loadingCareerPaths ? (
+                <Skeleton className="h-10 w-full" />
+              ) : (
+                <Select value={filterCareerPathId || "__all__"} onValueChange={(val) => setFilterCareerPathId(val === "__all__" ? "" : val)}>
+                  <SelectTrigger data-testid="select-filter-career-path">
+                    <SelectValue placeholder="All Career Paths" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__all__">All Career Paths</SelectItem>
+                    {careerPaths.map((path) => (
+                      <SelectItem key={path.id} value={path.id}>
+                        {path.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
+
+            <div>
+              <label className="text-sm font-medium mb-1.5 block">Target Role</label>
+              <Select value={filterTargetRole || "__all__"} onValueChange={(val) => setFilterTargetRole(val === "__all__" ? "" : val)}>
+                <SelectTrigger data-testid="select-filter-target-role">
+                  <SelectValue placeholder="All Roles" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__all__">All Roles</SelectItem>
+                  <SelectItem value="staff">Staff</SelectItem>
+                  <SelectItem value="manager">Manager</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {!selectedCycleId ? (
         <div className="flex flex-col items-center justify-center py-12 text-center">
           <div className="rounded-full bg-muted p-4 mb-4">
             <ClipboardList className="h-8 w-8 text-muted-foreground" />
           </div>
-          <h3 className="font-medium mb-1">No Matching Groups</h3>
+          <h3 className="font-medium mb-1">Select a Cycle</h3>
           <p className="text-sm text-muted-foreground max-w-sm">
-            No question groups match your current filters.
+            Choose an assessment cycle to view and manage question groups.
           </p>
         </div>
+      ) : loadingGroups ? (
+        <LoadingSkeleton />
+      ) : filteredGroups.length === 0 ? (
+        <EmptyState />
       ) : (
         <div className="space-y-4">
           {filteredGroups.map((group) => (
