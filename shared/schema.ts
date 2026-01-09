@@ -159,6 +159,18 @@ export const notifications = pgTable("notifications", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Push subscriptions for web push notifications
+export const pushSubscriptions = pgTable("push_subscriptions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  endpoint: text("endpoint").notNull().unique(),
+  p256dh: text("p256dh").notNull(),
+  auth: text("auth").notNull(),
+  userAgent: text("user_agent"),
+  createdAt: timestamp("created_at").defaultNow(),
+  expirationTime: timestamp("expiration_time"),
+});
+
 // Badge rarity types (in order of importance: normal < rare < legendary, special is manager-created)
 export const BADGE_RARITIES = ["normal", "rare", "legendary", "special"] as const;
 export type BadgeRarity = typeof BADGE_RARITIES[number];
@@ -543,6 +555,7 @@ export const insertUserSchema = createInsertSchema(users).omit({ id: true, creat
 export const insertShiftSessionSchema = createInsertSchema(shiftSessions).omit({ id: true, createdAt: true });
 export const insertBreakSessionSchema = createInsertSchema(breakSessions).omit({ id: true, createdAt: true });
 export const insertNotificationSchema = createInsertSchema(notifications).omit({ id: true, createdAt: true });
+export const insertPushSubscriptionSchema = createInsertSchema(pushSubscriptions).omit({ id: true, createdAt: true });
 export const insertBadgeSchema = createInsertSchema(badges).omit({ id: true, createdAt: true });
 export const insertUserBadgeSchema = createInsertSchema(userBadges).omit({ id: true, earnedAt: true });
 export const insertXpEventSchema = createInsertSchema(xpEvents).omit({ id: true, createdAt: true });
@@ -578,6 +591,8 @@ export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 export type InsertNotification = z.infer<typeof insertNotificationSchema>;
 export type Notification = typeof notifications.$inferSelect;
+export type PushSubscription = typeof pushSubscriptions.$inferSelect;
+export type InsertPushSubscription = z.infer<typeof insertPushSubscriptionSchema>;
 export type Badge = typeof badges.$inferSelect;
 export type InsertBadge = z.infer<typeof insertBadgeSchema>;
 export type UserBadge = typeof userBadges.$inferSelect;
