@@ -80,7 +80,8 @@ import {
   type TimeOffHoliday, type InsertTimeOffHoliday,
   type TimeOffRequestWithDays, type TimeOffType, type TimeOffStatus,
   timeOffRequests, timeOffRequestDays, timeOffHolidays,
-  TIME_OFF_TYPES, TIME_OFF_STATUSES
+  TIME_OFF_TYPES, TIME_OFF_STATUSES,
+  type PushSubscription, type InsertPushSubscription, pushSubscriptions
 } from "@shared/schema";
 import { authUsers } from "@shared/models/auth";
 import { randomUUID } from "crypto";
@@ -115,6 +116,12 @@ export interface IStorage {
   markAllNotificationsRead(userId: string): Promise<void>;
   deleteNotification(id: string): Promise<boolean>;
   deleteAllNotifications(userId: string): Promise<void>;
+
+  // Push Subscriptions
+  getPushSubscriptions(userId: string): Promise<PushSubscription[]>;
+  createPushSubscription(subscription: InsertPushSubscription): Promise<PushSubscription>;
+  deletePushSubscription(endpoint: string): Promise<boolean>;
+  deletePushSubscriptionsByUser(userId: string): Promise<void>;
 
   // Badges
   getAllBadges(): Promise<Badge[]>;
@@ -672,6 +679,37 @@ export class DatabaseStorage implements IStorage {
 
   async deleteAllNotifications(userId: string): Promise<void> {
     await db!.delete(notifications).where(eq(notifications.userId, userId));
+  }
+
+  // Push Subscriptions
+  async getPushSubscriptions(userId: string): Promise<PushSubscription[]> {
+    if (!db) throw new Error("Database not initialized");
+    return await db.select().from(pushSubscriptions).where(eq(pushSubscriptions.userId, userId));
+  }
+
+  async createPushSubscription(subscription: InsertPushSubscription): Promise<PushSubscription> {
+    if (!db) throw new Error("Database not initialized");
+    const existing = await db.select().from(pushSubscriptions).where(eq(pushSubscriptions.endpoint, subscription.endpoint));
+    if (existing.length > 0) {
+      const [updated] = await db.update(pushSubscriptions)
+        .set({ userId: subscription.userId, p256dh: subscription.p256dh, auth: subscription.auth, userAgent: subscription.userAgent })
+        .where(eq(pushSubscriptions.endpoint, subscription.endpoint))
+        .returning();
+      return updated;
+    }
+    const [created] = await db.insert(pushSubscriptions).values(subscription).returning();
+    return created;
+  }
+
+  async deletePushSubscription(endpoint: string): Promise<boolean> {
+    if (!db) throw new Error("Database not initialized");
+    await db.delete(pushSubscriptions).where(eq(pushSubscriptions.endpoint, endpoint));
+    return true;
+  }
+
+  async deletePushSubscriptionsByUser(userId: string): Promise<void> {
+    if (!db) throw new Error("Database not initialized");
+    await db.delete(pushSubscriptions).where(eq(pushSubscriptions.userId, userId));
   }
 
   // Badges
@@ -3576,6 +3614,25 @@ export class MemStorage implements IStorage {
       }
     });
     idsToDelete.forEach(id => this.notifications.delete(id));
+  }
+
+  // Push Subscriptions - MemStorage stub implementations (push requires DB)
+  async getPushSubscriptions(userId: string): Promise<PushSubscription[]> {
+    // Push subscriptions require database - return empty array for MemStorage
+    return [];
+  }
+
+  async createPushSubscription(subscription: InsertPushSubscription): Promise<PushSubscription> {
+    // Push subscriptions require database
+    throw new Error("Push subscriptions require database storage");
+  }
+
+  async deletePushSubscription(endpoint: string): Promise<boolean> {
+    return false;
+  }
+
+  async deletePushSubscriptionsByUser(userId: string): Promise<void> {
+    // No-op for MemStorage
   }
 
   // Badges - Persisted to PostgreSQL database

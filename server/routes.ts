@@ -8,6 +8,7 @@ import { randomUUID } from "crypto";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { authStorage } from "./replit_integrations/auth/storage";
 import { format } from "date-fns";
+import { sendPushNotification, getVapidPublicKey } from './pushService';
 
 const REPLIT_SIDECAR_ENDPOINT = "http://127.0.0.1:1106";
 
@@ -901,6 +902,65 @@ export async function registerRoutes(
       return res.status(404).json({ error: "Notification not found" });
     }
     res.json({ success: true });
+  });
+
+  // Push notification subscription endpoints
+  app.get("/api/notifications/push/public-key", (req, res) => {
+    const publicKey = getVapidPublicKey();
+    if (!publicKey) {
+      return res.status(503).json({ error: "Push notifications not configured" });
+    }
+    res.json({ publicKey });
+  });
+
+  app.post("/api/notifications/push/subscribe", async (req, res) => {
+    try {
+      const authUser = req.user as any;
+      if (!authUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const { subscription } = req.body;
+      if (!subscription || !subscription.endpoint || !subscription.keys) {
+        return res.status(400).json({ error: "Invalid subscription data" });
+      }
+
+      const email = authUser.email || authUser.claims?.email;
+      const user = email ? await storage.getUserByEmail(email) : null;
+      
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      const pushSub = await storage.createPushSubscription({
+        userId: user.id,
+        endpoint: subscription.endpoint,
+        p256dh: subscription.keys.p256dh,
+        auth: subscription.keys.auth,
+        userAgent: req.headers['user-agent'] || null,
+        expirationTime: subscription.expirationTime ? new Date(subscription.expirationTime) : null
+      });
+
+      res.json({ success: true, subscription: pushSub });
+    } catch (error) {
+      console.error("Push subscription error:", error);
+      res.status(500).json({ error: "Failed to save subscription" });
+    }
+  });
+
+  app.post("/api/notifications/push/unsubscribe", async (req, res) => {
+    try {
+      const { endpoint } = req.body;
+      if (!endpoint) {
+        return res.status(400).json({ error: "Endpoint required" });
+      }
+
+      await storage.deletePushSubscription(endpoint);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Push unsubscribe error:", error);
+      res.status(500).json({ error: "Failed to unsubscribe" });
+    }
   });
 
   // ============ BADGE ROUTES ============
