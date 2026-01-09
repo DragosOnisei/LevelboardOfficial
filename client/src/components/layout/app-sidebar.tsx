@@ -2,7 +2,7 @@ import { useLocation, Link } from "wouter";
 import { 
   LayoutDashboard, Users, Trophy, BookOpen, 
   Target, User, Award, BarChart3, Gift, ClipboardCheck,
-  Building2, Link2, FileText, Shield, Bell, Palette, TrendingUp, Home
+  Building2, Link2, FileText, Shield, Bell, Palette, TrendingUp, Home, ClipboardList
 } from "lucide-react";
 import {
   Sidebar,
@@ -37,6 +37,7 @@ const employeeNavItems: NavItem[] = [
   { title: "Houses", url: "/houses", icon: Home },
   { title: "Skill Tree", url: "/skill-tree", icon: Target },
   { title: "Assignments", url: "/assignments", icon: ClipboardCheck },
+  { title: "Assessments", url: "/assessments", icon: ClipboardList },
   { title: "Career Path", url: "/career", icon: TrendingUp },
   { title: "Profile", url: "/profile", icon: User },
 ];
@@ -50,6 +51,7 @@ const managerNavItems: NavItem[] = [
   { title: "Tutorials", url: "/tutorials", icon: BookOpen },
   { title: "Reward Approvals", url: "/rewards", icon: Gift },
   { title: "Assignments", url: "/assignments", icon: ClipboardCheck },
+  { title: "Assessments", url: "/assessments", icon: ClipboardList },
   { title: "Houses", url: "/houses", icon: Home },
   { title: "Profile", url: "/profile", icon: User },
 ];
@@ -59,6 +61,7 @@ const ownerNavItems: NavItem[] = [
   { title: "Employee Management", url: "/users", icon: Shield },
   { title: "Career Paths", url: "/templates", icon: Award },
   { title: "Departments & Houses", url: "/departments", icon: Building2 },
+  { title: "Assessments", url: "/assessments", icon: ClipboardList },
   { title: "Global Rewards", url: "/rewards", icon: Gift },
   { title: "All Analytics", url: "/analytics", icon: BarChart3 },
   { title: "Audit Logs", url: "/audit-logs", icon: FileText },
