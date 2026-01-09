@@ -49,6 +49,7 @@ import {
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
+import { usePushNotifications } from "@/hooks/use-push-notifications";
 import { TimeOffCalendar } from "@/components/time-off/time-off-calendar";
 import { useAuth } from "@/lib/auth-context";
 import { useTheme } from "@/lib/theme-provider";
@@ -1348,6 +1349,12 @@ function SettingsTab({ userId }: { userId: string }) {
   const { toast } = useToast();
   const { theme, toggleTheme } = useTheme();
   const { logout } = useAuth();
+  const { 
+    permission: pushPermission, 
+    isSubscribed: isPushSubscribed,
+    subscribe: subscribeToPush,
+    unsubscribe: unsubscribeFromPush
+  } = usePushNotifications();
   
   const { data: settings, isLoading } = useQuery<UserSettings>({
     queryKey: [`/api/users/${userId}/settings`],
@@ -1367,6 +1374,14 @@ function SettingsTab({ userId }: { userId: string }) {
       setDailyGoal(settings.dailyGoalXp ?? 100);
     }
   }, [settings]);
+  
+  // Sync browser push subscription with settings
+  useEffect(() => {
+    if (settings?.pushNotifications && !isPushSubscribed && pushPermission !== 'denied' && pushPermission !== 'unsupported') {
+      // Settings say push is enabled but we're not subscribed - try to subscribe
+      subscribeToPush().catch(console.error);
+    }
+  }, [settings?.pushNotifications, isPushSubscribed, pushPermission, subscribeToPush]);
 
   const updateMutation = useMutation({
     mutationFn: async (updates: Partial<UserSettings>) => {
@@ -1437,15 +1452,39 @@ function SettingsTab({ userId }: { userId: string }) {
             <div className="space-y-0.5">
               <Label htmlFor="push-notif">Push Notifications</Label>
               <p className="text-sm text-muted-foreground">
-                Get instant notifications in your browser
+                {pushPermission === 'denied' 
+                  ? 'Notifications blocked - enable in browser settings'
+                  : pushPermission === 'unsupported'
+                  ? 'Push notifications not supported in this browser'
+                  : 'Get instant notifications in your browser'}
               </p>
             </div>
             <Switch
               id="push-notif"
-              checked={pushNotifications}
-              onCheckedChange={(checked) => {
-                setPushNotifications(checked);
-                handleUpdate({ pushNotifications: checked });
+              checked={pushNotifications && isPushSubscribed}
+              disabled={pushPermission === 'denied' || pushPermission === 'unsupported'}
+              onCheckedChange={async (checked) => {
+                if (checked) {
+                  const success = await subscribeToPush();
+                  if (success) {
+                    setPushNotifications(true);
+                    handleUpdate({ pushNotifications: true });
+                    toast({
+                      title: "Push notifications enabled",
+                      description: "You'll now receive notifications in your browser.",
+                    });
+                  } else if (pushPermission === 'denied') {
+                    toast({
+                      title: "Notifications blocked",
+                      description: "Please enable notifications in your browser settings.",
+                      variant: "destructive",
+                    });
+                  }
+                } else {
+                  await unsubscribeFromPush();
+                  setPushNotifications(false);
+                  handleUpdate({ pushNotifications: false });
+                }
               }}
               data-testid="switch-push-notifications"
             />

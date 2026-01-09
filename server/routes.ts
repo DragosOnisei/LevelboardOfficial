@@ -823,6 +823,12 @@ export async function registerRoutes(
     try {
       const data = insertNotificationSchema.parse(req.body);
       const notification = await storage.createNotification(data);
+      
+      // Send push notification asynchronously (don't block response)
+      sendPushNotification(data.userId, data).catch(err => {
+        console.error('[Push] Failed to send push notification:', err);
+      });
+      
       res.status(201).json(notification);
     } catch (error) {
       if (error instanceof z.ZodError) {
