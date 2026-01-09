@@ -47,7 +47,7 @@ import {
 import { useAuth } from "@/lib/auth-context";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { format, isPast, isFuture, differenceInDays } from "date-fns";
+import { format, isPast, isFuture, differenceInDays, addBusinessDays } from "date-fns";
 import { cn } from "@/lib/utils";
 import type { 
   AssessmentCycle, 
@@ -301,7 +301,14 @@ function CreateCycleDialog({
                     <FormControl>
                       <DatePickerField
                         value={field.value}
-                        onChange={field.onChange}
+                        onChange={(date) => {
+                          field.onChange(date);
+                          if (date) {
+                            form.setValue("selfAssessmentDeadline", addBusinessDays(date, 5));
+                            form.setValue("managerAssessmentDeadline", addBusinessDays(date, 10));
+                            form.setValue("discussionDeadline", addBusinessDays(date, 15));
+                          }
+                        }}
                         placeholder="When review cycle starts"
                       />
                     </FormControl>
