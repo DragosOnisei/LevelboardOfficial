@@ -903,5 +903,159 @@ export interface TimeOffRequestWithDays extends TimeOffRequest {
   userRole?: string;
 }
 
+// ============ PERFORMANCE ASSESSMENT SYSTEM ============
+
+// Assessment cycle types (Mid-Year covers Q1/Q2, End-of-Year covers Q3/Q4)
+export const ASSESSMENT_CYCLE_TYPES = ["mid_year", "end_of_year"] as const;
+export type AssessmentCycleType = typeof ASSESSMENT_CYCLE_TYPES[number];
+
+// Assessment cycle statuses
+export const ASSESSMENT_CYCLE_STATUSES = ["draft", "active", "closed"] as const;
+export type AssessmentCycleStatus = typeof ASSESSMENT_CYCLE_STATUSES[number];
+
+// Assessment assignment statuses
+export const ASSESSMENT_ASSIGNMENT_STATUSES = ["pending", "in_progress", "submitted", "discussed"] as const;
+export type AssessmentAssignmentStatus = typeof ASSESSMENT_ASSIGNMENT_STATUSES[number];
+
+// Question response types
+export const QUESTION_RESPONSE_TYPES = ["both_parties", "assessor_only"] as const;
+export type QuestionResponseType = typeof QUESTION_RESPONSE_TYPES[number];
+
+// Assessment cycles table - defines review periods with custom dates
+export const assessmentCycles = pgTable("assessment_cycles", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(), // e.g., "Mid Year Performance Review - 2025 Q1/Q2"
+  year: integer("year").notNull(),
+  cycleType: text("cycle_type").notNull(), // mid_year or end_of_year
+  status: text("status").notNull().default("draft"), // draft, active, closed
+  kickoffDate: timestamp("kickoff_date").notNull(),
+  selfAssessmentDeadline: timestamp("self_assessment_deadline").notNull(),
+  managerAssessmentDeadline: timestamp("manager_assessment_deadline").notNull(),
+  discussionDeadline: timestamp("discussion_deadline").notNull(),
+  createdBy: varchar("created_by").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertAssessmentCycleSchema = createInsertSchema(assessmentCycles).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export type AssessmentCycle = typeof assessmentCycles.$inferSelect;
+export type InsertAssessmentCycle = z.infer<typeof insertAssessmentCycleSchema>;
+
+// Assessment question groups - organize questions by department/career path
+export const assessmentQuestionGroups = pgTable("assessment_question_groups", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  cycleId: varchar("cycle_id").notNull(),
+  departmentId: varchar("department_id"), // null means all departments
+  careerPathId: varchar("career_path_id"), // null means all career paths in department
+  targetRole: text("target_role").notNull(), // "staff" or "manager" - who is being assessed
+  createdBy: varchar("created_by").notNull(),
+  copiedFromGroupId: varchar("copied_from_group_id"), // for tracking propagation
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertAssessmentQuestionGroupSchema = createInsertSchema(assessmentQuestionGroups).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export type AssessmentQuestionGroup = typeof assessmentQuestionGroups.$inferSelect;
+export type InsertAssessmentQuestionGroup = z.infer<typeof insertAssessmentQuestionGroupSchema>;
+
+// Assessment questions table
+export const assessmentQuestions = pgTable("assessment_questions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  groupId: varchar("group_id").notNull(),
+  questionText: text("question_text").notNull(),
+  responseType: text("response_type").notNull().default("both_parties"), // both_parties or assessor_only
+  category: text("category"), // e.g., "Project management", "Communication", "Interpersonal"
+  sortOrder: integer("sort_order").notNull().default(0),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertAssessmentQuestionSchema = createInsertSchema(assessmentQuestions).omit({
+  id: true,
+  createdAt: true,
+});
+export type AssessmentQuestion = typeof assessmentQuestions.$inferSelect;
+export type InsertAssessmentQuestion = z.infer<typeof insertAssessmentQuestionSchema>;
+
+// Assessment assignments - who assesses whom
+export const assessmentAssignments = pgTable("assessment_assignments", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  cycleId: varchar("cycle_id").notNull(),
+  questionGroupId: varchar("question_group_id").notNull(),
+  assessorId: varchar("assessor_id").notNull(), // person doing the assessment (manager/owner)
+  assesseeId: varchar("assessee_id").notNull(), // person being assessed
+  isSelfAssessment: boolean("is_self_assessment").notNull().default(false),
+  status: text("status").notNull().default("pending"), // pending, in_progress, submitted, discussed
+  selfSubmittedAt: timestamp("self_submitted_at"),
+  assessorSubmittedAt: timestamp("assessor_submitted_at"),
+  discussedAt: timestamp("discussed_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertAssessmentAssignmentSchema = createInsertSchema(assessmentAssignments).omit({
+  id: true,
+  selfSubmittedAt: true,
+  assessorSubmittedAt: true,
+  discussedAt: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export type AssessmentAssignment = typeof assessmentAssignments.$inferSelect;
+export type InsertAssessmentAssignment = z.infer<typeof insertAssessmentAssignmentSchema>;
+
+// Assessment answers - stores responses from both parties
+export const assessmentAnswers = pgTable("assessment_answers", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  assignmentId: varchar("assignment_id").notNull(),
+  questionId: varchar("question_id").notNull(),
+  responderId: varchar("responder_id").notNull(), // who provided this answer
+  responderRole: text("responder_role").notNull(), // "self" or "assessor"
+  score: integer("score"), // 1-5, null for assessor_only questions
+  responseText: text("response_text"),
+  isDraft: boolean("is_draft").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertAssessmentAnswerSchema = createInsertSchema(assessmentAnswers).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export type AssessmentAnswer = typeof assessmentAnswers.$inferSelect;
+export type InsertAssessmentAnswer = z.infer<typeof insertAssessmentAnswerSchema>;
+
+// Extended types for API responses
+export interface AssessmentCycleWithStats extends AssessmentCycle {
+  totalAssignments: number;
+  completedAssignments: number;
+  pendingAssignments: number;
+}
+
+export interface AssessmentQuestionWithAnswers extends AssessmentQuestion {
+  selfAnswer?: AssessmentAnswer;
+  assessorAnswer?: AssessmentAnswer;
+}
+
+export interface AssessmentAssignmentWithDetails extends AssessmentAssignment {
+  assesseeName: string;
+  assesseeAvatar?: string;
+  assesseeRole?: string;
+  assesseeCareerPath?: string;
+  assesseeDepartment?: string;
+  assessorName: string;
+  cycleName: string;
+  questions: AssessmentQuestionWithAnswers[];
+}
+
 // Export auth models
 export * from "./models/auth";
