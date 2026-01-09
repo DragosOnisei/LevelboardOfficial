@@ -538,6 +538,8 @@ export const shiftSessions = pgTable("shift_sessions", {
   overtimeSeconds: integer("overtime_seconds").default(0),
   deficitSeconds: integer("deficit_seconds").default(0),
   status: text("status").notNull().default("active"), // active, on_break, completed
+  notified4Hours: boolean("notified_4_hours").default(false), // Sent break suggestion at 4h
+  notified8Hours: boolean("notified_8_hours").default(false), // Sent end shift suggestion at 8h
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -547,6 +549,7 @@ export const breakSessions = pgTable("break_sessions", {
   shiftSessionId: varchar("shift_session_id").notNull(),
   breakStartAt: timestamp("break_start_at").notNull(),
   breakEndAt: timestamp("break_end_at"), // null if break is still active
+  notified1Hour: boolean("notified_1_hour").default(false), // Sent end break suggestion at 1h
   createdAt: timestamp("created_at").defaultNow(),
 });
 

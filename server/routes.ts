@@ -6924,6 +6924,107 @@ export async function registerRoutes(
     }
   });
 
+  // ============ AUTOMATIC SHIFT/BREAK NOTIFICATIONS ============
+  // Send push notifications at shift/break milestones
+  const FOUR_HOURS_SECONDS = 4 * 60 * 60; // 4 hours = 14,400 seconds
+  const EIGHT_HOURS_SECONDS = 8 * 60 * 60; // 8 hours = 28,800 seconds
+  const ONE_HOUR_SECONDS = 60 * 60; // 1 hour = 3,600 seconds
+
+  async function checkShiftBreakNotifications() {
+    try {
+      const activeShifts = await storage.getAllActiveShifts();
+      const now = new Date();
+
+      for (const shift of activeShifts) {
+        const shiftStart = new Date(shift.shiftStartAt);
+        
+        // Calculate actual work time (excluding breaks)
+        const breaks = await storage.getBreakSessionsByShift(shift.id);
+        let totalBreakSeconds = 0;
+        let activeBreak = null;
+        
+        for (const brk of breaks) {
+          if (brk.breakEndAt) {
+            const breakStart = new Date(brk.breakStartAt);
+            const breakEnd = new Date(brk.breakEndAt);
+            totalBreakSeconds += Math.floor((breakEnd.getTime() - breakStart.getTime()) / 1000);
+          } else {
+            // This is the active break
+            activeBreak = brk;
+          }
+        }
+
+        // Calculate actual work time
+        const totalElapsedSeconds = Math.floor((now.getTime() - shiftStart.getTime()) / 1000);
+        const workSeconds = totalElapsedSeconds - totalBreakSeconds;
+
+        // Check 4-hour notification (suggest break)
+        if (!shift.notified4Hours && workSeconds >= FOUR_HOURS_SECONDS && !activeBreak) {
+          await storage.updateShiftSession(shift.id, { notified4Hours: true });
+          
+          const notification = {
+            userId: shift.userId,
+            type: "shift_reminder" as const,
+            title: "Time for a Break",
+            message: "You've been working for 4 hours. Consider taking a short break to stay fresh and productive!",
+            link: "/profile",
+          };
+          
+          await storage.createNotification(notification);
+          await sendPushNotification(shift.userId, notification);
+          console.log(`[ShiftNotification] Sent 4-hour break reminder to user ${shift.userId}`);
+        }
+
+        // Check 8-hour notification (suggest ending shift)
+        if (!shift.notified8Hours && workSeconds >= EIGHT_HOURS_SECONDS) {
+          await storage.updateShiftSession(shift.id, { notified8Hours: true });
+          
+          const notification = {
+            userId: shift.userId,
+            type: "shift_reminder" as const,
+            title: "Full Shift Completed",
+            message: "You've worked 8 hours today. Great job! Consider ending your shift when you're ready.",
+            link: "/profile",
+          };
+          
+          await storage.createNotification(notification);
+          await sendPushNotification(shift.userId, notification);
+          console.log(`[ShiftNotification] Sent 8-hour end shift reminder to user ${shift.userId}`);
+        }
+
+        // Check 1-hour break notification (suggest ending break)
+        if (activeBreak && !activeBreak.notified1Hour) {
+          const breakStart = new Date(activeBreak.breakStartAt);
+          const breakElapsedSeconds = Math.floor((now.getTime() - breakStart.getTime()) / 1000);
+          
+          if (breakElapsedSeconds >= ONE_HOUR_SECONDS) {
+            await storage.updateBreakSession(activeBreak.id, { notified1Hour: true });
+            
+            const notification = {
+              userId: shift.userId,
+              type: "shift_reminder" as const,
+              title: "Break Time Check",
+              message: "You've been on break for 1 hour. Consider returning to your shift when you're ready.",
+              link: "/profile",
+            };
+            
+            await storage.createNotification(notification);
+            await sendPushNotification(shift.userId, notification);
+            console.log(`[ShiftNotification] Sent 1-hour break reminder to user ${shift.userId}`);
+          }
+        }
+      }
+    } catch (error) {
+      console.error("Error in shift/break notification check:", error);
+    }
+  }
+
+  // Run notification check every minute
+  setInterval(checkShiftBreakNotifications, 60 * 1000);
+  
+  // Also run once on startup
+  checkShiftBreakNotifications();
+
   // ============ AUTO-END SHIFT SAFETY FEATURE ============
   // Automatically end shifts that exceed 23 hours 59 minutes (86,340 seconds)
   const MAX_SHIFT_SECONDS = 23 * 60 * 60 + 59 * 60; // 23:59 = 86,340 seconds
