@@ -2863,10 +2863,16 @@ export class DatabaseStorage implements IStorage {
       conditions.push(eq(assessmentQuestionGroups.cycleId, cycleId));
     }
     if (departmentId) {
-      conditions.push(eq(assessmentQuestionGroups.departmentId, departmentId));
+      conditions.push(or(
+        isNull(assessmentQuestionGroups.departmentId),
+        eq(assessmentQuestionGroups.departmentId, departmentId)
+      ));
     }
     if (careerPathId) {
-      conditions.push(eq(assessmentQuestionGroups.careerPathId, careerPathId));
+      conditions.push(or(
+        isNull(assessmentQuestionGroups.careerPathId),
+        eq(assessmentQuestionGroups.careerPathId, careerPathId)
+      ));
     }
     if (conditions.length === 0) {
       return await db!.select().from(assessmentQuestionGroups);
