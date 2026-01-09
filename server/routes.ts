@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertNotificationSchema, insertXpEventSchema, insertUserSettingsSchema, insertTutorialSchema, insertXpRuleSchema, insertPointEventSchema, insertTutorialRequirementSchema, insertAssignmentSchema, insertAssignmentQuestionSchema, insertDepartmentSchema, insertEmployeeDocumentSchema, InsertEmployeeDocument, RANK_THRESHOLDS, RANKS, RANK_XP_THRESHOLDS, getMaxLevelForRank, getTierForRank, calculateLevelDeadline } from "@shared/schema";
+import { insertNotificationSchema, insertXpEventSchema, insertUserSettingsSchema, insertTutorialSchema, insertXpRuleSchema, insertPointEventSchema, insertTutorialRequirementSchema, insertAssignmentSchema, insertAssignmentQuestionSchema, insertDepartmentSchema, insertEmployeeDocumentSchema, InsertEmployeeDocument, RANK_THRESHOLDS, RANKS, RANK_XP_THRESHOLDS, getMaxLevelForRank, getTierForRank, calculateLevelDeadline, insertAssessmentCycleSchema, insertAssessmentQuestionGroupSchema, insertAssessmentQuestionSchema, insertAssessmentAssignmentSchema, insertAssessmentAnswerSchema, type AssessmentCycleWithStats } from "@shared/schema";
 import { z } from "zod";
 import { setupGoogleAuth } from "./auth/googleAuth";
 import { randomUUID } from "crypto";
@@ -5983,6 +5983,912 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Get overlapping requests error:", error);
       res.status(500).json({ error: "Failed to check overlaps" });
+    }
+  });
+
+  // ============ ASSESSMENT SYSTEM ROUTES ============
+
+  // Helper function to get the current user from request
+  async function getRequestUser(req: any): Promise<{ id: string; role: string; departmentId?: string } | null> {
+    const authUser = req.user;
+    if (!authUser) return null;
+    
+    // Handle dev login (direct user) vs production OAuth
+    const authUserId = authUser.id || authUser.claims?.sub;
+    const authEmail = authUser.email || authUser.claims?.email;
+    
+    if (!authUserId && !authEmail) return null;
+    
+    // Try to find user by email first, then by ID
+    let user = null;
+    if (authEmail) {
+      user = await storage.getUserByEmail(authEmail);
+    }
+    if (!user && authUserId) {
+      user = await storage.getUser(authUserId);
+    }
+    
+    if (!user) return null;
+    
+    return { id: user.id, role: user.role, departmentId: user.departmentId || undefined };
+  }
+
+  // ============ ASSESSMENT CYCLE ENDPOINTS (Owner only) ============
+
+  // GET /api/assessments/cycles - List all assessment cycles
+  app.get("/api/assessments/cycles", async (req, res) => {
+    try {
+      const currentUser = await getRequestUser(req);
+      if (!currentUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      const cycles = await storage.getAssessmentCycles();
+      res.json(cycles);
+    } catch (error) {
+      console.error("Get assessment cycles error:", error);
+      res.status(500).json({ error: "Failed to get assessment cycles" });
+    }
+  });
+
+  // GET /api/assessments/cycles/:id - Get cycle by ID with stats
+  app.get("/api/assessments/cycles/:id", async (req, res) => {
+    try {
+      const currentUser = await getRequestUser(req);
+      if (!currentUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      const cycle = await storage.getAssessmentCycleById(req.params.id);
+      if (!cycle) {
+        return res.status(404).json({ error: "Assessment cycle not found" });
+      }
+      
+      // Get stats for this cycle
+      const assignments = await storage.getAssessmentAssignments({ cycleId: cycle.id });
+      const completedAssignments = assignments.filter(a => a.status === "submitted" || a.status === "discussed").length;
+      const pendingAssignments = assignments.filter(a => a.status === "pending" || a.status === "in_progress").length;
+      
+      const cycleWithStats: AssessmentCycleWithStats = {
+        ...cycle,
+        totalAssignments: assignments.length,
+        completedAssignments,
+        pendingAssignments,
+      };
+      
+      res.json(cycleWithStats);
+    } catch (error) {
+      console.error("Get assessment cycle error:", error);
+      res.status(500).json({ error: "Failed to get assessment cycle" });
+    }
+  });
+
+  // POST /api/assessments/cycles - Create new cycle (owner only)
+  app.post("/api/assessments/cycles", async (req, res) => {
+    try {
+      const currentUser = await getRequestUser(req);
+      if (!currentUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      if (currentUser.role !== "owner") {
+        return res.status(403).json({ error: "Only owners can create assessment cycles" });
+      }
+      
+      const validatedData = insertAssessmentCycleSchema.parse({
+        ...req.body,
+        createdBy: currentUser.id,
+      });
+      
+      const cycle = await storage.createAssessmentCycle(validatedData);
+      res.status(201).json(cycle);
+    } catch (error) {
+      console.error("Create assessment cycle error:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid data", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create assessment cycle" });
+    }
+  });
+
+  // PATCH /api/assessments/cycles/:id - Update cycle (owner only)
+  app.patch("/api/assessments/cycles/:id", async (req, res) => {
+    try {
+      const currentUser = await getRequestUser(req);
+      if (!currentUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      if (currentUser.role !== "owner") {
+        return res.status(403).json({ error: "Only owners can update assessment cycles" });
+      }
+      
+      const cycle = await storage.getAssessmentCycleById(req.params.id);
+      if (!cycle) {
+        return res.status(404).json({ error: "Assessment cycle not found" });
+      }
+      
+      const updated = await storage.updateAssessmentCycle(req.params.id, req.body);
+      res.json(updated);
+    } catch (error) {
+      console.error("Update assessment cycle error:", error);
+      res.status(500).json({ error: "Failed to update assessment cycle" });
+    }
+  });
+
+  // DELETE /api/assessments/cycles/:id - Delete cycle (owner only)
+  app.delete("/api/assessments/cycles/:id", async (req, res) => {
+    try {
+      const currentUser = await getRequestUser(req);
+      if (!currentUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      if (currentUser.role !== "owner") {
+        return res.status(403).json({ error: "Only owners can delete assessment cycles" });
+      }
+      
+      const cycle = await storage.getAssessmentCycleById(req.params.id);
+      if (!cycle) {
+        return res.status(404).json({ error: "Assessment cycle not found" });
+      }
+      
+      await storage.deleteAssessmentCycle(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Delete assessment cycle error:", error);
+      res.status(500).json({ error: "Failed to delete assessment cycle" });
+    }
+  });
+
+  // POST /api/assessments/cycles/:id/activate - Activate a draft cycle (owner only)
+  app.post("/api/assessments/cycles/:id/activate", async (req, res) => {
+    try {
+      const currentUser = await getRequestUser(req);
+      if (!currentUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      if (currentUser.role !== "owner") {
+        return res.status(403).json({ error: "Only owners can activate assessment cycles" });
+      }
+      
+      const cycle = await storage.getAssessmentCycleById(req.params.id);
+      if (!cycle) {
+        return res.status(404).json({ error: "Assessment cycle not found" });
+      }
+      if (cycle.status !== "draft") {
+        return res.status(400).json({ error: "Only draft cycles can be activated" });
+      }
+      
+      const updated = await storage.updateAssessmentCycle(req.params.id, { status: "active" });
+      res.json(updated);
+    } catch (error) {
+      console.error("Activate assessment cycle error:", error);
+      res.status(500).json({ error: "Failed to activate assessment cycle" });
+    }
+  });
+
+  // POST /api/assessments/cycles/:id/close - Close an active cycle (owner only)
+  app.post("/api/assessments/cycles/:id/close", async (req, res) => {
+    try {
+      const currentUser = await getRequestUser(req);
+      if (!currentUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      if (currentUser.role !== "owner") {
+        return res.status(403).json({ error: "Only owners can close assessment cycles" });
+      }
+      
+      const cycle = await storage.getAssessmentCycleById(req.params.id);
+      if (!cycle) {
+        return res.status(404).json({ error: "Assessment cycle not found" });
+      }
+      if (cycle.status !== "active") {
+        return res.status(400).json({ error: "Only active cycles can be closed" });
+      }
+      
+      const updated = await storage.updateAssessmentCycle(req.params.id, { status: "closed" });
+      res.json(updated);
+    } catch (error) {
+      console.error("Close assessment cycle error:", error);
+      res.status(500).json({ error: "Failed to close assessment cycle" });
+    }
+  });
+
+  // ============ ASSESSMENT QUESTION GROUP ENDPOINTS (Owner/Manager) ============
+
+  // GET /api/assessments/question-groups - List question groups
+  app.get("/api/assessments/question-groups", async (req, res) => {
+    try {
+      const currentUser = await getRequestUser(req);
+      if (!currentUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      const { cycleId, departmentId, careerPathId } = req.query;
+      
+      if (!cycleId) {
+        return res.status(400).json({ error: "cycleId is required" });
+      }
+      
+      const groups = await storage.getAssessmentQuestionGroups(
+        cycleId as string,
+        departmentId as string | undefined,
+        careerPathId as string | undefined
+      );
+      
+      res.json(groups);
+    } catch (error) {
+      console.error("Get question groups error:", error);
+      res.status(500).json({ error: "Failed to get question groups" });
+    }
+  });
+
+  // GET /api/assessments/question-groups/:id - Get group with questions
+  app.get("/api/assessments/question-groups/:id", async (req, res) => {
+    try {
+      const currentUser = await getRequestUser(req);
+      if (!currentUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      const group = await storage.getAssessmentQuestionGroupById(req.params.id);
+      if (!group) {
+        return res.status(404).json({ error: "Question group not found" });
+      }
+      
+      const questions = await storage.getAssessmentQuestions(group.id);
+      
+      res.json({ ...group, questions });
+    } catch (error) {
+      console.error("Get question group error:", error);
+      res.status(500).json({ error: "Failed to get question group" });
+    }
+  });
+
+  // POST /api/assessments/question-groups - Create question group
+  app.post("/api/assessments/question-groups", async (req, res) => {
+    try {
+      const currentUser = await getRequestUser(req);
+      if (!currentUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      if (currentUser.role !== "owner" && currentUser.role !== "manager") {
+        return res.status(403).json({ error: "Only owners and managers can create question groups" });
+      }
+      
+      // Managers can only create groups for their own department
+      if (currentUser.role === "manager" && req.body.departmentId && req.body.departmentId !== currentUser.departmentId) {
+        return res.status(403).json({ error: "Managers can only create question groups for their own department" });
+      }
+      
+      const validatedData = insertAssessmentQuestionGroupSchema.parse({
+        ...req.body,
+        createdBy: currentUser.id,
+      });
+      
+      const group = await storage.createAssessmentQuestionGroup(validatedData);
+      res.status(201).json(group);
+    } catch (error) {
+      console.error("Create question group error:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid data", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create question group" });
+    }
+  });
+
+  // PATCH /api/assessments/question-groups/:id - Update group
+  app.patch("/api/assessments/question-groups/:id", async (req, res) => {
+    try {
+      const currentUser = await getRequestUser(req);
+      if (!currentUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      if (currentUser.role !== "owner" && currentUser.role !== "manager") {
+        return res.status(403).json({ error: "Only owners and managers can update question groups" });
+      }
+      
+      const group = await storage.getAssessmentQuestionGroupById(req.params.id);
+      if (!group) {
+        return res.status(404).json({ error: "Question group not found" });
+      }
+      
+      // Managers can only update groups for their own department
+      if (currentUser.role === "manager" && group.departmentId !== currentUser.departmentId) {
+        return res.status(403).json({ error: "Managers can only update question groups for their own department" });
+      }
+      
+      const updated = await storage.updateAssessmentQuestionGroup(req.params.id, req.body);
+      res.json(updated);
+    } catch (error) {
+      console.error("Update question group error:", error);
+      res.status(500).json({ error: "Failed to update question group" });
+    }
+  });
+
+  // DELETE /api/assessments/question-groups/:id - Delete group
+  app.delete("/api/assessments/question-groups/:id", async (req, res) => {
+    try {
+      const currentUser = await getRequestUser(req);
+      if (!currentUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      if (currentUser.role !== "owner" && currentUser.role !== "manager") {
+        return res.status(403).json({ error: "Only owners and managers can delete question groups" });
+      }
+      
+      const group = await storage.getAssessmentQuestionGroupById(req.params.id);
+      if (!group) {
+        return res.status(404).json({ error: "Question group not found" });
+      }
+      
+      // Managers can only delete groups for their own department
+      if (currentUser.role === "manager" && group.departmentId !== currentUser.departmentId) {
+        return res.status(403).json({ error: "Managers can only delete question groups for their own department" });
+      }
+      
+      await storage.deleteAssessmentQuestionGroup(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Delete question group error:", error);
+      res.status(500).json({ error: "Failed to delete question group" });
+    }
+  });
+
+  // POST /api/assessments/question-groups/:id/copy - Copy questions from one group to another
+  app.post("/api/assessments/question-groups/:id/copy", async (req, res) => {
+    try {
+      const currentUser = await getRequestUser(req);
+      if (!currentUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      if (currentUser.role !== "owner" && currentUser.role !== "manager") {
+        return res.status(403).json({ error: "Only owners and managers can copy question groups" });
+      }
+      
+      const { targetGroupId } = req.body;
+      if (!targetGroupId) {
+        return res.status(400).json({ error: "targetGroupId is required" });
+      }
+      
+      const sourceGroup = await storage.getAssessmentQuestionGroupById(req.params.id);
+      if (!sourceGroup) {
+        return res.status(404).json({ error: "Source question group not found" });
+      }
+      
+      const targetGroup = await storage.getAssessmentQuestionGroupById(targetGroupId);
+      if (!targetGroup) {
+        return res.status(404).json({ error: "Target question group not found" });
+      }
+      
+      // Managers can only copy to groups in their own department
+      if (currentUser.role === "manager" && targetGroup.departmentId !== currentUser.departmentId) {
+        return res.status(403).json({ error: "Managers can only copy to question groups in their own department" });
+      }
+      
+      const copiedQuestions = await storage.copyQuestionsToGroup(req.params.id, targetGroupId);
+      res.json({ success: true, copiedQuestions });
+    } catch (error) {
+      console.error("Copy question group error:", error);
+      res.status(500).json({ error: "Failed to copy questions" });
+    }
+  });
+
+  // ============ ASSESSMENT QUESTION ENDPOINTS ============
+
+  // GET /api/assessments/questions - List questions for a group
+  app.get("/api/assessments/questions", async (req, res) => {
+    try {
+      const currentUser = await getRequestUser(req);
+      if (!currentUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      const { groupId } = req.query;
+      if (!groupId) {
+        return res.status(400).json({ error: "groupId is required" });
+      }
+      
+      const questions = await storage.getAssessmentQuestions(groupId as string);
+      res.json(questions);
+    } catch (error) {
+      console.error("Get questions error:", error);
+      res.status(500).json({ error: "Failed to get questions" });
+    }
+  });
+
+  // POST /api/assessments/questions - Create question
+  app.post("/api/assessments/questions", async (req, res) => {
+    try {
+      const currentUser = await getRequestUser(req);
+      if (!currentUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      if (currentUser.role !== "owner" && currentUser.role !== "manager") {
+        return res.status(403).json({ error: "Only owners and managers can create questions" });
+      }
+      
+      // Check if user can access the question group
+      const group = await storage.getAssessmentQuestionGroupById(req.body.groupId);
+      if (!group) {
+        return res.status(404).json({ error: "Question group not found" });
+      }
+      
+      if (currentUser.role === "manager" && group.departmentId !== currentUser.departmentId) {
+        return res.status(403).json({ error: "Managers can only create questions in their own department" });
+      }
+      
+      const validatedData = insertAssessmentQuestionSchema.parse(req.body);
+      const question = await storage.createAssessmentQuestion(validatedData);
+      res.status(201).json(question);
+    } catch (error) {
+      console.error("Create question error:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid data", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create question" });
+    }
+  });
+
+  // PATCH /api/assessments/questions/:id - Update question
+  app.patch("/api/assessments/questions/:id", async (req, res) => {
+    try {
+      const currentUser = await getRequestUser(req);
+      if (!currentUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      if (currentUser.role !== "owner" && currentUser.role !== "manager") {
+        return res.status(403).json({ error: "Only owners and managers can update questions" });
+      }
+      
+      const question = await storage.getAssessmentQuestionById(req.params.id);
+      if (!question) {
+        return res.status(404).json({ error: "Question not found" });
+      }
+      
+      // Check if user can access the question group
+      const group = await storage.getAssessmentQuestionGroupById(question.groupId);
+      if (currentUser.role === "manager" && group?.departmentId !== currentUser.departmentId) {
+        return res.status(403).json({ error: "Managers can only update questions in their own department" });
+      }
+      
+      const updated = await storage.updateAssessmentQuestion(req.params.id, req.body);
+      res.json(updated);
+    } catch (error) {
+      console.error("Update question error:", error);
+      res.status(500).json({ error: "Failed to update question" });
+    }
+  });
+
+  // DELETE /api/assessments/questions/:id - Delete question
+  app.delete("/api/assessments/questions/:id", async (req, res) => {
+    try {
+      const currentUser = await getRequestUser(req);
+      if (!currentUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      if (currentUser.role !== "owner" && currentUser.role !== "manager") {
+        return res.status(403).json({ error: "Only owners and managers can delete questions" });
+      }
+      
+      const question = await storage.getAssessmentQuestionById(req.params.id);
+      if (!question) {
+        return res.status(404).json({ error: "Question not found" });
+      }
+      
+      // Check if user can access the question group
+      const group = await storage.getAssessmentQuestionGroupById(question.groupId);
+      if (currentUser.role === "manager" && group?.departmentId !== currentUser.departmentId) {
+        return res.status(403).json({ error: "Managers can only delete questions in their own department" });
+      }
+      
+      await storage.deleteAssessmentQuestion(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Delete question error:", error);
+      res.status(500).json({ error: "Failed to delete question" });
+    }
+  });
+
+  // ============ ASSESSMENT ASSIGNMENT ENDPOINTS ============
+
+  // GET /api/assessments/assignments - Get assignments with filters
+  app.get("/api/assessments/assignments", async (req, res) => {
+    try {
+      const currentUser = await getRequestUser(req);
+      if (!currentUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      const { cycleId, assessorId, assesseeId, isSelfAssessment } = req.query;
+      
+      const filters: { cycleId?: string; assessorId?: string; assesseeId?: string; isSelfAssessment?: boolean } = {};
+      if (cycleId) filters.cycleId = cycleId as string;
+      if (assessorId) filters.assessorId = assessorId as string;
+      if (assesseeId) filters.assesseeId = assesseeId as string;
+      if (isSelfAssessment !== undefined) filters.isSelfAssessment = isSelfAssessment === "true";
+      
+      let assignments = await storage.getAssessmentAssignments(filters);
+      
+      // Non-owners/managers can only see their own assignments (as assessor or assessee)
+      if (currentUser.role === "employee") {
+        assignments = assignments.filter(a => 
+          a.assessorId === currentUser.id || a.assesseeId === currentUser.id
+        );
+      }
+      
+      res.json(assignments);
+    } catch (error) {
+      console.error("Get assignments error:", error);
+      res.status(500).json({ error: "Failed to get assignments" });
+    }
+  });
+
+  // GET /api/assessments/assignments/:id - Get assignment with full details
+  app.get("/api/assessments/assignments/:id", async (req, res) => {
+    try {
+      const currentUser = await getRequestUser(req);
+      if (!currentUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      const assignment = await storage.getAssessmentAssignmentWithDetails(req.params.id);
+      if (!assignment) {
+        return res.status(404).json({ error: "Assignment not found" });
+      }
+      
+      // Authorization: employees can only see their own assignments
+      if (currentUser.role === "employee" && 
+          assignment.assessorId !== currentUser.id && 
+          assignment.assesseeId !== currentUser.id) {
+        return res.status(403).json({ error: "You can only view your own assignments" });
+      }
+      
+      // If employee is viewing as assessee but not their self-assessment, filter out self-answers if not yet submitted
+      if (currentUser.role !== "owner" && currentUser.role !== "manager") {
+        const isAssessor = assignment.assessorId === currentUser.id;
+        const isSelfAssessee = assignment.assesseeId === currentUser.id && assignment.isSelfAssessment;
+        
+        if (isAssessor && !isSelfAssessee && !assignment.selfSubmittedAt) {
+          // Assessor viewing before self-assessment submitted - hide self answers
+          assignment.questions = assignment.questions.map(q => ({
+            ...q,
+            selfAnswer: undefined,
+          }));
+        }
+      }
+      
+      res.json(assignment);
+    } catch (error) {
+      console.error("Get assignment error:", error);
+      res.status(500).json({ error: "Failed to get assignment" });
+    }
+  });
+
+  // POST /api/assessments/assignments - Create assignment
+  app.post("/api/assessments/assignments", async (req, res) => {
+    try {
+      const currentUser = await getRequestUser(req);
+      if (!currentUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      if (currentUser.role !== "owner" && currentUser.role !== "manager") {
+        return res.status(403).json({ error: "Only owners and managers can create assignments" });
+      }
+      
+      const validatedData = insertAssessmentAssignmentSchema.parse(req.body);
+      
+      // Verify cycle is active
+      const cycle = await storage.getAssessmentCycleById(validatedData.cycleId);
+      if (!cycle || cycle.status !== "active") {
+        return res.status(400).json({ error: "Can only create assignments for active cycles" });
+      }
+      
+      const assignment = await storage.createAssessmentAssignment(validatedData);
+      res.status(201).json(assignment);
+    } catch (error) {
+      console.error("Create assignment error:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid data", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create assignment" });
+    }
+  });
+
+  // POST /api/assessments/assignments/bulk-create - Create assignments for all employees in a cycle
+  app.post("/api/assessments/assignments/bulk-create", async (req, res) => {
+    try {
+      const currentUser = await getRequestUser(req);
+      if (!currentUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      if (currentUser.role !== "owner") {
+        return res.status(403).json({ error: "Only owners can bulk create assignments" });
+      }
+      
+      const { cycleId, questionGroupId } = req.body;
+      if (!cycleId || !questionGroupId) {
+        return res.status(400).json({ error: "cycleId and questionGroupId are required" });
+      }
+      
+      // Verify cycle is active
+      const cycle = await storage.getAssessmentCycleById(cycleId);
+      if (!cycle || cycle.status !== "active") {
+        return res.status(400).json({ error: "Can only create assignments for active cycles" });
+      }
+      
+      // Get all employees and managers
+      const allUsers = await storage.getAllUsers();
+      const employees = allUsers.filter(u => u.role === "employee" || u.role === "manager");
+      const managers = allUsers.filter(u => u.role === "manager" || u.role === "owner");
+      
+      const createdAssignments = [];
+      
+      for (const employee of employees) {
+        // Create self-assessment assignment
+        const selfAssignment = await storage.createAssessmentAssignment({
+          cycleId,
+          questionGroupId,
+          assessorId: employee.id,
+          assesseeId: employee.id,
+          isSelfAssessment: true,
+          status: "pending",
+        });
+        createdAssignments.push(selfAssignment);
+        
+        // Find the manager for this employee (based on department)
+        const departmentManagers = managers.filter(m => 
+          m.departmentId === employee.departmentId || m.role === "owner"
+        );
+        
+        if (departmentManagers.length > 0) {
+          // Create manager assessment assignment (use first manager)
+          const managerAssignment = await storage.createAssessmentAssignment({
+            cycleId,
+            questionGroupId,
+            assessorId: departmentManagers[0].id,
+            assesseeId: employee.id,
+            isSelfAssessment: false,
+            status: "pending",
+          });
+          createdAssignments.push(managerAssignment);
+        }
+      }
+      
+      res.status(201).json({ success: true, createdCount: createdAssignments.length, assignments: createdAssignments });
+    } catch (error) {
+      console.error("Bulk create assignments error:", error);
+      res.status(500).json({ error: "Failed to bulk create assignments" });
+    }
+  });
+
+  // ============ ASSESSMENT ANSWER ENDPOINTS ============
+
+  // GET /api/assessments/assignments/:id/answers - Get all answers for an assignment
+  app.get("/api/assessments/assignments/:id/answers", async (req, res) => {
+    try {
+      const currentUser = await getRequestUser(req);
+      if (!currentUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      const assignment = await storage.getAssessmentAssignmentById(req.params.id);
+      if (!assignment) {
+        return res.status(404).json({ error: "Assignment not found" });
+      }
+      
+      // Authorization check
+      if (currentUser.role === "employee" && 
+          assignment.assessorId !== currentUser.id && 
+          assignment.assesseeId !== currentUser.id) {
+        return res.status(403).json({ error: "You can only view answers for your own assignments" });
+      }
+      
+      let answers = await storage.getAssessmentAnswers(req.params.id);
+      
+      // If non-owner/manager is assessor viewing before self submitted, hide self answers
+      if (currentUser.role !== "owner" && currentUser.role !== "manager") {
+        const isAssessor = assignment.assessorId === currentUser.id && !assignment.isSelfAssessment;
+        if (isAssessor && !assignment.selfSubmittedAt) {
+          answers = answers.filter(a => a.responderRole !== "self");
+        }
+      }
+      
+      res.json(answers);
+    } catch (error) {
+      console.error("Get answers error:", error);
+      res.status(500).json({ error: "Failed to get answers" });
+    }
+  });
+
+  // POST /api/assessments/assignments/:id/answers - Save/update an answer (upsert)
+  app.post("/api/assessments/assignments/:id/answers", async (req, res) => {
+    try {
+      const currentUser = await getRequestUser(req);
+      if (!currentUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      const assignment = await storage.getAssessmentAssignmentById(req.params.id);
+      if (!assignment) {
+        return res.status(404).json({ error: "Assignment not found" });
+      }
+      
+      const { questionId, score, responseText, isDraft } = req.body;
+      if (!questionId) {
+        return res.status(400).json({ error: "questionId is required" });
+      }
+      
+      // Determine responder role based on who is submitting
+      const isSelfResponder = assignment.assesseeId === currentUser.id && assignment.isSelfAssessment;
+      const isAssessorResponder = assignment.assessorId === currentUser.id && !assignment.isSelfAssessment;
+      
+      if (!isSelfResponder && !isAssessorResponder) {
+        return res.status(403).json({ error: "You are not authorized to answer this assignment" });
+      }
+      
+      // Self responders can only answer if not yet submitted
+      if (isSelfResponder && assignment.selfSubmittedAt) {
+        return res.status(400).json({ error: "Self-assessment already submitted" });
+      }
+      
+      // Assessor responders can only answer if self is submitted (or they're owner/manager viewing)
+      if (isAssessorResponder && !assignment.selfSubmittedAt && currentUser.role !== "owner" && currentUser.role !== "manager") {
+        return res.status(400).json({ error: "Self-assessment must be submitted first" });
+      }
+      
+      // Assessor can only answer if not yet submitted their part
+      if (isAssessorResponder && assignment.assessorSubmittedAt) {
+        return res.status(400).json({ error: "Assessor assessment already submitted" });
+      }
+      
+      const answerData = {
+        assignmentId: req.params.id,
+        questionId,
+        responderId: currentUser.id,
+        responderRole: isSelfResponder ? "self" : "assessor",
+        score: score !== undefined ? score : null,
+        responseText: responseText || null,
+        isDraft: isDraft !== undefined ? isDraft : true,
+      };
+      
+      const validatedData = insertAssessmentAnswerSchema.parse(answerData);
+      const answer = await storage.upsertAssessmentAnswer(validatedData);
+      
+      // Update assignment status if needed
+      if (assignment.status === "pending") {
+        await storage.updateAssessmentAssignment(assignment.id, { status: "in_progress" });
+      }
+      
+      res.json(answer);
+    } catch (error) {
+      console.error("Save answer error:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid data", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to save answer" });
+    }
+  });
+
+  // POST /api/assessments/assignments/:id/submit-self - Submit self-assessment
+  app.post("/api/assessments/assignments/:id/submit-self", async (req, res) => {
+    try {
+      const currentUser = await getRequestUser(req);
+      if (!currentUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      const assignment = await storage.getAssessmentAssignmentById(req.params.id);
+      if (!assignment) {
+        return res.status(404).json({ error: "Assignment not found" });
+      }
+      
+      if (!assignment.isSelfAssessment || assignment.assesseeId !== currentUser.id) {
+        return res.status(403).json({ error: "You can only submit your own self-assessment" });
+      }
+      
+      if (assignment.selfSubmittedAt) {
+        return res.status(400).json({ error: "Self-assessment already submitted" });
+      }
+      
+      // Mark all self answers as non-draft
+      const answers = await storage.getAssessmentAnswers(assignment.id);
+      for (const answer of answers) {
+        if (answer.responderRole === "self" && answer.isDraft) {
+          await storage.updateAssessmentAnswer(answer.id, { isDraft: false });
+        }
+      }
+      
+      // Update assignment
+      const updated = await storage.updateAssessmentAssignment(assignment.id, { 
+        selfSubmittedAt: new Date(),
+        status: "submitted",
+      });
+      
+      res.json(updated);
+    } catch (error) {
+      console.error("Submit self-assessment error:", error);
+      res.status(500).json({ error: "Failed to submit self-assessment" });
+    }
+  });
+
+  // POST /api/assessments/assignments/:id/submit-assessor - Submit assessor assessment
+  app.post("/api/assessments/assignments/:id/submit-assessor", async (req, res) => {
+    try {
+      const currentUser = await getRequestUser(req);
+      if (!currentUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      const assignment = await storage.getAssessmentAssignmentById(req.params.id);
+      if (!assignment) {
+        return res.status(404).json({ error: "Assignment not found" });
+      }
+      
+      if (assignment.isSelfAssessment) {
+        return res.status(400).json({ error: "This is a self-assessment, use submit-self endpoint" });
+      }
+      
+      if (assignment.assessorId !== currentUser.id && currentUser.role !== "owner") {
+        return res.status(403).json({ error: "You are not the assessor for this assignment" });
+      }
+      
+      if (assignment.assessorSubmittedAt) {
+        return res.status(400).json({ error: "Assessor assessment already submitted" });
+      }
+      
+      // Mark all assessor answers as non-draft
+      const answers = await storage.getAssessmentAnswers(assignment.id);
+      for (const answer of answers) {
+        if (answer.responderRole === "assessor" && answer.isDraft) {
+          await storage.updateAssessmentAnswer(answer.id, { isDraft: false });
+        }
+      }
+      
+      // Update assignment
+      const updated = await storage.updateAssessmentAssignment(assignment.id, { 
+        assessorSubmittedAt: new Date(),
+        status: "submitted",
+      });
+      
+      res.json(updated);
+    } catch (error) {
+      console.error("Submit assessor assessment error:", error);
+      res.status(500).json({ error: "Failed to submit assessor assessment" });
+    }
+  });
+
+  // POST /api/assessments/assignments/:id/mark-discussed - Mark as discussed
+  app.post("/api/assessments/assignments/:id/mark-discussed", async (req, res) => {
+    try {
+      const currentUser = await getRequestUser(req);
+      if (!currentUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      const assignment = await storage.getAssessmentAssignmentById(req.params.id);
+      if (!assignment) {
+        return res.status(404).json({ error: "Assignment not found" });
+      }
+      
+      // Only assessor, owner, or manager can mark as discussed
+      if (assignment.assessorId !== currentUser.id && 
+          currentUser.role !== "owner" && 
+          currentUser.role !== "manager") {
+        return res.status(403).json({ error: "Only the assessor or management can mark as discussed" });
+      }
+      
+      if (assignment.discussedAt) {
+        return res.status(400).json({ error: "Assignment already marked as discussed" });
+      }
+      
+      const updated = await storage.updateAssessmentAssignment(assignment.id, { 
+        discussedAt: new Date(),
+        status: "discussed",
+      });
+      
+      res.json(updated);
+    } catch (error) {
+      console.error("Mark discussed error:", error);
+      res.status(500).json({ error: "Failed to mark as discussed" });
     }
   });
 
