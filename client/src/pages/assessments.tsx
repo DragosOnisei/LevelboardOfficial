@@ -8,7 +8,7 @@ import { z } from "zod";
 import { 
   ClipboardList, Calendar, Users, Settings, CheckCircle, 
   Clock, MessageSquare, ChevronRight, Plus, FileText, Building2,
-  CalendarIcon, Play, XCircle, Loader2
+  CalendarIcon, Play, XCircle, Loader2, Trash2
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -28,6 +28,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import {
   Form,
   FormControl,
@@ -488,14 +498,18 @@ function CycleCard({
   cycle,
   onActivate,
   onClose,
+  onDelete,
   isActivating,
-  isClosing
+  isClosing,
+  isDeleting
 }: { 
   cycle: AssessmentCycleWithStats;
   onActivate?: (cycleId: string) => void;
   onClose?: (cycleId: string) => void;
+  onDelete?: (cycleId: string) => void;
   isActivating?: boolean;
   isClosing?: boolean;
+  isDeleting?: boolean;
 }) {
   const selfDeadline = new Date(cycle.selfAssessmentDeadline);
   const managerDeadline = new Date(cycle.managerAssessmentDeadline);
@@ -562,7 +576,7 @@ function CycleCard({
           </div>
         )}
 
-        {(cycle.status === "draft" || cycle.status === "active") && (
+        {(cycle.status === "draft" || cycle.status === "active" || cycle.status === "closed") && (
           <div className="flex gap-2 mt-4">
             {cycle.status === "draft" && onActivate && (
               <Button
@@ -599,6 +613,25 @@ function CycleCard({
                   <XCircle className="h-4 w-4 mr-2" />
                 )}
                 Close Cycle
+              </Button>
+            )}
+            {cycle.status === "closed" && onDelete && (
+              <Button
+                size="sm"
+                variant="destructive"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onDelete(cycle.id);
+                }}
+                disabled={isDeleting}
+                data-testid={`button-delete-cycle-${cycle.id}`}
+              >
+                {isDeleting ? (
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                ) : (
+                  <Trash2 className="h-4 w-4 mr-2" />
+                )}
+                Delete
               </Button>
             )}
           </div>
@@ -927,6 +960,8 @@ function OwnerView({ userId }: { userId: string }) {
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [activatingCycleId, setActivatingCycleId] = useState<string | null>(null);
   const [closingCycleId, setClosingCycleId] = useState<string | null>(null);
+  const [deletingCycleId, setDeletingCycleId] = useState<string | null>(null);
+  const [cycleToDelete, setCycleToDelete] = useState<string | null>(null);
 
   const { data: cycles, isLoading: loadingCycles } = useQuery<AssessmentCycleWithStats[]>({
     queryKey: ['/api/assessments/cycles'],
@@ -991,6 +1026,42 @@ function OwnerView({ userId }: { userId: string }) {
   const handleClose = (cycleId: string) => {
     setClosingCycleId(cycleId);
     closeCycleMutation.mutate(cycleId);
+  };
+
+  const deleteCycleMutation = useMutation({
+    mutationFn: async (cycleId: string) => {
+      await apiRequest("DELETE", `/api/assessments/cycles/${cycleId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/assessments/cycles"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/assessments/assignments"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/assessments/question-groups"] });
+      toast({
+        title: "Cycle Deleted",
+        description: "The assessment cycle has been deleted.",
+      });
+      setDeletingCycleId(null);
+      setCycleToDelete(null);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to delete cycle",
+        variant: "destructive",
+      });
+      setDeletingCycleId(null);
+    },
+  });
+
+  const handleDelete = (cycleId: string) => {
+    setCycleToDelete(cycleId);
+  };
+
+  const confirmDelete = () => {
+    if (cycleToDelete) {
+      setDeletingCycleId(cycleToDelete);
+      deleteCycleMutation.mutate(cycleToDelete);
+    }
   };
 
   const activeCycles = cycles?.filter(c => c.status === "active") || [];
@@ -1071,7 +1142,12 @@ function OwnerView({ userId }: { userId: string }) {
                   <h4 className="text-sm font-medium text-muted-foreground mb-3">Closed Cycles</h4>
                   <div className="grid gap-3 md:grid-cols-2">
                     {closedCycles.map(cycle => (
-                      <CycleCard key={cycle.id} cycle={cycle} />
+                      <CycleCard 
+                        key={cycle.id} 
+                        cycle={cycle}
+                        onDelete={handleDelete}
+                        isDeleting={deletingCycleId === cycle.id}
+                      />
                     ))}
                   </div>
                 </div>
@@ -1160,6 +1236,29 @@ function OwnerView({ userId }: { userId: string }) {
         onOpenChange={setIsCreateDialogOpen}
         userId={userId}
       />
+
+      <AlertDialog open={!!cycleToDelete} onOpenChange={(open) => !open && setCycleToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Assessment Cycle</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete this assessment cycle? This will also delete all associated question groups, questions, assignments, and answers. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmDelete}
+              data-testid="button-confirm-delete-cycle"
+            >
+              {deleteCycleMutation.isPending ? (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              ) : null}
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }
