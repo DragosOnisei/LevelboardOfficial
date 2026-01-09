@@ -620,7 +620,12 @@ function QuestionGroupCard({
   const careerPath = careerPaths.find(p => p.id === group.careerPathId);
 
   const { data: questions = [], isLoading: loadingQuestions } = useQuery<AssessmentQuestion[]>({
-    queryKey: ["/api/assessments/questions", { groupId: group.id }],
+    queryKey: ["/api/assessments/questions", group.id],
+    queryFn: async () => {
+      const response = await fetch(`/api/assessments/questions?groupId=${group.id}`, { credentials: "include" });
+      if (!response.ok) throw new Error("Failed to fetch questions");
+      return response.json();
+    },
     enabled: isOpen,
   });
 
@@ -630,7 +635,7 @@ function QuestionGroupCard({
       return response.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/assessments/questions", { groupId: group.id }] });
+      queryClient.invalidateQueries({ queryKey: ["/api/assessments/questions", group.id] });
       setNewQuestionText("");
       setNewQuestionCategory("");
       setNewQuestionType("both_parties");
@@ -654,7 +659,7 @@ function QuestionGroupCard({
       return response.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/assessments/questions", { groupId: group.id }] });
+      queryClient.invalidateQueries({ queryKey: ["/api/assessments/questions", group.id] });
       toast({
         title: "Question Updated",
         description: "The question has been updated.",
@@ -674,7 +679,7 @@ function QuestionGroupCard({
       await apiRequest("DELETE", `/api/assessments/questions/${id}`);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/assessments/questions", { groupId: group.id }] });
+      queryClient.invalidateQueries({ queryKey: ["/api/assessments/questions", group.id] });
       toast({
         title: "Question Deleted",
         description: "The question has been removed.",
