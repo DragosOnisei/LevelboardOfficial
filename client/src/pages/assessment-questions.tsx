@@ -611,6 +611,7 @@ function QuestionGroupCard({
   const { toast } = useToast();
   const [isOpen, setIsOpen] = useState(false);
   const [showCopyDialog, setShowCopyDialog] = useState(false);
+  const [showDeleteGroupConfirm, setShowDeleteGroupConfirm] = useState(false);
   const [newQuestionText, setNewQuestionText] = useState("");
   const [newQuestionCategory, setNewQuestionCategory] = useState("");
   const [newQuestionType, setNewQuestionType] = useState<"both_parties" | "assessor_only">("both_parties");
@@ -683,6 +684,26 @@ function QuestionGroupCard({
       toast({
         title: "Error",
         description: error.message || "Failed to delete question",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const deleteGroupMutation = useMutation({
+    mutationFn: async () => {
+      await apiRequest("DELETE", `/api/assessments/question-groups/${group.id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/assessments/question-groups"] });
+      toast({
+        title: "Question Group Deleted",
+        description: "The question group has been removed.",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to delete question group",
         variant: "destructive",
       });
     },
@@ -768,18 +789,31 @@ function QuestionGroupCard({
                     </CardDescription>
                   </div>
                 </div>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setShowCopyDialog(true);
-                  }}
-                  data-testid={`button-copy-${group.id}`}
-                >
-                  <Copy className="h-4 w-4 mr-2" />
-                  Copy from Previous
-                </Button>
+                <div className="flex items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setShowCopyDialog(true);
+                    }}
+                    data-testid={`button-copy-${group.id}`}
+                  >
+                    <Copy className="h-4 w-4 mr-2" />
+                    Copy from Previous
+                  </Button>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setShowDeleteGroupConfirm(true);
+                    }}
+                    data-testid={`button-delete-group-${group.id}`}
+                  >
+                    <Trash2 className="h-4 w-4 text-destructive" />
+                  </Button>
+                </div>
               </div>
             </CardHeader>
           </CollapsibleTrigger>
@@ -864,6 +898,29 @@ function QuestionGroupCard({
         cycles={cycles}
         currentCycleId={currentCycleId}
       />
+
+      <AlertDialog open={showDeleteGroupConfirm} onOpenChange={setShowDeleteGroupConfirm}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Question Group</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete this question group? This will also delete all questions in the group. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => deleteGroupMutation.mutate()}
+              data-testid={`button-confirm-delete-group-${group.id}`}
+            >
+              {deleteGroupMutation.isPending ? (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              ) : null}
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }
