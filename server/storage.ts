@@ -81,7 +81,18 @@ import {
   type TimeOffRequestWithDays, type TimeOffType, type TimeOffStatus,
   timeOffRequests, timeOffRequestDays, timeOffHolidays,
   TIME_OFF_TYPES, TIME_OFF_STATUSES,
-  type PushSubscription, type InsertPushSubscription, pushSubscriptions
+  type PushSubscription, type InsertPushSubscription, pushSubscriptions,
+  type AssessmentCycle, type InsertAssessmentCycle,
+  type AssessmentQuestionGroup, type InsertAssessmentQuestionGroup,
+  type AssessmentQuestion, type InsertAssessmentQuestion,
+  type AssessmentAssignment, type InsertAssessmentAssignment,
+  type AssessmentAnswer, type InsertAssessmentAnswer,
+  type AssessmentAssignmentWithDetails, type AssessmentQuestionWithAnswers,
+  assessmentCycles,
+  assessmentQuestionGroups,
+  assessmentQuestions,
+  assessmentAssignments,
+  assessmentAnswers
 } from "@shared/schema";
 import { authUsers } from "@shared/models/auth";
 import { randomUUID } from "crypto";
@@ -365,6 +376,42 @@ export interface IStorage {
   getHolidaysByCountry(country: string, year: number): Promise<TimeOffHoliday[]>;
   createHoliday(holiday: InsertTimeOffHoliday): Promise<TimeOffHoliday>;
   seedHolidays(): Promise<void>;
+
+  // Assessment Cycles
+  getAssessmentCycles(): Promise<AssessmentCycle[]>;
+  getAssessmentCycleById(id: string): Promise<AssessmentCycle | undefined>;
+  createAssessmentCycle(cycle: InsertAssessmentCycle): Promise<AssessmentCycle>;
+  updateAssessmentCycle(id: string, updates: Partial<InsertAssessmentCycle>): Promise<AssessmentCycle | undefined>;
+  deleteAssessmentCycle(id: string): Promise<boolean>;
+
+  // Assessment Question Groups
+  getAssessmentQuestionGroups(cycleId: string, departmentId?: string, careerPathId?: string): Promise<AssessmentQuestionGroup[]>;
+  getAssessmentQuestionGroupById(id: string): Promise<AssessmentQuestionGroup | undefined>;
+  createAssessmentQuestionGroup(group: InsertAssessmentQuestionGroup): Promise<AssessmentQuestionGroup>;
+  updateAssessmentQuestionGroup(id: string, updates: Partial<InsertAssessmentQuestionGroup>): Promise<AssessmentQuestionGroup | undefined>;
+  deleteAssessmentQuestionGroup(id: string): Promise<boolean>;
+
+  // Assessment Questions
+  getAssessmentQuestions(groupId: string): Promise<AssessmentQuestion[]>;
+  getAssessmentQuestionById(id: string): Promise<AssessmentQuestion | undefined>;
+  createAssessmentQuestion(question: InsertAssessmentQuestion): Promise<AssessmentQuestion>;
+  updateAssessmentQuestion(id: string, updates: Partial<InsertAssessmentQuestion>): Promise<AssessmentQuestion | undefined>;
+  deleteAssessmentQuestion(id: string): Promise<boolean>;
+  copyQuestionsToGroup(sourceGroupId: string, targetGroupId: string): Promise<AssessmentQuestion[]>;
+
+  // Assessment Assignments
+  getAssessmentAssignments(filters: { cycleId?: string; assessorId?: string; assesseeId?: string; isSelfAssessment?: boolean }): Promise<AssessmentAssignment[]>;
+  getAssessmentAssignmentById(id: string): Promise<AssessmentAssignment | undefined>;
+  createAssessmentAssignment(assignment: InsertAssessmentAssignment): Promise<AssessmentAssignment>;
+  updateAssessmentAssignment(id: string, updates: Partial<AssessmentAssignment>): Promise<AssessmentAssignment | undefined>;
+  getAssessmentAssignmentWithDetails(id: string): Promise<AssessmentAssignmentWithDetails | undefined>;
+
+  // Assessment Answers
+  getAssessmentAnswers(assignmentId: string): Promise<AssessmentAnswer[]>;
+  getAssessmentAnswerById(id: string): Promise<AssessmentAnswer | undefined>;
+  createAssessmentAnswer(answer: InsertAssessmentAnswer): Promise<AssessmentAnswer>;
+  updateAssessmentAnswer(id: string, updates: Partial<InsertAssessmentAnswer>): Promise<AssessmentAnswer | undefined>;
+  upsertAssessmentAnswer(answer: InsertAssessmentAnswer): Promise<AssessmentAnswer>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2763,6 +2810,261 @@ export class DatabaseStorage implements IStorage {
     }
 
     console.log("[DatabaseStorage] Holidays seeded successfully");
+  }
+
+  // ============ ASSESSMENT SYSTEM ============
+
+  // Assessment Cycles
+  async getAssessmentCycles(): Promise<AssessmentCycle[]> {
+    return await db!.select().from(assessmentCycles).orderBy(desc(assessmentCycles.createdAt));
+  }
+
+  async getAssessmentCycleById(id: string): Promise<AssessmentCycle | undefined> {
+    const result = await db!.select().from(assessmentCycles).where(eq(assessmentCycles.id, id));
+    return result[0];
+  }
+
+  async createAssessmentCycle(cycle: InsertAssessmentCycle): Promise<AssessmentCycle> {
+    const [created] = await db!.insert(assessmentCycles).values(cycle).returning();
+    return created;
+  }
+
+  async updateAssessmentCycle(id: string, updates: Partial<InsertAssessmentCycle>): Promise<AssessmentCycle | undefined> {
+    const existing = await this.getAssessmentCycleById(id);
+    if (!existing) return undefined;
+    const [updated] = await db!.update(assessmentCycles)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(assessmentCycles.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteAssessmentCycle(id: string): Promise<boolean> {
+    await db!.delete(assessmentAnswers).where(
+      inArray(assessmentAnswers.assignmentId, 
+        db!.select({ id: assessmentAssignments.id }).from(assessmentAssignments).where(eq(assessmentAssignments.cycleId, id))
+      )
+    );
+    await db!.delete(assessmentAssignments).where(eq(assessmentAssignments.cycleId, id));
+    await db!.delete(assessmentQuestions).where(
+      inArray(assessmentQuestions.groupId,
+        db!.select({ id: assessmentQuestionGroups.id }).from(assessmentQuestionGroups).where(eq(assessmentQuestionGroups.cycleId, id))
+      )
+    );
+    await db!.delete(assessmentQuestionGroups).where(eq(assessmentQuestionGroups.cycleId, id));
+    await db!.delete(assessmentCycles).where(eq(assessmentCycles.id, id));
+    return true;
+  }
+
+  // Assessment Question Groups
+  async getAssessmentQuestionGroups(cycleId: string, departmentId?: string, careerPathId?: string): Promise<AssessmentQuestionGroup[]> {
+    let conditions = [eq(assessmentQuestionGroups.cycleId, cycleId)];
+    if (departmentId) {
+      conditions.push(eq(assessmentQuestionGroups.departmentId, departmentId));
+    }
+    if (careerPathId) {
+      conditions.push(eq(assessmentQuestionGroups.careerPathId, careerPathId));
+    }
+    return await db!.select().from(assessmentQuestionGroups).where(and(...conditions));
+  }
+
+  async getAssessmentQuestionGroupById(id: string): Promise<AssessmentQuestionGroup | undefined> {
+    const result = await db!.select().from(assessmentQuestionGroups).where(eq(assessmentQuestionGroups.id, id));
+    return result[0];
+  }
+
+  async createAssessmentQuestionGroup(group: InsertAssessmentQuestionGroup): Promise<AssessmentQuestionGroup> {
+    const [created] = await db!.insert(assessmentQuestionGroups).values(group).returning();
+    return created;
+  }
+
+  async updateAssessmentQuestionGroup(id: string, updates: Partial<InsertAssessmentQuestionGroup>): Promise<AssessmentQuestionGroup | undefined> {
+    const existing = await this.getAssessmentQuestionGroupById(id);
+    if (!existing) return undefined;
+    const [updated] = await db!.update(assessmentQuestionGroups)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(assessmentQuestionGroups.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteAssessmentQuestionGroup(id: string): Promise<boolean> {
+    await db!.delete(assessmentQuestions).where(eq(assessmentQuestions.groupId, id));
+    await db!.delete(assessmentQuestionGroups).where(eq(assessmentQuestionGroups.id, id));
+    return true;
+  }
+
+  // Assessment Questions
+  async getAssessmentQuestions(groupId: string): Promise<AssessmentQuestion[]> {
+    return await db!.select().from(assessmentQuestions)
+      .where(eq(assessmentQuestions.groupId, groupId))
+      .orderBy(assessmentQuestions.sortOrder);
+  }
+
+  async getAssessmentQuestionById(id: string): Promise<AssessmentQuestion | undefined> {
+    const result = await db!.select().from(assessmentQuestions).where(eq(assessmentQuestions.id, id));
+    return result[0];
+  }
+
+  async createAssessmentQuestion(question: InsertAssessmentQuestion): Promise<AssessmentQuestion> {
+    const [created] = await db!.insert(assessmentQuestions).values(question).returning();
+    return created;
+  }
+
+  async updateAssessmentQuestion(id: string, updates: Partial<InsertAssessmentQuestion>): Promise<AssessmentQuestion | undefined> {
+    const existing = await this.getAssessmentQuestionById(id);
+    if (!existing) return undefined;
+    const [updated] = await db!.update(assessmentQuestions)
+      .set(updates)
+      .where(eq(assessmentQuestions.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteAssessmentQuestion(id: string): Promise<boolean> {
+    await db!.delete(assessmentAnswers).where(eq(assessmentAnswers.questionId, id));
+    await db!.delete(assessmentQuestions).where(eq(assessmentQuestions.id, id));
+    return true;
+  }
+
+  async copyQuestionsToGroup(sourceGroupId: string, targetGroupId: string): Promise<AssessmentQuestion[]> {
+    const sourceQuestions = await this.getAssessmentQuestions(sourceGroupId);
+    const copiedQuestions: AssessmentQuestion[] = [];
+    for (const question of sourceQuestions) {
+      const newQuestion = await this.createAssessmentQuestion({
+        groupId: targetGroupId,
+        questionText: question.questionText,
+        responseType: question.responseType,
+        category: question.category,
+        sortOrder: question.sortOrder,
+        isActive: question.isActive,
+      });
+      copiedQuestions.push(newQuestion);
+    }
+    return copiedQuestions;
+  }
+
+  // Assessment Assignments
+  async getAssessmentAssignments(filters: { cycleId?: string; assessorId?: string; assesseeId?: string; isSelfAssessment?: boolean }): Promise<AssessmentAssignment[]> {
+    let conditions: any[] = [];
+    if (filters.cycleId) {
+      conditions.push(eq(assessmentAssignments.cycleId, filters.cycleId));
+    }
+    if (filters.assessorId) {
+      conditions.push(eq(assessmentAssignments.assessorId, filters.assessorId));
+    }
+    if (filters.assesseeId) {
+      conditions.push(eq(assessmentAssignments.assesseeId, filters.assesseeId));
+    }
+    if (filters.isSelfAssessment !== undefined) {
+      conditions.push(eq(assessmentAssignments.isSelfAssessment, filters.isSelfAssessment));
+    }
+    if (conditions.length === 0) {
+      return await db!.select().from(assessmentAssignments);
+    }
+    return await db!.select().from(assessmentAssignments).where(and(...conditions));
+  }
+
+  async getAssessmentAssignmentById(id: string): Promise<AssessmentAssignment | undefined> {
+    const result = await db!.select().from(assessmentAssignments).where(eq(assessmentAssignments.id, id));
+    return result[0];
+  }
+
+  async createAssessmentAssignment(assignment: InsertAssessmentAssignment): Promise<AssessmentAssignment> {
+    const [created] = await db!.insert(assessmentAssignments).values(assignment).returning();
+    return created;
+  }
+
+  async updateAssessmentAssignment(id: string, updates: Partial<AssessmentAssignment>): Promise<AssessmentAssignment | undefined> {
+    const existing = await this.getAssessmentAssignmentById(id);
+    if (!existing) return undefined;
+    const { id: _, ...updateFields } = updates;
+    const [updated] = await db!.update(assessmentAssignments)
+      .set({ ...updateFields, updatedAt: new Date() })
+      .where(eq(assessmentAssignments.id, id))
+      .returning();
+    return updated;
+  }
+
+  async getAssessmentAssignmentWithDetails(id: string): Promise<AssessmentAssignmentWithDetails | undefined> {
+    const assignment = await this.getAssessmentAssignmentById(id);
+    if (!assignment) return undefined;
+
+    const assessee = await this.getUser(assignment.assesseeId);
+    const assessor = await this.getUser(assignment.assessorId);
+    const cycle = await this.getAssessmentCycleById(assignment.cycleId);
+    const questionsList = await this.getAssessmentQuestions(assignment.questionGroupId);
+    const answers = await this.getAssessmentAnswers(assignment.id);
+
+    const questionsWithAnswers: AssessmentQuestionWithAnswers[] = questionsList.map(q => {
+      const selfAnswer = answers.find(a => a.questionId === q.id && a.responderRole === "self");
+      const assessorAnswer = answers.find(a => a.questionId === q.id && a.responderRole === "assessor");
+      return { ...q, selfAnswer, assessorAnswer };
+    });
+
+    let careerPath = null;
+    let dept = null;
+    if (assessee?.careerPathId) {
+      careerPath = await this.getCareerPath(assessee.careerPathId);
+    }
+    if (assessee?.departmentId) {
+      dept = await this.getDepartment(assessee.departmentId);
+    }
+
+    return {
+      ...assignment,
+      assesseeName: assessee?.displayName || "Unknown",
+      assesseeAvatar: assessee?.avatar || undefined,
+      assesseeRole: assessee?.role,
+      assesseeCareerPath: careerPath?.title || undefined,
+      assesseeDepartment: dept?.name || undefined,
+      assessorName: assessor?.displayName || "Unknown",
+      cycleName: cycle?.name || "Unknown Cycle",
+      questions: questionsWithAnswers,
+    };
+  }
+
+  // Assessment Answers
+  async getAssessmentAnswers(assignmentId: string): Promise<AssessmentAnswer[]> {
+    return await db!.select().from(assessmentAnswers).where(eq(assessmentAnswers.assignmentId, assignmentId));
+  }
+
+  async getAssessmentAnswerById(id: string): Promise<AssessmentAnswer | undefined> {
+    const result = await db!.select().from(assessmentAnswers).where(eq(assessmentAnswers.id, id));
+    return result[0];
+  }
+
+  async createAssessmentAnswer(answer: InsertAssessmentAnswer): Promise<AssessmentAnswer> {
+    const [created] = await db!.insert(assessmentAnswers).values(answer).returning();
+    return created;
+  }
+
+  async updateAssessmentAnswer(id: string, updates: Partial<InsertAssessmentAnswer>): Promise<AssessmentAnswer | undefined> {
+    const existing = await this.getAssessmentAnswerById(id);
+    if (!existing) return undefined;
+    const [updated] = await db!.update(assessmentAnswers)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(assessmentAnswers.id, id))
+      .returning();
+    return updated;
+  }
+
+  async upsertAssessmentAnswer(answer: InsertAssessmentAnswer): Promise<AssessmentAnswer> {
+    const existing = await db!.select().from(assessmentAnswers).where(
+      and(
+        eq(assessmentAnswers.assignmentId, answer.assignmentId),
+        eq(assessmentAnswers.questionId, answer.questionId),
+        eq(assessmentAnswers.responderId, answer.responderId)
+      )
+    );
+    if (existing.length > 0) {
+      const [updated] = await db!.update(assessmentAnswers)
+        .set({ ...answer, updatedAt: new Date() })
+        .where(eq(assessmentAnswers.id, existing[0].id))
+        .returning();
+      return updated;
+    }
+    return await this.createAssessmentAnswer(answer);
   }
 }
 
@@ -5624,6 +5926,112 @@ export class MemStorage implements IStorage {
     }
 
     console.log("[DatabaseStorage] Holidays seeded successfully");
+  }
+
+  // ============ ASSESSMENT SYSTEM (Stubs - assessment requires database) ============
+
+  async getAssessmentCycles(): Promise<AssessmentCycle[]> {
+    throw new Error("Assessment system requires database storage");
+  }
+
+  async getAssessmentCycleById(_id: string): Promise<AssessmentCycle | undefined> {
+    throw new Error("Assessment system requires database storage");
+  }
+
+  async createAssessmentCycle(_cycle: InsertAssessmentCycle): Promise<AssessmentCycle> {
+    throw new Error("Assessment system requires database storage");
+  }
+
+  async updateAssessmentCycle(_id: string, _updates: Partial<InsertAssessmentCycle>): Promise<AssessmentCycle | undefined> {
+    throw new Error("Assessment system requires database storage");
+  }
+
+  async deleteAssessmentCycle(_id: string): Promise<boolean> {
+    throw new Error("Assessment system requires database storage");
+  }
+
+  async getAssessmentQuestionGroups(_cycleId: string, _departmentId?: string, _careerPathId?: string): Promise<AssessmentQuestionGroup[]> {
+    throw new Error("Assessment system requires database storage");
+  }
+
+  async getAssessmentQuestionGroupById(_id: string): Promise<AssessmentQuestionGroup | undefined> {
+    throw new Error("Assessment system requires database storage");
+  }
+
+  async createAssessmentQuestionGroup(_group: InsertAssessmentQuestionGroup): Promise<AssessmentQuestionGroup> {
+    throw new Error("Assessment system requires database storage");
+  }
+
+  async updateAssessmentQuestionGroup(_id: string, _updates: Partial<InsertAssessmentQuestionGroup>): Promise<AssessmentQuestionGroup | undefined> {
+    throw new Error("Assessment system requires database storage");
+  }
+
+  async deleteAssessmentQuestionGroup(_id: string): Promise<boolean> {
+    throw new Error("Assessment system requires database storage");
+  }
+
+  async getAssessmentQuestions(_groupId: string): Promise<AssessmentQuestion[]> {
+    throw new Error("Assessment system requires database storage");
+  }
+
+  async getAssessmentQuestionById(_id: string): Promise<AssessmentQuestion | undefined> {
+    throw new Error("Assessment system requires database storage");
+  }
+
+  async createAssessmentQuestion(_question: InsertAssessmentQuestion): Promise<AssessmentQuestion> {
+    throw new Error("Assessment system requires database storage");
+  }
+
+  async updateAssessmentQuestion(_id: string, _updates: Partial<InsertAssessmentQuestion>): Promise<AssessmentQuestion | undefined> {
+    throw new Error("Assessment system requires database storage");
+  }
+
+  async deleteAssessmentQuestion(_id: string): Promise<boolean> {
+    throw new Error("Assessment system requires database storage");
+  }
+
+  async copyQuestionsToGroup(_sourceGroupId: string, _targetGroupId: string): Promise<AssessmentQuestion[]> {
+    throw new Error("Assessment system requires database storage");
+  }
+
+  async getAssessmentAssignments(_filters: { cycleId?: string; assessorId?: string; assesseeId?: string; isSelfAssessment?: boolean }): Promise<AssessmentAssignment[]> {
+    throw new Error("Assessment system requires database storage");
+  }
+
+  async getAssessmentAssignmentById(_id: string): Promise<AssessmentAssignment | undefined> {
+    throw new Error("Assessment system requires database storage");
+  }
+
+  async createAssessmentAssignment(_assignment: InsertAssessmentAssignment): Promise<AssessmentAssignment> {
+    throw new Error("Assessment system requires database storage");
+  }
+
+  async updateAssessmentAssignment(_id: string, _updates: Partial<AssessmentAssignment>): Promise<AssessmentAssignment | undefined> {
+    throw new Error("Assessment system requires database storage");
+  }
+
+  async getAssessmentAssignmentWithDetails(_id: string): Promise<AssessmentAssignmentWithDetails | undefined> {
+    throw new Error("Assessment system requires database storage");
+  }
+
+  async getAssessmentAnswers(_assignmentId: string): Promise<AssessmentAnswer[]> {
+    throw new Error("Assessment system requires database storage");
+  }
+
+  async getAssessmentAnswerById(_id: string): Promise<AssessmentAnswer | undefined> {
+    throw new Error("Assessment system requires database storage");
+  }
+
+  async createAssessmentAnswer(_answer: InsertAssessmentAnswer): Promise<AssessmentAnswer> {
+    throw new Error("Assessment system requires database storage");
+  }
+
+  async updateAssessmentAnswer(_id: string, _updates: Partial<InsertAssessmentAnswer>): Promise<AssessmentAnswer | undefined> {
+    throw new Error("Assessment system requires database storage");
+  }
+
+  async upsertAssessmentAnswer(_answer: InsertAssessmentAnswer): Promise<AssessmentAnswer> {
+    throw new Error("Assessment system requires database storage");
   }
 }
 
