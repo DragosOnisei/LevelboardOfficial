@@ -457,10 +457,11 @@ function AssessmentCard({
             )}
             <div className="min-w-0 flex-1">
               <p className="font-medium truncate">
-                {showAssessee ? assignment.assesseeName : "Self Assessment"}
+                {showAssessee ? assignment.assesseeName : assignment.cycleName || "Assessment"}
               </p>
-              <p className="text-sm text-muted-foreground truncate">
-                {assignment.cycleName}
+              <p className="text-sm text-muted-foreground truncate flex items-center gap-1.5">
+                <FileText className="h-3.5 w-3.5" />
+                {assignment.isSelfAssessment ? "Self Assessment" : "Manager Review"}
               </p>
             </div>
           </div>
