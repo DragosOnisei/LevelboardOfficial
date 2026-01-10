@@ -221,7 +221,8 @@ function QuestionCard({
 
         <div className="space-y-2">
           <Label className="text-sm font-medium">
-            {isSelfAssessment ? "Additional Comments (Optional)" : "Feedback & Comments"}
+            {isSelfAssessment ? "Explain Your Score" : "Feedback & Comments"}
+            <span className="text-red-500 ml-1">*</span>
           </Label>
           <Textarea
             value={localAnswer.responseText || ""}
@@ -229,7 +230,7 @@ function QuestionCard({
             disabled={isSubmitted}
             placeholder={
               isSelfAssessment 
-                ? "Share any additional context or examples..." 
+                ? "Explain why you gave yourself this score..." 
                 : "Provide specific feedback and examples..."
             }
             className="min-h-[100px] resize-none"
@@ -413,6 +414,20 @@ export default function AssessmentFormPage() {
       toast({
         title: "Missing Scores",
         description: `Please provide a score for all required questions (${missingScores.length} remaining).`,
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const missingComments = bothPartiesQuestions.filter(q => {
+      const answer = localAnswers[q.id];
+      return !answer?.responseText?.trim();
+    });
+
+    if (missingComments.length > 0) {
+      toast({
+        title: "Missing Explanations",
+        description: `Please explain your score for all questions (${missingComments.length} remaining).`,
         variant: "destructive",
       });
       return;
