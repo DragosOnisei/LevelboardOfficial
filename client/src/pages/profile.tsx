@@ -1550,11 +1550,35 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
                   <SelectValue placeholder="Select a user" />
                 </SelectTrigger>
                 <SelectContent>
-                  {filteredAssignableUsers.map((u) => (
-                    <SelectItem key={u.id} value={u.id}>
-                      {u.displayName} ({u.role === "owner" ? "Owner" : u.role === "manager" ? "Manager" : u.currentRank || "Employee"})
-                    </SelectItem>
-                  ))}
+                  {/* Upper Management Section */}
+                  {filteredAssignableUsers.some(u => u.role === "owner") && (
+                    <>
+                      <div className="px-2 py-1.5 text-xs font-semibold text-red-600 dark:text-red-400">Upper Management</div>
+                      {filteredAssignableUsers.filter(u => u.role === "owner").map((u) => (
+                        <SelectItem 
+                          key={u.id} 
+                          value={u.id}
+                          className="bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-300 focus:bg-red-100 dark:focus:bg-red-900/40"
+                        >
+                          {u.displayName} (Owner)
+                        </SelectItem>
+                      ))}
+                      {filteredAssignableUsers.some(u => u.role !== "owner") && (
+                        <div className="my-1 border-t border-border" />
+                      )}
+                    </>
+                  )}
+                  {/* Staff Section */}
+                  {filteredAssignableUsers.some(u => u.role !== "owner") && (
+                    <>
+                      <div className="px-2 py-1.5 text-xs font-semibold text-muted-foreground">Staff</div>
+                      {filteredAssignableUsers.filter(u => u.role !== "owner").map((u) => (
+                        <SelectItem key={u.id} value={u.id}>
+                          {u.displayName} ({u.role === "manager" ? "Manager" : u.currentRank || "Employee"})
+                        </SelectItem>
+                      ))}
+                    </>
+                  )}
                 </SelectContent>
               </Select>
             </div>
