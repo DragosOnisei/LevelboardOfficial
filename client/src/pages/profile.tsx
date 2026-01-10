@@ -41,6 +41,16 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -553,11 +563,25 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
     enabled: !!userId,
   });
 
+  // For employees: show managers and owners (upper management they can send docs to)
+  // For managers: show employees (to assign docs to)
+  // For owners: show everyone except other owners
   const filteredAssignableUsers = assignableUsers.filter(u => {
     if (userRole === "owner") return u.role !== "owner";
     if (userRole === "manager") return u.role === "employee";
+    if (userRole === "employee") return u.role === "manager" || u.role === "owner";
     return false;
   });
+  
+  // State for upper management confirmation dialog
+  const [confirmUpperMgmtOpen, setConfirmUpperMgmtOpen] = useState(false);
+  const [pendingRecipient, setPendingRecipient] = useState<{ id: string; name: string; role: string } | null>(null);
+  
+  // Check if recipient is upper management (owner) vs regular manager
+  const isUpperManagement = (recipientId: string) => {
+    const recipient = assignableUsers.find(u => u.id === recipientId);
+    return recipient?.role === "owner";
+  };
 
   const submitMutation = useMutation({
     mutationFn: async ({ docId, signedFileUrl }: { docId: string; signedFileUrl: string }) => {
@@ -1393,7 +1417,7 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
       }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Assign Document</DialogTitle>
+            <DialogTitle>{canManageDocuments ? "Assign Document" : "Send Document"}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
@@ -1529,15 +1553,55 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
               Cancel
             </Button>
             <Button 
-              onClick={() => assignMutation.mutate(assignForm)}
+              onClick={() => {
+                // For employees sending to owner, show confirmation dialog
+                if (userRole === "employee" && isUpperManagement(assignForm.recipientId)) {
+                  const recipient = assignableUsers.find(u => u.id === assignForm.recipientId);
+                  setPendingRecipient({
+                    id: assignForm.recipientId,
+                    name: recipient?.displayName || "Unknown",
+                    role: recipient?.role || "owner"
+                  });
+                  setConfirmUpperMgmtOpen(true);
+                } else {
+                  assignMutation.mutate(assignForm);
+                }
+              }}
               disabled={!assignForm.title || !assignForm.recipientId || assignMutation.isPending}
               data-testid="button-confirm-assign"
             >
-              {assignMutation.isPending ? "Assigning..." : "Assign"}
+              {assignMutation.isPending ? "Sending..." : "Send"}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      
+      {/* Confirmation dialog for sending to upper management */}
+      <AlertDialog open={confirmUpperMgmtOpen} onOpenChange={setConfirmUpperMgmtOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Send to Upper Management?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This document will be sent to <strong>{pendingRecipient?.name}</strong> ({pendingRecipient?.role === "owner" ? "Company Owner" : "Executive"}).
+              <br /><br />
+              Are you sure you want to send this document to upper management?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="button-cancel-upper-mgmt">Cancel</AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={() => {
+                assignMutation.mutate(assignForm);
+                setConfirmUpperMgmtOpen(false);
+                setPendingRecipient(null);
+              }}
+              data-testid="button-confirm-upper-mgmt"
+            >
+              Yes, Send Document
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <Dialog open={reviewDialogOpen} onOpenChange={setReviewDialogOpen}>
         <DialogContent className="sm:max-w-md">
