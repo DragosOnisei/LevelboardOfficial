@@ -3014,10 +3014,10 @@ export class DatabaseStorage implements IStorage {
       return { ...q, selfAnswer, assessorAnswer };
     });
 
-    let careerPath = null;
+    let careerTemplate = null;
     let dept = null;
     if (assessee?.careerPathId) {
-      careerPath = await this.getCareerPath(assessee.careerPathId);
+      careerTemplate = await this.getCareerTemplate(assessee.careerPathId);
     }
     if (assessee?.departmentId) {
       dept = await this.getDepartment(assessee.departmentId);
@@ -3028,7 +3028,7 @@ export class DatabaseStorage implements IStorage {
       assesseeName: assessee?.displayName || "Unknown",
       assesseeAvatar: assessee?.avatar || undefined,
       assesseeRole: assessee?.role,
-      assesseeCareerPath: careerPath?.title || undefined,
+      assesseeCareerPath: careerTemplate?.name || undefined,
       assesseeDepartment: dept?.name || undefined,
       assessorName: assessor?.displayName || "Unknown",
       cycleName: cycle?.name || "Unknown Cycle",
