@@ -1506,29 +1506,31 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
                 )}
               </div>
             </div>
-            <div className="space-y-2">
-              <Label>Due Date</Label>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant="outline"
-                    className={`w-full justify-start text-left font-normal ${!assignForm.dueDate && "text-muted-foreground"}`}
-                    data-testid="input-doc-due-date"
-                  >
-                    <CalendarIcon className="mr-2 h-4 w-4" />
-                    {assignForm.dueDate ? format(new Date(assignForm.dueDate), "PPP") : "Pick a date"}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0" align="start">
-                  <Calendar
-                    mode="single"
-                    selected={assignForm.dueDate ? new Date(assignForm.dueDate) : undefined}
-                    onSelect={(date) => setAssignForm(f => ({ ...f, dueDate: date ? format(date, "yyyy-MM-dd") : "" }))}
-                    initialFocus
-                  />
-                </PopoverContent>
-              </Popover>
-            </div>
+            {canManageDocuments && (
+              <div className="space-y-2">
+                <Label>Due Date</Label>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant="outline"
+                      className={`w-full justify-start text-left font-normal ${!assignForm.dueDate && "text-muted-foreground"}`}
+                      data-testid="input-doc-due-date"
+                    >
+                      <CalendarIcon className="mr-2 h-4 w-4" />
+                      {assignForm.dueDate ? format(new Date(assignForm.dueDate), "PPP") : "Pick a date"}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="start">
+                    <Calendar
+                      mode="single"
+                      selected={assignForm.dueDate ? new Date(assignForm.dueDate) : undefined}
+                      onSelect={(date) => setAssignForm(f => ({ ...f, dueDate: date ? format(date, "yyyy-MM-dd") : "" }))}
+                      initialFocus
+                    />
+                  </PopoverContent>
+                </Popover>
+              </div>
+            )}
             <div className="space-y-2">
               <Label htmlFor="doc-recipient">Recipient</Label>
               <Select 
