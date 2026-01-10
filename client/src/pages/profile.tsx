@@ -565,13 +565,21 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
   });
 
   // For employees: show managers and owners (upper management they can send docs to)
-  // For managers: show employees (to assign docs to)
-  // For owners: show everyone except other owners
+  // For "assign" mode: managers/owners assign to employees
+  // For "send" mode: anyone can send to anyone above or below them
   const filteredAssignableUsers = assignableUsers.filter(u => {
-    if (userRole === "owner") return u.role !== "owner";
-    if (userRole === "manager") return u.role === "employee";
-    if (userRole === "employee") return u.role === "manager" || u.role === "owner";
-    return false;
+    if (dialogMode === "assign") {
+      // Assign mode: managers assign to employees, owners to everyone
+      if (userRole === "owner") return u.role !== "owner";
+      if (userRole === "manager") return u.role === "employee";
+      return false;
+    } else {
+      // Send mode: can send to anyone except yourself
+      if (userRole === "owner") return u.role !== "owner";
+      if (userRole === "manager") return u.role === "employee" || u.role === "owner";
+      if (userRole === "employee") return u.role === "manager" || u.role === "owner";
+      return false;
+    }
   });
   
   // State for upper management confirmation dialog
