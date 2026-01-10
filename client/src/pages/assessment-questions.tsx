@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation, keepPreviousData } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -995,6 +995,13 @@ export default function AssessmentQuestionsPage() {
   const { data: cycles = [], isLoading: loadingCycles } = useQuery<AssessmentCycle[]>({
     queryKey: ["/api/assessments/cycles"],
   });
+
+  // Auto-select the cycle if there's only one
+  useEffect(() => {
+    if (cycles.length === 1 && !selectedCycleId) {
+      setSelectedCycleId(cycles[0].id);
+    }
+  }, [cycles, selectedCycleId]);
 
   const { data: departments = [], isLoading: loadingDepartments } = useQuery<Department[]>({
     queryKey: ["/api/departments"],
