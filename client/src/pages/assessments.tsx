@@ -735,51 +735,61 @@ function EmployeeView({ userId }: { userId: string }) {
 
   const pendingSelf = selfAssignments?.filter(a => a.status === "pending" || a.status === "in_progress") || [];
   const completedSelf = selfAssignments?.filter(a => a.status === "submitted" || a.status === "discussed") || [];
-  const submittedReceived = receivedAssignments?.filter(a => a.status === "submitted" || a.status === "discussed") || [];
+  const completedReceived = receivedAssignments?.filter(a => a.status === "submitted" || a.status === "discussed") || [];
 
   return (
-    <Tabs defaultValue="self" className="w-full">
+    <Tabs defaultValue="pending" className="w-full">
       <TabsList className="mb-6">
-        <TabsTrigger value="self" data-testid="tab-self-assessments">
-          My Self-Assessments
+        <TabsTrigger value="pending" data-testid="tab-pending-assessments">
+          Pending Assessments
           {pendingSelf.length > 0 && (
             <Badge variant="secondary" className="ml-2 text-xs">{pendingSelf.length}</Badge>
           )}
         </TabsTrigger>
-        <TabsTrigger value="received" data-testid="tab-received-assessments">
-          Received Assessments
+        <TabsTrigger value="completed" data-testid="tab-completed-assessments">
+          Completed Assessments
         </TabsTrigger>
       </TabsList>
 
-      <TabsContent value="self" className="space-y-6">
+      <TabsContent value="pending" className="space-y-6">
         {loadingSelf ? (
+          <LoadingSkeleton />
+        ) : pendingSelf.length > 0 ? (
+          <div>
+            <h3 className="font-medium mb-3 flex items-center gap-2">
+              <Clock className="h-4 w-4 text-amber-500" />
+              To Complete
+            </h3>
+            <div className="grid gap-3">
+              {pendingSelf.map(assignment => (
+                <AssessmentCard 
+                  key={assignment.id} 
+                  assignment={assignment} 
+                  cycle={getCycle(assignment.cycleId)}
+                  showAssessee={false}
+                />
+              ))}
+            </div>
+          </div>
+        ) : (
+          <EmptyState 
+            title="No Pending Assessments"
+            description="You don't have any assessments to complete right now. Check back when a new assessment cycle begins."
+            icon={FileText}
+          />
+        )}
+      </TabsContent>
+
+      <TabsContent value="completed" className="space-y-6">
+        {loadingSelf || loadingReceived ? (
           <LoadingSkeleton />
         ) : (
           <>
-            {pendingSelf.length > 0 && (
-              <div>
-                <h3 className="font-medium mb-3 flex items-center gap-2">
-                  <Clock className="h-4 w-4 text-amber-500" />
-                  Pending
-                </h3>
-                <div className="grid gap-3">
-                  {pendingSelf.map(assignment => (
-                    <AssessmentCard 
-                      key={assignment.id} 
-                      assignment={assignment} 
-                      cycle={getCycle(assignment.cycleId)}
-                      showAssessee={false}
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
-            
             {completedSelf.length > 0 && (
               <div>
                 <h3 className="font-medium mb-3 flex items-center gap-2">
                   <CheckCircle className="h-4 w-4 text-green-500" />
-                  Completed
+                  Your Self-Assessments
                 </h3>
                 <div className="grid gap-3">
                   {completedSelf.map(assignment => (
@@ -794,37 +804,33 @@ function EmployeeView({ userId }: { userId: string }) {
               </div>
             )}
             
-            {pendingSelf.length === 0 && completedSelf.length === 0 && (
+            {completedReceived.length > 0 && (
+              <div>
+                <h3 className="font-medium mb-3 flex items-center gap-2">
+                  <MessageSquare className="h-4 w-4 text-blue-500" />
+                  Manager Reviews
+                </h3>
+                <div className="grid gap-3">
+                  {completedReceived.map(assignment => (
+                    <AssessmentCard 
+                      key={assignment.id} 
+                      assignment={assignment} 
+                      cycle={getCycle(assignment.cycleId)}
+                      showAssessee={false}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+            
+            {completedSelf.length === 0 && completedReceived.length === 0 && (
               <EmptyState 
-                title="No Self-Assessments"
-                description="You don't have any self-assessments assigned yet. Check back when a new assessment cycle begins."
-                icon={FileText}
+                title="No Completed Assessments"
+                description="Your completed assessments and manager reviews will appear here."
+                icon={CheckCircle}
               />
             )}
           </>
-        )}
-      </TabsContent>
-
-      <TabsContent value="received" className="space-y-6">
-        {loadingReceived ? (
-          <LoadingSkeleton />
-        ) : submittedReceived.length > 0 ? (
-          <div className="grid gap-3">
-            {submittedReceived.map(assignment => (
-              <AssessmentCard 
-                key={assignment.id} 
-                assignment={assignment} 
-                cycle={getCycle(assignment.cycleId)}
-                showAssessee={false}
-              />
-            ))}
-          </div>
-        ) : (
-          <EmptyState 
-            title="No Received Assessments"
-            description="Assessments from your manager will appear here after they submit their review."
-            icon={MessageSquare}
-          />
         )}
       </TabsContent>
     </Tabs>
