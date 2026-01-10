@@ -740,10 +740,13 @@ export default function AssessmentFormPage() {
 
           {(() => {
             const assessorHasSubmitted = !!assignment.assessorSubmittedAt;
+            const isOwnerOrManager = user?.role === "owner" || user?.role === "manager";
             const visibleQuestions = assignment.questions?.filter(q => {
               if (q.responseType === "both_parties") return true;
               if (isAssessor && !isSelfAssessment) return true;
               if (isAssessee && assessorHasSubmitted) return true;
+              // Owners and managers can see all questions including assessor-only
+              if (isOwnerOrManager && assessorHasSubmitted) return true;
               return false;
             }) || [];
             
