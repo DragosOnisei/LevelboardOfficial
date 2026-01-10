@@ -6274,7 +6274,7 @@ export async function registerRoutes(
                   type: "assessment_assigned" as const,
                   title: "Employee Assessment Due",
                   message: `You need to assess ${employee.displayName} for "${cycle.name}".`,
-                  link: `/assessments/${managerAssignment.id}`,
+                  link: `/assessments?tab=team`,
                 };
                 notificationsToSend.push({ userId: assessor.id, notification: managerNotification });
               }
@@ -6447,7 +6447,7 @@ export async function registerRoutes(
               type: "assessment_assigned" as const,
               title: "Employee Assessment Due",
               message: `You need to assess ${employee.displayName} for "${cycle.name}".`,
-              link: `/assessments/${managerAssignment.id}`,
+              link: `/assessments?tab=team`,
             };
             notificationsToSend.push({ userId: assessor.id, notification: managerNotification });
           }
@@ -6950,7 +6950,7 @@ export async function registerRoutes(
             type: "assessment_assigned" as const,
             title: "Employee Assessment Due",
             message: `You need to assess ${employee.displayName} for "${cycle.name}".`,
-            link: `/assessments/${managerAssignment.id}`,
+            link: `/assessments?tab=team`,
           };
           notificationsToSend.push({ userId: departmentManagers[0].id, notification: managerNotification });
         }

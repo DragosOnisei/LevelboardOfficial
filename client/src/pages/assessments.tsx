@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Link, useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -830,6 +830,13 @@ function EmployeeView({ userId }: { userId: string }) {
 
 function ManagerView({ userId, departmentId }: { userId: string; departmentId?: string }) {
   const [, navigate] = useLocation();
+  
+  // Read tab from URL query parameters
+  const urlParams = new URLSearchParams(window.location.search);
+  const tabFromUrl = urlParams.get('tab');
+  const validTabs = ['self', 'team', 'received', 'questions'];
+  const initialTab = tabFromUrl && validTabs.includes(tabFromUrl) ? tabFromUrl : 'self';
+  const [activeTab, setActiveTab] = useState(initialTab);
 
   const { data: selfAssignments, isLoading: loadingSelf } = useQuery<AssessmentAssignmentWithDetails[]>({
     queryKey: ['/api/assessments/assignments', 'self', userId],
@@ -889,7 +896,7 @@ function ManagerView({ userId, departmentId }: { userId: string; departmentId?: 
   const submittedReceived = receivedAssignments?.filter(a => a.status === "submitted" || a.status === "discussed") || [];
 
   return (
-    <Tabs defaultValue="self" className="w-full">
+    <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
       <TabsList className="mb-6 flex-wrap">
         <TabsTrigger value="self" data-testid="tab-self-assessments">
           My Self-Assessments
