@@ -499,17 +499,21 @@ function CycleCard({
   onActivate,
   onClose,
   onDelete,
+  onGenerateAssignments,
   isActivating,
   isClosing,
-  isDeleting
+  isDeleting,
+  isGenerating
 }: { 
   cycle: AssessmentCycleWithStats;
   onActivate?: (cycleId: string) => void;
   onClose?: (cycleId: string) => void;
   onDelete?: (cycleId: string) => void;
+  onGenerateAssignments?: (cycleId: string) => void;
   isActivating?: boolean;
   isClosing?: boolean;
   isDeleting?: boolean;
+  isGenerating?: boolean;
 }) {
   const selfDeadline = new Date(cycle.selfAssessmentDeadline);
   const managerDeadline = new Date(cycle.managerAssessmentDeadline);
@@ -594,6 +598,24 @@ function CycleCard({
                   <Play className="h-4 w-4 mr-2" />
                 )}
                 Activate
+              </Button>
+            )}
+            {cycle.status === "active" && onGenerateAssignments && (
+              <Button
+                size="sm"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onGenerateAssignments(cycle.id);
+                }}
+                disabled={isGenerating}
+                data-testid={`button-generate-assignments-${cycle.id}`}
+              >
+                {isGenerating ? (
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                ) : (
+                  <Users className="h-4 w-4 mr-2" />
+                )}
+                Generate Assignments
               </Button>
             )}
             {cycle.status === "active" && onClose && (
@@ -962,6 +984,7 @@ function OwnerView({ userId }: { userId: string }) {
   const [closingCycleId, setClosingCycleId] = useState<string | null>(null);
   const [deletingCycleId, setDeletingCycleId] = useState<string | null>(null);
   const [cycleToDelete, setCycleToDelete] = useState<string | null>(null);
+  const [generatingCycleId, setGeneratingCycleId] = useState<string | null>(null);
 
   const { data: cycles, isLoading: loadingCycles } = useQuery<AssessmentCycleWithStats[]>({
     queryKey: ['/api/assessments/cycles'],
@@ -1026,6 +1049,35 @@ function OwnerView({ userId }: { userId: string }) {
   const handleClose = (cycleId: string) => {
     setClosingCycleId(cycleId);
     closeCycleMutation.mutate(cycleId);
+  };
+
+  const generateAssignmentsMutation = useMutation({
+    mutationFn: async (cycleId: string) => {
+      const response = await apiRequest("POST", `/api/assessments/cycles/${cycleId}/generate-assignments`);
+      return response.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/assessments/cycles"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/assessments/assignments"] });
+      toast({
+        title: "Assignments Generated",
+        description: `Created ${data.createdCount} assignments and sent ${data.notificationCount} notifications.`,
+      });
+      setGeneratingCycleId(null);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to generate assignments",
+        variant: "destructive",
+      });
+      setGeneratingCycleId(null);
+    },
+  });
+
+  const handleGenerateAssignments = (cycleId: string) => {
+    setGeneratingCycleId(cycleId);
+    generateAssignmentsMutation.mutate(cycleId);
   };
 
   const deleteCycleMutation = useMutation({
@@ -1122,6 +1174,8 @@ function OwnerView({ userId }: { userId: string }) {
                         cycle={cycle}
                         onClose={handleClose}
                         isClosing={closingCycleId === cycle.id}
+                        onGenerateAssignments={handleGenerateAssignments}
+                        isGenerating={generatingCycleId === cycle.id}
                       />
                     ))}
                   </div>

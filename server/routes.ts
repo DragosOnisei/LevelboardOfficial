@@ -6164,7 +6164,138 @@ export async function registerRoutes(
         return res.status(400).json({ error: "Only draft cycles can be activated" });
       }
       
+      // Activate the cycle
       const updated = await storage.updateAssessmentCycle(req.params.id, { status: "active" });
+      
+      // Check if kickoff date is today or in the past - if so, create assignments immediately
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const kickoffDate = new Date(cycle.kickoffDate);
+      kickoffDate.setHours(0, 0, 0, 0);
+      
+      if (kickoffDate <= today) {
+        // Create assignments for all matching employees
+        console.log(`[Assessment] Kickoff date is today or past, creating assignments for cycle ${cycle.id}`);
+        
+        // Get all question groups for this cycle
+        const questionGroups = await storage.getAssessmentQuestionGroups(cycle.id);
+        console.log(`[Assessment] Found ${questionGroups.length} question groups for cycle`);
+        
+        if (questionGroups.length > 0) {
+          // Get all users
+          const allUsers = await storage.getAllUsers();
+          const createdAssignments: any[] = [];
+          const notificationsToSend: Array<{ userId: string; notification: any }> = [];
+          
+          for (const group of questionGroups) {
+            // Find employees matching this question group
+            // targetRole: "staff" means employees with role "employee"
+            // targetRole: "manager" means employees with role "manager"
+            let matchingEmployees = allUsers.filter(user => {
+              // Match by target role
+              if (group.targetRole === "staff" && user.role !== "employee") return false;
+              if (group.targetRole === "manager" && user.role !== "manager") return false;
+              
+              // Match by department (null means all departments)
+              if (group.departmentId && user.departmentId !== group.departmentId) return false;
+              
+              // Match by career path (null means all career paths)
+              if (group.careerPathId && user.careerPathId !== group.careerPathId) return false;
+              
+              return true;
+            });
+            
+            console.log(`[Assessment] Group ${group.id} (dept: ${group.departmentId || 'all'}, path: ${group.careerPathId || 'all'}, role: ${group.targetRole}) matches ${matchingEmployees.length} employees`);
+            
+            // Get managers for assigning manager assessments
+            const managers = allUsers.filter(u => u.role === "manager" || u.role === "owner");
+            
+            for (const employee of matchingEmployees) {
+              // Check if assignment already exists to avoid duplicates
+              const existingAssignments = await storage.getAssessmentAssignments({
+                cycleId: cycle.id,
+                assesseeId: employee.id,
+              });
+              
+              const hasExistingSelfAssessment = existingAssignments.some(
+                a => a.isSelfAssessment && a.questionGroupId === group.id
+              );
+              
+              if (!hasExistingSelfAssessment) {
+                // Create self-assessment assignment
+                const selfAssignment = await storage.createAssessmentAssignment({
+                  cycleId: cycle.id,
+                  questionGroupId: group.id,
+                  assessorId: employee.id,
+                  assesseeId: employee.id,
+                  isSelfAssessment: true,
+                  status: "pending",
+                });
+                createdAssignments.push(selfAssignment);
+                
+                // Queue notification for self-assessment
+                const selfNotification = {
+                  userId: employee.id,
+                  type: "assessment_assigned" as const,
+                  title: "Self-Assessment Due",
+                  message: `Your self-assessment for "${cycle.name}" is now open. Please complete it by the deadline.`,
+                  link: `/assessments`,
+                };
+                notificationsToSend.push({ userId: employee.id, notification: selfNotification });
+              }
+              
+              // Find the appropriate manager for this employee
+              const departmentManagers = managers.filter(m => 
+                (m.role === "manager" && m.departmentId === employee.departmentId) || m.role === "owner"
+              );
+              
+              const hasExistingManagerAssessment = existingAssignments.some(
+                a => !a.isSelfAssessment && a.questionGroupId === group.id
+              );
+              
+              if (!hasExistingManagerAssessment && departmentManagers.length > 0) {
+                // Use the first matching manager (prefer department manager over owner)
+                const assessor = departmentManagers.find(m => m.role === "manager") || departmentManagers[0];
+                
+                // Create manager assessment assignment
+                const managerAssignment = await storage.createAssessmentAssignment({
+                  cycleId: cycle.id,
+                  questionGroupId: group.id,
+                  assessorId: assessor.id,
+                  assesseeId: employee.id,
+                  isSelfAssessment: false,
+                  status: "pending",
+                });
+                createdAssignments.push(managerAssignment);
+                
+                // Queue notification for manager
+                const managerNotification = {
+                  userId: assessor.id,
+                  type: "assessment_assigned" as const,
+                  title: "Employee Assessment Due",
+                  message: `You need to assess ${employee.displayName} for "${cycle.name}".`,
+                  link: `/assessments`,
+                };
+                notificationsToSend.push({ userId: assessor.id, notification: managerNotification });
+              }
+            }
+          }
+          
+          console.log(`[Assessment] Created ${createdAssignments.length} assignments, sending ${notificationsToSend.length} notifications`);
+          
+          // Send notifications asynchronously
+          for (const { userId, notification } of notificationsToSend) {
+            storage.createNotification(notification).then(async () => {
+              sendPushNotification(userId, notification).catch(err => {
+                console.error('[Push] Failed to send assessment notification:', err);
+              });
+            }).catch(err => {
+              console.error('[Notification] Failed to create notification:', err);
+            });
+          }
+        }
+      }
+      
       res.json(updated);
     } catch (error) {
       console.error("Activate assessment cycle error:", error);
@@ -6196,6 +6327,154 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Close assessment cycle error:", error);
       res.status(500).json({ error: "Failed to close assessment cycle" });
+    }
+  });
+
+  // POST /api/assessments/cycles/:id/generate-assignments - Generate assignments for an active cycle
+  app.post("/api/assessments/cycles/:id/generate-assignments", async (req, res) => {
+    try {
+      const currentUser = await getRequestUser(req);
+      if (!currentUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      if (currentUser.role !== "owner") {
+        return res.status(403).json({ error: "Only owners can generate assignments" });
+      }
+      
+      const cycle = await storage.getAssessmentCycleById(req.params.id);
+      if (!cycle) {
+        return res.status(404).json({ error: "Assessment cycle not found" });
+      }
+      if (cycle.status !== "active") {
+        return res.status(400).json({ error: "Can only generate assignments for active cycles" });
+      }
+      
+      // Get all question groups for this cycle
+      const questionGroups = await storage.getAssessmentQuestionGroups(cycle.id);
+      console.log(`[Assessment] Generating assignments - Found ${questionGroups.length} question groups for cycle`);
+      
+      if (questionGroups.length === 0) {
+        return res.status(400).json({ error: "No question groups found for this cycle. Please create question groups first." });
+      }
+      
+      // Get all users
+      const allUsers = await storage.getAllUsers();
+      const createdAssignments: any[] = [];
+      const notificationsToSend: Array<{ userId: string; notification: any }> = [];
+      
+      for (const group of questionGroups) {
+        // Find employees matching this question group
+        let matchingEmployees = allUsers.filter(user => {
+          // Match by target role
+          if (group.targetRole === "staff" && user.role !== "employee") return false;
+          if (group.targetRole === "manager" && user.role !== "manager") return false;
+          
+          // Match by department (null means all departments)
+          if (group.departmentId && user.departmentId !== group.departmentId) return false;
+          
+          // Match by career path (null means all career paths)
+          if (group.careerPathId && user.careerPathId !== group.careerPathId) return false;
+          
+          return true;
+        });
+        
+        console.log(`[Assessment] Group ${group.id} (dept: ${group.departmentId || 'all'}, path: ${group.careerPathId || 'all'}, role: ${group.targetRole}) matches ${matchingEmployees.length} employees`);
+        
+        // Get managers for assigning manager assessments
+        const managers = allUsers.filter(u => u.role === "manager" || u.role === "owner");
+        
+        for (const employee of matchingEmployees) {
+          // Check if assignment already exists to avoid duplicates
+          const existingAssignments = await storage.getAssessmentAssignments({
+            cycleId: cycle.id,
+            assesseeId: employee.id,
+          });
+          
+          const hasExistingSelfAssessment = existingAssignments.some(
+            a => a.isSelfAssessment && a.questionGroupId === group.id
+          );
+          
+          if (!hasExistingSelfAssessment) {
+            // Create self-assessment assignment
+            const selfAssignment = await storage.createAssessmentAssignment({
+              cycleId: cycle.id,
+              questionGroupId: group.id,
+              assessorId: employee.id,
+              assesseeId: employee.id,
+              isSelfAssessment: true,
+              status: "pending",
+            });
+            createdAssignments.push(selfAssignment);
+            
+            // Queue notification for self-assessment
+            const selfNotification = {
+              userId: employee.id,
+              type: "assessment_assigned" as const,
+              title: "Self-Assessment Due",
+              message: `Your self-assessment for "${cycle.name}" is now open. Please complete it by the deadline.`,
+              link: `/assessments`,
+            };
+            notificationsToSend.push({ userId: employee.id, notification: selfNotification });
+          }
+          
+          // Find the appropriate manager for this employee
+          const departmentManagers = managers.filter(m => 
+            (m.role === "manager" && m.departmentId === employee.departmentId) || m.role === "owner"
+          );
+          
+          const hasExistingManagerAssessment = existingAssignments.some(
+            a => !a.isSelfAssessment && a.questionGroupId === group.id
+          );
+          
+          if (!hasExistingManagerAssessment && departmentManagers.length > 0) {
+            // Use the first matching manager (prefer department manager over owner)
+            const assessor = departmentManagers.find(m => m.role === "manager") || departmentManagers[0];
+            
+            // Create manager assessment assignment
+            const managerAssignment = await storage.createAssessmentAssignment({
+              cycleId: cycle.id,
+              questionGroupId: group.id,
+              assessorId: assessor.id,
+              assesseeId: employee.id,
+              isSelfAssessment: false,
+              status: "pending",
+            });
+            createdAssignments.push(managerAssignment);
+            
+            // Queue notification for manager
+            const managerNotification = {
+              userId: assessor.id,
+              type: "assessment_assigned" as const,
+              title: "Employee Assessment Due",
+              message: `You need to assess ${employee.displayName} for "${cycle.name}".`,
+              link: `/assessments`,
+            };
+            notificationsToSend.push({ userId: assessor.id, notification: managerNotification });
+          }
+        }
+      }
+      
+      console.log(`[Assessment] Created ${createdAssignments.length} assignments, sending ${notificationsToSend.length} notifications`);
+      
+      // Send notifications asynchronously
+      for (const { userId, notification } of notificationsToSend) {
+        storage.createNotification(notification).then(async () => {
+          sendPushNotification(userId, notification).catch(err => {
+            console.error('[Push] Failed to send assessment notification:', err);
+          });
+        }).catch(err => {
+          console.error('[Notification] Failed to create notification:', err);
+        });
+      }
+      
+      res.json({ 
+        success: true, 
+        createdCount: createdAssignments.length,
+        notificationCount: notificationsToSend.length 
+      });
+    } catch (error) {
+      console.error("Generate assignments error:", error);
+      res.status(500).json({ error: "Failed to generate assignments" });
     }
   });
 
