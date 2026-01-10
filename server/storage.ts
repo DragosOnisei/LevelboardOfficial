@@ -31,10 +31,12 @@ import {
   type CompanyDeletionSchedule, type InsertCompanyDeletionSchedule,
   type EmployeeInvitation, type InsertEmployeeInvitation,
   type EmployeeDocument, type InsertEmployeeDocument,
+  type DocumentTemplate, type InsertDocumentTemplate,
   type ShiftSession, type InsertShiftSession,
   type BreakSession, type InsertBreakSession,
   shiftSessions,
   breakSessions,
+  documentTemplates,
   type UserRole,
   RANKS, RANK_XP_THRESHOLDS, RANK_POINT_THRESHOLDS, type Rank,
   users,
@@ -343,6 +345,13 @@ export interface IStorage {
   getDocument(id: string): Promise<EmployeeDocument | undefined>;
   updateDocument(id: string, updates: Partial<EmployeeDocument>): Promise<EmployeeDocument | undefined>;
   deleteDocument(id: string): Promise<boolean>;
+
+  // Document Templates
+  getDocumentTemplates(departmentId?: string): Promise<DocumentTemplate[]>;
+  getDocumentTemplate(id: string): Promise<DocumentTemplate | undefined>;
+  createDocumentTemplate(template: InsertDocumentTemplate): Promise<DocumentTemplate>;
+  updateDocumentTemplate(id: string, updates: Partial<InsertDocumentTemplate>): Promise<DocumentTemplate | undefined>;
+  deleteDocumentTemplate(id: string): Promise<boolean>;
 
   // Shift/Break Tracking
   getCurrentShiftSession(userId: string): Promise<ShiftSession | undefined>;
@@ -2411,6 +2420,36 @@ export class DatabaseStorage implements IStorage {
 
   async deleteDocument(id: string): Promise<boolean> {
     await db!.delete(employeeDocuments).where(eq(employeeDocuments.id, id));
+    return true;
+  }
+
+  // Document Templates Implementation
+  async getDocumentTemplates(departmentId?: string): Promise<DocumentTemplate[]> {
+    if (departmentId) {
+      return await db!.select().from(documentTemplates)
+        .where(or(eq(documentTemplates.departmentId, departmentId), isNull(documentTemplates.departmentId)))
+        .orderBy(desc(documentTemplates.createdAt));
+    }
+    return await db!.select().from(documentTemplates).orderBy(desc(documentTemplates.createdAt));
+  }
+
+  async getDocumentTemplate(id: string): Promise<DocumentTemplate | undefined> {
+    const [result] = await db!.select().from(documentTemplates).where(eq(documentTemplates.id, id));
+    return result;
+  }
+
+  async createDocumentTemplate(template: InsertDocumentTemplate): Promise<DocumentTemplate> {
+    const [result] = await db!.insert(documentTemplates).values(template).returning();
+    return result;
+  }
+
+  async updateDocumentTemplate(id: string, updates: Partial<InsertDocumentTemplate>): Promise<DocumentTemplate | undefined> {
+    const [result] = await db!.update(documentTemplates).set({ ...updates, updatedAt: new Date() }).where(eq(documentTemplates.id, id)).returning();
+    return result;
+  }
+
+  async deleteDocumentTemplate(id: string): Promise<boolean> {
+    await db!.delete(documentTemplates).where(eq(documentTemplates.id, id));
     return true;
   }
 
@@ -5574,6 +5613,36 @@ export class MemStorage implements IStorage {
 
   async deleteDocument(id: string): Promise<boolean> {
     await db!.delete(employeeDocuments).where(eq(employeeDocuments.id, id));
+    return true;
+  }
+
+  // Document Templates Implementation (MemStorage uses DB)
+  async getDocumentTemplates(departmentId?: string): Promise<DocumentTemplate[]> {
+    if (departmentId) {
+      return await db!.select().from(documentTemplates)
+        .where(or(eq(documentTemplates.departmentId, departmentId), isNull(documentTemplates.departmentId)))
+        .orderBy(desc(documentTemplates.createdAt));
+    }
+    return await db!.select().from(documentTemplates).orderBy(desc(documentTemplates.createdAt));
+  }
+
+  async getDocumentTemplate(id: string): Promise<DocumentTemplate | undefined> {
+    const [result] = await db!.select().from(documentTemplates).where(eq(documentTemplates.id, id));
+    return result;
+  }
+
+  async createDocumentTemplate(template: InsertDocumentTemplate): Promise<DocumentTemplate> {
+    const [result] = await db!.insert(documentTemplates).values(template).returning();
+    return result;
+  }
+
+  async updateDocumentTemplate(id: string, updates: Partial<InsertDocumentTemplate>): Promise<DocumentTemplate | undefined> {
+    const [result] = await db!.update(documentTemplates).set({ ...updates, updatedAt: new Date() }).where(eq(documentTemplates.id, id)).returning();
+    return result;
+  }
+
+  async deleteDocumentTemplate(id: string): Promise<boolean> {
+    await db!.delete(documentTemplates).where(eq(documentTemplates.id, id));
     return true;
   }
 

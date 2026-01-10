@@ -523,6 +523,20 @@ export const employeeDocuments = pgTable("employee_documents", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Document Templates - company-wide template documents for employees to download
+export const documentTemplates = pgTable("document_templates", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  title: text("title").notNull(),
+  description: text("description"),
+  fileUrl: text("file_url").notNull(), // URL to the template file
+  fileName: text("file_name").notNull(), // Original filename for download
+  fileSize: integer("file_size"), // File size in bytes
+  createdBy: varchar("created_by").notNull(), // Manager/owner who uploaded
+  departmentId: varchar("department_id"), // Optional: specific department only
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 // Shift Sessions - tracking employee work shifts
 export const SHIFT_STATUSES = ["active", "on_break", "completed"] as const;
 export type ShiftStatus = typeof SHIFT_STATUSES[number];
@@ -589,6 +603,7 @@ export const insertCareerPathStateSkillSchema = createInsertSchema(careerPathSta
 export const insertCareerPathTransitionSchema = createInsertSchema(careerPathTransitions).omit({ id: true, createdAt: true });
 export const insertHouseCupSettingsSchema = createInsertSchema(houseCupSettings).omit({ id: true, updatedAt: true });
 export const insertEmployeeDocumentSchema = createInsertSchema(employeeDocuments).omit({ id: true, createdAt: true });
+export const insertDocumentTemplateSchema = createInsertSchema(documentTemplates).omit({ id: true, createdAt: true, updatedAt: true });
 
 // Types
 export type InsertUser = z.infer<typeof insertUserSchema>;
@@ -653,6 +668,8 @@ export type HouseCupSettings = typeof houseCupSettings.$inferSelect;
 export type InsertHouseCupSettings = z.infer<typeof insertHouseCupSettingsSchema>;
 export type EmployeeDocument = typeof employeeDocuments.$inferSelect;
 export type InsertEmployeeDocument = z.infer<typeof insertEmployeeDocumentSchema>;
+export type DocumentTemplate = typeof documentTemplates.$inferSelect;
+export type InsertDocumentTemplate = z.infer<typeof insertDocumentTemplateSchema>;
 export type ShiftSession = typeof shiftSessions.$inferSelect;
 export type InsertShiftSession = z.infer<typeof insertShiftSessionSchema>;
 export type BreakSession = typeof breakSessions.$inferSelect;

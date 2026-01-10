@@ -4917,6 +4917,147 @@ export async function registerRoutes(
     }
   });
 
+  // ============ DOCUMENT TEMPLATES ROUTES ============
+
+  // GET /api/document-templates - Get all templates (optionally filter by departmentId)
+  app.get("/api/document-templates", async (req, res) => {
+    try {
+      const authUser = (req as any).user;
+      if (!authUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const departmentId = req.query.departmentId as string | undefined;
+      const templates = await storage.getDocumentTemplates(departmentId);
+      res.json(templates);
+    } catch (error) {
+      console.error("Get document templates error:", error);
+      res.status(500).json({ error: "Failed to get document templates" });
+    }
+  });
+
+  // POST /api/document-templates - Create template (manager/owner only)
+  app.post("/api/document-templates", async (req, res) => {
+    try {
+      const authUser = (req as any).user;
+      if (!authUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      // Look up the user's users table record by email
+      const allUsers = await storage.getAllUsers();
+      const userRecord = allUsers.find(u => u.email?.toLowerCase() === authUser.email?.toLowerCase());
+      
+      if (!userRecord) {
+        return res.status(403).json({ error: "User not found" });
+      }
+
+      // Only managers and owners can create templates
+      if (userRecord.role !== "manager" && userRecord.role !== "owner") {
+        return res.status(403).json({ error: "Only managers and owners can create document templates" });
+      }
+
+      const { title, description, fileUrl, fileName, fileSize, departmentId } = req.body;
+
+      if (!title || !fileUrl || !fileName) {
+        return res.status(400).json({ error: "Title, fileUrl, and fileName are required" });
+      }
+
+      const template = await storage.createDocumentTemplate({
+        title,
+        description: description || null,
+        fileUrl,
+        fileName,
+        fileSize: fileSize || null,
+        createdBy: userRecord.id,
+        departmentId: departmentId || null,
+      });
+
+      res.status(201).json(template);
+    } catch (error) {
+      console.error("Create document template error:", error);
+      res.status(500).json({ error: "Failed to create document template" });
+    }
+  });
+
+  // PATCH /api/document-templates/:id - Update template (manager/owner only)
+  app.patch("/api/document-templates/:id", async (req, res) => {
+    try {
+      const authUser = (req as any).user;
+      if (!authUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      // Look up the user's users table record by email
+      const allUsers = await storage.getAllUsers();
+      const userRecord = allUsers.find(u => u.email?.toLowerCase() === authUser.email?.toLowerCase());
+      
+      if (!userRecord) {
+        return res.status(403).json({ error: "User not found" });
+      }
+
+      // Only managers and owners can update templates
+      if (userRecord.role !== "manager" && userRecord.role !== "owner") {
+        return res.status(403).json({ error: "Only managers and owners can update document templates" });
+      }
+
+      const template = await storage.getDocumentTemplate(req.params.id);
+      if (!template) {
+        return res.status(404).json({ error: "Document template not found" });
+      }
+
+      const { title, description, fileUrl, fileName, fileSize, departmentId } = req.body;
+      const updates: Record<string, any> = {};
+
+      if (title !== undefined) updates.title = title;
+      if (description !== undefined) updates.description = description;
+      if (fileUrl !== undefined) updates.fileUrl = fileUrl;
+      if (fileName !== undefined) updates.fileName = fileName;
+      if (fileSize !== undefined) updates.fileSize = fileSize;
+      if (departmentId !== undefined) updates.departmentId = departmentId;
+
+      const updated = await storage.updateDocumentTemplate(req.params.id, updates);
+      res.json(updated);
+    } catch (error) {
+      console.error("Update document template error:", error);
+      res.status(500).json({ error: "Failed to update document template" });
+    }
+  });
+
+  // DELETE /api/document-templates/:id - Delete template (manager/owner only)
+  app.delete("/api/document-templates/:id", async (req, res) => {
+    try {
+      const authUser = (req as any).user;
+      if (!authUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      // Look up the user's users table record by email
+      const allUsers = await storage.getAllUsers();
+      const userRecord = allUsers.find(u => u.email?.toLowerCase() === authUser.email?.toLowerCase());
+      
+      if (!userRecord) {
+        return res.status(403).json({ error: "User not found" });
+      }
+
+      // Only managers and owners can delete templates
+      if (userRecord.role !== "manager" && userRecord.role !== "owner") {
+        return res.status(403).json({ error: "Only managers and owners can delete document templates" });
+      }
+
+      const template = await storage.getDocumentTemplate(req.params.id);
+      if (!template) {
+        return res.status(404).json({ error: "Document template not found" });
+      }
+
+      await storage.deleteDocumentTemplate(req.params.id);
+      res.json({ success: true, message: "Document template deleted" });
+    } catch (error) {
+      console.error("Delete document template error:", error);
+      res.status(500).json({ error: "Failed to delete document template" });
+    }
+  });
+
   // ============ PTO ROUTES ============
 
   // Update PTO days for a user
