@@ -6797,7 +6797,25 @@ export async function registerRoutes(
         );
       }
       
-      res.json(assignments);
+      // Enrich assignments with user and cycle details
+      const enrichedAssignments = await Promise.all(
+        assignments.map(async (assignment) => {
+          const [assessee, assessor, cycle] = await Promise.all([
+            storage.getUser(assignment.assesseeId),
+            storage.getUser(assignment.assessorId),
+            storage.getAssessmentCycleById(assignment.cycleId),
+          ]);
+          return {
+            ...assignment,
+            assesseeName: assessee?.displayName || "Unknown",
+            assesseeAvatar: assessee?.avatarUrl,
+            assessorName: assessor?.displayName || "Unknown",
+            cycleName: cycle?.name || "Assessment",
+          };
+        })
+      );
+      
+      res.json(enrichedAssignments);
     } catch (error) {
       console.error("Get assignments error:", error);
       res.status(500).json({ error: "Failed to get assignments" });
