@@ -220,6 +220,84 @@ function startAssignmentAutoGenerationScheduler(): void {
   }, THIRTY_MINUTES);
 }
 
+// Map time-off types to work statuses
+function getWorkStatusForTimeOffType(type: string): string {
+  switch (type) {
+    case 'pto':
+    case 'uto':
+      return 'vacation';
+    case 'sick':
+      return 'sick';
+    case 'remote':
+      return 'remote';
+    default:
+      return 'home';
+  }
+}
+
+// Function to automatically update work status based on approved time-off
+async function autoUpdateWorkStatusFromTimeOff(): Promise<void> {
+  try {
+    const today = new Date();
+    const yesterday = new Date(today);
+    yesterday.setDate(yesterday.getDate() - 1);
+    
+    console.log(`[TimeOff] Checking work status updates for ${today.toISOString().split('T')[0]}`);
+    
+    // Get all approved time-off for today
+    const todayTimeOff = await storage.getApprovedTimeOffForDate(today);
+    
+    // Update status for users with time-off today
+    for (const { userId, type } of todayTimeOff) {
+      const user = await storage.getUser(userId);
+      if (!user) continue;
+      
+      const newStatus = getWorkStatusForTimeOffType(type);
+      
+      // Only update if status is different
+      if (user.workStatus !== newStatus) {
+        await storage.updateUser(userId, { workStatus: newStatus });
+        console.log(`[TimeOff] Updated ${user.displayName}'s status to ${newStatus} (${type} day)`);
+      }
+    }
+    
+    // Get users who had time-off yesterday but not today (to reset to home)
+    const yesterdayTimeOff = await storage.getApprovedTimeOffForDate(yesterday);
+    
+    // Find users who had time off yesterday but NOT today
+    const todayUserIds = new Set(todayTimeOff.map(t => t.userId));
+    const usersToReset = yesterdayTimeOff.filter(t => !todayUserIds.has(t.userId));
+    
+    for (const { userId } of usersToReset) {
+      const user = await storage.getUser(userId);
+      if (!user) continue;
+      
+      // Only reset if current status is time-off related (vacation, sick, remote)
+      if (['vacation', 'sick', 'remote'].includes(user.workStatus)) {
+        await storage.updateUser(userId, { workStatus: 'home' });
+        console.log(`[TimeOff] Reset ${user.displayName}'s status to home (time-off ended)`);
+      }
+    }
+    
+  } catch (error) {
+    console.error('[TimeOff] Error in work status auto-update:', error);
+  }
+}
+
+// Start the scheduler for time-off work status updates
+function startTimeOffStatusScheduler(): void {
+  // Run immediately on startup
+  console.log('[TimeOff] Running initial work status check...');
+  autoUpdateWorkStatusFromTimeOff();
+  
+  // Run every hour to catch status changes throughout the day
+  const ONE_HOUR = 60 * 60 * 1000;
+  setInterval(() => {
+    console.log('[TimeOff] Scheduled work status check...');
+    autoUpdateWorkStatusFromTimeOff();
+  }, ONE_HOUR);
+}
+
 export async function registerRoutes(
   httpServer: Server,
   app: Express
@@ -7542,6 +7620,9 @@ export async function registerRoutes(
 
   // Start the automatic assignment generation scheduler
   startAssignmentAutoGenerationScheduler();
+
+  // Start the time-off status scheduler
+  startTimeOffStatusScheduler();
 
   return httpServer;
 }

@@ -371,6 +371,7 @@ export interface IStorage {
   getTimeOffCalendarByDepartment(departmentId: string, year: number, month: number): Promise<{date: Date, userId: string, userName: string, type: TimeOffType, status: TimeOffStatus}[]>;
   getOverlappingRequests(departmentId: string, dates: Date[]): Promise<{date: Date, userId: string, userName: string, type: TimeOffType}[]>;
   getAllPendingTimeOffRequests(): Promise<TimeOffRequestWithDays[]>;
+  getApprovedTimeOffForDate(date: Date): Promise<{userId: string, type: TimeOffType}[]>;
 
   // Holidays
   getHolidaysByCountry(country: string, year: number): Promise<TimeOffHoliday[]>;
@@ -2595,6 +2596,27 @@ export class DatabaseStorage implements IStorage {
     }
 
     return results;
+  }
+
+  async getApprovedTimeOffForDate(date: Date): Promise<{userId: string, type: TimeOffType}[]> {
+    const startOfDay = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, 0, 0);
+    const endOfDay = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 23, 59, 59);
+    
+    const results = await db!.select({
+      userId: timeOffRequests.userId,
+      type: timeOffRequests.type,
+    })
+    .from(timeOffRequests)
+    .innerJoin(timeOffRequestDays, eq(timeOffRequestDays.requestId, timeOffRequests.id))
+    .where(
+      and(
+        eq(timeOffRequests.status, "approved"),
+        gte(timeOffRequestDays.date, startOfDay),
+        lte(timeOffRequestDays.date, endOfDay)
+      )
+    );
+    
+    return results.map(r => ({ userId: r.userId, type: r.type as TimeOffType }));
   }
 
   async updateTimeOffRequestStatus(id: string, status: TimeOffStatus, reviewedBy: string, managerNotes?: string): Promise<TimeOffRequestWithDays | undefined> {
@@ -5738,6 +5760,27 @@ export class MemStorage implements IStorage {
     }
 
     return results;
+  }
+
+  async getApprovedTimeOffForDate(date: Date): Promise<{userId: string, type: TimeOffType}[]> {
+    const startOfDay = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, 0, 0);
+    const endOfDay = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 23, 59, 59);
+    
+    const results = await db!.select({
+      userId: timeOffRequests.userId,
+      type: timeOffRequests.type,
+    })
+    .from(timeOffRequests)
+    .innerJoin(timeOffRequestDays, eq(timeOffRequestDays.requestId, timeOffRequests.id))
+    .where(
+      and(
+        eq(timeOffRequests.status, "approved"),
+        gte(timeOffRequestDays.date, startOfDay),
+        lte(timeOffRequestDays.date, endOfDay)
+      )
+    );
+    
+    return results.map(r => ({ userId: r.userId, type: r.type as TimeOffType }));
   }
 
   async updateTimeOffRequestStatus(id: string, status: TimeOffStatus, reviewedBy: string, managerNotes?: string): Promise<TimeOffRequestWithDays | undefined> {
