@@ -6809,6 +6809,7 @@ export async function registerRoutes(
             ...assignment,
             assesseeName: assessee?.displayName || "Unknown",
             assesseeAvatar: assessee?.avatarUrl,
+            assesseeDepartmentId: assessee?.departmentId,
             assessorName: assessor?.displayName || "Unknown",
             cycleName: cycle?.name || "Assessment",
           };

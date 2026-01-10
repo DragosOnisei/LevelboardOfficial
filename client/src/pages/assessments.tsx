@@ -64,7 +64,8 @@ import type {
   AssessmentCycle, 
   AssessmentAssignment, 
   AssessmentCycleWithStats,
-  User
+  User,
+  Department
 } from "@shared/schema";
 
 const statusColors = {
@@ -90,6 +91,7 @@ const cycleStatusColors = {
 interface AssessmentAssignmentWithDetails extends AssessmentAssignment {
   assesseeName: string;
   assesseeAvatar?: string;
+  assesseeDepartmentId?: string;
   assessorName: string;
   cycleName: string;
 }
@@ -1038,6 +1040,11 @@ function OwnerView({ userId }: { userId: string }) {
   const [deletingCycleId, setDeletingCycleId] = useState<string | null>(null);
   const [cycleToDelete, setCycleToDelete] = useState<string | null>(null);
   const [generatingCycleId, setGeneratingCycleId] = useState<string | null>(null);
+  
+  // Filters for All Assessments tab
+  const [filterCycleId, setFilterCycleId] = useState<string>("");
+  const [filterDepartmentId, setFilterDepartmentId] = useState<string>("");
+  const [filterStatus, setFilterStatus] = useState<string>("");
 
   const { data: cycles, isLoading: loadingCycles } = useQuery<AssessmentCycleWithStats[]>({
     queryKey: ['/api/assessments/cycles'],
@@ -1045,6 +1052,10 @@ function OwnerView({ userId }: { userId: string }) {
 
   const { data: allAssignments, isLoading: loadingAssignments } = useQuery<AssessmentAssignmentWithDetails[]>({
     queryKey: ['/api/assessments/assignments'],
+  });
+  
+  const { data: departments = [], isLoading: loadingDepartments } = useQuery<Department[]>({
+    queryKey: ['/api/departments'],
   });
 
   const activateCycleMutation = useMutation({
@@ -1175,12 +1186,26 @@ function OwnerView({ userId }: { userId: string }) {
 
   // Filter to only show manager assessments (not self-assessments) to avoid duplicates
   const managerAssignments = allAssignments?.filter(a => !a.isSelfAssessment) || [];
-  const pendingAssignments = managerAssignments.filter(a => a.status === "pending" || a.status === "in_progress");
-  const completedAssignments = managerAssignments.filter(a => a.status === "submitted" || a.status === "discussed");
+  
+  // Apply filters
+  const filteredAssignments = managerAssignments.filter(a => {
+    if (filterCycleId && a.cycleId !== filterCycleId) return false;
+    if (filterDepartmentId && a.assesseeDepartmentId !== filterDepartmentId) return false;
+    if (filterStatus) {
+      const isPending = a.status === "pending" || a.status === "in_progress";
+      const isCompleted = a.status === "submitted" || a.status === "discussed";
+      if (filterStatus === "pending" && !isPending) return false;
+      if (filterStatus === "completed" && !isCompleted) return false;
+    }
+    return true;
+  });
+  
+  const pendingAssignments = filteredAssignments.filter(a => a.status === "pending" || a.status === "in_progress");
+  const completedAssignments = filteredAssignments.filter(a => a.status === "submitted" || a.status === "discussed");
   
   // Group by cycle for organized display
-  const groupByCycle = (assignments: typeof managerAssignments) => {
-    const grouped = new Map<string, typeof managerAssignments>();
+  const groupByCycle = (assignments: typeof filteredAssignments) => {
+    const grouped = new Map<string, typeof filteredAssignments>();
     assignments.forEach(a => {
       const cycleId = a.cycleId;
       if (!grouped.has(cycleId)) {
@@ -1301,7 +1326,62 @@ function OwnerView({ userId }: { userId: string }) {
         </TabsContent>
 
         <TabsContent value="all" className="space-y-6">
-          {loadingAssignments ? (
+          {/* Filters */}
+          <Card>
+            <CardContent className="p-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <label className="text-sm font-medium mb-1.5 block">Assessment Cycle</label>
+                  <Select value={filterCycleId || "__all__"} onValueChange={(val) => setFilterCycleId(val === "__all__" ? "" : val)}>
+                    <SelectTrigger data-testid="select-filter-cycle">
+                      <SelectValue placeholder="All Cycles" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__all__">All Cycles</SelectItem>
+                      {cycles?.map((cycle) => (
+                        <SelectItem key={cycle.id} value={cycle.id}>
+                          {cycle.name} ({cycle.year})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div>
+                  <label className="text-sm font-medium mb-1.5 block">Department</label>
+                  <Select value={filterDepartmentId || "__all__"} onValueChange={(val) => setFilterDepartmentId(val === "__all__" ? "" : val)}>
+                    <SelectTrigger data-testid="select-filter-department">
+                      <SelectValue placeholder="All Departments" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__all__">All Departments</SelectItem>
+                      {departments.map((dept) => (
+                        <SelectItem key={dept.id} value={dept.id}>
+                          {dept.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div>
+                  <label className="text-sm font-medium mb-1.5 block">Status</label>
+                  <Select value={filterStatus || "__all__"} onValueChange={(val) => setFilterStatus(val === "__all__" ? "" : val)}>
+                    <SelectTrigger data-testid="select-filter-status">
+                      <SelectValue placeholder="All Statuses" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__all__">All Statuses</SelectItem>
+                      <SelectItem value="pending">Pending</SelectItem>
+                      <SelectItem value="completed">Completed</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+          
+          {loadingAssignments || loadingDepartments ? (
             <LoadingSkeleton />
           ) : (
             <>
