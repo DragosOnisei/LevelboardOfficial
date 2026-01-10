@@ -1013,10 +1013,16 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
           </TabsList>
         </Tabs>
         
-        {canManageDocuments && activeSubTab !== "templates" && (
+        {canManageDocuments && activeSubTab !== "templates" && activeSubTab !== "outbox" && (
           <Button onClick={() => setAssignDialogOpen(true)} data-testid="button-assign-document">
             <Plus className="h-4 w-4 mr-2" />
             Assign Document
+          </Button>
+        )}
+        {activeSubTab === "outbox" && (
+          <Button onClick={() => setAssignDialogOpen(true)} data-testid="button-send-document">
+            <SendIcon className="h-4 w-4 mr-2" />
+            Send Document
           </Button>
         )}
         {canManageDocuments && activeSubTab === "templates" && (
