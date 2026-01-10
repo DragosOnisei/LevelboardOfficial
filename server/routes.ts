@@ -239,13 +239,12 @@ function getWorkStatusForTimeOffType(type: string): string {
 async function autoUpdateWorkStatusFromTimeOff(): Promise<void> {
   try {
     const today = new Date();
-    const yesterday = new Date(today);
-    yesterday.setDate(yesterday.getDate() - 1);
     
     console.log(`[TimeOff] Checking work status updates for ${today.toISOString().split('T')[0]}`);
     
     // Get all approved time-off for today
     const todayTimeOff = await storage.getApprovedTimeOffForDate(today);
+    const todayUserIds = new Set(todayTimeOff.map(t => t.userId));
     
     // Update status for users with time-off today
     for (const { userId, type } of todayTimeOff) {
@@ -256,25 +255,22 @@ async function autoUpdateWorkStatusFromTimeOff(): Promise<void> {
       
       // Only update if status is different
       if (user.workStatus !== newStatus) {
-        await storage.updateUser(userId, { workStatus: newStatus });
+        await storage.updateUser(userId, { workStatus: newStatus, workStatusSource: 'timeoff' });
         console.log(`[TimeOff] Updated ${user.displayName}'s status to ${newStatus} (${type} day)`);
       }
     }
     
-    // Get users who had time-off yesterday but not today (to reset to home)
-    const yesterdayTimeOff = await storage.getApprovedTimeOffForDate(yesterday);
+    // Only reset users whose status was SET BY the time-off system (workStatusSource = 'timeoff')
+    // This prevents overwriting manual status changes
+    const allUsers = await storage.getAllUsers();
+    const timeOffStatuses = ['vacation', 'sick', 'remote'];
     
-    // Find users who had time off yesterday but NOT today
-    const todayUserIds = new Set(todayTimeOff.map(t => t.userId));
-    const usersToReset = yesterdayTimeOff.filter(t => !todayUserIds.has(t.userId));
-    
-    for (const { userId } of usersToReset) {
-      const user = await storage.getUser(userId);
-      if (!user) continue;
-      
-      // Only reset if current status is time-off related (vacation, sick, remote)
-      if (['vacation', 'sick', 'remote'].includes(user.workStatus)) {
-        await storage.updateUser(userId, { workStatus: 'home' });
+    for (const user of allUsers) {
+      // Only reset if: has time-off status, was set automatically, and no active time-off today
+      if (timeOffStatuses.includes(user.workStatus) && 
+          user.workStatusSource === 'timeoff' && 
+          !todayUserIds.has(user.id)) {
+        await storage.updateUser(user.id, { workStatus: 'home', workStatusSource: 'manual' });
         console.log(`[TimeOff] Reset ${user.displayName}'s status to home (time-off ended)`);
       }
     }
@@ -607,9 +603,9 @@ export async function registerRoutes(
       
       console.log(`[POST /api/me/status] Found user: ${user.id}, current status: ${user.workStatus}, new status: ${workStatus}`);
       
-      // Step 3: Update the user's work status
+      // Step 3: Update the user's work status (manual source so scheduler won't reset it)
       const previousStatus = user.workStatus;
-      const updatedUser = await storage.updateUser(user.id, { workStatus });
+      const updatedUser = await storage.updateUser(user.id, { workStatus, workStatusSource: 'manual' });
       
       if (!updatedUser) {
         console.log(`[POST /api/me/status] Failed to update user ${user.id}`);
@@ -654,7 +650,7 @@ export async function registerRoutes(
   app.patch("/api/users/:id", async (req, res) => {
     try {
       const { avatar, displayName, role, currentRank, bio, titleLabel, level, workStatus } = req.body;
-      const updates: Partial<{ avatar: string | null; displayName: string; role: string; currentRank: string; bio: string | null; titleLabel: string; level: number; workStatus: string }> = {};
+      const updates: Partial<{ avatar: string | null; displayName: string; role: string; currentRank: string; bio: string | null; titleLabel: string; level: number; workStatus: string; workStatusSource: string }> = {};
       
       console.log(`[PATCH /api/users/${req.params.id}] Request body:`, { workStatus, displayName, avatar: avatar ? "present" : "none" });
       
@@ -673,7 +669,10 @@ export async function registerRoutes(
       if (bio !== undefined) updates.bio = bio;
       if (titleLabel !== undefined) updates.titleLabel = titleLabel;
       if (level !== undefined) updates.level = level;
-      if (workStatus !== undefined) updates.workStatus = workStatus;
+      if (workStatus !== undefined) {
+        updates.workStatus = workStatus;
+        updates.workStatusSource = 'manual';
+      }
       
       // Try direct ID lookup first
       let user = await storage.updateUser(req.params.id, updates);

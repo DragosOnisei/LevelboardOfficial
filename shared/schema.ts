@@ -144,6 +144,7 @@ export const users = pgTable("users", {
   employmentStartDate: timestamp("employment_start_date"),
   // Work status (home, vacation, sick, remote)
   workStatus: text("work_status").notNull().default("home"),
+  workStatusSource: text("work_status_source").notNull().default("manual"),
 });
 
 // Notifications table
