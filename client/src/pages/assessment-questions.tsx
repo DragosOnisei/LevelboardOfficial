@@ -200,7 +200,7 @@ function CreateGroupDialog({
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Department (Optional)</FormLabel>
-                  <Select value={field.value || "__all__"} onValueChange={(val) => field.onChange(val === "__all__" ? null : val)}>
+                  <Select value={field.value || "__all__"} onValueChange={(val) => field.onChange(val === "__all__" ? "" : val)}>
                     <FormControl>
                       <SelectTrigger data-testid="select-group-department">
                         <SelectValue placeholder="All Departments" />
@@ -229,7 +229,7 @@ function CreateGroupDialog({
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Career Path (Optional)</FormLabel>
-                  <Select value={field.value || "__all__"} onValueChange={(val) => field.onChange(val === "__all__" ? null : val)}>
+                  <Select value={field.value || "__all__"} onValueChange={(val) => field.onChange(val === "__all__" ? "" : val)}>
                     <FormControl>
                       <SelectTrigger data-testid="select-group-career-path">
                         <SelectValue placeholder="All Career Paths" />
