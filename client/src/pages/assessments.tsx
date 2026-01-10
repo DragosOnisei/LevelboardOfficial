@@ -1091,7 +1091,14 @@ function OwnerView({ userId }: { userId: string }) {
 
         <TabsContent value="cycles" className="space-y-6">
           <div className="flex items-center justify-between gap-4 flex-wrap">
-            <h3 className="font-medium">Assessment Cycles</h3>
+            <div>
+              <h1 className="text-2xl font-bold" data-testid="text-cycle-management-title">
+                Assessment Cycle Management
+              </h1>
+              <p className="text-muted-foreground mt-1">
+                Create and manage assessment review cycles for your organization
+              </p>
+            </div>
             <Button 
               onClick={() => setIsCreateDialogOpen(true)}
               data-testid="button-create-cycle"
