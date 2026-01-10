@@ -5169,14 +5169,17 @@ export async function registerRoutes(
           }
         });
         
-        // Notify the employee about XP earned
-        await storage.createNotification({
+        // Notify the employee about XP earned (both in-app and push notification)
+        const xpNotification = {
           userId: userRecord.id,
-          type: "xp_earned",
+          type: "xp_earned" as const,
           title: "XP Earned!",
           message: `You earned ${xpAwarded} XP for completing a full day's work!`,
+          link: "/profile",
           data: { amount: xpAwarded, source: "shift_completion" }
-        });
+        };
+        await storage.createNotification(xpNotification);
+        await sendPushNotification(userRecord.id, xpNotification);
       }
 
       // Send notification to the person responsible for this user
