@@ -535,7 +535,7 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
 
   const { data: outboxDocs = [], isLoading: isLoadingOutbox } = useQuery<DocumentItem[]>({
     queryKey: ["/api/documents/outbox"],
-    enabled: !!userId && canManageDocuments,
+    enabled: !!userId,
   });
 
   const { data: approvedDocs = [], isLoading: isLoadingApproved } = useQuery<DocumentItem[]>({
@@ -998,12 +998,10 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
               <Inbox className="h-4 w-4" />
               Inbox
             </TabsTrigger>
-            {canManageDocuments && (
-              <TabsTrigger value="outbox" data-testid="subtab-sent" className="gap-2">
-                <SendIcon className="h-4 w-4" />
-                Sent
-              </TabsTrigger>
-            )}
+            <TabsTrigger value="outbox" data-testid="subtab-sent" className="gap-2">
+              <SendIcon className="h-4 w-4" />
+              Sent
+            </TabsTrigger>
             <TabsTrigger value="signed" data-testid="subtab-approved" className="gap-2">
               <Check className="h-4 w-4" />
               Approved
