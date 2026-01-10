@@ -7135,6 +7135,35 @@ export async function registerRoutes(
         status: "submitted",
       });
       
+      // Find the corresponding manager assessment assignment to notify the manager
+      const allAssignments = await storage.getAssessmentAssignments({ 
+        cycleId: assignment.cycleId, 
+        assesseeId: assignment.assesseeId 
+      });
+      const managerAssignment = allAssignments.find(a => !a.isSelfAssessment);
+      
+      if (managerAssignment) {
+        const cycle = await storage.getAssessmentCycleById(assignment.cycleId);
+        const employee = await storage.getUser(assignment.assesseeId);
+        
+        // Notify the manager that self-assessment is ready for review
+        const notification = {
+          userId: managerAssignment.assessorId,
+          type: "assessment_ready" as const,
+          title: "Self-Assessment Ready for Review",
+          message: `${employee?.displayName || 'An employee'} has completed their self-assessment for "${cycle?.name}". You can now complete your review.`,
+          link: `/assessments?tab=team`,
+        };
+        
+        storage.createNotification(notification).then(async () => {
+          sendPushNotification(managerAssignment.assessorId, notification).catch(err => {
+            console.error('[Push] Failed to send self-assessment ready notification:', err);
+          });
+        }).catch(err => {
+          console.error('[Notification] Failed to create self-assessment ready notification:', err);
+        });
+      }
+      
       res.json(updated);
     } catch (error) {
       console.error("Submit self-assessment error:", error);
@@ -7179,6 +7208,45 @@ export async function registerRoutes(
       const updated = await storage.updateAssessmentAssignment(assignment.id, { 
         assessorSubmittedAt: new Date(),
         status: "submitted",
+      });
+      
+      // Get cycle and user info for notifications
+      const cycle = await storage.getAssessmentCycleById(assignment.cycleId);
+      const assessor = await storage.getUser(assignment.assessorId);
+      const assessee = await storage.getUser(assignment.assesseeId);
+      
+      // Notify the employee that their assessment has been completed
+      const employeeNotification = {
+        userId: assignment.assesseeId,
+        type: "assessment_completed" as const,
+        title: "Assessment Review Completed",
+        message: `Your manager has completed their review for "${cycle?.name}". You can now view the results.`,
+        link: `/assessments/${assignment.id}`,
+      };
+      
+      storage.createNotification(employeeNotification).then(async () => {
+        sendPushNotification(assignment.assesseeId, employeeNotification).catch(err => {
+          console.error('[Push] Failed to send assessment completed notification to employee:', err);
+        });
+      }).catch(err => {
+        console.error('[Notification] Failed to create assessment completed notification:', err);
+      });
+      
+      // Also notify the manager (assessor) that they completed the assessment
+      const managerNotification = {
+        userId: assignment.assessorId,
+        type: "assessment_completed" as const,
+        title: "Assessment Submitted",
+        message: `You have completed the assessment for ${assessee?.displayName || 'an employee'} for "${cycle?.name}".`,
+        link: `/assessments/${assignment.id}`,
+      };
+      
+      storage.createNotification(managerNotification).then(async () => {
+        sendPushNotification(assignment.assessorId, managerNotification).catch(err => {
+          console.error('[Push] Failed to send assessment completed notification to manager:', err);
+        });
+      }).catch(err => {
+        console.error('[Notification] Failed to create assessment completed notification:', err);
       });
       
       res.json(updated);
