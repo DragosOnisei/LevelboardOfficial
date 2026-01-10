@@ -1417,7 +1417,7 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
       }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>{canManageDocuments ? "Assign Document" : "Send Document"}</DialogTitle>
+            <DialogTitle>Send Document</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
