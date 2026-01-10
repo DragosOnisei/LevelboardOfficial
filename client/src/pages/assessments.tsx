@@ -706,11 +706,25 @@ function EmptyState({
 
 function EmployeeView({ userId }: { userId: string }) {
   const { data: selfAssignments, isLoading: loadingSelf } = useQuery<AssessmentAssignmentWithDetails[]>({
-    queryKey: ['/api/assessments/assignments', { assesseeId: userId, isSelfAssessment: true }],
+    queryKey: ['/api/assessments/assignments', 'self', userId],
+    queryFn: async () => {
+      const res = await fetch(`/api/assessments/assignments?assesseeId=${userId}&isSelfAssessment=true`, {
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error('Failed to fetch self assignments');
+      return res.json();
+    },
   });
 
   const { data: receivedAssignments, isLoading: loadingReceived } = useQuery<AssessmentAssignmentWithDetails[]>({
-    queryKey: ['/api/assessments/assignments', { assesseeId: userId, isSelfAssessment: false }],
+    queryKey: ['/api/assessments/assignments', 'received', userId],
+    queryFn: async () => {
+      const res = await fetch(`/api/assessments/assignments?assesseeId=${userId}&isSelfAssessment=false`, {
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error('Failed to fetch received assignments');
+      return res.json();
+    },
   });
 
   const { data: cycles } = useQuery<AssessmentCycle[]>({
@@ -821,19 +835,48 @@ function ManagerView({ userId, departmentId }: { userId: string; departmentId?: 
   const [, navigate] = useLocation();
 
   const { data: selfAssignments, isLoading: loadingSelf } = useQuery<AssessmentAssignmentWithDetails[]>({
-    queryKey: ['/api/assessments/assignments', { assesseeId: userId, isSelfAssessment: true }],
+    queryKey: ['/api/assessments/assignments', 'self', userId],
+    queryFn: async () => {
+      const res = await fetch(`/api/assessments/assignments?assesseeId=${userId}&isSelfAssessment=true`, {
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error('Failed to fetch self assignments');
+      return res.json();
+    },
   });
 
   const { data: teamAssignments, isLoading: loadingTeam } = useQuery<AssessmentAssignmentWithDetails[]>({
-    queryKey: ['/api/assessments/assignments', { assessorId: userId }],
+    queryKey: ['/api/assessments/assignments', 'team', userId],
+    queryFn: async () => {
+      const res = await fetch(`/api/assessments/assignments?assessorId=${userId}`, {
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error('Failed to fetch team assignments');
+      return res.json();
+    },
   });
 
   const { data: receivedAssignments, isLoading: loadingReceived } = useQuery<AssessmentAssignmentWithDetails[]>({
-    queryKey: ['/api/assessments/assignments', { assesseeId: userId, isSelfAssessment: false }],
+    queryKey: ['/api/assessments/assignments', 'received', userId],
+    queryFn: async () => {
+      const res = await fetch(`/api/assessments/assignments?assesseeId=${userId}&isSelfAssessment=false`, {
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error('Failed to fetch received assignments');
+      return res.json();
+    },
   });
 
   const { data: questionGroups } = useQuery({
-    queryKey: ['/api/assessments/question-groups', { departmentId }],
+    queryKey: ['/api/assessments/question-groups', departmentId || 'all'],
+    queryFn: async () => {
+      const url = departmentId 
+        ? `/api/assessments/question-groups?departmentId=${departmentId}`
+        : '/api/assessments/question-groups';
+      const res = await fetch(url, { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to fetch question groups');
+      return res.json();
+    },
     enabled: !!departmentId,
   });
 
