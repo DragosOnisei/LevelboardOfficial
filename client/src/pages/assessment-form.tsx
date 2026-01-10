@@ -404,6 +404,11 @@ export default function AssessmentFormPage() {
   const [match, params] = useRoute("/assessments/:assignmentId");
   const assignmentId = params?.assignmentId;
   
+  // Get the source tab from URL query parameter
+  const searchParams = new URLSearchParams(window.location.search);
+  const fromTab = searchParams.get("from");
+  const backUrl = fromTab === "all" ? "/assessments?tab=all" : "/assessments";
+  
   const [localAnswers, setLocalAnswers] = useState<Record<string, LocalAnswerState>>({});
   const [lastSaved, setLastSaved] = useState<Date | null>(null);
   const [hasChanges, setHasChanges] = useState(false);
@@ -490,7 +495,7 @@ export default function AssessmentFormPage() {
           ? "Your self-assessment has been submitted successfully."
           : "Your assessment has been submitted successfully.",
       });
-      navigate("/assessments");
+      navigate(backUrl);
     },
     onError: (error: Error) => {
       toast({
@@ -615,7 +620,7 @@ export default function AssessmentFormPage() {
             <p className="text-muted-foreground mb-4">
               The assessment you're looking for doesn't exist or you don't have access to it.
             </p>
-            <Button onClick={() => navigate("/assessments")} data-testid="button-back-to-assessments">
+            <Button onClick={() => navigate(backUrl)} data-testid="button-back-to-assessments">
               <ArrowLeft className="h-4 w-4 mr-2" />
               Back to Assessments
             </Button>
@@ -636,7 +641,7 @@ export default function AssessmentFormPage() {
       >
         <Button 
           variant="ghost" 
-          onClick={() => navigate("/assessments")}
+          onClick={() => navigate(backUrl)}
           className="mb-4"
           data-testid="button-back"
         >

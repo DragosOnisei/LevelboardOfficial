@@ -423,11 +423,13 @@ function CreateCycleDialog({
 function AssessmentCard({ 
   assignment, 
   cycle,
-  showAssessee = true 
+  showAssessee = true,
+  fromTab
 }: { 
   assignment: AssessmentAssignmentWithDetails; 
   cycle?: AssessmentCycle;
   showAssessee?: boolean;
+  fromTab?: string;
 }) {
   const [, navigate] = useLocation();
   
@@ -442,10 +444,14 @@ function AssessmentCard({
     ? assignment.assesseeName 
     : (cycle?.name || assignment.cycleName || "Assessment");
   
+  const navigationUrl = fromTab 
+    ? `/assessments/${assignment.id}?from=${fromTab}` 
+    : `/assessments/${assignment.id}`;
+  
   return (
     <Card 
       className="hover-elevate cursor-pointer transition-all"
-      onClick={() => navigate(`/assessments/${assignment.id}`)}
+      onClick={() => navigate(navigationUrl)}
       data-testid={`assessment-card-${assignment.id}`}
     >
       <CardContent className="p-4">
@@ -1041,6 +1047,11 @@ function OwnerView({ userId }: { userId: string }) {
   const [cycleToDelete, setCycleToDelete] = useState<string | null>(null);
   const [generatingCycleId, setGeneratingCycleId] = useState<string | null>(null);
   
+  // Read tab from URL query parameter
+  const searchParams = new URLSearchParams(window.location.search);
+  const initialTab = searchParams.get("tab") || "cycles";
+  const [activeTab, setActiveTab] = useState(initialTab);
+  
   // Filters for All Assessments tab
   const [filterCycleId, setFilterCycleId] = useState<string>("");
   const [filterDepartmentId, setFilterDepartmentId] = useState<string>("");
@@ -1221,7 +1232,7 @@ function OwnerView({ userId }: { userId: string }) {
 
   return (
     <>
-      <Tabs defaultValue="cycles" className="w-full">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
         <TabsList className="mb-6 flex-wrap">
           <TabsTrigger value="cycles" data-testid="tab-cycle-management">
             Cycle Management
@@ -1404,6 +1415,7 @@ function OwnerView({ userId }: { userId: string }) {
                               key={assignment.id} 
                               assignment={assignment} 
                               cycle={cycle}
+                              fromTab="all"
                             />
                           ))}
                         </div>
@@ -1432,6 +1444,7 @@ function OwnerView({ userId }: { userId: string }) {
                               key={assignment.id} 
                               assignment={assignment} 
                               cycle={cycle}
+                              fromTab="all"
                             />
                           ))}
                         </div>
