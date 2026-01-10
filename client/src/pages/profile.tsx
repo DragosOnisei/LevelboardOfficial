@@ -555,7 +555,7 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
 
   const { data: assignableUsers = [] } = useQuery<AssignableUser[]>({
     queryKey: ["/api/users"],
-    enabled: canManageDocuments && assignDialogOpen,
+    enabled: assignDialogOpen,
   });
 
   const { data: templates = [], isLoading: isLoadingTemplates } = useQuery<DocumentTemplate[]>({
