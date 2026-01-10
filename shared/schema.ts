@@ -935,6 +935,7 @@ export const assessmentCycles = pgTable("assessment_cycles", {
   selfAssessmentDeadline: timestamp("self_assessment_deadline").notNull(),
   managerAssessmentDeadline: timestamp("manager_assessment_deadline").notNull(),
   discussionDeadline: timestamp("discussion_deadline").notNull(),
+  autoAssignmentsPushedAt: timestamp("auto_assignments_pushed_at"), // When assignments were auto-generated
   createdBy: varchar("created_by").notNull(),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),

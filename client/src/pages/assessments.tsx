@@ -614,7 +614,7 @@ function CycleCard({
                 ) : (
                   <Users className="h-4 w-4 mr-2" />
                 )}
-                Generate Assignments
+                Manually Push Assignments
               </Button>
             )}
             {cycle.status === "active" && onClose && (
