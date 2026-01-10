@@ -568,31 +568,45 @@ export default function AssessmentFormPage() {
             )}
           </div>
 
-          {assignment.questions?.length === 0 ? (
-            <Card>
-              <CardContent className="py-8 text-center">
-                <AlertCircle className="h-8 w-8 text-muted-foreground mx-auto mb-3" />
-                <p className="text-muted-foreground">No questions available for this assessment.</p>
-              </CardContent>
-            </Card>
-          ) : (
-            <div className="space-y-4">
-              {assignment.questions?.map((question, index) => (
-                <QuestionCard
-                  key={question.id}
-                  question={question}
-                  localAnswer={localAnswers[question.id] || {}}
-                  selfAnswer={question.selfAnswer}
-                  onScoreChange={handleScoreChange}
-                  onTextChange={handleTextChange}
-                  isAssessor={isAssessor && !isSelfAssessment}
-                  isSelfAssessment={isSelfAssessment}
-                  isSubmitted={isSubmitted}
-                  index={index}
-                />
-              ))}
-            </div>
-          )}
+          {(() => {
+            const assessorHasSubmitted = !!assignment.assessorSubmittedAt;
+            const visibleQuestions = assignment.questions?.filter(q => {
+              if (q.responseType === "both_parties") return true;
+              if (isAssessor && !isSelfAssessment) return true;
+              if (isAssessee && assessorHasSubmitted) return true;
+              return false;
+            }) || [];
+            
+            if (visibleQuestions.length === 0) {
+              return (
+                <Card>
+                  <CardContent className="py-8 text-center">
+                    <AlertCircle className="h-8 w-8 text-muted-foreground mx-auto mb-3" />
+                    <p className="text-muted-foreground">No questions available for this assessment.</p>
+                  </CardContent>
+                </Card>
+              );
+            }
+            
+            return (
+              <div className="space-y-4">
+                {visibleQuestions.map((question, index) => (
+                  <QuestionCard
+                    key={question.id}
+                    question={question}
+                    localAnswer={localAnswers[question.id] || {}}
+                    selfAnswer={question.selfAnswer}
+                    onScoreChange={handleScoreChange}
+                    onTextChange={handleTextChange}
+                    isAssessor={isAssessor && !isSelfAssessment}
+                    isSelfAssessment={isSelfAssessment}
+                    isSubmitted={isSubmitted}
+                    index={index}
+                  />
+                ))}
+              </div>
+            );
+          })()}
         </div>
 
         {canEdit && !isSubmitted && (
