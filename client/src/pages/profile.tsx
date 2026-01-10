@@ -1042,54 +1042,57 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
             </CardContent>
           </Card>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="space-y-4">
             {templates.map((template) => (
               <Card key={template.id} className="overflow-visible" data-testid={`template-card-${template.id}`}>
-                <CardHeader className="pb-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <FileText className="h-5 w-5 text-muted-foreground shrink-0" />
-                      <CardTitle className="text-base truncate">{template.title}</CardTitle>
-                    </div>
-                    {canManageDocuments && (
-                      <div className="flex gap-1 shrink-0">
-                        <Button 
-                          variant="ghost" 
-                          size="icon"
-                          onClick={() => openEditTemplateDialog(template)}
-                          data-testid={`button-edit-template-${template.id}`}
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                        <Button 
-                          variant="ghost" 
-                          size="icon"
-                          onClick={() => deleteTemplateMutation.mutate(template.id)}
-                          data-testid={`button-delete-template-${template.id}`}
-                        >
-                          <X className="h-4 w-4" />
-                        </Button>
+                <CardContent className="py-4">
+                  <div className="flex items-start justify-between gap-4 flex-wrap">
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <FileText className="h-5 w-5 text-muted-foreground shrink-0" />
+                        <h4 className="font-medium">{template.title}</h4>
                       </div>
-                    )}
-                  </div>
-                </CardHeader>
-                <CardContent className="pt-0">
-                  {template.description && (
-                    <p className="text-sm text-muted-foreground mb-3 line-clamp-2">{template.description}</p>
-                  )}
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs text-muted-foreground">{template.fileName}</span>
-                    <a
-                      href={template.fileUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      download={template.fileName}
-                    >
-                      <Button variant="outline" size="sm" data-testid={`button-download-template-${template.id}`}>
-                        <Download className="h-4 w-4 mr-2" />
-                        Download
-                      </Button>
-                    </a>
+                      {template.description && (
+                        <p className="text-sm text-muted-foreground mt-1">{template.description}</p>
+                      )}
+                      <p className="text-xs text-muted-foreground mt-2">{template.fileName}</p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <a
+                        href={template.fileUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        download={template.fileName}
+                      >
+                        <Button 
+                          className="bg-green-600 hover:bg-green-700 text-white border-green-600"
+                          data-testid={`button-download-template-${template.id}`}
+                        >
+                          <Download className="h-4 w-4 mr-2" />
+                          Download
+                        </Button>
+                      </a>
+                      {canManageDocuments && (
+                        <>
+                          <Button 
+                            variant="ghost" 
+                            size="icon"
+                            onClick={() => openEditTemplateDialog(template)}
+                            data-testid={`button-edit-template-${template.id}`}
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button 
+                            variant="ghost" 
+                            size="icon"
+                            onClick={() => deleteTemplateMutation.mutate(template.id)}
+                            data-testid={`button-delete-template-${template.id}`}
+                          >
+                            <X className="h-4 w-4" />
+                          </Button>
+                        </>
+                      )}
+                    </div>
                   </div>
                 </CardContent>
               </Card>
