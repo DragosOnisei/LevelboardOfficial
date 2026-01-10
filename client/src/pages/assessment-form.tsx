@@ -176,32 +176,32 @@ function CombinedResultsView({
             <AccordionTrigger className="px-4 py-3 hover:no-underline">
               <div className="flex items-center justify-between w-full pr-4">
                 <span className="text-left font-medium">{displayTitle}</span>
-                {isBothParties && (
-                  <div className="flex items-center gap-2">
-                    {selfScore && (
-                      <span 
-                        className={cn(
-                          "w-8 h-8 rounded flex items-center justify-center text-white font-bold text-sm",
-                          scoreDisplayColors[selfScore]
-                        )}
-                        title={`${assesseeName}: ${selfScore}`}
-                      >
-                        {selfScore}
-                      </span>
-                    )}
-                    {assessorScore && (
-                      <span 
-                        className={cn(
-                          "w-8 h-8 rounded flex items-center justify-center text-white font-bold text-sm",
-                          scoreDisplayColors[assessorScore]
-                        )}
-                        title={`${assessorName}: ${assessorScore}`}
-                      >
-                        {assessorScore}
-                      </span>
-                    )}
-                  </div>
-                )}
+                <div className="flex items-center gap-2">
+                  {/* Show employee score only for both_parties questions */}
+                  {isBothParties && selfScore && (
+                    <span 
+                      className={cn(
+                        "w-8 h-8 rounded flex items-center justify-center text-white font-bold text-sm",
+                        scoreDisplayColors[selfScore]
+                      )}
+                      title={`${assesseeName}: ${selfScore}`}
+                    >
+                      {selfScore}
+                    </span>
+                  )}
+                  {/* Always show assessor score if available */}
+                  {assessorScore && (
+                    <span 
+                      className={cn(
+                        "w-8 h-8 rounded flex items-center justify-center text-white font-bold text-sm",
+                        scoreDisplayColors[assessorScore]
+                      )}
+                      title={`${assessorName}: ${assessorScore}`}
+                    >
+                      {assessorScore}
+                    </span>
+                  )}
+                </div>
               </div>
             </AccordionTrigger>
             <AccordionContent className="px-4 pb-4">
@@ -245,7 +245,8 @@ function CombinedResultsView({
                 
                 {question.assessorAnswer && (
                   <div className="flex gap-3">
-                    {isBothParties && assessorScore && (
+                    {/* Always show assessor score if available */}
+                    {assessorScore && (
                       <span 
                         className={cn(
                           "w-8 h-8 rounded flex items-center justify-center text-white font-bold text-sm shrink-0",
