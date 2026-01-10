@@ -210,9 +210,10 @@ function CombinedResultsView({
               )}
               
               <div className="space-y-4">
-                {question.selfAnswer && (
+                {/* Only show employee response for both_parties questions */}
+                {isBothParties && question.selfAnswer && (
                   <div className="flex gap-3">
-                    {isBothParties && selfScore && (
+                    {selfScore && (
                       <span 
                         className={cn(
                           "w-8 h-8 rounded flex items-center justify-center text-white font-bold text-sm shrink-0",
