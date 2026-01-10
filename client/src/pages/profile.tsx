@@ -7,7 +7,8 @@ import {
   Briefcase, FileText, Bell, Shield, Sun, Moon,
   Check, AlertCircle, ChevronRight, ChevronDown, LogOut,
   Download, Upload, Send, Eye, X, Plus, Inbox, Send as SendIcon,
-  CloudUpload, Trash2, Laptop, Palmtree, Thermometer, CalendarDays, Info
+  CloudUpload, Trash2, Laptop, Palmtree, Thermometer, CalendarDays, Info,
+  FolderOpen, Pencil
 } from "lucide-react";
 import { format } from "date-fns";
 import { Calendar } from "@/components/ui/calendar";
@@ -157,6 +158,19 @@ interface CareerTemplate {
   id: string;
   name: string;
   description: string | null;
+}
+
+interface DocumentTemplate {
+  id: string;
+  title: string;
+  description: string | null;
+  fileUrl: string;
+  fileName: string;
+  fileSize: number | null;
+  createdBy: string;
+  departmentId: string | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
 function StatCard({ 
@@ -446,7 +460,7 @@ function BadgesTab({ userId, titleLabel }: { userId: string; titleLabel?: string
 
 function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employee" | "manager" | "owner" }) {
   const { toast } = useToast();
-  const [activeSubTab, setActiveSubTab] = useState<"inbox" | "outbox" | "signed">("inbox");
+  const [activeSubTab, setActiveSubTab] = useState<"inbox" | "outbox" | "signed" | "templates">("inbox");
   const [assignDialogOpen, setAssignDialogOpen] = useState(false);
   const [reviewDialogOpen, setReviewDialogOpen] = useState(false);
   const [reviewingDoc, setReviewingDoc] = useState<DocumentItem | null>(null);
@@ -454,6 +468,13 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploadingDocId, setUploadingDocId] = useState<string | null>(null);
   const [downloadingDocs, setDownloadingDocs] = useState<Set<string>>(new Set());
+  
+  const [templateDialogOpen, setTemplateDialogOpen] = useState(false);
+  const [editingTemplate, setEditingTemplate] = useState<DocumentTemplate | null>(null);
+  const [templateForm, setTemplateForm] = useState({ title: "", description: "", fileUrl: "", fileName: "" });
+  const [templateUploadedFile, setTemplateUploadedFile] = useState<{ name: string; objectPath: string } | null>(null);
+  const [isUploadingTemplateFile, setIsUploadingTemplateFile] = useState(false);
+  const templateDropzoneRef = useRef<HTMLDivElement>(null);
   
   const downloadMutation = useMutation({
     mutationFn: async (docId: string) => {
@@ -525,6 +546,11 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
   const { data: assignableUsers = [] } = useQuery<AssignableUser[]>({
     queryKey: ["/api/users"],
     enabled: canManageDocuments && assignDialogOpen,
+  });
+
+  const { data: templates = [], isLoading: isLoadingTemplates } = useQuery<DocumentTemplate[]>({
+    queryKey: ["/api/document-templates"],
+    enabled: !!userId,
   });
 
   const filteredAssignableUsers = assignableUsers.filter(u => {
@@ -657,6 +683,164 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
     },
   });
 
+  const createTemplateMutation = useMutation({
+    mutationFn: async (data: { title: string; description: string; fileUrl: string; fileName: string }) => {
+      const res = await apiRequest("POST", "/api/document-templates", data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/document-templates"] });
+      toast({
+        title: "Template Created",
+        description: "The document template has been created successfully.",
+      });
+      setTemplateDialogOpen(false);
+      resetTemplateForm();
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to create template. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const updateTemplateMutation = useMutation({
+    mutationFn: async ({ id, ...data }: { id: string; title?: string; description?: string; fileUrl?: string; fileName?: string }) => {
+      const res = await apiRequest("PATCH", `/api/document-templates/${id}`, data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/document-templates"] });
+      toast({
+        title: "Template Updated",
+        description: "The document template has been updated successfully.",
+      });
+      setTemplateDialogOpen(false);
+      setEditingTemplate(null);
+      resetTemplateForm();
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to update template. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const deleteTemplateMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const res = await apiRequest("DELETE", `/api/document-templates/${id}`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/document-templates"] });
+      toast({
+        title: "Template Deleted",
+        description: "The document template has been deleted.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to delete template. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const resetTemplateForm = () => {
+    setTemplateForm({ title: "", description: "", fileUrl: "", fileName: "" });
+    setTemplateUploadedFile(null);
+  };
+
+  const openAddTemplateDialog = () => {
+    setEditingTemplate(null);
+    resetTemplateForm();
+    setTemplateDialogOpen(true);
+  };
+
+  const openEditTemplateDialog = (template: DocumentTemplate) => {
+    setEditingTemplate(template);
+    setTemplateForm({
+      title: template.title,
+      description: template.description || "",
+      fileUrl: template.fileUrl,
+      fileName: template.fileName,
+    });
+    setTemplateUploadedFile({ name: template.fileName, objectPath: template.fileUrl });
+    setTemplateDialogOpen(true);
+  };
+
+  const handleTemplateSubmit = () => {
+    if (editingTemplate) {
+      updateTemplateMutation.mutate({
+        id: editingTemplate.id,
+        title: templateForm.title,
+        description: templateForm.description || undefined,
+        fileUrl: templateForm.fileUrl,
+        fileName: templateForm.fileName,
+      });
+    } else {
+      createTemplateMutation.mutate({
+        title: templateForm.title,
+        description: templateForm.description,
+        fileUrl: templateForm.fileUrl,
+        fileName: templateForm.fileName,
+      });
+    }
+  };
+
+  const handleTemplateFileUpload = async (file: File) => {
+    setIsUploadingTemplateFile(true);
+    try {
+      const urlRes = await fetch("/api/documents/upload-url", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          filename: file.name,
+          contentType: file.type || "application/octet-stream",
+          size: file.size,
+        }),
+      });
+      
+      if (!urlRes.ok) {
+        const err = await urlRes.json();
+        throw new Error(err.error || "Failed to get upload URL");
+      }
+      
+      const { uploadURL, objectPath } = await urlRes.json();
+      
+      const uploadRes = await fetch(uploadURL, {
+        method: "PUT",
+        body: file,
+        headers: { "Content-Type": file.type || "application/octet-stream" },
+      });
+      
+      if (!uploadRes.ok) {
+        throw new Error("Failed to upload file");
+      }
+      
+      setTemplateUploadedFile({ name: file.name, objectPath });
+      setTemplateForm(f => ({ ...f, fileUrl: objectPath, fileName: file.name }));
+      
+      toast({
+        title: "File Uploaded",
+        description: `${file.name} uploaded successfully.`,
+      });
+    } catch (error: any) {
+      toast({
+        title: "Upload Failed",
+        description: error.message || "Failed to upload file. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsUploadingTemplateFile(false);
+    }
+  };
+
   const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>, docId: string) => {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -749,7 +933,9 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
     ? isLoadingInbox 
     : activeSubTab === "signed" 
       ? isLoadingApproved
-      : isLoadingOutbox;
+      : activeSubTab === "templates"
+        ? isLoadingTemplates
+        : isLoadingOutbox;
   
   // For "signed" tab, filter inbox to show only submitted/approved documents
   const signedDocs = inboxDocs.filter(doc => doc.status === "submitted" || doc.status === "approved");
@@ -806,7 +992,7 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-4 flex-wrap">
-        <Tabs value={activeSubTab} onValueChange={(v) => setActiveSubTab(v as "inbox" | "outbox" | "signed")}>
+        <Tabs value={activeSubTab} onValueChange={(v) => setActiveSubTab(v as "inbox" | "outbox" | "signed" | "templates")}>
           <TabsList>
             <TabsTrigger value="inbox" data-testid="subtab-inbox" className="gap-2">
               <Inbox className="h-4 w-4" />
@@ -822,16 +1008,72 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
               <Check className="h-4 w-4" />
               Approved
             </TabsTrigger>
+            {canManageDocuments && (
+              <TabsTrigger value="templates" data-testid="subtab-templates" className="gap-2">
+                <FolderOpen className="h-4 w-4" />
+                Templates
+              </TabsTrigger>
+            )}
           </TabsList>
         </Tabs>
         
-        {canManageDocuments && (
+        {canManageDocuments && activeSubTab !== "templates" && (
           <Button onClick={() => setAssignDialogOpen(true)} data-testid="button-assign-document">
             <Plus className="h-4 w-4 mr-2" />
             Assign Document
           </Button>
         )}
+        {canManageDocuments && activeSubTab === "templates" && (
+          <Button onClick={openAddTemplateDialog} data-testid="button-add-template">
+            <Plus className="h-4 w-4 mr-2" />
+            Add Template
+          </Button>
+        )}
       </div>
+
+      {activeSubTab === "inbox" && templates.length > 0 && (
+        <div className="mb-6">
+          <h3 className="text-sm font-medium text-muted-foreground mb-3 flex items-center gap-2">
+            <FolderOpen className="h-4 w-4" />
+            Company Templates
+          </h3>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {templates.map((template) => (
+              <Card key={template.id} className="overflow-visible" data-testid={`inbox-template-card-${template.id}`}>
+                <CardContent className="p-4">
+                  <div className="flex items-start gap-3">
+                    <FileText className="h-5 w-5 text-muted-foreground shrink-0 mt-0.5" />
+                    <div className="min-w-0 flex-1">
+                      <h4 className="font-medium text-sm truncate">{template.title}</h4>
+                      {template.description && (
+                        <p className="text-xs text-muted-foreground truncate mt-0.5">
+                          {template.description}
+                        </p>
+                      )}
+                      <a
+                        href={template.fileUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        download={template.fileName}
+                      >
+                        <Button 
+                          variant="link" 
+                          size="sm" 
+                          className="h-auto p-0 mt-1"
+                          data-testid={`button-download-inbox-template-${template.id}`}
+                        >
+                          <Download className="h-3 w-3 mr-1" />
+                          Download
+                        </Button>
+                      </a>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </div>
+      )}
 
       {activeSubTab === "signed" ? (
         // Hierarchical collapsible view for Approved tab
@@ -1115,6 +1357,84 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
         </div>
       )}
 
+      {activeSubTab === "templates" && (
+        <div className="space-y-4">
+          {templates.length === 0 ? (
+            <Card>
+              <CardContent className="py-12 text-center">
+                <FolderOpen className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                <h3 className="text-lg font-semibold mb-2">No Templates</h3>
+                <p className="text-muted-foreground">
+                  Create reusable document templates for your team.
+                </p>
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {templates.map((template) => (
+                <Card key={template.id} className="overflow-visible" data-testid={`template-card-${template.id}`}>
+                  <CardHeader className="pb-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <FileText className="h-5 w-5 text-muted-foreground shrink-0" />
+                        <CardTitle className="text-base truncate">{template.title}</CardTitle>
+                      </div>
+                      {canManageDocuments && (
+                        <div className="flex items-center gap-1 shrink-0">
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            onClick={() => openEditTemplateDialog(template)}
+                            data-testid={`button-edit-template-${template.id}`}
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            onClick={() => deleteTemplateMutation.mutate(template.id)}
+                            disabled={deleteTemplateMutation.isPending}
+                            data-testid={`button-delete-template-${template.id}`}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    {template.description && (
+                      <p className="text-sm text-muted-foreground line-clamp-2">
+                        {template.description}
+                      </p>
+                    )}
+                    <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                      <span className="truncate">{template.fileName}</span>
+                      {template.fileSize && (
+                        <span className="shrink-0">
+                          {(template.fileSize / 1024).toFixed(1)} KB
+                        </span>
+                      )}
+                    </div>
+                    <a
+                      href={template.fileUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      download={template.fileName}
+                    >
+                      <Button variant="outline" className="w-full" data-testid={`button-download-template-${template.id}`}>
+                        <Download className="h-4 w-4 mr-2" />
+                        Download
+                      </Button>
+                    </a>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       <Dialog open={assignDialogOpen} onOpenChange={(open) => {
         setAssignDialogOpen(open);
         if (!open) setUploadedFile(null);
@@ -1337,6 +1657,122 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
             >
               <Check className="h-4 w-4 mr-2" />
               Approve
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={templateDialogOpen} onOpenChange={(open) => {
+        setTemplateDialogOpen(open);
+        if (!open) {
+          resetTemplateForm();
+          setEditingTemplate(null);
+        }
+      }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{editingTemplate ? "Edit Template" : "Add Template"}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="template-title">Title</Label>
+              <Input
+                id="template-title"
+                value={templateForm.title}
+                onChange={(e) => setTemplateForm(f => ({ ...f, title: e.target.value }))}
+                placeholder="Template title"
+                data-testid="input-template-title"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="template-description">Description</Label>
+              <Textarea
+                id="template-description"
+                value={templateForm.description}
+                onChange={(e) => setTemplateForm(f => ({ ...f, description: e.target.value }))}
+                placeholder="Optional description"
+                data-testid="input-template-description"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Template File</Label>
+              <div
+                ref={templateDropzoneRef}
+                className={`border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-colors ${
+                  isUploadingTemplateFile ? "opacity-50 cursor-not-allowed" : "hover-elevate"
+                } ${templateUploadedFile ? "border-green-500 bg-green-50 dark:bg-green-900/20" : "border-muted-foreground/25"}`}
+                onClick={() => {
+                  if (!isUploadingTemplateFile) {
+                    const input = document.createElement("input");
+                    input.type = "file";
+                    input.accept = ".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png";
+                    input.onchange = (e) => {
+                      const file = (e.target as HTMLInputElement).files?.[0];
+                      if (file) handleTemplateFileUpload(file);
+                    };
+                    input.click();
+                  }
+                }}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (templateDropzoneRef.current) {
+                    templateDropzoneRef.current.classList.add("border-primary", "bg-primary/5");
+                  }
+                }}
+                onDragLeave={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (templateDropzoneRef.current) {
+                    templateDropzoneRef.current.classList.remove("border-primary", "bg-primary/5");
+                  }
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (templateDropzoneRef.current) {
+                    templateDropzoneRef.current.classList.remove("border-primary", "bg-primary/5");
+                  }
+                  const file = e.dataTransfer.files?.[0];
+                  if (file && !isUploadingTemplateFile) {
+                    handleTemplateFileUpload(file);
+                  }
+                }}
+                data-testid="dropzone-template-file"
+              >
+                {isUploadingTemplateFile ? (
+                  <div className="flex flex-col items-center gap-2">
+                    <div className="animate-spin h-8 w-8 border-2 border-primary border-t-transparent rounded-full" />
+                    <p className="text-sm text-muted-foreground">Uploading...</p>
+                  </div>
+                ) : templateUploadedFile ? (
+                  <div className="flex flex-col items-center gap-2">
+                    <FileText className="h-8 w-8 text-green-600 dark:text-green-400" />
+                    <p className="font-medium">{templateUploadedFile.name}</p>
+                    <p className="text-sm text-muted-foreground">Click to replace</p>
+                  </div>
+                ) : (
+                  <div className="flex flex-col items-center gap-2">
+                    <CloudUpload className="h-8 w-8 text-muted-foreground" />
+                    <p className="font-medium">Drop file here or click to upload</p>
+                    <p className="text-sm text-muted-foreground">PDF, DOC, DOCX, XLS, XLSX, JPG, PNG</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setTemplateDialogOpen(false)} data-testid="button-cancel-template">
+              Cancel
+            </Button>
+            <Button 
+              onClick={handleTemplateSubmit}
+              disabled={!templateForm.title || !templateForm.fileUrl || createTemplateMutation.isPending || updateTemplateMutation.isPending}
+              data-testid="button-confirm-template"
+            >
+              {createTemplateMutation.isPending || updateTemplateMutation.isPending 
+                ? "Saving..." 
+                : editingTemplate ? "Update" : "Create"}
             </Button>
           </DialogFooter>
         </DialogContent>
