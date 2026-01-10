@@ -1173,8 +1173,26 @@ function OwnerView({ userId }: { userId: string }) {
   const draftCycles = cycles?.filter(c => c.status === "draft") || [];
   const closedCycles = cycles?.filter(c => c.status === "closed") || [];
 
-  const pendingAssignments = allAssignments?.filter(a => a.status === "pending" || a.status === "in_progress") || [];
-  const completedAssignments = allAssignments?.filter(a => a.status === "submitted" || a.status === "discussed") || [];
+  // Filter to only show manager assessments (not self-assessments) to avoid duplicates
+  const managerAssignments = allAssignments?.filter(a => !a.isSelfAssessment) || [];
+  const pendingAssignments = managerAssignments.filter(a => a.status === "pending" || a.status === "in_progress");
+  const completedAssignments = managerAssignments.filter(a => a.status === "submitted" || a.status === "discussed");
+  
+  // Group by cycle for organized display
+  const groupByCycle = (assignments: typeof managerAssignments) => {
+    const grouped = new Map<string, typeof managerAssignments>();
+    assignments.forEach(a => {
+      const cycleId = a.cycleId;
+      if (!grouped.has(cycleId)) {
+        grouped.set(cycleId, []);
+      }
+      grouped.get(cycleId)!.push(a);
+    });
+    return grouped;
+  };
+  
+  const pendingByCycle = groupByCycle(pendingAssignments);
+  const completedByCycle = groupByCycle(completedAssignments);
 
   return (
     <>
@@ -1288,52 +1306,62 @@ function OwnerView({ userId }: { userId: string }) {
           ) : (
             <>
               {pendingAssignments.length > 0 && (
-                <div>
-                  <h3 className="font-medium mb-3 flex items-center gap-2">
+                <div className="space-y-4">
+                  <h3 className="font-medium flex items-center gap-2">
                     <Clock className="h-4 w-4 text-amber-500" />
                     Pending ({pendingAssignments.length})
                   </h3>
-                  <div className="grid gap-3">
-                    {pendingAssignments.slice(0, 10).map(assignment => (
-                      <AssessmentCard 
-                        key={assignment.id} 
-                        assignment={assignment} 
-                        cycle={cycles?.find(c => c.id === assignment.cycleId)}
-                      />
-                    ))}
-                    {pendingAssignments.length > 10 && (
-                      <p className="text-sm text-muted-foreground text-center py-2">
-                        And {pendingAssignments.length - 10} more...
-                      </p>
-                    )}
-                  </div>
+                  {Array.from(pendingByCycle.entries()).map(([cycleId, assignments]) => {
+                    const cycle = cycles?.find(c => c.id === cycleId);
+                    return (
+                      <div key={cycleId} className="space-y-2">
+                        <h4 className="text-sm font-medium text-muted-foreground">
+                          {cycle?.name || "Unknown Cycle"}
+                        </h4>
+                        <div className="grid gap-2">
+                          {assignments.map(assignment => (
+                            <AssessmentCard 
+                              key={assignment.id} 
+                              assignment={assignment} 
+                              cycle={cycle}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
               
               {completedAssignments.length > 0 && (
-                <div>
-                  <h3 className="font-medium mb-3 flex items-center gap-2">
+                <div className="space-y-4">
+                  <h3 className="font-medium flex items-center gap-2">
                     <CheckCircle className="h-4 w-4 text-green-500" />
                     Completed ({completedAssignments.length})
                   </h3>
-                  <div className="grid gap-3">
-                    {completedAssignments.slice(0, 10).map(assignment => (
-                      <AssessmentCard 
-                        key={assignment.id} 
-                        assignment={assignment} 
-                        cycle={cycles?.find(c => c.id === assignment.cycleId)}
-                      />
-                    ))}
-                    {completedAssignments.length > 10 && (
-                      <p className="text-sm text-muted-foreground text-center py-2">
-                        And {completedAssignments.length - 10} more...
-                      </p>
-                    )}
-                  </div>
+                  {Array.from(completedByCycle.entries()).map(([cycleId, assignments]) => {
+                    const cycle = cycles?.find(c => c.id === cycleId);
+                    return (
+                      <div key={cycleId} className="space-y-2">
+                        <h4 className="text-sm font-medium text-muted-foreground">
+                          {cycle?.name || "Unknown Cycle"}
+                        </h4>
+                        <div className="grid gap-2">
+                          {assignments.map(assignment => (
+                            <AssessmentCard 
+                              key={assignment.id} 
+                              assignment={assignment} 
+                              cycle={cycle}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
               
-              {allAssignments?.length === 0 && (
+              {managerAssignments.length === 0 && (
                 <EmptyState 
                   title="No Assessments"
                   description="Assessments will appear here once a cycle is activated and assignments are created."
