@@ -1029,7 +1029,76 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
         )}
       </div>
 
-      {activeSubTab === "signed" ? (
+      {activeSubTab === "templates" ? (
+        // Templates tab content
+        templates.length === 0 ? (
+          <Card>
+            <CardContent className="py-12 text-center">
+              <FolderOpen className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+              <h3 className="text-lg font-semibold mb-2">No Templates</h3>
+              <p className="text-muted-foreground">
+                {canManageDocuments 
+                  ? "Create reusable document templates for your team."
+                  : "No templates have been uploaded yet."}
+              </p>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {templates.map((template) => (
+              <Card key={template.id} className="overflow-visible" data-testid={`template-card-${template.id}`}>
+                <CardHeader className="pb-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <FileText className="h-5 w-5 text-muted-foreground shrink-0" />
+                      <CardTitle className="text-base truncate">{template.title}</CardTitle>
+                    </div>
+                    {canManageDocuments && (
+                      <div className="flex gap-1 shrink-0">
+                        <Button 
+                          variant="ghost" 
+                          size="icon"
+                          onClick={() => openEditTemplateDialog(template)}
+                          data-testid={`button-edit-template-${template.id}`}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        <Button 
+                          variant="ghost" 
+                          size="icon"
+                          onClick={() => deleteTemplateMutation.mutate(template.id)}
+                          data-testid={`button-delete-template-${template.id}`}
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </CardHeader>
+                <CardContent className="pt-0">
+                  {template.description && (
+                    <p className="text-sm text-muted-foreground mb-3 line-clamp-2">{template.description}</p>
+                  )}
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-muted-foreground">{template.fileName}</span>
+                    <a
+                      href={template.fileUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      download={template.fileName}
+                    >
+                      <Button variant="outline" size="sm" data-testid={`button-download-template-${template.id}`}>
+                        <Download className="h-4 w-4 mr-2" />
+                        Download
+                      </Button>
+                    </a>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        )
+      ) : activeSubTab === "signed" ? (
         // Hierarchical collapsible view for Approved tab
         Object.keys(groupedApprovedDocs).length === 0 ? (
           <Card>
@@ -1308,84 +1377,6 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
               </CardContent>
             </Card>
           ))}
-        </div>
-      )}
-
-      {activeSubTab === "templates" && (
-        <div className="space-y-4">
-          {templates.length === 0 ? (
-            <Card>
-              <CardContent className="py-12 text-center">
-                <FolderOpen className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                <h3 className="text-lg font-semibold mb-2">No Templates</h3>
-                <p className="text-muted-foreground">
-                  Create reusable document templates for your team.
-                </p>
-              </CardContent>
-            </Card>
-          ) : (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {templates.map((template) => (
-                <Card key={template.id} className="overflow-visible" data-testid={`template-card-${template.id}`}>
-                  <CardHeader className="pb-2">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <FileText className="h-5 w-5 text-muted-foreground shrink-0" />
-                        <CardTitle className="text-base truncate">{template.title}</CardTitle>
-                      </div>
-                      {canManageDocuments && (
-                        <div className="flex items-center gap-1 shrink-0">
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            onClick={() => openEditTemplateDialog(template)}
-                            data-testid={`button-edit-template-${template.id}`}
-                          >
-                            <Pencil className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            onClick={() => deleteTemplateMutation.mutate(template.id)}
-                            disabled={deleteTemplateMutation.isPending}
-                            data-testid={`button-delete-template-${template.id}`}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      )}
-                    </div>
-                  </CardHeader>
-                  <CardContent className="space-y-3">
-                    {template.description && (
-                      <p className="text-sm text-muted-foreground line-clamp-2">
-                        {template.description}
-                      </p>
-                    )}
-                    <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                      <span className="truncate">{template.fileName}</span>
-                      {template.fileSize && (
-                        <span className="shrink-0">
-                          {(template.fileSize / 1024).toFixed(1)} KB
-                        </span>
-                      )}
-                    </div>
-                    <a
-                      href={template.fileUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      download={template.fileName}
-                    >
-                      <Button variant="outline" className="w-full" data-testid={`button-download-template-${template.id}`}>
-                        <Download className="h-4 w-4 mr-2" />
-                        Download
-                      </Button>
-                    </a>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          )}
         </div>
       )}
 
