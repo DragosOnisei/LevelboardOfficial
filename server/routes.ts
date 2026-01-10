@@ -6239,7 +6239,7 @@ export async function registerRoutes(
                   type: "assessment_assigned" as const,
                   title: "Self-Assessment Due",
                   message: `Your self-assessment for "${cycle.name}" is now open. Please complete it by the deadline.`,
-                  link: `/assessments`,
+                  link: `/assessments/${selfAssignment.id}`,
                 };
                 notificationsToSend.push({ userId: employee.id, notification: selfNotification });
               }
@@ -6274,7 +6274,7 @@ export async function registerRoutes(
                   type: "assessment_assigned" as const,
                   title: "Employee Assessment Due",
                   message: `You need to assess ${employee.displayName} for "${cycle.name}".`,
-                  link: `/assessments`,
+                  link: `/assessments/${managerAssignment.id}`,
                 };
                 notificationsToSend.push({ userId: assessor.id, notification: managerNotification });
               }
@@ -6412,7 +6412,7 @@ export async function registerRoutes(
               type: "assessment_assigned" as const,
               title: "Self-Assessment Due",
               message: `Your self-assessment for "${cycle.name}" is now open. Please complete it by the deadline.`,
-              link: `/assessments`,
+              link: `/assessments/${selfAssignment.id}`,
             };
             notificationsToSend.push({ userId: employee.id, notification: selfNotification });
           }
@@ -6447,7 +6447,7 @@ export async function registerRoutes(
               type: "assessment_assigned" as const,
               title: "Employee Assessment Due",
               message: `You need to assess ${employee.displayName} for "${cycle.name}".`,
-              link: `/assessments`,
+              link: `/assessments/${managerAssignment.id}`,
             };
             notificationsToSend.push({ userId: assessor.id, notification: managerNotification });
           }
