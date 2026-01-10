@@ -1008,12 +1008,10 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
               <Check className="h-4 w-4" />
               Approved
             </TabsTrigger>
-            {canManageDocuments && (
-              <TabsTrigger value="templates" data-testid="subtab-templates" className="gap-2">
-                <FolderOpen className="h-4 w-4" />
-                Templates
-              </TabsTrigger>
-            )}
+            <TabsTrigger value="templates" data-testid="subtab-templates" className="gap-2">
+              <FolderOpen className="h-4 w-4" />
+              Templates
+            </TabsTrigger>
           </TabsList>
         </Tabs>
         
@@ -1030,50 +1028,6 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
           </Button>
         )}
       </div>
-
-      {activeSubTab === "inbox" && templates.length > 0 && (
-        <div className="mb-6">
-          <h3 className="text-sm font-medium text-muted-foreground mb-3 flex items-center gap-2">
-            <FolderOpen className="h-4 w-4" />
-            Company Templates
-          </h3>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {templates.map((template) => (
-              <Card key={template.id} className="overflow-visible" data-testid={`inbox-template-card-${template.id}`}>
-                <CardContent className="p-4">
-                  <div className="flex items-start gap-3">
-                    <FileText className="h-5 w-5 text-muted-foreground shrink-0 mt-0.5" />
-                    <div className="min-w-0 flex-1">
-                      <h4 className="font-medium text-sm truncate">{template.title}</h4>
-                      {template.description && (
-                        <p className="text-xs text-muted-foreground truncate mt-0.5">
-                          {template.description}
-                        </p>
-                      )}
-                      <a
-                        href={template.fileUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        download={template.fileName}
-                      >
-                        <Button 
-                          variant="link" 
-                          size="sm" 
-                          className="h-auto p-0 mt-1"
-                          data-testid={`button-download-inbox-template-${template.id}`}
-                        >
-                          <Download className="h-3 w-3 mr-1" />
-                          Download
-                        </Button>
-                      </a>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        </div>
-      )}
 
       {activeSubTab === "signed" ? (
         // Hierarchical collapsible view for Approved tab
