@@ -14,6 +14,12 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -127,6 +133,153 @@ function ScoreSelector({
         );
       })}
     </div>
+  );
+}
+
+const scoreDisplayColors: Record<number, string> = {
+  1: "bg-red-400",
+  2: "bg-orange-400",
+  3: "bg-yellow-400",
+  4: "bg-lime-400",
+  5: "bg-green-400",
+};
+
+function CombinedResultsView({
+  questions,
+  assesseeName,
+  assesseeAvatar,
+  assessorName,
+}: {
+  questions: AssessmentQuestionWithAnswers[];
+  assesseeName: string;
+  assesseeAvatar?: string;
+  assessorName: string;
+}) {
+  return (
+    <Accordion type="multiple" className="space-y-3" data-testid="combined-results-accordion">
+      {questions.map((question) => {
+        const isBothParties = question.responseType === "both_parties";
+        const selfScore = question.selfAnswer?.score;
+        const assessorScore = question.assessorAnswer?.score;
+        
+        const displayTitle = question.category 
+          ? `${question.category}: ${question.questionText}` 
+          : question.questionText;
+        
+        return (
+          <AccordionItem 
+            key={question.id} 
+            value={question.id}
+            className="border rounded-lg overflow-hidden bg-card"
+            data-testid={`result-question-${question.id}`}
+          >
+            <AccordionTrigger className="px-4 py-3 hover:no-underline">
+              <div className="flex items-center justify-between w-full pr-4">
+                <span className="text-left font-medium">{displayTitle}</span>
+                {isBothParties && (
+                  <div className="flex items-center gap-2">
+                    {selfScore && (
+                      <span 
+                        className={cn(
+                          "w-8 h-8 rounded flex items-center justify-center text-white font-bold text-sm",
+                          scoreDisplayColors[selfScore]
+                        )}
+                        title={`${assesseeName}: ${selfScore}`}
+                      >
+                        {selfScore}
+                      </span>
+                    )}
+                    {assessorScore && (
+                      <span 
+                        className={cn(
+                          "w-8 h-8 rounded flex items-center justify-center text-white font-bold text-sm",
+                          scoreDisplayColors[assessorScore]
+                        )}
+                        title={`${assessorName}: ${assessorScore}`}
+                      >
+                        {assessorScore}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+            </AccordionTrigger>
+            <AccordionContent className="px-4 pb-4">
+              {question.questionText !== displayTitle && (
+                <p className="text-sm text-muted-foreground mb-4">{question.questionText}</p>
+              )}
+              
+              <div className="space-y-4">
+                {question.selfAnswer && (
+                  <div className="flex gap-3">
+                    {isBothParties && selfScore && (
+                      <span 
+                        className={cn(
+                          "w-8 h-8 rounded flex items-center justify-center text-white font-bold text-sm shrink-0",
+                          scoreDisplayColors[selfScore]
+                        )}
+                      >
+                        {selfScore}
+                      </span>
+                    )}
+                    <Avatar className="h-8 w-8 shrink-0">
+                      {assesseeAvatar && <AvatarImage src={assesseeAvatar} alt={assesseeName} />}
+                      <AvatarFallback className="text-xs">
+                        {assesseeName?.split(" ").map(n => n[0]).join("").slice(0, 2).toUpperCase() || "?"}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="flex-1">
+                      <p className="text-sm font-medium text-green-600 dark:text-green-400 mb-1">
+                        {assesseeName}
+                      </p>
+                      {question.selfAnswer.responseText && (
+                        <p className="text-sm whitespace-pre-wrap">{question.selfAnswer.responseText}</p>
+                      )}
+                      {!question.selfAnswer.responseText && (
+                        <p className="text-sm text-muted-foreground italic">No response provided</p>
+                      )}
+                    </div>
+                  </div>
+                )}
+                
+                {question.assessorAnswer && (
+                  <div className="flex gap-3">
+                    {isBothParties && assessorScore && (
+                      <span 
+                        className={cn(
+                          "w-8 h-8 rounded flex items-center justify-center text-white font-bold text-sm shrink-0",
+                          scoreDisplayColors[assessorScore]
+                        )}
+                      >
+                        {assessorScore}
+                      </span>
+                    )}
+                    <Avatar className="h-8 w-8 shrink-0">
+                      <AvatarFallback className="text-xs bg-purple-100 dark:bg-purple-900 text-purple-600 dark:text-purple-300">
+                        {assessorName?.split(" ").map(n => n[0]).join("").slice(0, 2).toUpperCase() || "?"}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="flex-1">
+                      <p className="text-sm font-medium text-purple-600 dark:text-purple-400 mb-1">
+                        {assessorName}
+                      </p>
+                      {question.assessorAnswer.responseText && (
+                        <ul className="text-sm">
+                          <li className="list-disc ml-4">{question.assessorAnswer.responseText}</li>
+                        </ul>
+                      )}
+                      {!question.assessorAnswer.responseText && (
+                        <p className="text-sm text-muted-foreground italic">No response provided</p>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </AccordionContent>
+          </AccordionItem>
+        );
+      })}
+    </Accordion>
   );
 }
 
@@ -600,6 +753,20 @@ export default function AssessmentFormPage() {
                     <p className="text-muted-foreground">No questions available for this assessment.</p>
                   </CardContent>
                 </Card>
+              );
+            }
+            
+            // Show combined results view when viewing a completed manager assessment
+            const showCombinedResults = !isSelfAssessment && assessorHasSubmitted;
+            
+            if (showCombinedResults) {
+              return (
+                <CombinedResultsView
+                  questions={visibleQuestions}
+                  assesseeName={assignment.assesseeName || "Employee"}
+                  assesseeAvatar={assignment.assesseeAvatar}
+                  assessorName={assignment.assessorName || "Manager"}
+                />
               );
             }
             

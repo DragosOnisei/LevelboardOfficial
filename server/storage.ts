@@ -3006,10 +3006,32 @@ export class DatabaseStorage implements IStorage {
     const assessor = await this.getUser(assignment.assessorId);
     const cycle = await this.getAssessmentCycleById(assignment.cycleId);
     const questionsList = await this.getAssessmentQuestions(assignment.questionGroupId);
-    const answers = await this.getAssessmentAnswers(assignment.id);
+    let answers = await this.getAssessmentAnswers(assignment.id);
+    
+    // For manager assessments, also fetch self-assessment answers to show combined view
+    let selfAssignmentAnswers: AssessmentAnswer[] = [];
+    if (!assignment.isSelfAssessment) {
+      // Find the corresponding self-assessment assignment
+      const selfAssignments = await this.getAssessmentAssignments({
+        cycleId: assignment.cycleId,
+        assesseeId: assignment.assesseeId,
+        isSelfAssessment: true,
+      });
+      
+      if (selfAssignments.length > 0 && selfAssignments[0].questionGroupId === assignment.questionGroupId) {
+        selfAssignmentAnswers = await this.getAssessmentAnswers(selfAssignments[0].id);
+      }
+    }
 
     const questionsWithAnswers: AssessmentQuestionWithAnswers[] = questionsList.map(q => {
-      const selfAnswer = answers.find(a => a.questionId === q.id && a.responderRole === "self");
+      // For manager assessments, get self answer from self-assignment and assessor answer from this assignment
+      let selfAnswer = answers.find(a => a.questionId === q.id && a.responderRole === "self");
+      
+      // If this is a manager assessment, use the self-assessment's answers for self responses
+      if (!assignment.isSelfAssessment && selfAssignmentAnswers.length > 0) {
+        selfAnswer = selfAssignmentAnswers.find(a => a.questionId === q.id && a.responderRole === "self");
+      }
+      
       const assessorAnswer = answers.find(a => a.questionId === q.id && a.responderRole === "assessor");
       return { ...q, selfAnswer, assessorAnswer };
     });

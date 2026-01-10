@@ -776,30 +776,12 @@ function EmployeeView({ userId }: { userId: string }) {
           <LoadingSkeleton />
         ) : (
           <>
-            {completedSelf.length > 0 && (
-              <div>
-                <h3 className="font-medium mb-3 flex items-center gap-2">
-                  <CheckCircle className="h-4 w-4 text-green-500" />
-                  Your Self-Assessments
-                </h3>
-                <div className="grid gap-3">
-                  {completedSelf.map(assignment => (
-                    <AssessmentCard 
-                      key={assignment.id} 
-                      assignment={assignment} 
-                      cycle={getCycle(assignment.cycleId)}
-                      showAssessee={false}
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
-            
+            {/* Show completed assessments as single combined items when manager has submitted */}
             {completedReceived.length > 0 && (
               <div>
                 <h3 className="font-medium mb-3 flex items-center gap-2">
-                  <MessageSquare className="h-4 w-4 text-blue-500" />
-                  Manager Reviews
+                  <CheckCircle className="h-4 w-4 text-green-500" />
+                  Completed Assessments
                 </h3>
                 <div className="grid gap-3">
                   {completedReceived.map(assignment => (
@@ -810,6 +792,30 @@ function EmployeeView({ userId }: { userId: string }) {
                       showAssessee={false}
                     />
                   ))}
+                </div>
+              </div>
+            )}
+
+            {/* Show self-assessments waiting for manager review */}
+            {completedSelf.filter(self => 
+              !completedReceived.some(rec => rec.cycleId === self.cycleId)
+            ).length > 0 && (
+              <div>
+                <h3 className="font-medium mb-3 flex items-center gap-2">
+                  <Clock className="h-4 w-4 text-amber-500" />
+                  Awaiting Manager Review
+                </h3>
+                <div className="grid gap-3">
+                  {completedSelf
+                    .filter(self => !completedReceived.some(rec => rec.cycleId === self.cycleId))
+                    .map(assignment => (
+                      <AssessmentCard 
+                        key={assignment.id} 
+                        assignment={assignment} 
+                        cycle={getCycle(assignment.cycleId)}
+                        showAssessee={false}
+                      />
+                    ))}
                 </div>
               </div>
             )}
