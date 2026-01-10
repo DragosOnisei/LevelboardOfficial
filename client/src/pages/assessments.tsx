@@ -436,6 +436,10 @@ function AssessmentCard({
   const isOverdue = dueDate && isPast(new Date(dueDate)) && assignment.status === "pending";
   const daysUntilDue = dueDate ? differenceInDays(new Date(dueDate), new Date()) : null;
   
+  const displayTitle = showAssessee 
+    ? assignment.assesseeName 
+    : (cycle?.name || assignment.cycleName || "Assessment");
+  
   return (
     <Card 
       className="hover-elevate cursor-pointer transition-all"
@@ -443,7 +447,7 @@ function AssessmentCard({
       data-testid={`assessment-card-${assignment.id}`}
     >
       <CardContent className="p-4">
-        <div className="flex items-start justify-between gap-4">
+        <div className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             {showAssessee && (
               <Avatar className="h-10 w-10 shrink-0">
@@ -455,13 +459,11 @@ function AssessmentCard({
                 </AvatarFallback>
               </Avatar>
             )}
-            <div className="min-w-0 flex-1">
-              <p className="font-medium truncate">
-                {showAssessee ? assignment.assesseeName : assignment.cycleName || "Assessment"}
-              </p>
-            </div>
+            <p className="font-medium truncate">
+              {displayTitle}
+            </p>
           </div>
-          <div className="flex flex-col items-end gap-2 shrink-0">
+          <div className="flex items-center gap-3 shrink-0">
             <Badge className={statusColors[assignment.status as keyof typeof statusColors] || statusColors.pending}>
               {statusLabels[assignment.status as keyof typeof statusLabels] || "Pending"}
             </Badge>
@@ -475,16 +477,8 @@ function AssessmentCard({
                 }
               </span>
             )}
+            <ChevronRight className="h-4 w-4 text-muted-foreground" />
           </div>
-        </div>
-        <div className="flex items-center gap-2 mt-3 text-sm text-muted-foreground">
-          {assignment.isSelfAssessment ? (
-            <FileText className="h-4 w-4" />
-          ) : (
-            <Users className="h-4 w-4" />
-          )}
-          <span>{assignment.isSelfAssessment ? "Self Assessment" : "Manager Assessment"}</span>
-          <ChevronRight className="h-4 w-4 ml-auto" />
         </div>
       </CardContent>
     </Card>
