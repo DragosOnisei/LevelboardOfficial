@@ -1541,7 +1541,7 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
                 <SelectContent>
                   {filteredAssignableUsers.map((u) => (
                     <SelectItem key={u.id} value={u.id}>
-                      {u.displayName} ({u.email})
+                      {u.displayName} ({u.role === "owner" ? "Owner" : u.role === "manager" ? "Manager" : u.currentRank || "Employee"})
                     </SelectItem>
                   ))}
                 </SelectContent>
