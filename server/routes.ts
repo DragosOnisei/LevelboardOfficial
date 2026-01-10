@@ -43,8 +43,6 @@ async function signDocumentUploadURL(objectPath: string): Promise<string> {
 
 // Helper function to generate assignments for a single cycle
 async function generateAssignmentsForCycle(cycleId: string): Promise<{ createdCount: number; notificationCount: number }> {
-  const { sendPushNotification: sendPush } = await import('./pushService');
-  
   const cycle = await storage.getAssessmentCycleById(cycleId);
   if (!cycle) {
     throw new Error("Assessment cycle not found");
@@ -159,7 +157,7 @@ async function generateAssignmentsForCycle(cycleId: string): Promise<{ createdCo
   // Send notifications asynchronously
   for (const { userId, notification } of notificationsToSend) {
     storage.createNotification(notification).then(async () => {
-      sendPush(userId, notification).catch(err => {
+      sendPushNotification(userId, notification).catch(err => {
         console.error('[Push] Failed to send assessment notification:', err);
       });
     }).catch(err => {
@@ -6538,6 +6536,11 @@ export async function registerRoutes(
       
       // Use the shared helper function
       const result = await generateAssignmentsForCycle(req.params.id);
+      
+      // Mark that assignments were pushed (keeps scheduler in sync)
+      await storage.updateAssessmentCycle(req.params.id, {
+        autoAssignmentsPushedAt: new Date(),
+      });
       
       res.json({ 
         success: true, 
