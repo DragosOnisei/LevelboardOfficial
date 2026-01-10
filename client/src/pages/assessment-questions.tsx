@@ -626,7 +626,6 @@ function QuestionGroupCard({
       if (!response.ok) throw new Error("Failed to fetch questions");
       return response.json();
     },
-    enabled: isOpen,
   });
 
   const createQuestionMutation = useMutation({
@@ -769,7 +768,7 @@ function QuestionGroupCard({
                         {group.targetRole === "staff" ? "Staff" : "Manager"} Assessment Questions
                       </CardTitle>
                       <Badge variant="secondary">
-                        {questions.length} question{questions.length !== 1 ? "s" : ""}
+                        {loadingQuestions ? "..." : `${questions.length} question${questions.length !== 1 ? "s" : ""}`}
                       </Badge>
                     </div>
                     <CardDescription className="mt-1 flex items-center gap-2 flex-wrap">
