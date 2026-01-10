@@ -472,6 +472,7 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
   const { toast } = useToast();
   const [activeSubTab, setActiveSubTab] = useState<"inbox" | "outbox" | "signed" | "templates">("inbox");
   const [assignDialogOpen, setAssignDialogOpen] = useState(false);
+  const [dialogMode, setDialogMode] = useState<"send" | "assign">("send");
   const [reviewDialogOpen, setReviewDialogOpen] = useState(false);
   const [reviewingDoc, setReviewingDoc] = useState<DocumentItem | null>(null);
   const [rejectionReason, setRejectionReason] = useState("");
@@ -1038,13 +1039,13 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
         </Tabs>
         
         {canManageDocuments && activeSubTab !== "templates" && activeSubTab !== "outbox" && (
-          <Button onClick={() => setAssignDialogOpen(true)} data-testid="button-assign-document">
+          <Button onClick={() => { setDialogMode("assign"); setAssignDialogOpen(true); }} data-testid="button-assign-document">
             <Plus className="h-4 w-4 mr-2" />
             Assign Document
           </Button>
         )}
         {activeSubTab === "outbox" && (
-          <Button onClick={() => setAssignDialogOpen(true)} data-testid="button-send-document">
+          <Button onClick={() => { setDialogMode("send"); setAssignDialogOpen(true); }} data-testid="button-send-document">
             <SendIcon className="h-4 w-4 mr-2" />
             Send Document
           </Button>
@@ -1417,7 +1418,7 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
       }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Send Document</DialogTitle>
+            <DialogTitle>{dialogMode === "assign" ? "Assign Document" : "Send Document"}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
@@ -1506,6 +1507,31 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
                 )}
               </div>
             </div>
+            {dialogMode === "assign" && (
+              <div className="space-y-2">
+                <Label>Due Date</Label>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant="outline"
+                      className={`w-full justify-start text-left font-normal ${!assignForm.dueDate && "text-muted-foreground"}`}
+                      data-testid="input-doc-due-date"
+                    >
+                      <CalendarIcon className="mr-2 h-4 w-4" />
+                      {assignForm.dueDate ? format(new Date(assignForm.dueDate), "PPP") : "Pick a date"}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="start">
+                    <Calendar
+                      mode="single"
+                      selected={assignForm.dueDate ? new Date(assignForm.dueDate) : undefined}
+                      onSelect={(date) => setAssignForm(f => ({ ...f, dueDate: date ? format(date, "yyyy-MM-dd") : "" }))}
+                      initialFocus
+                    />
+                  </PopoverContent>
+                </Popover>
+              </div>
+            )}
             <div className="space-y-2">
               <Label htmlFor="doc-recipient">Recipient</Label>
               <Select 
