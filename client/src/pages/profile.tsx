@@ -1024,26 +1024,28 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4 flex-wrap">
-        <Tabs value={activeSubTab} onValueChange={(v) => setActiveSubTab(v as "inbox" | "outbox" | "signed" | "templates")}>
-          <TabsList>
-            <TabsTrigger value="inbox" data-testid="subtab-inbox" className="gap-2">
-              <Inbox className="h-4 w-4" />
-              Inbox
-            </TabsTrigger>
-            <TabsTrigger value="outbox" data-testid="subtab-sent" className="gap-2">
-              <SendIcon className="h-4 w-4" />
-              Sent
-            </TabsTrigger>
-            <TabsTrigger value="signed" data-testid="subtab-approved" className="gap-2">
-              <Check className="h-4 w-4" />
-              Approved
-            </TabsTrigger>
-            <TabsTrigger value="templates" data-testid="subtab-templates" className="gap-2">
-              <FolderOpen className="h-4 w-4" />
-              Templates
-            </TabsTrigger>
-          </TabsList>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <Tabs value={activeSubTab} onValueChange={(v) => setActiveSubTab(v as "inbox" | "outbox" | "signed" | "templates")} className="w-full sm:w-auto">
+          <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
+            <TabsList className="inline-flex w-auto min-w-full sm:w-auto">
+              <TabsTrigger value="inbox" data-testid="subtab-inbox" className="gap-2 whitespace-nowrap">
+                <Inbox className="h-4 w-4" />
+                Inbox
+              </TabsTrigger>
+              <TabsTrigger value="outbox" data-testid="subtab-sent" className="gap-2 whitespace-nowrap">
+                <SendIcon className="h-4 w-4" />
+                Sent
+              </TabsTrigger>
+              <TabsTrigger value="signed" data-testid="subtab-approved" className="gap-2 whitespace-nowrap">
+                <Check className="h-4 w-4" />
+                Approved
+              </TabsTrigger>
+              <TabsTrigger value="templates" data-testid="subtab-templates" className="gap-2 whitespace-nowrap">
+                <FolderOpen className="h-4 w-4" />
+                Templates
+              </TabsTrigger>
+            </TabsList>
+          </div>
         </Tabs>
         
         {canManageDocuments && activeSubTab !== "templates" && activeSubTab !== "outbox" && (
@@ -2957,13 +2959,15 @@ export default function ProfilePage() {
       </motion.div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList className="grid w-full grid-cols-5">
-          <TabsTrigger value="overview" data-testid="tab-overview">Overview</TabsTrigger>
-          <TabsTrigger value="badges" data-testid="tab-badges">Badges</TabsTrigger>
-          <TabsTrigger value="documents" data-testid="tab-documents">Documents</TabsTrigger>
-          <TabsTrigger value="timeoff" data-testid="tab-timeoff">Time Off</TabsTrigger>
-          <TabsTrigger value="settings" data-testid="tab-settings">Settings</TabsTrigger>
-        </TabsList>
+        <div className="overflow-x-auto -mx-4 px-4 md:mx-0 md:px-0">
+          <TabsList className="inline-flex w-auto min-w-full md:grid md:w-full md:grid-cols-5">
+            <TabsTrigger value="overview" data-testid="tab-overview" className="whitespace-nowrap">Overview</TabsTrigger>
+            <TabsTrigger value="badges" data-testid="tab-badges" className="whitespace-nowrap">Badges</TabsTrigger>
+            <TabsTrigger value="documents" data-testid="tab-documents" className="whitespace-nowrap">Documents</TabsTrigger>
+            <TabsTrigger value="timeoff" data-testid="tab-timeoff" className="whitespace-nowrap">Time Off</TabsTrigger>
+            <TabsTrigger value="settings" data-testid="tab-settings" className="whitespace-nowrap">Settings</TabsTrigger>
+          </TabsList>
+        </div>
 
         <TabsContent value="overview">
           <OverviewTab 
