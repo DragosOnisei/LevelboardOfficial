@@ -74,6 +74,7 @@ interface SkillEditorFormData {
   name: string;
   description: string;
   xpReward: number;
+  xpRequired: number;
   videoUrl: string;
   questions: {
     questionText: string;
@@ -115,6 +116,7 @@ function SkillEditorDialog({
     name: customSkill?.name || skill?.name || "",
     description: customSkill?.description || skill?.description || "",
     xpReward: customSkill?.xpReward || skill?.xpReward || 50,
+    xpRequired: customSkill?.xpRequired || skill?.xpRequired || 0,
     videoUrl: tutorial?.videoUrl || "",
     questions: existingQuestions.length > 0 
       ? existingQuestions.map(q => ({
@@ -173,7 +175,7 @@ function SkillEditorDialog({
   });
 
   const updateCustomSkillMutation = useMutation({
-    mutationFn: async (data: { name: string; description: string; xpReward: number }) => {
+    mutationFn: async (data: { name: string; description: string; xpReward: number; xpRequired: number }) => {
       if (!customSkill) return;
       return apiRequest("PUT", `/api/custom-skills/${customSkill.id}`, data);
     },
@@ -207,11 +209,13 @@ function SkillEditorDialog({
       if (isCustomSkill && customSkill) {
         if (data.name !== customSkill.name || 
             data.description !== customSkill.description || 
-            data.xpReward !== customSkill.xpReward) {
+            data.xpReward !== customSkill.xpReward ||
+            data.xpRequired !== customSkill.xpRequired) {
           promises.push(updateCustomSkillMutation.mutateAsync({
             name: data.name,
             description: data.description,
             xpReward: data.xpReward,
+            xpRequired: data.xpRequired,
           }));
         }
       }
@@ -321,6 +325,20 @@ function SkillEditorDialog({
                 min={0}
                 data-testid="input-skill-xp"
               />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="skill-xp-required">Minimum XP to Unlock</Label>
+              <Input
+                id="skill-xp-required"
+                type="number"
+                {...form.register("xpRequired", { valueAsNumber: true })}
+                disabled={!isCustomSkill}
+                min={0}
+                data-testid="input-skill-xp-required"
+              />
+              <p className="text-xs text-muted-foreground">
+                Employees need this much XP before they can start this skill.
+              </p>
             </div>
           </TabsContent>
 
@@ -865,6 +883,7 @@ interface AddSkillFormData {
   name: string;
   description: string;
   xpReward: number;
+  xpRequired: number;
   videoUrl: string;
   questions: {
     questionText: string;
@@ -885,6 +904,7 @@ function AddSkillDialog({ open, onOpenChange, departmentId, pathId, tier, onSave
     name: "",
     description: "",
     xpReward: 50,
+    xpRequired: 0,
     videoUrl: "",
     questions: [{
       questionText: "",
@@ -914,7 +934,7 @@ function AddSkillDialog({ open, onOpenChange, departmentId, pathId, tier, onSave
   }, [open]);
 
   const createSkillMutation = useMutation({
-    mutationFn: async (data: { name: string; description: string; xpReward: number; departmentId: string; pathId: string; tier: number; createdBy: string }) => {
+    mutationFn: async (data: { name: string; description: string; xpReward: number; xpRequired: number; departmentId: string; pathId: string; tier: number; createdBy: string }) => {
       const res = await apiRequest("POST", "/api/custom-skills", data);
       return res.json();
     },
@@ -951,6 +971,7 @@ function AddSkillDialog({ open, onOpenChange, departmentId, pathId, tier, onSave
         name: data.name,
         description: data.description,
         xpReward: data.xpReward,
+        xpRequired: data.xpRequired,
         departmentId,
         pathId,
         tier,
@@ -1076,6 +1097,19 @@ function AddSkillDialog({ open, onOpenChange, departmentId, pathId, tier, onSave
                 min={0}
                 data-testid="input-add-skill-xp"
               />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="add-skill-xp-required">Minimum XP to Unlock</Label>
+              <Input
+                id="add-skill-xp-required"
+                type="number"
+                {...form.register("xpRequired", { valueAsNumber: true })}
+                min={0}
+                data-testid="input-add-skill-xp-required"
+              />
+              <p className="text-xs text-muted-foreground">
+                Employees need this much XP before they can start this skill.
+              </p>
             </div>
           </TabsContent>
 
