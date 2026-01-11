@@ -177,7 +177,7 @@ export function SkillEditorDialog({
   const updateCustomSkillMutation = useMutation({
     mutationFn: async (data: { name: string; description: string; xpReward: number; xpRequired: number }) => {
       if (!customSkill) return;
-      return apiRequest("PUT", `/api/custom-skills/${customSkill.id}`, data);
+      return apiRequest("PATCH", `/api/custom-skills/${customSkill.id}`, data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/custom-skills"] });
