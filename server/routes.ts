@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertNotificationSchema, insertXpEventSchema, insertUserSettingsSchema, insertTutorialSchema, insertXpRuleSchema, insertPointEventSchema, insertTutorialRequirementSchema, insertAssignmentSchema, insertAssignmentQuestionSchema, insertDepartmentSchema, insertEmployeeDocumentSchema, InsertEmployeeDocument, RANK_THRESHOLDS, RANKS, RANK_XP_THRESHOLDS, getMaxLevelForRank, getTierForRank, calculateLevelDeadline, insertAssessmentCycleSchema, insertAssessmentQuestionGroupSchema, insertAssessmentQuestionSchema, insertAssessmentAssignmentSchema, insertAssessmentAnswerSchema, type AssessmentCycleWithStats, insertManagerCareerTrackSchema } from "@shared/schema";
+import { insertNotificationSchema, insertXpEventSchema, insertUserSettingsSchema, insertTutorialSchema, insertXpRuleSchema, insertPointEventSchema, insertTutorialRequirementSchema, insertAssignmentSchema, insertAssignmentQuestionSchema, insertDepartmentSchema, insertEmployeeDocumentSchema, InsertEmployeeDocument, RANK_THRESHOLDS, RANKS, RANK_XP_THRESHOLDS, getMaxLevelForRank, getTierForRank, calculateLevelDeadline, insertAssessmentCycleSchema, insertAssessmentQuestionGroupSchema, insertAssessmentQuestionSchema, insertAssessmentAssignmentSchema, insertAssessmentAnswerSchema, type AssessmentCycleWithStats, insertManagerCareerTrackSchema, insertCustomSkillSchema } from "@shared/schema";
 import { z } from "zod";
 import { setupGoogleAuth } from "./auth/googleAuth";
 import { randomUUID } from "crypto";
@@ -3013,6 +3013,67 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Check deadlines error:", error);
       res.status(500).json({ error: "Failed to check deadlines" });
+    }
+  });
+
+  // ============ CUSTOM SKILLS ROUTES ============
+
+  // Get all custom skills
+  app.get("/api/custom-skills", async (req, res) => {
+    try {
+      const { departmentId, pathId } = req.query;
+      if (departmentId && pathId) {
+        const skills = await storage.getCustomSkills(departmentId as string, pathId as string);
+        return res.json(skills);
+      }
+      const skills = await storage.getAllCustomSkills();
+      res.json(skills);
+    } catch (error) {
+      console.error("Get custom skills error:", error);
+      res.status(500).json({ error: "Failed to get custom skills" });
+    }
+  });
+
+  // Create custom skill (managers only)
+  app.post("/api/custom-skills", async (req, res) => {
+    try {
+      const data = insertCustomSkillSchema.parse(req.body);
+      const skill = await storage.createCustomSkill(data);
+      res.status(201).json(skill);
+    } catch (error) {
+      console.error("Create custom skill error:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid skill data", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create custom skill" });
+    }
+  });
+
+  // Update custom skill (managers only)
+  app.patch("/api/custom-skills/:id", async (req, res) => {
+    try {
+      const skill = await storage.updateCustomSkill(req.params.id, req.body);
+      if (!skill) {
+        return res.status(404).json({ error: "Custom skill not found" });
+      }
+      res.json(skill);
+    } catch (error) {
+      console.error("Update custom skill error:", error);
+      res.status(500).json({ error: "Failed to update custom skill" });
+    }
+  });
+
+  // Delete custom skill (managers only)
+  app.delete("/api/custom-skills/:id", async (req, res) => {
+    try {
+      const deleted = await storage.deleteCustomSkill(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ error: "Custom skill not found" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Delete custom skill error:", error);
+      res.status(500).json({ error: "Failed to delete custom skill" });
     }
   });
 

@@ -22,6 +22,8 @@ import {
   type CareerTemplate, type InsertCareerTemplate,
   type ManagerCareerTrack, type InsertManagerCareerTrack,
   managerCareerTracks,
+  type CustomSkill, type InsertCustomSkill,
+  customSkills,
   type SkillTutorial, type InsertSkillTutorial,
   type SkillQuizQuestion, type InsertSkillQuizQuestion,
   type SkillQuizAnswer, type InsertSkillQuizAnswer,
@@ -255,6 +257,13 @@ export interface IStorage {
   createManagerCareerTrack(track: InsertManagerCareerTrack): Promise<ManagerCareerTrack>;
   updateManagerCareerTrack(id: string, updates: Partial<InsertManagerCareerTrack>): Promise<ManagerCareerTrack | undefined>;
   deleteManagerCareerTrack(id: string): Promise<boolean>;
+
+  // Custom Skills
+  getCustomSkills(departmentId: string, pathId: string): Promise<CustomSkill[]>;
+  getAllCustomSkills(): Promise<CustomSkill[]>;
+  createCustomSkill(skill: InsertCustomSkill): Promise<CustomSkill>;
+  updateCustomSkill(id: string, updates: Partial<InsertCustomSkill>): Promise<CustomSkill | undefined>;
+  deleteCustomSkill(id: string): Promise<boolean>;
 
   // Skill Tutorials
   getAllSkillTutorials(): Promise<SkillTutorial[]>;
@@ -1620,6 +1629,49 @@ export class DatabaseStorage implements IStorage {
 
   async deleteManagerCareerTrack(id: string): Promise<boolean> {
     await db!.delete(managerCareerTracks).where(eq(managerCareerTracks.id, id));
+    return true;
+  }
+
+  // Custom Skills
+  async getCustomSkills(departmentId: string, pathId: string): Promise<CustomSkill[]> {
+    return await db!.select().from(customSkills)
+      .where(and(eq(customSkills.departmentId, departmentId), eq(customSkills.pathId, pathId)))
+      .orderBy(customSkills.tier, customSkills.orderIndex);
+  }
+
+  async getAllCustomSkills(): Promise<CustomSkill[]> {
+    return await db!.select().from(customSkills).orderBy(customSkills.tier, customSkills.orderIndex);
+  }
+
+  async createCustomSkill(skill: InsertCustomSkill): Promise<CustomSkill> {
+    const newSkill: CustomSkill = {
+      id: randomUUID(),
+      departmentId: skill.departmentId,
+      pathId: skill.pathId,
+      tier: skill.tier,
+      name: skill.name,
+      description: skill.description,
+      xpReward: skill.xpReward ?? 50,
+      xpRequired: skill.xpRequired ?? 0,
+      orderIndex: skill.orderIndex ?? 0,
+      createdBy: skill.createdBy,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    await db!.insert(customSkills).values(newSkill);
+    return newSkill;
+  }
+
+  async updateCustomSkill(id: string, updates: Partial<InsertCustomSkill>): Promise<CustomSkill | undefined> {
+    const existing = await db!.select().from(customSkills).where(eq(customSkills.id, id));
+    if (existing.length === 0) return undefined;
+    const updateData = { ...updates, updatedAt: new Date() };
+    await db!.update(customSkills).set(updateData).where(eq(customSkills.id, id));
+    return { ...existing[0], ...updateData } as CustomSkill;
+  }
+
+  async deleteCustomSkill(id: string): Promise<boolean> {
+    await db!.delete(customSkills).where(eq(customSkills.id, id));
     return true;
   }
 
@@ -4958,6 +5010,52 @@ export class MemStorage implements IStorage {
 
   async deleteManagerCareerTrack(id: string): Promise<boolean> {
     return this.managerCareerTracksMap.delete(id);
+  }
+
+  // Custom Skills (MemStorage stub)
+  private customSkillsMap: Map<string, CustomSkill> = new Map();
+
+  async getCustomSkills(departmentId: string, pathId: string): Promise<CustomSkill[]> {
+    return Array.from(this.customSkillsMap.values())
+      .filter(s => s.departmentId === departmentId && s.pathId === pathId)
+      .sort((a, b) => (a.tier - b.tier) || ((a.orderIndex || 0) - (b.orderIndex || 0)));
+  }
+
+  async getAllCustomSkills(): Promise<CustomSkill[]> {
+    return Array.from(this.customSkillsMap.values())
+      .sort((a, b) => (a.tier - b.tier) || ((a.orderIndex || 0) - (b.orderIndex || 0)));
+  }
+
+  async createCustomSkill(skill: InsertCustomSkill): Promise<CustomSkill> {
+    const id = randomUUID();
+    const newSkill: CustomSkill = {
+      id,
+      departmentId: skill.departmentId,
+      pathId: skill.pathId,
+      tier: skill.tier,
+      name: skill.name,
+      description: skill.description,
+      xpReward: skill.xpReward ?? 50,
+      xpRequired: skill.xpRequired ?? 0,
+      orderIndex: skill.orderIndex ?? 0,
+      createdBy: skill.createdBy,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    this.customSkillsMap.set(id, newSkill);
+    return newSkill;
+  }
+
+  async updateCustomSkill(id: string, updates: Partial<InsertCustomSkill>): Promise<CustomSkill | undefined> {
+    const existing = this.customSkillsMap.get(id);
+    if (!existing) return undefined;
+    const updated: CustomSkill = { ...existing, ...updates, updatedAt: new Date() };
+    this.customSkillsMap.set(id, updated);
+    return updated;
+  }
+
+  async deleteCustomSkill(id: string): Promise<boolean> {
+    return this.customSkillsMap.delete(id);
   }
 
   // Skill Tutorials (MemStorage stub)

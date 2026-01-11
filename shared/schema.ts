@@ -392,6 +392,22 @@ export const userSettings = pgTable("user_settings", {
   integrationAlerts: boolean("integration_alerts").default(true),
 });
 
+// Custom Skills (manager-created skills for each tier in skill trees)
+export const customSkills = pgTable("custom_skills", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  departmentId: text("department_id").notNull(), // e.g., "post-production", "marketing"
+  pathId: text("path_id").notNull(), // e.g., "editing", "color"
+  tier: integer("tier").notNull(), // 1, 2, or 3
+  name: text("name").notNull(),
+  description: text("description").notNull(),
+  xpReward: integer("xp_reward").notNull().default(50),
+  xpRequired: integer("xp_required").notNull().default(0),
+  orderIndex: integer("order_index").notNull().default(0),
+  createdBy: varchar("created_by").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 // Skill Tutorials (links skills in skill trees to tutorials with video and quiz)
 export const skillTutorials = pgTable("skill_tutorials", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -616,6 +632,7 @@ export const insertAssignmentQuestionSchema = createInsertSchema(assignmentQuest
 export const insertAssignmentAssigneeSchema = createInsertSchema(assignmentAssignees).omit({ id: true, assignedAt: true });
 export const insertCareerTemplateSchema = createInsertSchema(careerTemplates).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertManagerCareerTrackSchema = createInsertSchema(managerCareerTracks).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertCustomSkillSchema = createInsertSchema(customSkills).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertSkillTutorialSchema = createInsertSchema(skillTutorials).omit({ id: true, updatedAt: true });
 export const insertSkillQuizQuestionSchema = createInsertSchema(skillQuizQuestions).omit({ id: true, createdAt: true });
 export const insertSkillQuizAnswerSchema = createInsertSchema(skillQuizAnswers).omit({ id: true });
@@ -673,6 +690,8 @@ export type CareerTemplate = typeof careerTemplates.$inferSelect;
 export type InsertCareerTemplate = z.infer<typeof insertCareerTemplateSchema>;
 export type ManagerCareerTrack = typeof managerCareerTracks.$inferSelect;
 export type InsertManagerCareerTrack = z.infer<typeof insertManagerCareerTrackSchema>;
+export type CustomSkill = typeof customSkills.$inferSelect;
+export type InsertCustomSkill = z.infer<typeof insertCustomSkillSchema>;
 export type SkillTutorial = typeof skillTutorials.$inferSelect;
 export type InsertSkillTutorial = z.infer<typeof insertSkillTutorialSchema>;
 export type SkillQuizQuestion = typeof skillQuizQuestions.$inferSelect;

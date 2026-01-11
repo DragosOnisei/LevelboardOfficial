@@ -1,7 +1,7 @@
 import { useState, useMemo } from "react";
 import { motion } from "framer-motion";
 import { 
-  BookOpen, Building2, ExternalLink, Pencil, Check, X, Link2
+  BookOpen, Building2, ExternalLink, Pencil, Check, X, Link2, Plus, Trash2
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -16,11 +16,21 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useAuth } from "@/lib/auth-context";
 import { useToast } from "@/hooks/use-toast";
-import type { SkillTutorial } from "@shared/schema";
+import type { SkillTutorial, CustomSkill } from "@shared/schema";
 import { 
   allDepartmentSkillTrees, 
   type SkillNode,
@@ -39,7 +49,7 @@ const findDepartmentByName = (name: string | undefined): DepartmentSkillTrees =>
   return found || allDepartmentSkillTrees[0];
 };
 
-interface SkillTutorialRowProps {
+interface SkillRowProps {
   node: SkillNode;
   tutorial: SkillTutorial | undefined;
   canEdit: boolean;
@@ -47,6 +57,10 @@ interface SkillTutorialRowProps {
   pathId: string;
   onSave: (skillId: string, url: string, title: string) => void;
   isSaving: boolean;
+  isCustom?: boolean;
+  customSkillId?: string;
+  onDeleteCustom?: (id: string) => void;
+  onEditCustom?: (skill: CustomSkill) => void;
 }
 
 function SkillTutorialRow({ 
@@ -56,8 +70,12 @@ function SkillTutorialRow({
   departmentId,
   pathId,
   onSave,
-  isSaving 
-}: SkillTutorialRowProps) {
+  isSaving,
+  isCustom,
+  customSkillId,
+  onDeleteCustom,
+  onEditCustom,
+}: SkillRowProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [editUrl, setEditUrl] = useState(tutorial?.tutorialUrl || "");
   const [editTitle, setEditTitle] = useState(tutorial?.tutorialTitle || node.name);
@@ -84,6 +102,11 @@ function SkillTutorialRow({
           <Badge variant="outline" className="text-xs">
             +{node.xpReward} XP
           </Badge>
+          {isCustom && (
+            <Badge variant="secondary" className="text-xs">
+              Custom
+            </Badge>
+          )}
         </div>
         <p className="text-sm text-muted-foreground truncate mt-0.5">
           {node.description}
@@ -137,18 +160,116 @@ function SkillTutorialRow({
             </span>
           )}
           {canEdit && (
-            <Button
-              size="icon"
-              variant="ghost"
-              onClick={() => setIsEditing(true)}
-              data-testid={`button-edit-${node.id}`}
-            >
-              <Pencil className="h-4 w-4" />
-            </Button>
+            <>
+              <Button
+                size="icon"
+                variant="ghost"
+                onClick={() => setIsEditing(true)}
+                data-testid={`button-edit-${node.id}`}
+              >
+                <Pencil className="h-4 w-4" />
+              </Button>
+              {isCustom && customSkillId && onDeleteCustom && (
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  onClick={() => onDeleteCustom(customSkillId)}
+                  data-testid={`button-delete-${node.id}`}
+                >
+                  <Trash2 className="h-4 w-4 text-destructive" />
+                </Button>
+              )}
+            </>
           )}
         </div>
       )}
     </div>
+  );
+}
+
+interface AddSkillDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  departmentId: string;
+  pathId: string;
+  tier: number;
+  onSave: (skill: { name: string; description: string; xpReward: number }) => void;
+  isPending: boolean;
+}
+
+function AddSkillDialog({ open, onOpenChange, departmentId, pathId, tier, onSave, isPending }: AddSkillDialogProps) {
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [xpReward, setXpReward] = useState(50);
+
+  const handleSave = () => {
+    onSave({ name, description, xpReward });
+    setName("");
+    setDescription("");
+    setXpReward(50);
+  };
+
+  const handleClose = () => {
+    onOpenChange(false);
+    setName("");
+    setDescription("");
+    setXpReward(50);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={handleClose}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Add New Skill to Tier {tier}</DialogTitle>
+          <DialogDescription>
+            Create a new skill that employees can complete to earn XP.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4 py-4">
+          <div className="space-y-2">
+            <Label htmlFor="skill-name">Skill Name</Label>
+            <Input
+              id="skill-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="e.g., Advanced Rendering"
+              data-testid="input-skill-name"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="skill-description">Description</Label>
+            <Textarea
+              id="skill-description"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Describe what this skill teaches..."
+              data-testid="input-skill-description"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="skill-xp">XP Reward</Label>
+            <Input
+              id="skill-xp"
+              type="number"
+              value={xpReward}
+              onChange={(e) => setXpReward(parseInt(e.target.value) || 0)}
+              min={0}
+              data-testid="input-skill-xp"
+            />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={handleClose}>Cancel</Button>
+          <Button 
+            onClick={handleSave} 
+            disabled={!name.trim() || !description.trim() || isPending}
+            data-testid="button-save-skill"
+          >
+            {isPending ? "Adding..." : "Add Skill"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -165,6 +286,8 @@ export default function TutorialsPage() {
   );
   
   const [selectedPath, setSelectedPath] = useState(selectedDepartment.paths[0]?.id || "");
+  const [addDialogOpen, setAddDialogOpen] = useState(false);
+  const [addDialogTier, setAddDialogTier] = useState(1);
 
   const currentPath = useMemo(() => 
     selectedDepartment.paths.find(p => p.id === selectedPath) || selectedDepartment.paths[0],
@@ -175,6 +298,11 @@ export default function TutorialsPage() {
 
   const { data: skillTutorials = [], isLoading } = useQuery<SkillTutorial[]>({
     queryKey: ["/api/skill-tutorials"],
+  });
+
+  const { data: customSkills = [] } = useQuery<CustomSkill[]>({
+    queryKey: ["/api/custom-skills", selectedDeptId, selectedPath],
+    queryFn: () => fetch(`/api/custom-skills?departmentId=${selectedDeptId}&pathId=${selectedPath}`).then(r => r.json()),
   });
 
   const getSkillTutorial = (nodeId: string) => {
@@ -208,6 +336,56 @@ export default function TutorialsPage() {
     },
   });
 
+  const createCustomSkillMutation = useMutation({
+    mutationFn: async (data: { name: string; description: string; xpReward: number; tier: number }) => {
+      return apiRequest("POST", "/api/custom-skills", {
+        departmentId: selectedDeptId,
+        pathId: selectedPath,
+        tier: data.tier,
+        name: data.name,
+        description: data.description,
+        xpReward: data.xpReward,
+        xpRequired: 0,
+        createdBy: user?.id,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/custom-skills", selectedDeptId, selectedPath] });
+      setAddDialogOpen(false);
+      toast({
+        title: "Skill Added",
+        description: "The new skill has been added successfully.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to add skill. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const deleteCustomSkillMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return apiRequest("DELETE", `/api/custom-skills/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/custom-skills", selectedDeptId, selectedPath] });
+      toast({
+        title: "Skill Deleted",
+        description: "The skill has been removed.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to delete skill. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleSaveTutorial = (skillId: string, url: string, title: string) => {
     updateTutorialMutation.mutate({ skillId, tutorialUrl: url, tutorialTitle: title });
   };
@@ -220,9 +398,42 @@ export default function TutorialsPage() {
     }
   };
 
-  const tier1Nodes = currentPath?.nodes.filter(n => n.tier === 1) || [];
-  const tier2Nodes = currentPath?.nodes.filter(n => n.tier === 2) || [];
-  const tier3Nodes = currentPath?.nodes.filter(n => n.tier === 3) || [];
+  const handleAddSkill = (tier: number) => {
+    setAddDialogTier(tier);
+    setAddDialogOpen(true);
+  };
+
+  const handleSaveNewSkill = (skill: { name: string; description: string; xpReward: number }) => {
+    createCustomSkillMutation.mutate({ ...skill, tier: addDialogTier });
+  };
+
+  const handleDeleteCustomSkill = (id: string) => {
+    if (confirm("Are you sure you want to delete this skill?")) {
+      deleteCustomSkillMutation.mutate(id);
+    }
+  };
+
+  // Convert custom skills to SkillNode format for display
+  const customSkillToNode = (skill: CustomSkill): SkillNode => ({
+    id: `custom-${skill.id}`,
+    name: skill.name,
+    description: skill.description,
+    xpRequired: skill.xpRequired,
+    xpReward: skill.xpReward,
+    status: "available",
+    prerequisiteIds: [],
+    tier: skill.tier,
+  });
+
+  // Get static nodes by tier
+  const staticTier1 = currentPath?.nodes.filter(n => n.tier === 1) || [];
+  const staticTier2 = currentPath?.nodes.filter(n => n.tier === 2) || [];
+  const staticTier3 = currentPath?.nodes.filter(n => n.tier === 3) || [];
+
+  // Get custom skills by tier
+  const customTier1 = customSkills.filter(s => s.tier === 1);
+  const customTier2 = customSkills.filter(s => s.tier === 2);
+  const customTier3 = customSkills.filter(s => s.tier === 3);
 
   if (isLoading) {
     return (
@@ -301,12 +512,25 @@ export default function TutorialsPage() {
 
             <div className="space-y-6">
               <div>
-                <h3 className="text-lg font-semibold mb-3 flex items-center gap-2">
-                  <Badge variant="secondary">Tier 1</Badge>
-                  Foundation Skills
-                </h3>
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="text-lg font-semibold flex items-center gap-2">
+                    <Badge variant="secondary">Tier 1</Badge>
+                    Foundation Skills
+                  </h3>
+                  {canEdit && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleAddSkill(1)}
+                      data-testid="button-add-tier1-skill"
+                    >
+                      <Plus className="h-4 w-4 mr-1" />
+                      Add Skill
+                    </Button>
+                  )}
+                </div>
                 <div className="space-y-2">
-                  {tier1Nodes.map((node) => (
+                  {staticTier1.map((node) => (
                     <SkillTutorialRow
                       key={node.id}
                       node={node}
@@ -318,16 +542,44 @@ export default function TutorialsPage() {
                       isSaving={updateTutorialMutation.isPending}
                     />
                   ))}
+                  {customTier1.map((skill) => (
+                    <SkillTutorialRow
+                      key={skill.id}
+                      node={customSkillToNode(skill)}
+                      tutorial={getSkillTutorial(`custom-${skill.id}`)}
+                      canEdit={canEdit}
+                      departmentId={selectedDeptId}
+                      pathId={selectedPath}
+                      onSave={handleSaveTutorial}
+                      isSaving={updateTutorialMutation.isPending}
+                      isCustom
+                      customSkillId={skill.id}
+                      onDeleteCustom={handleDeleteCustomSkill}
+                    />
+                  ))}
                 </div>
               </div>
 
               <div>
-                <h3 className="text-lg font-semibold mb-3 flex items-center gap-2">
-                  <Badge variant="secondary">Tier 2</Badge>
-                  Intermediate Skills
-                </h3>
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="text-lg font-semibold flex items-center gap-2">
+                    <Badge variant="secondary">Tier 2</Badge>
+                    Intermediate Skills
+                  </h3>
+                  {canEdit && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleAddSkill(2)}
+                      data-testid="button-add-tier2-skill"
+                    >
+                      <Plus className="h-4 w-4 mr-1" />
+                      Add Skill
+                    </Button>
+                  )}
+                </div>
                 <div className="space-y-2">
-                  {tier2Nodes.map((node) => (
+                  {staticTier2.map((node) => (
                     <SkillTutorialRow
                       key={node.id}
                       node={node}
@@ -339,16 +591,44 @@ export default function TutorialsPage() {
                       isSaving={updateTutorialMutation.isPending}
                     />
                   ))}
+                  {customTier2.map((skill) => (
+                    <SkillTutorialRow
+                      key={skill.id}
+                      node={customSkillToNode(skill)}
+                      tutorial={getSkillTutorial(`custom-${skill.id}`)}
+                      canEdit={canEdit}
+                      departmentId={selectedDeptId}
+                      pathId={selectedPath}
+                      onSave={handleSaveTutorial}
+                      isSaving={updateTutorialMutation.isPending}
+                      isCustom
+                      customSkillId={skill.id}
+                      onDeleteCustom={handleDeleteCustomSkill}
+                    />
+                  ))}
                 </div>
               </div>
 
               <div>
-                <h3 className="text-lg font-semibold mb-3 flex items-center gap-2">
-                  <Badge variant="secondary">Tier 3</Badge>
-                  Advanced Skills
-                </h3>
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="text-lg font-semibold flex items-center gap-2">
+                    <Badge variant="secondary">Tier 3</Badge>
+                    Advanced Skills
+                  </h3>
+                  {canEdit && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleAddSkill(3)}
+                      data-testid="button-add-tier3-skill"
+                    >
+                      <Plus className="h-4 w-4 mr-1" />
+                      Add Skill
+                    </Button>
+                  )}
+                </div>
                 <div className="space-y-2">
-                  {tier3Nodes.map((node) => (
+                  {staticTier3.map((node) => (
                     <SkillTutorialRow
                       key={node.id}
                       node={node}
@@ -358,6 +638,21 @@ export default function TutorialsPage() {
                       pathId={selectedPath}
                       onSave={handleSaveTutorial}
                       isSaving={updateTutorialMutation.isPending}
+                    />
+                  ))}
+                  {customTier3.map((skill) => (
+                    <SkillTutorialRow
+                      key={skill.id}
+                      node={customSkillToNode(skill)}
+                      tutorial={getSkillTutorial(`custom-${skill.id}`)}
+                      canEdit={canEdit}
+                      departmentId={selectedDeptId}
+                      pathId={selectedPath}
+                      onSave={handleSaveTutorial}
+                      isSaving={updateTutorialMutation.isPending}
+                      isCustom
+                      customSkillId={skill.id}
+                      onDeleteCustom={handleDeleteCustomSkill}
                     />
                   ))}
                 </div>
@@ -366,6 +661,16 @@ export default function TutorialsPage() {
           </TabsContent>
         ))}
       </Tabs>
+
+      <AddSkillDialog
+        open={addDialogOpen}
+        onOpenChange={setAddDialogOpen}
+        departmentId={selectedDeptId}
+        pathId={selectedPath}
+        tier={addDialogTier}
+        onSave={handleSaveNewSkill}
+        isPending={createCustomSkillMutation.isPending}
+      />
     </div>
   );
 }
