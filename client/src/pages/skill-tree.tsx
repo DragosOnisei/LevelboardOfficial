@@ -224,9 +224,9 @@ export default function SkillTreePage() {
       </motion.div>
 
       <Tabs value={selectedPath} onValueChange={setSelectedPath}>
-        <TabsList className="grid w-full max-w-lg" style={{ gridTemplateColumns: `repeat(${skillPaths.length}, 1fr)` }}>
+        <TabsList className="grid w-full h-auto gap-1 grid-cols-2 sm:grid-cols-3 md:inline-flex md:w-auto">
           {skillPaths.map(path => (
-            <TabsTrigger key={path.id} value={path.id} data-testid={`tab-path-${path.id}`}>
+            <TabsTrigger key={path.id} value={path.id} data-testid={`tab-path-${path.id}`} className="px-3 py-2 text-xs sm:text-sm">
               {path.name}
             </TabsTrigger>
           ))}
