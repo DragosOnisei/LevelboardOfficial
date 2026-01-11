@@ -1572,7 +1572,7 @@ export default function CareerTemplatesPage() {
         setIsManagerTrackOpen(open);
         if (!open) resetManagerTrack();
       }}>
-        <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-hidden flex flex-col" aria-describedby="manager-track-description">
+        <DialogContent className="sm:max-w-2xl" aria-describedby="manager-track-description">
           <DialogHeader>
             <DialogTitle>{editingManagerTrackId ? "Edit Manager Track" : "Create Manager Track"}</DialogTitle>
             <DialogDescription id="manager-track-description">
@@ -1580,7 +1580,7 @@ export default function CareerTemplatesPage() {
             </DialogDescription>
           </DialogHeader>
 
-          <ScrollArea className="flex-1 max-h-[calc(90vh-180px)] pr-4">
+          <ScrollArea className="max-h-[60vh] pr-4">
             <div className="space-y-6 py-4">
               {/* Basic Info */}
               <div className="space-y-4">
