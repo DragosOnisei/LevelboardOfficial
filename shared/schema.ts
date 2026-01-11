@@ -493,13 +493,22 @@ export const careerTemplates = pgTable("career_templates", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// Manager Rank Config (for typed JSON column)
+export interface ManagerRankConfig {
+  name: string;
+  levels: number;
+  xpPerLevel: number;
+  color: string;
+  description?: string;
+}
+
 // Manager Career Tracks (customizable progression paths for managers by department/type)
 export const managerCareerTracks = pgTable("manager_career_tracks", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: text("name").notNull(), // e.g., "Post-Production Management", "IT Management"
   description: text("description"),
   departmentId: varchar("department_id"), // Optional: link to specific department
-  ranks: jsonb("ranks").notNull(), // Array of ManagerRankConfig similar to staff career templates
+  ranks: jsonb("ranks").$type<ManagerRankConfig[]>().notNull(),
   isDefault: boolean("is_default").default(false), // If true, this is the default manager track
   status: text("status").notNull().default("active"), // draft, active
   createdBy: varchar("created_by").notNull(),
