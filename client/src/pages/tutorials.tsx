@@ -876,6 +876,7 @@ interface AddSkillFormData {
 }
 
 function AddSkillDialog({ open, onOpenChange, departmentId, pathId, tier, onSaveComplete }: AddSkillDialogProps) {
+  const { user } = useAuth();
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState("basic");
   const [isSaving, setIsSaving] = useState(false);
@@ -913,7 +914,7 @@ function AddSkillDialog({ open, onOpenChange, departmentId, pathId, tier, onSave
   }, [open]);
 
   const createSkillMutation = useMutation({
-    mutationFn: async (data: { name: string; description: string; xpReward: number; departmentId: string; pathId: string; tier: number }) => {
+    mutationFn: async (data: { name: string; description: string; xpReward: number; departmentId: string; pathId: string; tier: number; createdBy: string }) => {
       const res = await apiRequest("POST", "/api/custom-skills", data);
       return res.json();
     },
@@ -934,6 +935,15 @@ function AddSkillDialog({ open, onOpenChange, departmentId, pathId, tier, onSave
       return;
     }
 
+    if (!user?.id) {
+      toast({
+        title: "Error",
+        description: "You must be logged in to create a skill.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     setIsSaving(true);
     
     try {
@@ -944,6 +954,7 @@ function AddSkillDialog({ open, onOpenChange, departmentId, pathId, tier, onSave
         departmentId,
         pathId,
         tier,
+        createdBy: user.id,
       });
       
       const skillId = `custom-${newSkill.id}`;
