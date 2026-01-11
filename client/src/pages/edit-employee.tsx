@@ -28,6 +28,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/lib/auth-context";
 import type { User, Department, House, CareerTemplate } from "@shared/schema";
+import { MANAGER_RANKS } from "@shared/schema";
 import { cn } from "@/lib/utils";
 
 export default function EditEmployeePage() {
@@ -213,6 +214,11 @@ export default function EditEmployeePage() {
   
   // Compute available ranks from career template
   const computeAvailableRanks = (): string[] => {
+    // Managers have a fixed career path - always use MANAGER_RANKS
+    if (formData.role === "manager") {
+      return [...MANAGER_RANKS];
+    }
+    
     const defaultRanks = ["Team Member", "Junior", "Mid", "Senior", "Lead"];
     const careerPathId = employee?.careerPathId || formData.careerPathId;
     
@@ -231,7 +237,6 @@ export default function EditEmployeePage() {
       ranks = [actualCurrentRank, ...ranks];
     }
     
-    console.log("DEBUG Available ranks:", ranks);
     return ranks;
   };
 
@@ -418,7 +423,19 @@ export default function EditEmployeePage() {
                 <Label>Role</Label>
                 <Select
                   value={formData.role}
-                  onValueChange={(value) => setFormData(prev => ({ ...prev, role: value }))}
+                  onValueChange={(value) => setFormData(prev => ({ 
+                    ...prev, 
+                    role: value,
+                    // When switching to manager, set default manager rank and clear career path
+                    ...(value === "manager" ? { 
+                      currentRank: MANAGER_RANKS[0], 
+                      careerPathId: "" 
+                    } : {}),
+                    // When switching from manager to employee, reset rank to first available
+                    ...(value === "employee" && prev.role === "manager" ? { 
+                      currentRank: "" 
+                    } : {})
+                  }))}
                 >
                   <SelectTrigger data-testid="select-role">
                     <SelectValue placeholder="Select role" />
@@ -464,27 +481,29 @@ export default function EditEmployeePage() {
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-2">
-                <Label>Career Path</Label>
-                <Select
-                  value={formData.careerPathId || "none"}
-                  onValueChange={(value) => setFormData(prev => ({ 
-                    ...prev, 
-                    careerPathId: value === "none" ? "" : value,
-                    currentRank: value === "none" ? "Team Member" : prev.currentRank
-                  }))}
-                >
-                  <SelectTrigger data-testid="select-career-path">
-                    <SelectValue placeholder="Select career path" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">No Career Path</SelectItem>
-                    {careerTemplates.map((template) => (
-                      <SelectItem key={template.id} value={template.id}>{template.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+              {formData.role !== "manager" && (
+                <div className="space-y-2">
+                  <Label>Career Path</Label>
+                  <Select
+                    value={formData.careerPathId || "none"}
+                    onValueChange={(value) => setFormData(prev => ({ 
+                      ...prev, 
+                      careerPathId: value === "none" ? "" : value,
+                      currentRank: value === "none" ? "Team Member" : prev.currentRank
+                    }))}
+                  >
+                    <SelectTrigger data-testid="select-career-path">
+                      <SelectValue placeholder="Select career path" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">No Career Path</SelectItem>
+                      {careerTemplates.map((template) => (
+                        <SelectItem key={template.id} value={template.id}>{template.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
             </div>
             <div className="space-y-2">
               <Label>Title</Label>
