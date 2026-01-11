@@ -208,6 +208,11 @@ export default function SkillTreePage() {
     return acc;
   }, {} as Record<number, SkillNode[]>);
 
+  // Sort each tier's nodes by XP reward (lowest to highest)
+  Object.values(groupedNodes).forEach(nodes => {
+    nodes.sort((a, b) => a.xpReward - b.xpReward);
+  });
+
   const handleDepartmentChange = (deptId: string) => {
     setSelectedDeptId(deptId);
     const dept = allDepartmentSkillTrees.find(d => d.id === deptId);
