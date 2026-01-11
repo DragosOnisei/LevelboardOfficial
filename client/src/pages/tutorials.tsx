@@ -66,7 +66,7 @@ function extractYouTubeVideoId(url: string): string | null {
   return null;
 }
 
-interface QuizQuestionWithAnswers extends SkillQuizQuestion {
+export interface QuizQuestionWithAnswers extends SkillQuizQuestion {
   answers: SkillQuizAnswer[];
 }
 
@@ -85,7 +85,7 @@ interface SkillEditorFormData {
   }[];
 }
 
-interface SkillEditorDialogProps {
+export interface SkillEditorDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   skill: SkillNode | null;
@@ -97,7 +97,7 @@ interface SkillEditorDialogProps {
   onSaveComplete: () => void;
 }
 
-function SkillEditorDialog({
+export function SkillEditorDialog({
   open,
   onOpenChange,
   skill,

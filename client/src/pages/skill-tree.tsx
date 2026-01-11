@@ -37,13 +37,14 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/lib/auth-context";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import type { SkillTutorial, CustomSkill } from "@shared/schema";
+import type { SkillTutorial, CustomSkill, SkillQuizQuestion, SkillQuizAnswer } from "@shared/schema";
 import { 
   allDepartmentSkillTrees, 
   type SkillNode, 
   type SkillPath, 
   type DepartmentSkillTrees 
 } from "@shared/skill-tree-data";
+import { SkillEditorDialog, type QuizQuestionWithAnswers } from "./tutorials";
 
 const getNodeStatusColor = (status: SkillNode["status"]) => {
   switch (status) {
@@ -83,10 +84,10 @@ export default function SkillTreePage() {
   const [selectedPath, setSelectedPath] = useState(userDepartment.paths[0]?.id || "");
   const [selectedNode, setSelectedNode] = useState<SkillNode | null>(null);
   
-  // Tutorial editing state
+  // Skill editor state
   const [editingSkillId, setEditingSkillId] = useState<string | null>(null);
-  const [tutorialUrl, setTutorialUrl] = useState("");
-  const [tutorialTitle, setTutorialTitle] = useState("");
+  const [editingSkill, setEditingSkill] = useState<SkillNode | null>(null);
+  const [editingCustomSkill, setEditingCustomSkill] = useState<CustomSkill | undefined>(undefined);
   
   // Check if user is a manager or owner
   const canEditTutorials = user?.role === "manager" || user?.role === "owner";
@@ -103,6 +104,25 @@ export default function SkillTreePage() {
     enabled: !!selectedDeptId && !!selectedPath,
   });
   
+  // Fetch quiz questions for editing skill
+  const { data: editingQuizData } = useQuery<{ questions: SkillQuizQuestion[]; answers: SkillQuizAnswer[] }>({
+    queryKey: ["/api/skill-tutorials", editingSkillId, "quiz"],
+    queryFn: async () => {
+      const res = await fetch(`/api/skill-tutorials/${editingSkillId}/quiz`);
+      return res.json();
+    },
+    enabled: !!editingSkillId,
+  });
+
+  // Combine questions with their answers
+  const editingQuestions: QuizQuestionWithAnswers[] = useMemo(() => {
+    if (!editingQuizData) return [];
+    return editingQuizData.questions.map(q => ({
+      ...q,
+      answers: editingQuizData.answers.filter(a => a.questionId === q.id)
+    }));
+  }, [editingQuizData]);
+
   // Get tutorial for a specific skill - uses just the nodeId since it's unique
   const getSkillTutorial = (nodeId: string) => {
     return skillTutorials.find(t => t.skillId === nodeId);
@@ -120,48 +140,23 @@ export default function SkillTreePage() {
     tier: skill.tier,
   });
   
-  // Mutation to update skill tutorial
-  const updateTutorialMutation = useMutation({
-    mutationFn: async ({ skillId, tutorialUrl, tutorialTitle }: { skillId: string; tutorialUrl: string; tutorialTitle: string }) => {
-      return apiRequest("PUT", `/api/skill-tutorials/${skillId}`, {
-        tutorialUrl,
-        tutorialTitle,
-        updatedBy: user?.id,
-      });
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/skill-tutorials"] });
-      toast({
-        title: "Tutorial Updated",
-        description: "The tutorial link has been saved successfully.",
-      });
-      setEditingSkillId(null);
-      setTutorialUrl("");
-      setTutorialTitle("");
-    },
-    onError: () => {
-      toast({
-        title: "Error",
-        description: "Failed to update tutorial link.",
-        variant: "destructive",
-      });
-    },
-  });
-  
-  const openEditDialog = (nodeId: string, nodeName: string) => {
-    const existing = getSkillTutorial(nodeId);
-    setEditingSkillId(nodeId);
-    setTutorialUrl(existing?.tutorialUrl || "");
-    setTutorialTitle(existing?.tutorialTitle || nodeName + " Tutorial");
+  // Open edit dialog for a skill
+  const openEditDialog = (node: SkillNode, customSkill?: CustomSkill) => {
+    setEditingSkillId(node.id);
+    setEditingSkill(node);
+    setEditingCustomSkill(customSkill);
   };
   
-  const handleSaveTutorial = () => {
-    if (!editingSkillId) return;
-    updateTutorialMutation.mutate({
-      skillId: editingSkillId,
-      tutorialUrl,
-      tutorialTitle,
-    });
+  const closeEditDialog = () => {
+    setEditingSkillId(null);
+    setEditingSkill(null);
+    setEditingCustomSkill(undefined);
+  };
+
+  const handleEditorSaveComplete = () => {
+    queryClient.invalidateQueries({ queryKey: ["/api/skill-tutorials"] });
+    queryClient.invalidateQueries({ queryKey: ["/api/custom-skills"] });
+    closeEditDialog();
   };
   
   useEffect(() => {
@@ -383,7 +378,11 @@ export default function SkillTreePage() {
                                         className="h-6 w-6 flex-shrink-0"
                                         onClick={(e) => {
                                           e.stopPropagation();
-                                          openEditDialog(node.id, node.name);
+                                          const isCustom = node.id.startsWith("custom-");
+                                          const customSkill = isCustom 
+                                            ? customSkills.find(cs => `custom-${cs.id}` === node.id)
+                                            : undefined;
+                                          openEditDialog(node, customSkill);
                                         }}
                                         data-testid={`button-edit-tutorial-${node.id}`}
                                       >
@@ -461,58 +460,18 @@ export default function SkillTreePage() {
         </motion.div>
       )}
 
-      {/* Edit Tutorial Dialog */}
-      <Dialog open={!!editingSkillId} onOpenChange={(open) => !open && setEditingSkillId(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Edit Tutorial Link</DialogTitle>
-            <DialogDescription>
-              Add a link to a tutorial or training resource for this skill. This will be visible to all employees.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label htmlFor="tutorialTitle">Tutorial Title</Label>
-              <Input
-                id="tutorialTitle"
-                placeholder="e.g., Introduction to SEO Basics"
-                value={tutorialTitle}
-                onChange={(e) => setTutorialTitle(e.target.value)}
-                data-testid="input-tutorial-title"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="tutorialUrl">Tutorial URL</Label>
-              <Input
-                id="tutorialUrl"
-                placeholder="https://example.com/tutorial"
-                value={tutorialUrl}
-                onChange={(e) => setTutorialUrl(e.target.value)}
-                data-testid="input-tutorial-url"
-              />
-              <p className="text-xs text-muted-foreground">
-                Paste a link to a YouTube video, online course, or training document.
-              </p>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setEditingSkillId(null)}
-              data-testid="button-cancel-tutorial"
-            >
-              Cancel
-            </Button>
-            <Button 
-              onClick={handleSaveTutorial}
-              disabled={updateTutorialMutation.isPending}
-              data-testid="button-save-tutorial"
-            >
-              {updateTutorialMutation.isPending ? "Saving..." : "Save Tutorial"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {/* Skill Editor Dialog */}
+      <SkillEditorDialog
+        open={!!editingSkillId}
+        onOpenChange={(open) => !open && closeEditDialog()}
+        skill={editingSkill}
+        skillId={editingSkillId || ""}
+        tutorial={editingSkillId ? getSkillTutorial(editingSkillId) : undefined}
+        existingQuestions={editingQuestions}
+        isCustomSkill={editingSkillId?.startsWith("custom-") || false}
+        customSkill={editingCustomSkill}
+        onSaveComplete={handleEditorSaveComplete}
+      />
     </div>
   );
 }
