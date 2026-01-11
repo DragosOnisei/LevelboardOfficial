@@ -281,6 +281,7 @@ export interface IStorage {
 
   // Skill Completions
   getSkillCompletion(userId: string, skillId: string): Promise<SkillCompletion | undefined>;
+  getAllSkillCompletions(userId: string): Promise<SkillCompletion[]>;
   createSkillCompletion(completion: InsertSkillCompletion): Promise<SkillCompletion>;
 
   // Career Path States
@@ -1769,6 +1770,11 @@ export class DatabaseStorage implements IStorage {
         eq(skillCompletions.skillId, skillId)
       ));
     return result;
+  }
+
+  async getAllSkillCompletions(userId: string): Promise<SkillCompletion[]> {
+    return db!.select().from(skillCompletions)
+      .where(eq(skillCompletions.userId, userId));
   }
 
   async createSkillCompletion(completion: InsertSkillCompletion): Promise<SkillCompletion> {
@@ -5166,6 +5172,11 @@ export class MemStorage implements IStorage {
   async getSkillCompletion(userId: string, skillId: string): Promise<SkillCompletion | undefined> {
     return Array.from(this.skillCompletionsMap.values())
       .find(c => c.userId === userId && c.skillId === skillId);
+  }
+
+  async getAllSkillCompletions(userId: string): Promise<SkillCompletion[]> {
+    return Array.from(this.skillCompletionsMap.values())
+      .filter(c => c.userId === userId);
   }
 
   async createSkillCompletion(completion: InsertSkillCompletion): Promise<SkillCompletion> {

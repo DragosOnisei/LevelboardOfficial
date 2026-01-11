@@ -1,7 +1,8 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { motion } from "framer-motion";
 import { 
-  BookOpen, Building2, ExternalLink, Pencil, Check, X, Link2, Plus, Trash2
+  BookOpen, Building2, ExternalLink, Pencil, Check, X, Link2, Plus, Trash2,
+  Video, HelpCircle, Play, Award, CheckCircle, AlertCircle, RotateCcw
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -26,11 +27,14 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Progress } from "@/components/ui/progress";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useAuth } from "@/lib/auth-context";
 import { useToast } from "@/hooks/use-toast";
-import type { SkillTutorial, CustomSkill } from "@shared/schema";
+import { useForm, useFieldArray, Controller } from "react-hook-form";
+import type { SkillTutorial, CustomSkill, SkillQuizQuestion, SkillQuizAnswer, SkillCompletion } from "@shared/schema";
 import { 
   allDepartmentSkillTrees, 
   type SkillNode,
@@ -49,18 +53,708 @@ const findDepartmentByName = (name: string | undefined): DepartmentSkillTrees =>
   return found || allDepartmentSkillTrees[0];
 };
 
+function extractYouTubeVideoId(url: string): string | null {
+  if (!url) return null;
+  const patterns = [
+    /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([^&\s?]+)/,
+    /^([a-zA-Z0-9_-]{11})$/
+  ];
+  for (const pattern of patterns) {
+    const match = url.match(pattern);
+    if (match) return match[1];
+  }
+  return null;
+}
+
+interface QuizQuestionWithAnswers extends SkillQuizQuestion {
+  answers: SkillQuizAnswer[];
+}
+
+interface SkillEditorFormData {
+  name: string;
+  description: string;
+  xpReward: number;
+  videoUrl: string;
+  questions: {
+    questionText: string;
+    answers: {
+      answerText: string;
+      isCorrect: boolean;
+    }[];
+  }[];
+}
+
+interface SkillEditorDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  skill: SkillNode | null;
+  skillId: string;
+  tutorial: SkillTutorial | undefined;
+  existingQuestions: QuizQuestionWithAnswers[];
+  isCustomSkill: boolean;
+  customSkill?: CustomSkill;
+  onSaveComplete: () => void;
+}
+
+function SkillEditorDialog({
+  open,
+  onOpenChange,
+  skill,
+  skillId,
+  tutorial,
+  existingQuestions,
+  isCustomSkill,
+  customSkill,
+  onSaveComplete,
+}: SkillEditorDialogProps) {
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const [activeTab, setActiveTab] = useState("basic");
+  
+  const defaultValues: SkillEditorFormData = {
+    name: customSkill?.name || skill?.name || "",
+    description: customSkill?.description || skill?.description || "",
+    xpReward: customSkill?.xpReward || skill?.xpReward || 50,
+    videoUrl: tutorial?.videoUrl || "",
+    questions: existingQuestions.length > 0 
+      ? existingQuestions.map(q => ({
+          questionText: q.questionText,
+          answers: q.answers.length > 0 
+            ? q.answers.map(a => ({ answerText: a.answerText, isCorrect: a.isCorrect }))
+            : [
+                { answerText: "", isCorrect: true },
+                { answerText: "", isCorrect: false },
+                { answerText: "", isCorrect: false },
+                { answerText: "", isCorrect: false },
+              ]
+        }))
+      : [{
+          questionText: "",
+          answers: [
+            { answerText: "", isCorrect: true },
+            { answerText: "", isCorrect: false },
+            { answerText: "", isCorrect: false },
+            { answerText: "", isCorrect: false },
+          ]
+        }]
+  };
+
+  const form = useForm<SkillEditorFormData>({
+    defaultValues,
+  });
+
+  const { fields: questionFields, append: appendQuestion, remove: removeQuestion } = useFieldArray({
+    control: form.control,
+    name: "questions",
+  });
+
+  useEffect(() => {
+    if (open) {
+      form.reset(defaultValues);
+    }
+  }, [open, skillId, existingQuestions]);
+
+  const saveVideoMutation = useMutation({
+    mutationFn: async (videoUrl: string) => {
+      return apiRequest("PUT", `/api/skill-tutorials/${skillId}/video`, { videoUrl });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/skill-tutorials"] });
+    },
+  });
+
+  const saveQuizMutation = useMutation({
+    mutationFn: async (questions: SkillEditorFormData["questions"]) => {
+      return apiRequest("PUT", `/api/skill-tutorials/${skillId}/quiz`, { questions });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/skill-tutorials", skillId, "quiz"] });
+    },
+  });
+
+  const updateCustomSkillMutation = useMutation({
+    mutationFn: async (data: { name: string; description: string; xpReward: number }) => {
+      if (!customSkill) return;
+      return apiRequest("PUT", `/api/custom-skills/${customSkill.id}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/custom-skills"] });
+    },
+  });
+
+  const handleSave = async () => {
+    const data = form.getValues();
+    
+    try {
+      const promises: Promise<any>[] = [];
+      
+      if (data.videoUrl !== (tutorial?.videoUrl || "")) {
+        promises.push(saveVideoMutation.mutateAsync(data.videoUrl));
+      }
+      
+      const hasQuestions = data.questions.some(q => q.questionText.trim());
+      if (hasQuestions) {
+        const validQuestions = data.questions.filter(q => 
+          q.questionText.trim() && 
+          q.answers.some(a => a.answerText.trim() && a.isCorrect) &&
+          q.answers.filter(a => a.answerText.trim()).length >= 2
+        );
+        if (validQuestions.length > 0) {
+          promises.push(saveQuizMutation.mutateAsync(validQuestions));
+        }
+      }
+      
+      if (isCustomSkill && customSkill) {
+        if (data.name !== customSkill.name || 
+            data.description !== customSkill.description || 
+            data.xpReward !== customSkill.xpReward) {
+          promises.push(updateCustomSkillMutation.mutateAsync({
+            name: data.name,
+            description: data.description,
+            xpReward: data.xpReward,
+          }));
+        }
+      }
+      
+      await Promise.all(promises);
+      
+      toast({
+        title: "Saved Successfully",
+        description: "Skill tutorial and quiz have been updated.",
+      });
+      
+      onSaveComplete();
+      onOpenChange(false);
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to save changes. Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleSetCorrectAnswer = (questionIndex: number, answerIndex: number) => {
+    const questions = form.getValues("questions");
+    questions[questionIndex].answers = questions[questionIndex].answers.map((a, i) => ({
+      ...a,
+      isCorrect: i === answerIndex
+    }));
+    form.setValue("questions", questions);
+  };
+
+  const addNewQuestion = () => {
+    appendQuestion({
+      questionText: "",
+      answers: [
+        { answerText: "", isCorrect: true },
+        { answerText: "", isCorrect: false },
+        { answerText: "", isCorrect: false },
+        { answerText: "", isCorrect: false },
+      ]
+    });
+  };
+
+  const isSaving = saveVideoMutation.isPending || saveQuizMutation.isPending || updateCustomSkillMutation.isPending;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Pencil className="h-5 w-5" />
+            Edit Skill: {skill?.name || customSkill?.name}
+          </DialogTitle>
+          <DialogDescription>
+            Configure tutorial video and quiz questions for this skill.
+          </DialogDescription>
+        </DialogHeader>
+
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+          <TabsList className="grid w-full grid-cols-3">
+            <TabsTrigger value="basic" data-testid="tab-basic-info">
+              Basic Info
+            </TabsTrigger>
+            <TabsTrigger value="tutorial" data-testid="tab-tutorial">
+              <Video className="h-4 w-4 mr-1" />
+              Tutorial
+            </TabsTrigger>
+            <TabsTrigger value="quiz" data-testid="tab-quiz">
+              <HelpCircle className="h-4 w-4 mr-1" />
+              Quiz
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="basic" className="space-y-4 mt-4">
+            <div className="space-y-2">
+              <Label htmlFor="skill-name">Skill Name</Label>
+              <Input
+                id="skill-name"
+                {...form.register("name")}
+                disabled={!isCustomSkill}
+                placeholder="Skill name"
+                data-testid="input-skill-name"
+              />
+              {!isCustomSkill && (
+                <p className="text-xs text-muted-foreground">
+                  Built-in skill names cannot be changed.
+                </p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="skill-description">Description</Label>
+              <Textarea
+                id="skill-description"
+                {...form.register("description")}
+                disabled={!isCustomSkill}
+                placeholder="Describe what this skill teaches..."
+                data-testid="input-skill-description"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="skill-xp">XP Reward</Label>
+              <Input
+                id="skill-xp"
+                type="number"
+                {...form.register("xpReward", { valueAsNumber: true })}
+                disabled={!isCustomSkill}
+                min={0}
+                data-testid="input-skill-xp"
+              />
+            </div>
+          </TabsContent>
+
+          <TabsContent value="tutorial" className="space-y-4 mt-4">
+            <div className="space-y-2">
+              <Label htmlFor="video-url">YouTube Video URL</Label>
+              <Input
+                id="video-url"
+                {...form.register("videoUrl")}
+                placeholder="https://www.youtube.com/watch?v=..."
+                data-testid="input-video-url"
+              />
+              <p className="text-xs text-muted-foreground">
+                Paste a YouTube video URL. Employees will watch this before taking the quiz.
+              </p>
+            </div>
+            
+            {form.watch("videoUrl") && extractYouTubeVideoId(form.watch("videoUrl")) && (
+              <div className="aspect-video rounded-lg overflow-hidden border">
+                <iframe
+                  src={`https://www.youtube.com/embed/${extractYouTubeVideoId(form.watch("videoUrl"))}`}
+                  className="w-full h-full"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                  title="Tutorial Preview"
+                />
+              </div>
+            )}
+          </TabsContent>
+
+          <TabsContent value="quiz" className="space-y-4 mt-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h4 className="font-medium">Quiz Questions</h4>
+                <p className="text-sm text-muted-foreground">
+                  Create multiple choice questions. Mark the correct answer for each.
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={addNewQuestion}
+                data-testid="button-add-question"
+              >
+                <Plus className="h-4 w-4 mr-1" />
+                Add Question
+              </Button>
+            </div>
+
+            <div className="space-y-6">
+              {questionFields.map((field, qIndex) => (
+                <Card key={field.id} className="p-4">
+                  <div className="space-y-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex-1 space-y-2">
+                        <Label>Question {qIndex + 1}</Label>
+                        <Input
+                          {...form.register(`questions.${qIndex}.questionText`)}
+                          placeholder="Enter your question..."
+                          data-testid={`input-question-${qIndex}`}
+                        />
+                      </div>
+                      {questionFields.length > 1 && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => removeQuestion(qIndex)}
+                          className="mt-6"
+                          data-testid={`button-remove-question-${qIndex}`}
+                        >
+                          <Trash2 className="h-4 w-4 text-destructive" />
+                        </Button>
+                      )}
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label className="text-sm text-muted-foreground">
+                        Answer Options (select the correct one)
+                      </Label>
+                      {[0, 1, 2, 3].map((aIndex) => (
+                        <div key={aIndex} className="flex items-center gap-2">
+                          <Controller
+                            control={form.control}
+                            name={`questions.${qIndex}.answers.${aIndex}.isCorrect`}
+                            render={({ field: correctField }) => (
+                              <Button
+                                type="button"
+                                variant={correctField.value ? "default" : "outline"}
+                                size="icon"
+                                className="shrink-0"
+                                onClick={() => handleSetCorrectAnswer(qIndex, aIndex)}
+                                data-testid={`button-correct-${qIndex}-${aIndex}`}
+                              >
+                                <Check className={`h-4 w-4 ${correctField.value ? "text-white" : ""}`} />
+                              </Button>
+                            )}
+                          />
+                          <Input
+                            {...form.register(`questions.${qIndex}.answers.${aIndex}.answerText`)}
+                            placeholder={`Answer option ${aIndex + 1}`}
+                            className="flex-1"
+                            data-testid={`input-answer-${qIndex}-${aIndex}`}
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </Card>
+              ))}
+            </div>
+          </TabsContent>
+        </Tabs>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button 
+            onClick={handleSave} 
+            disabled={isSaving}
+            data-testid="button-save-skill-editor"
+          >
+            {isSaving ? "Saving..." : "Save Changes"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+interface QuizTakingDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  skill: SkillNode | null;
+  skillId: string;
+  tutorial: SkillTutorial | undefined;
+  questions: QuizQuestionWithAnswers[];
+  existingCompletion: SkillCompletion | undefined;
+  onComplete: () => void;
+}
+
+function QuizTakingDialog({
+  open,
+  onOpenChange,
+  skill,
+  skillId,
+  tutorial,
+  questions,
+  existingCompletion,
+  onComplete,
+}: QuizTakingDialogProps) {
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [result, setResult] = useState<{
+    score: number;
+    passed: boolean;
+    xpAwarded: number;
+    badges: string[];
+  } | null>(null);
+  const [showingResults, setShowingResults] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setAnswers({});
+      setResult(null);
+      setShowingResults(false);
+    }
+  }, [open]);
+
+  const submitMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", `/api/skill-tutorials/${skillId}/submit`, {
+        userId: user?.id,
+        answers,
+      });
+      return res.json();
+    },
+    onSuccess: (data) => {
+      setResult({
+        score: data.score,
+        passed: data.passed,
+        xpAwarded: data.xpAwarded || 0,
+        badges: data.awardedBadges || [],
+      });
+      setShowingResults(true);
+      queryClient.invalidateQueries({ queryKey: ["/api/skill-completions"] });
+      onComplete();
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to submit quiz. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleAnswerChange = (questionId: string, answerId: string) => {
+    setAnswers(prev => ({ ...prev, [questionId]: answerId }));
+  };
+
+  const handleSubmit = () => {
+    if (Object.keys(answers).length < questions.length) {
+      toast({
+        title: "Incomplete Quiz",
+        description: "Please answer all questions before submitting.",
+        variant: "destructive",
+      });
+      return;
+    }
+    submitMutation.mutate();
+  };
+
+  const handleRetake = () => {
+    setAnswers({});
+    setResult(null);
+    setShowingResults(false);
+  };
+
+  const videoId = tutorial?.videoUrl ? extractYouTubeVideoId(tutorial.videoUrl) : null;
+  const allAnswered = Object.keys(answers).length === questions.length;
+
+  if (questions.length === 0) {
+    return (
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{skill?.name}</DialogTitle>
+            <DialogDescription>
+              {skill?.description}
+            </DialogDescription>
+          </DialogHeader>
+          
+          {videoId && (
+            <div className="aspect-video rounded-lg overflow-hidden border">
+              <iframe
+                src={`https://www.youtube.com/embed/${videoId}`}
+                className="w-full h-full"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+                title={skill?.name}
+              />
+            </div>
+          )}
+          
+          <div className="text-center py-4">
+            <AlertCircle className="h-12 w-12 text-muted-foreground mx-auto mb-2" />
+            <p className="text-muted-foreground">
+              No quiz available for this skill yet.
+            </p>
+          </div>
+          
+          <DialogFooter>
+            <Button onClick={() => onOpenChange(false)}>Close</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Play className="h-5 w-5" />
+            {skill?.name}
+          </DialogTitle>
+          <DialogDescription>
+            {existingCompletion?.passed 
+              ? "You've already completed this skill! Review below."
+              : skill?.description
+            }
+          </DialogDescription>
+        </DialogHeader>
+
+        {showingResults && result ? (
+          <div className="space-y-6 py-4">
+            <div className="text-center space-y-4">
+              {result.passed ? (
+                <>
+                  <div className="w-20 h-20 bg-green-100 dark:bg-green-900/30 rounded-full flex items-center justify-center mx-auto">
+                    <CheckCircle className="h-10 w-10 text-green-600 dark:text-green-400" />
+                  </div>
+                  <h3 className="text-2xl font-bold text-green-600 dark:text-green-400">
+                    Congratulations!
+                  </h3>
+                  <p className="text-muted-foreground">
+                    You passed with a score of {result.score}%
+                  </p>
+                </>
+              ) : (
+                <>
+                  <div className="w-20 h-20 bg-red-100 dark:bg-red-900/30 rounded-full flex items-center justify-center mx-auto">
+                    <AlertCircle className="h-10 w-10 text-red-600 dark:text-red-400" />
+                  </div>
+                  <h3 className="text-2xl font-bold text-red-600 dark:text-red-400">
+                    Not Quite!
+                  </h3>
+                  <p className="text-muted-foreground">
+                    You scored {result.score}%. You need 70% to pass.
+                  </p>
+                </>
+              )}
+              
+              <div className="flex items-center justify-center gap-4 pt-4">
+                <div className="text-center">
+                  <div className="text-3xl font-bold">{result.score}%</div>
+                  <div className="text-sm text-muted-foreground">Score</div>
+                </div>
+                {result.passed && result.xpAwarded > 0 && (
+                  <div className="text-center">
+                    <div className="text-3xl font-bold text-primary">+{result.xpAwarded}</div>
+                    <div className="text-sm text-muted-foreground">XP Earned</div>
+                  </div>
+                )}
+              </div>
+
+              {result.passed && result.badges.length > 0 && (
+                <div className="pt-4">
+                  <div className="flex items-center justify-center gap-2">
+                    <Award className="h-5 w-5 text-amber-500" />
+                    <span className="font-medium">Badge Earned:</span>
+                    {result.badges.map((badge, i) => (
+                      <Badge key={i} variant="secondary">{badge}</Badge>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <DialogFooter>
+              {!result.passed && (
+                <Button variant="outline" onClick={handleRetake} data-testid="button-retake-quiz">
+                  <RotateCcw className="h-4 w-4 mr-1" />
+                  Retake Quiz
+                </Button>
+              )}
+              <Button onClick={() => onOpenChange(false)}>
+                {result.passed ? "Done" : "Close"}
+              </Button>
+            </DialogFooter>
+          </div>
+        ) : (
+          <>
+            {videoId && (
+              <div className="aspect-video rounded-lg overflow-hidden border">
+                <iframe
+                  src={`https://www.youtube.com/embed/${videoId}`}
+                  className="w-full h-full"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                  title={skill?.name}
+                  data-testid="video-player"
+                />
+              </div>
+            )}
+
+            <div className="space-y-6">
+              <div className="flex items-center justify-between">
+                <h4 className="font-medium">Quiz Questions</h4>
+                <Badge variant="outline">
+                  {Object.keys(answers).length} / {questions.length} answered
+                </Badge>
+              </div>
+
+              {questions.map((question, qIndex) => (
+                <Card key={question.id} className="p-4">
+                  <div className="space-y-3">
+                    <p className="font-medium">
+                      {qIndex + 1}. {question.questionText}
+                    </p>
+                    <RadioGroup
+                      value={answers[question.id] || ""}
+                      onValueChange={(value) => handleAnswerChange(question.id, value)}
+                      data-testid={`radio-group-question-${qIndex}`}
+                    >
+                      {question.answers.map((answer, aIndex) => (
+                        <div key={answer.id} className="flex items-center space-x-2">
+                          <RadioGroupItem 
+                            value={answer.id} 
+                            id={`answer-${question.id}-${answer.id}`}
+                            data-testid={`radio-answer-${qIndex}-${aIndex}`}
+                          />
+                          <Label 
+                            htmlFor={`answer-${question.id}-${answer.id}`}
+                            className="cursor-pointer"
+                          >
+                            {answer.answerText}
+                          </Label>
+                        </div>
+                      ))}
+                    </RadioGroup>
+                  </div>
+                </Card>
+              ))}
+            </div>
+
+            <DialogFooter>
+              <Button variant="outline" onClick={() => onOpenChange(false)}>
+                Cancel
+              </Button>
+              <Button 
+                onClick={handleSubmit}
+                disabled={!allAnswered || submitMutation.isPending}
+                data-testid="button-submit-quiz"
+              >
+                {submitMutation.isPending ? "Submitting..." : "Submit Quiz"}
+              </Button>
+            </DialogFooter>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 interface SkillRowProps {
   node: SkillNode;
   tutorial: SkillTutorial | undefined;
   canEdit: boolean;
   departmentId: string;
   pathId: string;
-  onSave: (skillId: string, url: string, title: string) => void;
   isSaving: boolean;
   isCustom?: boolean;
   customSkillId?: string;
+  customSkill?: CustomSkill;
   onDeleteCustom?: (id: string) => void;
-  onEditCustom?: (skill: CustomSkill) => void;
+  onEditSkill: (node: SkillNode, isCustom: boolean, customSkill?: CustomSkill) => void;
+  onTakeQuiz: (node: SkillNode) => void;
+  completion?: SkillCompletion;
 }
 
 function SkillTutorialRow({ 
@@ -69,35 +763,28 @@ function SkillTutorialRow({
   canEdit, 
   departmentId,
   pathId,
-  onSave,
   isSaving,
   isCustom,
   customSkillId,
+  customSkill,
   onDeleteCustom,
-  onEditCustom,
+  onEditSkill,
+  onTakeQuiz,
+  completion,
 }: SkillRowProps) {
-  const [isEditing, setIsEditing] = useState(false);
-  const [editUrl, setEditUrl] = useState(tutorial?.tutorialUrl || "");
-  const [editTitle, setEditTitle] = useState(tutorial?.tutorialTitle || node.name);
-
-  const handleSave = () => {
-    onSave(node.id, editUrl, editTitle);
-    setIsEditing(false);
-  };
-
-  const handleCancel = () => {
-    setEditUrl(tutorial?.tutorialUrl || "");
-    setEditTitle(tutorial?.tutorialTitle || node.name);
-    setIsEditing(false);
-  };
+  const isCompleted = completion?.passed;
 
   return (
     <div 
-      className="flex items-center justify-between p-3 rounded-md border bg-card hover-elevate"
+      className={`flex items-center justify-between p-3 rounded-md border bg-card hover-elevate cursor-pointer ${isCompleted ? "border-green-500/50" : ""}`}
+      onClick={() => !canEdit && onTakeQuiz(node)}
       data-testid={`tutorial-row-${node.id}`}
     >
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
+          {isCompleted && (
+            <CheckCircle className="h-4 w-4 text-green-500 shrink-0" />
+          )}
           <span className="font-medium truncate">{node.name}</span>
           <Badge variant="outline" className="text-xs">
             +{node.xpReward} XP
@@ -107,82 +794,60 @@ function SkillTutorialRow({
               Custom
             </Badge>
           )}
+          {isCompleted && (
+            <Badge className="bg-green-500/10 text-green-600 dark:text-green-400 border-green-500/30 text-xs">
+              Completed ({completion?.quizScore}%)
+            </Badge>
+          )}
         </div>
         <p className="text-sm text-muted-foreground truncate mt-0.5">
           {node.description}
         </p>
       </div>
 
-      {isEditing ? (
-        <div className="flex items-center gap-2 ml-4">
-          <Input
-            value={editUrl}
-            onChange={(e) => setEditUrl(e.target.value)}
-            placeholder="Tutorial URL..."
-            className="w-64"
-            data-testid={`input-tutorial-url-${node.id}`}
-          />
+      <div className="flex items-center gap-2 ml-4" onClick={(e) => e.stopPropagation()}>
+        {tutorial?.videoUrl && (
+          <Badge variant="outline" className="text-xs">
+            <Video className="h-3 w-3 mr-1" />
+            Video
+          </Badge>
+        )}
+        
+        {!canEdit && (
           <Button
-            size="icon"
-            variant="ghost"
-            onClick={handleSave}
-            disabled={isSaving}
-            data-testid={`button-save-${node.id}`}
+            size="sm"
+            variant={isCompleted ? "outline" : "default"}
+            onClick={() => onTakeQuiz(node)}
+            data-testid={`button-take-quiz-${node.id}`}
           >
-            <Check className="h-4 w-4 text-green-500" />
+            <Play className="h-4 w-4 mr-1" />
+            {isCompleted ? "Review" : "Start"}
           </Button>
-          <Button
-            size="icon"
-            variant="ghost"
-            onClick={handleCancel}
-            data-testid={`button-cancel-${node.id}`}
-          >
-            <X className="h-4 w-4 text-muted-foreground" />
-          </Button>
-        </div>
-      ) : (
-        <div className="flex items-center gap-2 ml-4">
-          {tutorial?.tutorialUrl ? (
-            <a
-              href={tutorial.tutorialUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-1 text-sm text-primary hover:underline"
-              data-testid={`link-tutorial-${node.id}`}
+        )}
+        
+        {canEdit && (
+          <>
+            <Button
+              size="icon"
+              variant="ghost"
+              onClick={() => onEditSkill(node, !!isCustom, customSkill)}
+              data-testid={`button-edit-${node.id}`}
             >
-              <Link2 className="h-4 w-4" />
-              View Tutorial
-              <ExternalLink className="h-3 w-3" />
-            </a>
-          ) : (
-            <span className="text-sm text-muted-foreground italic">
-              No tutorial available
-            </span>
-          )}
-          {canEdit && (
-            <>
+              <Pencil className="h-4 w-4" />
+            </Button>
+            {isCustom && customSkillId && onDeleteCustom && (
               <Button
                 size="icon"
                 variant="ghost"
-                onClick={() => setIsEditing(true)}
-                data-testid={`button-edit-${node.id}`}
+                onClick={() => onDeleteCustom(customSkillId)}
+                data-testid={`button-delete-${node.id}`}
               >
-                <Pencil className="h-4 w-4" />
+                <Trash2 className="h-4 w-4 text-destructive" />
               </Button>
-              {isCustom && customSkillId && onDeleteCustom && (
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  onClick={() => onDeleteCustom(customSkillId)}
-                  data-testid={`button-delete-${node.id}`}
-                >
-                  <Trash2 className="h-4 w-4 text-destructive" />
-                </Button>
-              )}
-            </>
-          )}
-        </div>
-      )}
+            )}
+          </>
+        )}
+      </div>
     </div>
   );
 }
@@ -288,6 +953,16 @@ export default function TutorialsPage() {
   const [selectedPath, setSelectedPath] = useState(selectedDepartment.paths[0]?.id || "");
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [addDialogTier, setAddDialogTier] = useState(1);
+  
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [editorSkill, setEditorSkill] = useState<SkillNode | null>(null);
+  const [editorSkillId, setEditorSkillId] = useState("");
+  const [editorIsCustom, setEditorIsCustom] = useState(false);
+  const [editorCustomSkill, setEditorCustomSkill] = useState<CustomSkill | undefined>();
+  
+  const [quizOpen, setQuizOpen] = useState(false);
+  const [quizSkill, setQuizSkill] = useState<SkillNode | null>(null);
+  const [quizSkillId, setQuizSkillId] = useState("");
 
   const currentPath = useMemo(() => 
     selectedDepartment.paths.find(p => p.id === selectedPath) || selectedDepartment.paths[0],
@@ -305,11 +980,33 @@ export default function TutorialsPage() {
     queryFn: () => fetch(`/api/custom-skills?departmentId=${selectedDeptId}&pathId=${selectedPath}`).then(r => r.json()),
   });
 
+  const { data: skillCompletions = [] } = useQuery<SkillCompletion[]>({
+    queryKey: ["/api/skill-completions", user?.id],
+    queryFn: () => fetch(`/api/skill-completions?userId=${user?.id}`).then(r => r.json()),
+    enabled: !!user?.id,
+  });
+
+  const { data: editorQuestions = [] } = useQuery<QuizQuestionWithAnswers[]>({
+    queryKey: ["/api/skill-tutorials", editorSkillId, "quiz"],
+    queryFn: () => fetch(`/api/skill-tutorials/${editorSkillId}/quiz`).then(r => r.json()),
+    enabled: !!editorSkillId && editorOpen,
+  });
+
+  const { data: quizQuestions = [] } = useQuery<QuizQuestionWithAnswers[]>({
+    queryKey: ["/api/skill-tutorials", quizSkillId, "quiz"],
+    queryFn: () => fetch(`/api/skill-tutorials/${quizSkillId}/quiz`).then(r => r.json()),
+    enabled: !!quizSkillId && quizOpen,
+  });
+
   const getSkillTutorial = (nodeId: string) => {
     const byNodeId = skillTutorials.find(t => t.skillId === nodeId);
     if (byNodeId) return byNodeId;
     const skillId = `${selectedDeptId}-${selectedPath}-${nodeId}`;
     return skillTutorials.find(t => t.skillId === skillId);
+  };
+
+  const getSkillCompletion = (nodeId: string) => {
+    return skillCompletions.find(c => c.skillId === nodeId);
   };
 
   const updateTutorialMutation = useMutation({
@@ -386,10 +1083,6 @@ export default function TutorialsPage() {
     },
   });
 
-  const handleSaveTutorial = (skillId: string, url: string, title: string) => {
-    updateTutorialMutation.mutate({ skillId, tutorialUrl: url, tutorialTitle: title });
-  };
-
   const handleDepartmentChange = (deptId: string) => {
     setSelectedDeptId(deptId);
     const dept = allDepartmentSkillTrees.find(d => d.id === deptId);
@@ -413,7 +1106,23 @@ export default function TutorialsPage() {
     }
   };
 
-  // Convert custom skills to SkillNode format for display
+  const handleEditSkill = (node: SkillNode, isCustom: boolean, customSkill?: CustomSkill) => {
+    const skillId = isCustom && customSkill ? `custom-${customSkill.id}` : node.id;
+    setEditorSkill(node);
+    setEditorSkillId(skillId);
+    setEditorIsCustom(isCustom);
+    setEditorCustomSkill(customSkill);
+    setEditorOpen(true);
+  };
+
+  const handleTakeQuiz = (node: SkillNode) => {
+    const isCustom = node.id.startsWith("custom-");
+    const skillId = node.id;
+    setQuizSkill(node);
+    setQuizSkillId(skillId);
+    setQuizOpen(true);
+  };
+
   const customSkillToNode = (skill: CustomSkill): SkillNode => ({
     id: `custom-${skill.id}`,
     name: skill.name,
@@ -425,12 +1134,10 @@ export default function TutorialsPage() {
     tier: skill.tier,
   });
 
-  // Get static nodes by tier
   const staticTier1 = currentPath?.nodes.filter(n => n.tier === 1) || [];
   const staticTier2 = currentPath?.nodes.filter(n => n.tier === 2) || [];
   const staticTier3 = currentPath?.nodes.filter(n => n.tier === 3) || [];
 
-  // Get custom skills by tier
   const customTier1 = customSkills.filter(s => s.tier === 1);
   const customTier2 = customSkills.filter(s => s.tier === 2);
   const customTier3 = customSkills.filter(s => s.tier === 3);
@@ -465,7 +1172,10 @@ export default function TutorialsPage() {
             Skill Tutorials
           </h1>
           <p className="text-muted-foreground">
-            Access tutorials for each skill in your department's skill tree
+            {canEdit 
+              ? "Manage tutorials and quizzes for your team's skill development"
+              : "Complete tutorials and quizzes to earn XP and badges"
+            }
           </p>
         </div>
         
@@ -538,8 +1248,10 @@ export default function TutorialsPage() {
                       canEdit={canEdit}
                       departmentId={selectedDeptId}
                       pathId={selectedPath}
-                      onSave={handleSaveTutorial}
                       isSaving={updateTutorialMutation.isPending}
+                      onEditSkill={handleEditSkill}
+                      onTakeQuiz={handleTakeQuiz}
+                      completion={getSkillCompletion(node.id)}
                     />
                   ))}
                   {customTier1.map((skill) => (
@@ -550,11 +1262,14 @@ export default function TutorialsPage() {
                       canEdit={canEdit}
                       departmentId={selectedDeptId}
                       pathId={selectedPath}
-                      onSave={handleSaveTutorial}
                       isSaving={updateTutorialMutation.isPending}
                       isCustom
                       customSkillId={skill.id}
+                      customSkill={skill}
                       onDeleteCustom={handleDeleteCustomSkill}
+                      onEditSkill={handleEditSkill}
+                      onTakeQuiz={handleTakeQuiz}
+                      completion={getSkillCompletion(`custom-${skill.id}`)}
                     />
                   ))}
                 </div>
@@ -587,8 +1302,10 @@ export default function TutorialsPage() {
                       canEdit={canEdit}
                       departmentId={selectedDeptId}
                       pathId={selectedPath}
-                      onSave={handleSaveTutorial}
                       isSaving={updateTutorialMutation.isPending}
+                      onEditSkill={handleEditSkill}
+                      onTakeQuiz={handleTakeQuiz}
+                      completion={getSkillCompletion(node.id)}
                     />
                   ))}
                   {customTier2.map((skill) => (
@@ -599,11 +1316,14 @@ export default function TutorialsPage() {
                       canEdit={canEdit}
                       departmentId={selectedDeptId}
                       pathId={selectedPath}
-                      onSave={handleSaveTutorial}
                       isSaving={updateTutorialMutation.isPending}
                       isCustom
                       customSkillId={skill.id}
+                      customSkill={skill}
                       onDeleteCustom={handleDeleteCustomSkill}
+                      onEditSkill={handleEditSkill}
+                      onTakeQuiz={handleTakeQuiz}
+                      completion={getSkillCompletion(`custom-${skill.id}`)}
                     />
                   ))}
                 </div>
@@ -636,8 +1356,10 @@ export default function TutorialsPage() {
                       canEdit={canEdit}
                       departmentId={selectedDeptId}
                       pathId={selectedPath}
-                      onSave={handleSaveTutorial}
                       isSaving={updateTutorialMutation.isPending}
+                      onEditSkill={handleEditSkill}
+                      onTakeQuiz={handleTakeQuiz}
+                      completion={getSkillCompletion(node.id)}
                     />
                   ))}
                   {customTier3.map((skill) => (
@@ -648,11 +1370,14 @@ export default function TutorialsPage() {
                       canEdit={canEdit}
                       departmentId={selectedDeptId}
                       pathId={selectedPath}
-                      onSave={handleSaveTutorial}
                       isSaving={updateTutorialMutation.isPending}
                       isCustom
                       customSkillId={skill.id}
+                      customSkill={skill}
                       onDeleteCustom={handleDeleteCustomSkill}
+                      onEditSkill={handleEditSkill}
+                      onTakeQuiz={handleTakeQuiz}
+                      completion={getSkillCompletion(`custom-${skill.id}`)}
                     />
                   ))}
                 </div>
@@ -670,6 +1395,34 @@ export default function TutorialsPage() {
         tier={addDialogTier}
         onSave={handleSaveNewSkill}
         isPending={createCustomSkillMutation.isPending}
+      />
+
+      <SkillEditorDialog
+        open={editorOpen}
+        onOpenChange={setEditorOpen}
+        skill={editorSkill}
+        skillId={editorSkillId}
+        tutorial={getSkillTutorial(editorSkillId)}
+        existingQuestions={editorQuestions}
+        isCustomSkill={editorIsCustom}
+        customSkill={editorCustomSkill}
+        onSaveComplete={() => {
+          queryClient.invalidateQueries({ queryKey: ["/api/skill-tutorials"] });
+          queryClient.invalidateQueries({ queryKey: ["/api/custom-skills"] });
+        }}
+      />
+
+      <QuizTakingDialog
+        open={quizOpen}
+        onOpenChange={setQuizOpen}
+        skill={quizSkill}
+        skillId={quizSkillId}
+        tutorial={getSkillTutorial(quizSkillId)}
+        questions={quizQuestions}
+        existingCompletion={getSkillCompletion(quizSkillId)}
+        onComplete={() => {
+          queryClient.invalidateQueries({ queryKey: ["/api/skill-completions"] });
+        }}
       />
     </div>
   );

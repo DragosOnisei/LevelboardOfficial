@@ -3224,6 +3224,21 @@ export async function registerRoutes(
     }
   });
 
+  // Get all skill completions for a user
+  app.get("/api/skill-completions", async (req, res) => {
+    try {
+      const userId = req.query.userId as string;
+      if (!userId) {
+        return res.status(400).json({ error: "userId is required" });
+      }
+      const completions = await storage.getAllSkillCompletions(userId);
+      res.json(completions);
+    } catch (error) {
+      console.error("Get all skill completions error:", error);
+      res.status(500).json({ error: "Failed to get skill completions" });
+    }
+  });
+
   // Submit quiz answers and grade
   app.post("/api/skill-tutorials/:skillId/submit", async (req, res) => {
     try {
@@ -3260,8 +3275,22 @@ export async function registerRoutes(
       }
 
       const score = Math.round((correct / questions.length) * 100);
-      const passed = score >= 80;
-      const xpToAward = passed ? 50 : 0;
+      const passed = score >= 70; // 70% passing threshold
+      
+      // Get all custom skills once for use throughout the handler
+      const allCustomSkills = await storage.getAllCustomSkills();
+      
+      // Get the skill XP reward from tutorial or custom skill
+      let xpToAward = 0;
+      let customSkill = allCustomSkills.find(s => `custom-${s.id}` === skillId);
+      if (passed) {
+        if (customSkill) {
+          xpToAward = customSkill.xpReward;
+        } else {
+          // Default XP for static skills based on tier (50 T1, 75-100 T2, 150-300 T3)
+          xpToAward = 50;
+        }
+      }
 
       // Create completion record
       const completion = await storage.createSkillCompletion({
@@ -3272,7 +3301,8 @@ export async function registerRoutes(
         xpAwarded: xpToAward,
       });
 
-      // Award XP if passed
+      // Award XP and badges if passed
+      const awardedBadges: string[] = [];
       if (passed) {
         const user = await storage.getUser(userId);
         if (user) {
@@ -3288,6 +3318,195 @@ export async function registerRoutes(
             amount: xpToAward,
             reason: `Completed skill tutorial quiz`,
           });
+
+          // Award skill badge (Normal rarity)
+          // Get skill name for badge
+          let skillName = skillId;
+          if (customSkill) {
+            skillName = customSkill.name;
+          }
+
+          // Create or find the skill badge
+          const allBadges = await storage.getBadges();
+          let skillBadge = allBadges.find(b => b.name === skillName && b.rarity === "normal");
+          if (!skillBadge) {
+            skillBadge = await storage.createBadge({
+              name: skillName,
+              description: `Completed ${skillName} skill tutorial`,
+              icon: "Star",
+              category: "achievement",
+              rarity: "normal",
+              isSystemBadge: true,
+            });
+          }
+
+          // Award badge to user
+          const userBadges = await storage.getUserBadges(userId);
+          const alreadyHasBadge = userBadges.some(ub => ub.badgeId === skillBadge!.id);
+          if (!alreadyHasBadge) {
+            await storage.awardBadge({
+              userId,
+              badgeId: skillBadge.id,
+              reason: `Completed ${skillName} skill quiz with ${score}%`,
+            });
+            awardedBadges.push(skillName);
+
+            // Create notification for badge
+            await storage.createNotification({
+              userId,
+              type: "badge_unlock",
+              title: "Badge Earned!",
+              message: `You earned the "${skillName}" badge!`,
+              data: { badgeId: skillBadge.id, badgeName: skillName, rarity: "normal" },
+            });
+          }
+
+          // Check for tier and path completion badges (Rare and Legendary)
+          // Import skill tree data to check tier/path completion
+          const { allDepartmentSkillTrees } = await import("@shared/skill-tree-data");
+          
+          // Find which department/path/tier this skill belongs to
+          let foundDept: any = null;
+          let foundPath: any = null;
+          let foundTier = 0;
+          
+          // Check static skills first
+          for (const dept of allDepartmentSkillTrees) {
+            for (const path of dept.paths) {
+              const node = path.nodes.find((n: any) => n.id === skillId);
+              if (node) {
+                foundDept = dept;
+                foundPath = path;
+                foundTier = node.tier;
+                break;
+              }
+            }
+            if (foundPath) break;
+          }
+          
+          // Check custom skills
+          if (!foundPath && customSkill) {
+            for (const dept of allDepartmentSkillTrees) {
+              if (dept.id === customSkill.departmentId) {
+                foundDept = dept;
+                const path = dept.paths.find((p: any) => p.id === customSkill.pathId);
+                if (path) {
+                  foundPath = path;
+                  foundTier = customSkill.tier;
+                }
+                break;
+              }
+            }
+          }
+          
+          if (foundDept && foundPath && foundTier > 0) {
+            // Get all user completions
+            const userCompletions = await storage.getAllSkillCompletions(userId);
+            const passedSkillIds = new Set(
+              userCompletions.filter(c => c.passed).map(c => c.skillId)
+            );
+            
+            // Get all skills in this tier (static + custom)
+            const tierStaticSkills = foundPath.nodes.filter((n: any) => n.tier === foundTier);
+            const tierCustomSkills = allCustomSkills.filter(
+              s => s.departmentId === foundDept.id && s.pathId === foundPath.id && s.tier === foundTier
+            );
+            
+            // Check if all skills in tier are completed
+            const allTierCompleted = 
+              tierStaticSkills.every((n: any) => passedSkillIds.has(n.id)) &&
+              tierCustomSkills.every(s => passedSkillIds.has(`custom-${s.id}`));
+            
+            if (allTierCompleted) {
+              // Refresh user badges to get latest after normal badge was awarded
+              const currentUserBadges = await storage.getUserBadges(userId);
+              const refreshedBadges = await storage.getBadges();
+              
+              // Award Rare badge for tier completion
+              const tierName = foundTier === 1 ? "Foundations" : foundTier === 2 ? "Intermediate" : "Advanced";
+              const rareBadgeName = `${foundPath.name} ${tierName}`;
+              
+              let rareBadge = refreshedBadges.find(b => b.name === rareBadgeName && b.rarity === "rare");
+              if (!rareBadge) {
+                rareBadge = await storage.createBadge({
+                  name: rareBadgeName,
+                  description: `Completed all ${tierName.toLowerCase()} skills in ${foundPath.name}`,
+                  icon: "Award",
+                  category: "achievement",
+                  rarity: "rare",
+                  isSystemBadge: true,
+                });
+              }
+              
+              const hasRareBadge = currentUserBadges.some(ub => ub.badgeId === rareBadge!.id);
+              if (!hasRareBadge) {
+                await storage.awardBadge({
+                  userId,
+                  badgeId: rareBadge.id,
+                  reason: `Completed all Tier ${foundTier} skills in ${foundPath.name}`,
+                });
+                awardedBadges.push(rareBadgeName);
+                
+                await storage.createNotification({
+                  userId,
+                  type: "badge_unlock",
+                  title: "Rare Badge Earned!",
+                  message: `You earned the "${rareBadgeName}" badge!`,
+                  data: { badgeId: rareBadge.id, badgeName: rareBadgeName, rarity: "rare" },
+                });
+              }
+              
+              // Check if all tiers in path are completed for Legendary badge
+              const allPathStaticSkills = foundPath.nodes;
+              const allPathCustomSkills = allCustomSkills.filter(
+                s => s.departmentId === foundDept.id && s.pathId === foundPath.id
+              );
+              
+              const allPathCompleted = 
+                allPathStaticSkills.every((n: any) => passedSkillIds.has(n.id)) &&
+                allPathCustomSkills.every(s => passedSkillIds.has(`custom-${s.id}`));
+              
+              if (allPathCompleted) {
+                // Refresh again after rare badge was awarded
+                const latestUserBadges = await storage.getUserBadges(userId);
+                const latestBadges = await storage.getBadges();
+                
+                // Award Legendary badge for path completion
+                // Use consistent naming: "Legendary [Path Name] Master"
+                const legendaryBadgeName = `Legendary ${foundPath.name} Master`;
+                
+                let legendaryBadge = latestBadges.find(b => b.name === legendaryBadgeName && b.rarity === "legendary");
+                if (!legendaryBadge) {
+                  legendaryBadge = await storage.createBadge({
+                    name: legendaryBadgeName,
+                    description: `Mastered all skills in ${foundPath.name}`,
+                    icon: "Crown",
+                    category: "achievement",
+                    rarity: "legendary",
+                    isSystemBadge: true,
+                  });
+                }
+                
+                const hasLegendaryBadge = latestUserBadges.some(ub => ub.badgeId === legendaryBadge!.id);
+                if (!hasLegendaryBadge) {
+                  await storage.awardBadge({
+                    userId,
+                    badgeId: legendaryBadge.id,
+                    reason: `Mastered all skills in ${foundPath.name}`,
+                  });
+                  awardedBadges.push(legendaryBadgeName);
+                  
+                  await storage.createNotification({
+                    userId,
+                    type: "badge_unlock",
+                    title: "LEGENDARY Badge Earned!",
+                    message: `You earned the "${legendaryBadgeName}" badge!`,
+                    data: { badgeId: legendaryBadge.id, badgeName: legendaryBadgeName, rarity: "legendary" },
+                  });
+                }
+              }
+            }
+          }
         }
       }
 
@@ -3298,6 +3517,7 @@ export async function registerRoutes(
         completion,
         correctCount: correct,
         totalQuestions: questions.length,
+        awardedBadges,
       });
     } catch (error) {
       console.error("Submit quiz error:", error);
