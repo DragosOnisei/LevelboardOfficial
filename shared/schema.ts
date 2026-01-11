@@ -708,15 +708,6 @@ export type Rank = typeof RANKS[number];
 export const MANAGER_RANKS = ["Assistant Manager", "Junior Manager", "Manager", "Senior Manager", "Lead Manager"] as const;
 export type ManagerRank = typeof MANAGER_RANKS[number];
 
-// Manager Rank Config - Configuration for manager career track ranks
-export interface ManagerRankConfig {
-  name: string;
-  levels?: number;
-  xpPerLevel?: number;
-  color: string;
-  description?: string;
-  levelXpRequired?: number[];
-}
 
 // XP Thresholds - CUMULATIVE XP across all ranks (XP never resets)
 // Each level requires exactly 100 XP

@@ -70,6 +70,18 @@ import {
   type DepartmentCategory 
 } from "@shared/career-templates-data";
 import { MANAGER_RANKS, type ManagerRankConfig } from "@shared/schema";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
+interface Department {
+  id: string;
+  name: string;
+}
 
 interface CareerTemplate {
   id: string;
@@ -144,7 +156,7 @@ const getDepartmentIcon = (iconName: string) => {
 
 export default function CareerTemplatesPage() {
   const { toast } = useToast();
-  const { currentUser } = useAuth();
+  const { user } = useAuth();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [selectedTemplate, setSelectedTemplate] = useState<CareerTemplate | null>(null);
   const [editingTemplateId, setEditingTemplateId] = useState<string | null>(null);
@@ -152,6 +164,22 @@ export default function CareerTemplatesPage() {
   const [pendingEditTemplate, setPendingEditTemplate] = useState<CareerTemplate | null>(null);
   
   const [wizardStep, setWizardStep] = useState(1);
+  
+  // Manager track state
+  const [isManagerTrackOpen, setIsManagerTrackOpen] = useState(false);
+  const [editingManagerTrackId, setEditingManagerTrackId] = useState<string | null>(null);
+  const [managerTrackName, setManagerTrackName] = useState("");
+  const [managerTrackDesc, setManagerTrackDesc] = useState("");
+  const [managerTrackDepartmentId, setManagerTrackDepartmentId] = useState<string | null>(null);
+  const [managerTrackRanks, setManagerTrackRanks] = useState<ManagerRankConfig[]>(
+    MANAGER_RANKS.map((name, i) => ({
+      name,
+      levels: 5,
+      xpPerLevel: 100,
+      color: RANK_COLORS[i % RANK_COLORS.length],
+    }))
+  );
+  const [managerTrackToDelete, setManagerTrackToDelete] = useState<ManagerCareerTrack | null>(null);
   const [newTemplateName, setNewTemplateName] = useState("");
   const [newTemplateDesc, setNewTemplateDesc] = useState("");
   const [newTemplateRanks, setNewTemplateRanks] = useState<RankConfig[]>([
@@ -168,6 +196,54 @@ export default function CareerTemplatesPage() {
 
   const { data: managerTracks = [], isLoading: isLoadingManagerTracks } = useQuery<ManagerCareerTrack[]>({
     queryKey: ["/api/manager-career-tracks"],
+  });
+
+  const { data: departments = [] } = useQuery<Department[]>({
+    queryKey: ["/api/departments"],
+  });
+
+  // Manager track mutations
+  const createManagerTrackMutation = useMutation({
+    mutationFn: async (data: { name: string; description: string | null; departmentId: string | null; ranks: ManagerRankConfig[]; status: string; createdBy: string }) => {
+      return apiRequest("POST", "/api/manager-career-tracks", data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/manager-career-tracks"] });
+      toast({ title: "Manager Track Created", description: "Your manager track has been saved." });
+      resetManagerTrack();
+      setIsManagerTrackOpen(false);
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to create manager track.", variant: "destructive" });
+    },
+  });
+
+  const updateManagerTrackMutation = useMutation({
+    mutationFn: async (data: { id: string; name: string; description: string | null; departmentId: string | null; ranks: ManagerRankConfig[]; status: string }) => {
+      return apiRequest("PATCH", `/api/manager-career-tracks/${data.id}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/manager-career-tracks"] });
+      toast({ title: "Manager Track Updated", description: "Your manager track has been updated." });
+      resetManagerTrack();
+      setIsManagerTrackOpen(false);
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update manager track.", variant: "destructive" });
+    },
+  });
+
+  const deleteManagerTrackMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return apiRequest("DELETE", `/api/manager-career-tracks/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/manager-career-tracks"] });
+      toast({ title: "Manager Track Deleted", description: "The manager track has been removed." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to delete manager track.", variant: "destructive" });
+    },
   });
 
   const createTemplateMutation = useMutation({
@@ -209,7 +285,7 @@ export default function CareerTemplatesPage() {
         description: template.description,
         ranks,
         status: "draft",
-        createdBy: currentUser?.id || "own-1",
+        createdBy: user?.id || "own-1",
       });
     },
     onSuccess: () => {
@@ -252,6 +328,99 @@ export default function CareerTemplatesPage() {
       { name: "Lead", levels: 5, xpPerLevel: 100, xpToRankUp: 0, levelUpBonus: "Executive training", salaryRaisePercent: 15, color: "#f59e0b", levelDeadlineWeeks: [12, 8, 4, 4], levelXpRequired: [100, 100, 100, 100] },
     ]);
   };
+
+  const resetManagerTrack = () => {
+    setEditingManagerTrackId(null);
+    setManagerTrackName("");
+    setManagerTrackDesc("");
+    setManagerTrackDepartmentId(null);
+    setManagerTrackRanks(
+      MANAGER_RANKS.map((name, i) => ({
+        name,
+        levels: 5,
+        xpPerLevel: 100,
+        color: RANK_COLORS[i % RANK_COLORS.length],
+      }))
+    );
+  };
+
+  const handleOpenManagerTrackCreate = () => {
+    resetManagerTrack();
+    setIsManagerTrackOpen(true);
+  };
+
+  const handleEditManagerTrack = (track: ManagerCareerTrack) => {
+    setEditingManagerTrackId(track.id);
+    setManagerTrackName(track.name);
+    setManagerTrackDesc(track.description || "");
+    setManagerTrackDepartmentId(track.departmentId);
+    const ranks = Array.isArray(track.ranks) ? track.ranks : [];
+    setManagerTrackRanks(ranks.length > 0 ? ranks : MANAGER_RANKS.map((name, i) => ({
+      name,
+      levels: 5,
+      xpPerLevel: 100,
+      color: RANK_COLORS[i % RANK_COLORS.length],
+    })));
+    setIsManagerTrackOpen(true);
+  };
+
+  const handleSaveManagerTrack = () => {
+    if (!managerTrackName.trim() || managerTrackRanks.length === 0) return;
+    
+    if (editingManagerTrackId) {
+      updateManagerTrackMutation.mutate({
+        id: editingManagerTrackId,
+        name: managerTrackName,
+        description: managerTrackDesc || null,
+        departmentId: managerTrackDepartmentId,
+        ranks: managerTrackRanks,
+        status: "active",
+      });
+    } else {
+      createManagerTrackMutation.mutate({
+        name: managerTrackName,
+        description: managerTrackDesc || null,
+        departmentId: managerTrackDepartmentId,
+        ranks: managerTrackRanks,
+        status: "active",
+        createdBy: user?.id || "own-1",
+      });
+    }
+  };
+
+  const handleDeleteManagerTrack = (track: ManagerCareerTrack) => {
+    setManagerTrackToDelete(track);
+  };
+
+  const confirmDeleteManagerTrack = () => {
+    if (managerTrackToDelete) {
+      deleteManagerTrackMutation.mutate(managerTrackToDelete.id);
+      setManagerTrackToDelete(null);
+    }
+  };
+
+  const updateManagerRank = (index: number, field: keyof ManagerRankConfig, value: string | number) => {
+    setManagerTrackRanks(ranks => 
+      ranks.map((rank, i) => i === index ? { ...rank, [field]: value } : rank)
+    );
+  };
+
+  const addManagerRank = () => {
+    const nextColor = RANK_COLORS[managerTrackRanks.length % RANK_COLORS.length];
+    setManagerTrackRanks([...managerTrackRanks, { name: "", levels: 5, xpPerLevel: 100, color: nextColor }]);
+  };
+
+  const removeManagerRank = (index: number) => {
+    if (managerTrackRanks.length > 1) {
+      setManagerTrackRanks(managerTrackRanks.filter((_, i) => i !== index));
+    }
+  };
+
+  const getManagerTrackTotalLevels = () =>
+    managerTrackRanks.reduce((sum, r) => sum + (r.levels || 5), 0);
+
+  const getManagerTrackTotalXp = () =>
+    managerTrackRanks.reduce((sum, r) => sum + ((r.levels || 5) - 1) * (r.xpPerLevel || 100), 0);
 
   const handleEditTemplate = (template: CareerTemplate) => {
     // If the template is active, show a warning first
@@ -298,7 +467,7 @@ export default function CareerTemplatesPage() {
         description: newTemplateDesc || null,
         ranks: newTemplateRanks,
         status: "active",
-        createdBy: currentUser?.id || "own-1",
+        createdBy: user?.id || "own-1",
       });
     }
   };
@@ -311,7 +480,7 @@ export default function CareerTemplatesPage() {
       description: newTemplateDesc || null,
       ranks: newTemplateRanks,
       status: "active",
-      createdBy: currentUser?.id || "own-1",
+      createdBy: user?.id || "own-1",
     });
   };
 
@@ -336,7 +505,7 @@ export default function CareerTemplatesPage() {
       description: template.description,
       ranks: template.ranks,
       status: "active",
-      createdBy: currentUser?.id || "own-1",
+      createdBy: user?.id || "own-1",
     });
   };
 
@@ -1223,12 +1392,7 @@ export default function CareerTemplatesPage() {
               <Button 
                 className="gap-2" 
                 data-testid="button-create-manager-track"
-                onClick={() => {
-                  toast({
-                    title: "Coming soon",
-                    description: "Manager track creation will be available soon.",
-                  });
-                }}
+                onClick={handleOpenManagerTrackCreate}
               >
                 <Plus className="h-4 w-4" />
                 Create Manager Track
@@ -1277,12 +1441,7 @@ export default function CareerTemplatesPage() {
                       variant="outline" 
                       className="gap-2"
                       data-testid="button-create-first-manager-track"
-                      onClick={() => {
-                        toast({
-                          title: "Coming soon",
-                          description: "Manager track creation will be available soon.",
-                        });
-                      }}
+                      onClick={handleOpenManagerTrackCreate}
                     >
                       <Plus className="h-4 w-4" />
                       Create Custom Track
@@ -1340,12 +1499,7 @@ export default function CareerTemplatesPage() {
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
                               <DropdownMenuItem 
-                                onClick={() => {
-                                  toast({
-                                    title: "Coming soon",
-                                    description: "Manager track editing will be available soon.",
-                                  });
-                                }}
+                                onClick={() => handleEditManagerTrack(track)}
                                 data-testid={`button-edit-manager-track-${track.id}`}
                               >
                                 <Pencil className="h-4 w-4 mr-2" />
@@ -1353,12 +1507,7 @@ export default function CareerTemplatesPage() {
                               </DropdownMenuItem>
                               <DropdownMenuItem 
                                 className="text-destructive"
-                                onClick={() => {
-                                  toast({
-                                    title: "Coming soon",
-                                    description: "Manager track deletion will be available soon.",
-                                  });
-                                }}
+                                onClick={() => handleDeleteManagerTrack(track)}
                                 data-testid={`button-delete-manager-track-${track.id}`}
                               >
                                 <Trash2 className="h-4 w-4 mr-2" />
@@ -1417,6 +1566,228 @@ export default function CareerTemplatesPage() {
       </Tabs>
         </>
       )}
+
+      {/* Manager Track Dialog */}
+      <Dialog open={isManagerTrackOpen} onOpenChange={(open) => {
+        setIsManagerTrackOpen(open);
+        if (!open) resetManagerTrack();
+      }}>
+        <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-hidden flex flex-col" aria-describedby="manager-track-description">
+          <DialogHeader>
+            <DialogTitle>{editingManagerTrackId ? "Edit Manager Track" : "Create Manager Track"}</DialogTitle>
+            <DialogDescription id="manager-track-description">
+              {editingManagerTrackId ? "Update the manager career track with ranks and progression settings." : "Define a manager career progression path with ranks and levels."}
+            </DialogDescription>
+          </DialogHeader>
+
+          <ScrollArea className="flex-1 pr-4">
+            <div className="space-y-6 py-4">
+              {/* Basic Info */}
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="manager-track-name">Track Name *</Label>
+                  <Input
+                    id="manager-track-name"
+                    value={managerTrackName}
+                    onChange={(e) => setManagerTrackName(e.target.value)}
+                    placeholder="e.g., Engineering Management"
+                    data-testid="input-manager-track-name"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="manager-track-desc">Description</Label>
+                  <Textarea
+                    id="manager-track-desc"
+                    value={managerTrackDesc}
+                    onChange={(e) => setManagerTrackDesc(e.target.value)}
+                    placeholder="Optional description for this manager track..."
+                    className="min-h-[80px]"
+                    data-testid="input-manager-track-description"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="manager-track-department">Department (Optional)</Label>
+                  <Select
+                    value={managerTrackDepartmentId || "all"}
+                    onValueChange={(value) => setManagerTrackDepartmentId(value === "all" ? null : value)}
+                  >
+                    <SelectTrigger data-testid="select-manager-track-department">
+                      <SelectValue placeholder="All Departments" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Departments</SelectItem>
+                      {departments.map((dept) => (
+                        <SelectItem key={dept.id} value={dept.id}>
+                          {dept.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground">
+                    Leave blank to apply to all departments, or select a specific department.
+                  </p>
+                </div>
+              </div>
+
+              {/* Summary Panel */}
+              <div className="grid grid-cols-3 gap-3 p-3 rounded-lg bg-muted/30 border">
+                <div className="text-center">
+                  <p className="text-lg font-bold">{managerTrackRanks.length}</p>
+                  <p className="text-xs text-muted-foreground">Ranks</p>
+                </div>
+                <div className="text-center">
+                  <p className="text-lg font-bold">{getManagerTrackTotalLevels()}</p>
+                  <p className="text-xs text-muted-foreground">Total Levels</p>
+                </div>
+                <div className="text-center">
+                  <p className="text-lg font-bold">{getManagerTrackTotalXp().toLocaleString()}</p>
+                  <p className="text-xs text-muted-foreground">Total XP</p>
+                </div>
+              </div>
+
+              {/* Ranks Editor */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label>Manager Ranks</Label>
+                  <Button variant="outline" size="sm" onClick={addManagerRank} data-testid="button-add-manager-rank">
+                    <Plus className="h-3 w-3 mr-1" />
+                    Add Rank
+                  </Button>
+                </div>
+                <Accordion type="multiple" defaultValue={managerTrackRanks.map((_, i) => `mrank-${i}`)} className="space-y-2">
+                  {managerTrackRanks.map((rank, index) => (
+                    <AccordionItem 
+                      key={index} 
+                      value={`mrank-${index}`}
+                      className="border rounded-lg px-4"
+                    >
+                      <AccordionTrigger className="hover:no-underline py-3">
+                        <div className="flex items-center gap-3 flex-1">
+                          <div 
+                            className="w-3 h-3 rounded-full"
+                            style={{ backgroundColor: rank.color }}
+                          />
+                          <span className="font-medium">
+                            {rank.name || `Rank ${index + 1}`}
+                          </span>
+                          <Badge variant="secondary" className="ml-auto mr-2">
+                            {rank.levels || 5} levels
+                          </Badge>
+                        </div>
+                      </AccordionTrigger>
+                      <AccordionContent className="pb-4">
+                        <div className="grid grid-cols-2 gap-4">
+                          <div className="space-y-2">
+                            <Label>Rank Name</Label>
+                            <Input
+                              value={rank.name}
+                              onChange={(e) => updateManagerRank(index, "name", e.target.value)}
+                              placeholder="e.g., Senior Manager"
+                              data-testid={`input-manager-rank-name-${index}`}
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <Label>Levels</Label>
+                            <Input
+                              type="number"
+                              min={1}
+                              max={10}
+                              value={rank.levels || 5}
+                              onChange={(e) => updateManagerRank(index, "levels", parseInt(e.target.value) || 5)}
+                              data-testid={`input-manager-rank-levels-${index}`}
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <Label>XP per Level</Label>
+                            <Input
+                              type="number"
+                              min={50}
+                              max={1000}
+                              step={50}
+                              value={rank.xpPerLevel || 100}
+                              onChange={(e) => updateManagerRank(index, "xpPerLevel", parseInt(e.target.value) || 100)}
+                              data-testid={`input-manager-rank-xp-${index}`}
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <Label>Color</Label>
+                            <div className="flex gap-1 flex-wrap">
+                              {RANK_COLORS.map((color) => (
+                                <button
+                                  key={color}
+                                  type="button"
+                                  className={`w-6 h-6 rounded-full border-2 transition-transform ${
+                                    rank.color === color ? "border-foreground scale-110" : "border-transparent"
+                                  }`}
+                                  style={{ backgroundColor: color }}
+                                  onClick={() => updateManagerRank(index, "color", color)}
+                                  data-testid={`button-manager-rank-color-${index}-${color}`}
+                                />
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+                        {managerTrackRanks.length > 1 && (
+                          <div className="mt-4 pt-4 border-t">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="text-destructive"
+                              onClick={() => removeManagerRank(index)}
+                              data-testid={`button-remove-manager-rank-${index}`}
+                            >
+                              <Trash2 className="h-4 w-4 mr-2" />
+                              Remove Rank
+                            </Button>
+                          </div>
+                        )}
+                      </AccordionContent>
+                    </AccordionItem>
+                  ))}
+                </Accordion>
+              </div>
+            </div>
+          </ScrollArea>
+
+          <DialogFooter className="gap-2 pt-4 border-t">
+            <Button variant="outline" onClick={() => setIsManagerTrackOpen(false)}>
+              Cancel
+            </Button>
+            <Button 
+              onClick={handleSaveManagerTrack}
+              disabled={!managerTrackName.trim() || managerTrackRanks.length === 0 || managerTrackRanks.some(r => !r.name.trim()) || createManagerTrackMutation.isPending || updateManagerTrackMutation.isPending}
+              data-testid="button-save-manager-track"
+            >
+              {(createManagerTrackMutation.isPending || updateManagerTrackMutation.isPending) && (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              )}
+              {editingManagerTrackId ? "Update Track" : "Create Track"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Manager Track Delete Confirmation */}
+      <AlertDialog open={!!managerTrackToDelete} onOpenChange={(open) => !open && setManagerTrackToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Manager Track</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete "{managerTrackToDelete?.name}"? This action cannot be undone.
+              {managerTrackToDelete?.status === "active" && " This track is currently active and may be in use."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={confirmDeleteManagerTrack}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog open={!!templateToDelete} onOpenChange={(open) => !open && setTemplateToDelete(null)}>
         <AlertDialogContent>
