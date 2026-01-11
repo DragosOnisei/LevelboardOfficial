@@ -1073,13 +1073,13 @@ export default function CareerTemplatesPage() {
               <div className="space-y-4">
                 <div className="flex items-center gap-2">
                   <Award className="h-5 w-5 text-primary" />
-                  <h2 className="text-lg font-semibold">Activated Templates</h2>
+                  <h2 className="text-lg font-semibold">Activated Career Paths</h2>
                   <Badge variant="secondary" className="ml-2">
                     {activatedTemplates.length} active
                   </Badge>
                 </div>
                 <p className="text-sm text-muted-foreground">
-                  Pre-built templates you've activated for your organization.
+                  Pre-built career paths you've activated for your organization.
                 </p>
                 <div className="grid gap-4">
                   {activatedTemplates.map((template, index) => (
