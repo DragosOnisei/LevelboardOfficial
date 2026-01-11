@@ -35,12 +35,11 @@ const RANK_DESCRIPTIONS: Record<Rank, string> = {
 };
 
 const MANAGER_RANK_DESCRIPTIONS: Record<ManagerRank, string> = {
-  "Team Lead": "Leading a team. Coordinate projects and support team growth.",
-  "Manager": "Department management. Drive team performance and develop talent.",
-  "Senior Manager": "Multi-team oversight. Shape department strategy and culture.",
-  "Director": "Strategic leadership. Align teams with organizational goals.",
-  "Senior Director": "Executive influence. Drive cross-functional initiatives.",
-  "VP": "C-suite leadership. Shape company vision and long-term strategy.",
+  "Assistant Manager": "Execution support. Supports planning, tracking, and learns workflows.",
+  "Junior Manager": "Small scope ownership. Manages small projects or teams, handles priorities.",
+  "Manager": "Full ownership. Owns projects end-to-end, main contact between team & leadership.",
+  "Senior Manager": "People & systems. Manages multiple teams, coaches managers, improves processes.",
+  "Lead Manager": "Strategy & scale. Sets vision, works with leadership, builds the machine.",
 };
 
 const RANK_COLOR_PROGRESSION = [
@@ -101,7 +100,7 @@ export default function CareerOverviewPage() {
   const getCurrentRankIndexFromXp = (): number => {
     if (!hasCustomCareer) {
       // For generic ranks, use the stored currentRank value
-      const genericRank = dashboardUser?.currentRank || user.currentRank || (isManager ? "Team Lead" : "Junior");
+      const genericRank = dashboardUser?.currentRank || user.currentRank || (isManager ? "Assistant Manager" : "Junior");
       const idx = ranks.indexOf(genericRank);
       return idx >= 0 ? idx : 0;
     }

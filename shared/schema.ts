@@ -23,12 +23,11 @@ export const CORPORATE_TITLES = {
     { key: "cto", label: "CTO", minPoints: 70000 },
   ],
   management: [
-    { key: "team_lead", label: "Team Lead", minPoints: 10000 },
-    { key: "manager", label: "Manager", minPoints: 15000 },
-    { key: "senior_manager", label: "Senior Manager", minPoints: 20000 },
-    { key: "director", label: "Director", minPoints: 30000 },
-    { key: "senior_director", label: "Senior Director", minPoints: 35000 },
-    { key: "vp", label: "VP", minPoints: 40000 },
+    { key: "assistant_manager", label: "Assistant Manager", minPoints: 10000 },
+    { key: "junior_manager", label: "Junior Manager", minPoints: 15000 },
+    { key: "manager", label: "Manager", minPoints: 20000 },
+    { key: "senior_manager", label: "Senior Manager", minPoints: 30000 },
+    { key: "lead_manager", label: "Lead Manager", minPoints: 40000 },
   ],
   staff: [
     { key: "lead", label: "Lead", minPoints: 18750 },
@@ -679,8 +678,8 @@ export type InsertBreakSession = z.infer<typeof insertBreakSessionSchema>;
 export const RANKS = ["Entry", "Junior", "Mid", "Senior", "Lead", "Supervisor", "Owner"] as const;
 export type Rank = typeof RANKS[number];
 
-// Manager Rank configuration (industry-standard management track)
-export const MANAGER_RANKS = ["Team Lead", "Manager", "Senior Manager", "Director", "Senior Director", "VP"] as const;
+// Manager Rank configuration (5-rank management career path)
+export const MANAGER_RANKS = ["Assistant Manager", "Junior Manager", "Manager", "Senior Manager", "Lead Manager"] as const;
 export type ManagerRank = typeof MANAGER_RANKS[number];
 
 // XP Thresholds - CUMULATIVE XP across all ranks (XP never resets)
@@ -698,12 +697,11 @@ export const RANK_XP_THRESHOLDS: Record<Rank, number[]> = {
 
 // Manager XP Thresholds - CUMULATIVE XP across all ranks (100 XP per level)
 export const MANAGER_RANK_XP_THRESHOLDS: Record<ManagerRank, number[]> = {
-  "Team Lead": [0, 100, 200, 300, 400, 500],
-  "Manager": [500, 600, 700, 800, 900, 1000],
-  "Senior Manager": [1000, 1100, 1200, 1300, 1400, 1500],
-  "Director": [1500, 1600, 1700, 1800, 1900, 2000],
-  "Senior Director": [2000, 2100, 2200, 2300, 2400, 2500],
-  "VP": [2500, 2600, 2700, 2800, 2900, 3000],
+  "Assistant Manager": [0, 100, 200, 300, 400, 500],
+  "Junior Manager": [500, 600, 700, 800, 900, 1000],
+  "Manager": [1000, 1100, 1200, 1300, 1400, 1500],
+  "Senior Manager": [1500, 1600, 1700, 1800, 1900, 2000],
+  "Lead Manager": [2000, 2100, 2200, 2300, 2400, 2500],
 };
 
 // Point Thresholds - points needed to level up (House Points, separate from XP)
@@ -720,12 +718,11 @@ export const RANK_POINT_THRESHOLDS: Record<Rank, number[]> = {
 
 // Manager Point Thresholds (1000 points per level)
 export const MANAGER_RANK_POINT_THRESHOLDS: Record<ManagerRank, number[]> = {
-  "Team Lead": [1000, 1000, 1000, 1000, 1000],
+  "Assistant Manager": [1000, 1000, 1000, 1000, 1000],
+  "Junior Manager": [1000, 1000, 1000, 1000, 1000],
   "Manager": [1000, 1000, 1000, 1000, 1000],
   "Senior Manager": [1000, 1000, 1000, 1000, 1000],
-  "Director": [1000, 1000, 1000, 1000, 1000],
-  "Senior Director": [1000, 1000, 1000, 1000, 1000],
-  "VP": [1000, 1000, 1000, 1000, 1000],
+  "Lead Manager": [1000, 1000, 1000, 1000, 1000],
 };
 
 // Employee Invitations - secure invitation links for onboarding
