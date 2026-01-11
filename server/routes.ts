@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertNotificationSchema, insertXpEventSchema, insertUserSettingsSchema, insertTutorialSchema, insertXpRuleSchema, insertPointEventSchema, insertTutorialRequirementSchema, insertAssignmentSchema, insertAssignmentQuestionSchema, insertDepartmentSchema, insertEmployeeDocumentSchema, InsertEmployeeDocument, RANK_THRESHOLDS, RANKS, RANK_XP_THRESHOLDS, getMaxLevelForRank, getTierForRank, calculateLevelDeadline, insertAssessmentCycleSchema, insertAssessmentQuestionGroupSchema, insertAssessmentQuestionSchema, insertAssessmentAssignmentSchema, insertAssessmentAnswerSchema, type AssessmentCycleWithStats } from "@shared/schema";
+import { insertNotificationSchema, insertXpEventSchema, insertUserSettingsSchema, insertTutorialSchema, insertXpRuleSchema, insertPointEventSchema, insertTutorialRequirementSchema, insertAssignmentSchema, insertAssignmentQuestionSchema, insertDepartmentSchema, insertEmployeeDocumentSchema, InsertEmployeeDocument, RANK_THRESHOLDS, RANKS, RANK_XP_THRESHOLDS, getMaxLevelForRank, getTierForRank, calculateLevelDeadline, insertAssessmentCycleSchema, insertAssessmentQuestionGroupSchema, insertAssessmentQuestionSchema, insertAssessmentAssignmentSchema, insertAssessmentAnswerSchema, type AssessmentCycleWithStats, insertManagerCareerTrackSchema } from "@shared/schema";
 import { z } from "zod";
 import { setupGoogleAuth } from "./auth/googleAuth";
 import { randomUUID } from "crypto";
@@ -2725,6 +2725,82 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Delete career template error:", error);
       res.status(500).json({ error: "Failed to delete career template" });
+    }
+  });
+
+  // ============ MANAGER CAREER TRACKS ROUTES ============
+
+  // Get all manager career tracks
+  app.get("/api/manager-career-tracks", async (req, res) => {
+    try {
+      const tracks = await storage.getManagerCareerTracks();
+      res.json(tracks);
+    } catch (error) {
+      console.error("Get manager career tracks error:", error);
+      res.status(500).json({ error: "Failed to get manager career tracks" });
+    }
+  });
+
+  // Get a single manager career track by id
+  app.get("/api/manager-career-tracks/:id", async (req, res) => {
+    try {
+      const track = await storage.getManagerCareerTrack(req.params.id);
+      if (!track) {
+        return res.status(404).json({ error: "Manager career track not found" });
+      }
+      res.json(track);
+    } catch (error) {
+      console.error("Get manager career track error:", error);
+      res.status(500).json({ error: "Failed to get manager career track" });
+    }
+  });
+
+  // Create a new manager career track
+  app.post("/api/manager-career-tracks", async (req, res) => {
+    try {
+      const result = insertManagerCareerTrackSchema.safeParse(req.body);
+      if (!result.success) {
+        return res.status(400).json({ error: "Invalid request body", details: result.error.errors });
+      }
+
+      const track = await storage.createManagerCareerTrack(result.data);
+      res.status(201).json(track);
+    } catch (error) {
+      console.error("Create manager career track error:", error);
+      res.status(500).json({ error: "Failed to create manager career track" });
+    }
+  });
+
+  // Update a manager career track
+  app.put("/api/manager-career-tracks/:id", async (req, res) => {
+    try {
+      const result = insertManagerCareerTrackSchema.partial().safeParse(req.body);
+      if (!result.success) {
+        return res.status(400).json({ error: "Invalid request body", details: result.error.errors });
+      }
+
+      const track = await storage.updateManagerCareerTrack(req.params.id, result.data);
+      if (!track) {
+        return res.status(404).json({ error: "Manager career track not found" });
+      }
+      res.json(track);
+    } catch (error) {
+      console.error("Update manager career track error:", error);
+      res.status(500).json({ error: "Failed to update manager career track" });
+    }
+  });
+
+  // Delete a manager career track
+  app.delete("/api/manager-career-tracks/:id", async (req, res) => {
+    try {
+      const deleted = await storage.deleteManagerCareerTrack(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ error: "Manager career track not found" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Delete manager career track error:", error);
+      res.status(500).json({ error: "Failed to delete manager career track" });
     }
   });
 

@@ -6,7 +6,7 @@ import {
   Check, ChevronLeft, Loader2,
   Film, ClipboardList, Camera, Megaphone, Server,
   Calculator, Users, TrendingUp, Headphones, Settings,
-  Scale, Sparkles
+  Scale, Sparkles, Briefcase
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -42,6 +42,12 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui/tabs";
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -63,12 +69,26 @@ import {
   type PreBuiltTemplate, 
   type DepartmentCategory 
 } from "@shared/career-templates-data";
+import { MANAGER_RANKS, type ManagerRankConfig } from "@shared/schema";
 
 interface CareerTemplate {
   id: string;
   name: string;
   description: string | null;
   ranks: unknown;
+  status: string;
+  createdBy: string;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+interface ManagerCareerTrack {
+  id: string;
+  name: string;
+  description: string | null;
+  departmentId: string | null;
+  ranks: ManagerRankConfig[];
+  isDefault: boolean;
   status: string;
   createdBy: string;
   createdAt: string | null;
@@ -144,6 +164,10 @@ export default function CareerTemplatesPage() {
 
   const { data: templates = [], isLoading } = useQuery<CareerTemplate[]>({
     queryKey: ["/api/career-templates"],
+  });
+
+  const { data: managerTracks = [], isLoading: isLoadingManagerTracks } = useQuery<ManagerCareerTrack[]>({
+    queryKey: ["/api/manager-career-tracks"],
   });
 
   const createTemplateMutation = useMutation({
@@ -827,6 +851,12 @@ export default function CareerTemplatesPage() {
         </Card>
       </div>
 
+      <Tabs defaultValue="staff" className="w-full">
+        <TabsList>
+          <TabsTrigger value="staff" data-testid="tab-staff">Staff</TabsTrigger>
+          <TabsTrigger value="management" data-testid="tab-management">Management</TabsTrigger>
+        </TabsList>
+        <TabsContent value="staff" className="space-y-6 mt-4">
       {/* Pre-Built Templates Section */}
       <Collapsible defaultOpen={false} className="space-y-4">
         <CollapsibleTrigger asChild>
@@ -1176,7 +1206,216 @@ export default function CareerTemplatesPage() {
           </>
         );
       })()}
-      </>
+        </TabsContent>
+        <TabsContent value="management" className="mt-4">
+          <div className="space-y-6">
+            {/* Header Section */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h2 className="text-xl font-semibold flex items-center gap-2">
+                  <Briefcase className="h-5 w-5 text-primary" />
+                  Management Career Paths
+                </h2>
+                <p className="text-muted-foreground text-sm mt-1">
+                  Configure career progression paths for managers. Different departments can have customized manager ladders.
+                </p>
+              </div>
+              <Button 
+                className="gap-2" 
+                data-testid="button-create-manager-track"
+                onClick={() => {
+                  toast({
+                    title: "Coming soon",
+                    description: "Manager track creation will be available soon.",
+                  });
+                }}
+              >
+                <Plus className="h-4 w-4" />
+                Create Manager Track
+              </Button>
+            </div>
+
+            {isLoadingManagerTracks ? (
+              <div className="flex items-center justify-center py-12">
+                <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+              </div>
+            ) : managerTracks.length === 0 ? (
+              /* Empty State - Default Progression */
+              <Card data-testid="card-default-manager-progression">
+                <CardContent className="pt-6">
+                  <div className="flex flex-col items-center justify-center py-8 text-center">
+                    <Briefcase className="h-12 w-12 text-muted-foreground mb-4" />
+                    <h3 className="text-lg font-semibold mb-2">Default Manager Progression</h3>
+                    <p className="text-muted-foreground max-w-md mb-6">
+                      No custom manager tracks have been created yet. The default progression path is used for all managers.
+                    </p>
+                    
+                    {/* Default Progression Visualization */}
+                    <div className="flex flex-wrap justify-center gap-2 mb-6">
+                      {MANAGER_RANKS.map((rank, i) => (
+                        <div
+                          key={rank}
+                          className="flex items-center gap-2 px-3 py-1.5 rounded-full border bg-muted/30"
+                        >
+                          <div 
+                            className="w-2 h-2 rounded-full"
+                            style={{ backgroundColor: RANK_COLORS[i % RANK_COLORS.length] }}
+                          />
+                          <span className="text-sm font-medium">{rank}</span>
+                          {i < MANAGER_RANKS.length - 1 && (
+                            <ArrowUp className="h-3 w-3 text-muted-foreground ml-1" />
+                          )}
+                        </div>
+                      ))}
+                    </div>
+
+                    <p className="text-sm text-muted-foreground mb-4">
+                      Create custom manager tracks to define department-specific progression paths with unique requirements and benefits.
+                    </p>
+                    
+                    <Button 
+                      variant="outline" 
+                      className="gap-2"
+                      data-testid="button-create-first-manager-track"
+                      onClick={() => {
+                        toast({
+                          title: "Coming soon",
+                          description: "Manager track creation will be available soon.",
+                        });
+                      }}
+                    >
+                      <Plus className="h-4 w-4" />
+                      Create Custom Track
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            ) : (
+              /* Manager Tracks Grid */
+              <div className="space-y-4">
+                <div className="flex items-center gap-2">
+                  <Briefcase className="h-5 w-5 text-primary" />
+                  <h2 className="text-lg font-semibold">Manager Career Tracks</h2>
+                  <Badge variant="secondary" className="ml-2">
+                    {managerTracks.length} track{managerTracks.length !== 1 ? 's' : ''}
+                  </Badge>
+                </div>
+                <div className="grid gap-4">
+                  {managerTracks.map((track, index) => (
+                    <motion.div
+                      key={track.id}
+                      initial={{ opacity: 0, y: 20 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: index * 0.1 }}
+                      data-testid={`card-manager-track-${track.id}`}
+                    >
+                      <Card>
+                        <CardHeader className="flex flex-row items-start justify-between gap-4">
+                          <div className="flex-1">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <CardTitle>{track.name}</CardTitle>
+                              <Badge variant={track.status === "active" ? "default" : "secondary"}>
+                                {track.status}
+                              </Badge>
+                              {track.isDefault && (
+                                <Badge variant="outline" className="text-blue-600 border-blue-600">
+                                  Default
+                                </Badge>
+                              )}
+                            </div>
+                            {track.description && (
+                              <CardDescription className="mt-1">{track.description}</CardDescription>
+                            )}
+                            {track.departmentId && (
+                              <p className="text-xs text-muted-foreground mt-1">
+                                Department-specific track
+                              </p>
+                            )}
+                          </div>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="ghost" size="icon" data-testid={`button-manager-track-menu-${track.id}`}>
+                                <MoreVertical className="h-4 w-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem 
+                                onClick={() => {
+                                  toast({
+                                    title: "Coming soon",
+                                    description: "Manager track editing will be available soon.",
+                                  });
+                                }}
+                                data-testid={`button-edit-manager-track-${track.id}`}
+                              >
+                                <Pencil className="h-4 w-4 mr-2" />
+                                Edit Track
+                              </DropdownMenuItem>
+                              <DropdownMenuItem 
+                                className="text-destructive"
+                                onClick={() => {
+                                  toast({
+                                    title: "Coming soon",
+                                    description: "Manager track deletion will be available soon.",
+                                  });
+                                }}
+                                data-testid={`button-delete-manager-track-${track.id}`}
+                              >
+                                <Trash2 className="h-4 w-4 mr-2" />
+                                Delete
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </CardHeader>
+                        <CardContent>
+                          <div className="space-y-4">
+                            {/* Rank Progression Visualization */}
+                            <div className="flex flex-wrap gap-2">
+                              {getRanksArray(track.ranks).map((rank, i) => (
+                                <div
+                                  key={rank.name}
+                                  className="flex items-center gap-2 px-3 py-1.5 rounded-full border"
+                                  style={{ borderColor: rank.color }}
+                                >
+                                  <div 
+                                    className="w-2 h-2 rounded-full"
+                                    style={{ backgroundColor: rank.color }}
+                                  />
+                                  <span className="text-sm font-medium">{rank.name}</span>
+                                  <span className="text-xs text-muted-foreground">L1-{rank.levels}</span>
+                                  {i < getRanksArray(track.ranks).length - 1 && (
+                                    <ArrowUp className="h-3 w-3 text-muted-foreground ml-1" />
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                            {/* Stats */}
+                            <div className="grid grid-cols-3 gap-4 pt-2">
+                              <div className="text-center p-3 rounded-lg bg-muted/30">
+                                <p className="text-lg font-bold">{getRanksArray(track.ranks).length}</p>
+                                <p className="text-xs text-muted-foreground">Ranks</p>
+                              </div>
+                              <div className="text-center p-3 rounded-lg bg-muted/30">
+                                <p className="text-lg font-bold">{getTotalLevels(getRanksArray(track.ranks))}</p>
+                                <p className="text-xs text-muted-foreground">Total Levels</p>
+                              </div>
+                              <div className="text-center p-3 rounded-lg bg-muted/30">
+                                <p className="text-lg font-bold">{getTotalXpRequired(getRanksArray(track.ranks)).toLocaleString()}</p>
+                                <p className="text-xs text-muted-foreground">Total XP</p>
+                              </div>
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    </motion.div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </TabsContent>
+      </Tabs>
+        </>
       )}
 
       <AlertDialog open={!!templateToDelete} onOpenChange={(open) => !open && setTemplateToDelete(null)}>

@@ -493,6 +493,20 @@ export const careerTemplates = pgTable("career_templates", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// Manager Career Tracks (customizable progression paths for managers by department/type)
+export const managerCareerTracks = pgTable("manager_career_tracks", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(), // e.g., "Post-Production Management", "IT Management"
+  description: text("description"),
+  departmentId: varchar("department_id"), // Optional: link to specific department
+  ranks: jsonb("ranks").notNull(), // Array of ManagerRankConfig similar to staff career templates
+  isDefault: boolean("is_default").default(false), // If true, this is the default manager track
+  status: text("status").notNull().default("active"), // draft, active
+  createdBy: varchar("created_by").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 // House Cup Settings (configurable deadline for house cup competition)
 export const houseCupSettings = pgTable("house_cup_settings", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -592,6 +606,7 @@ export const insertAssignmentSchema = createInsertSchema(assignments).omit({ id:
 export const insertAssignmentQuestionSchema = createInsertSchema(assignmentQuestions).omit({ id: true, createdAt: true });
 export const insertAssignmentAssigneeSchema = createInsertSchema(assignmentAssignees).omit({ id: true, assignedAt: true });
 export const insertCareerTemplateSchema = createInsertSchema(careerTemplates).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertManagerCareerTrackSchema = createInsertSchema(managerCareerTracks).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertSkillTutorialSchema = createInsertSchema(skillTutorials).omit({ id: true, updatedAt: true });
 export const insertSkillQuizQuestionSchema = createInsertSchema(skillQuizQuestions).omit({ id: true, createdAt: true });
 export const insertSkillQuizAnswerSchema = createInsertSchema(skillQuizAnswers).omit({ id: true });
@@ -647,6 +662,8 @@ export type AssignmentAssignee = typeof assignmentAssignees.$inferSelect;
 export type InsertAssignmentAssignee = z.infer<typeof insertAssignmentAssigneeSchema>;
 export type CareerTemplate = typeof careerTemplates.$inferSelect;
 export type InsertCareerTemplate = z.infer<typeof insertCareerTemplateSchema>;
+export type ManagerCareerTrack = typeof managerCareerTracks.$inferSelect;
+export type InsertManagerCareerTrack = z.infer<typeof insertManagerCareerTrackSchema>;
 export type SkillTutorial = typeof skillTutorials.$inferSelect;
 export type InsertSkillTutorial = z.infer<typeof insertSkillTutorialSchema>;
 export type SkillQuizQuestion = typeof skillQuizQuestions.$inferSelect;
@@ -681,6 +698,16 @@ export type Rank = typeof RANKS[number];
 // Manager Rank configuration (5-rank management career path)
 export const MANAGER_RANKS = ["Assistant Manager", "Junior Manager", "Manager", "Senior Manager", "Lead Manager"] as const;
 export type ManagerRank = typeof MANAGER_RANKS[number];
+
+// Manager Rank Config - Configuration for manager career track ranks
+export interface ManagerRankConfig {
+  name: string;
+  levels?: number;
+  xpPerLevel?: number;
+  color: string;
+  description?: string;
+  levelXpRequired?: number[];
+}
 
 // XP Thresholds - CUMULATIVE XP across all ranks (XP never resets)
 // Each level requires exactly 100 XP

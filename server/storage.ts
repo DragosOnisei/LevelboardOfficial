@@ -20,6 +20,8 @@ import {
   type AssignmentQuestion, type InsertAssignmentQuestion,
   type AssignmentAssignee, type InsertAssignmentAssignee,
   type CareerTemplate, type InsertCareerTemplate,
+  type ManagerCareerTrack, type InsertManagerCareerTrack,
+  managerCareerTracks,
   type SkillTutorial, type InsertSkillTutorial,
   type SkillQuizQuestion, type InsertSkillQuizQuestion,
   type SkillQuizAnswer, type InsertSkillQuizAnswer,
@@ -245,6 +247,14 @@ export interface IStorage {
   createCareerTemplate(template: InsertCareerTemplate): Promise<CareerTemplate>;
   updateCareerTemplate(id: string, updates: Partial<InsertCareerTemplate>): Promise<CareerTemplate | undefined>;
   deleteCareerTemplate(id: string): Promise<boolean>;
+
+  // Manager Career Tracks
+  getManagerCareerTracks(): Promise<ManagerCareerTrack[]>;
+  getManagerCareerTrack(id: string): Promise<ManagerCareerTrack | undefined>;
+  getDefaultManagerCareerTrack(): Promise<ManagerCareerTrack | undefined>;
+  createManagerCareerTrack(track: InsertManagerCareerTrack): Promise<ManagerCareerTrack>;
+  updateManagerCareerTrack(id: string, updates: Partial<InsertManagerCareerTrack>): Promise<ManagerCareerTrack | undefined>;
+  deleteManagerCareerTrack(id: string): Promise<boolean>;
 
   // Skill Tutorials
   getAllSkillTutorials(): Promise<SkillTutorial[]>;
@@ -1565,6 +1575,51 @@ export class DatabaseStorage implements IStorage {
 
   async deleteCareerTemplate(id: string): Promise<boolean> {
     const result = await db!.delete(careerTemplates).where(eq(careerTemplates.id, id));
+    return true;
+  }
+
+  // Manager Career Tracks
+  async getManagerCareerTracks(): Promise<ManagerCareerTrack[]> {
+    return await db!.select().from(managerCareerTracks).orderBy(desc(managerCareerTracks.createdAt));
+  }
+
+  async getManagerCareerTrack(id: string): Promise<ManagerCareerTrack | undefined> {
+    const result = await db!.select().from(managerCareerTracks).where(eq(managerCareerTracks.id, id));
+    return result[0];
+  }
+
+  async getDefaultManagerCareerTrack(): Promise<ManagerCareerTrack | undefined> {
+    const result = await db!.select().from(managerCareerTracks).where(eq(managerCareerTracks.isDefault, true)).limit(1);
+    return result[0];
+  }
+
+  async createManagerCareerTrack(track: InsertManagerCareerTrack): Promise<ManagerCareerTrack> {
+    const newTrack: ManagerCareerTrack = {
+      id: randomUUID(),
+      name: track.name,
+      description: track.description ?? null,
+      departmentId: track.departmentId ?? null,
+      ranks: track.ranks,
+      isDefault: track.isDefault ?? false,
+      status: track.status ?? "active",
+      createdBy: track.createdBy,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    await db!.insert(managerCareerTracks).values(newTrack);
+    return newTrack;
+  }
+
+  async updateManagerCareerTrack(id: string, updates: Partial<InsertManagerCareerTrack>): Promise<ManagerCareerTrack | undefined> {
+    const existing = await db!.select().from(managerCareerTracks).where(eq(managerCareerTracks.id, id));
+    if (existing.length === 0) return undefined;
+    const updateData = { ...updates, updatedAt: new Date() };
+    await db!.update(managerCareerTracks).set(updateData).where(eq(managerCareerTracks.id, id));
+    return { ...existing[0], ...updateData } as ManagerCareerTrack;
+  }
+
+  async deleteManagerCareerTrack(id: string): Promise<boolean> {
+    await db!.delete(managerCareerTracks).where(eq(managerCareerTracks.id, id));
     return true;
   }
 
@@ -3185,6 +3240,7 @@ export class MemStorage implements IStorage {
   private assignmentQuestions: Map<string, AssignmentQuestion>;
   private assignmentAssignees: Map<string, AssignmentAssignee>;
   private careerTemplatesMap: Map<string, CareerTemplate>;
+  private managerCareerTracksMap: Map<string, ManagerCareerTrack>;
 
   constructor() {
     this.usersMap = new Map();
@@ -3208,6 +3264,7 @@ export class MemStorage implements IStorage {
     this.assignmentQuestions = new Map();
     this.assignmentAssignees = new Map();
     this.careerTemplatesMap = new Map();
+    this.managerCareerTracksMap = new Map();
 
     this.seedData();
   }
@@ -4857,6 +4914,50 @@ export class MemStorage implements IStorage {
 
   async deleteCareerTemplate(id: string): Promise<boolean> {
     return this.careerTemplatesMap.delete(id);
+  }
+
+  // Manager Career Tracks
+  async getManagerCareerTracks(): Promise<ManagerCareerTrack[]> {
+    return Array.from(this.managerCareerTracksMap.values())
+      .sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
+  }
+
+  async getManagerCareerTrack(id: string): Promise<ManagerCareerTrack | undefined> {
+    return this.managerCareerTracksMap.get(id);
+  }
+
+  async getDefaultManagerCareerTrack(): Promise<ManagerCareerTrack | undefined> {
+    return Array.from(this.managerCareerTracksMap.values()).find(t => t.isDefault === true);
+  }
+
+  async createManagerCareerTrack(track: InsertManagerCareerTrack): Promise<ManagerCareerTrack> {
+    const id = randomUUID();
+    const newTrack: ManagerCareerTrack = {
+      id,
+      name: track.name,
+      description: track.description ?? null,
+      departmentId: track.departmentId ?? null,
+      ranks: track.ranks,
+      isDefault: track.isDefault ?? false,
+      status: track.status ?? "active",
+      createdBy: track.createdBy,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    this.managerCareerTracksMap.set(id, newTrack);
+    return newTrack;
+  }
+
+  async updateManagerCareerTrack(id: string, updates: Partial<InsertManagerCareerTrack>): Promise<ManagerCareerTrack | undefined> {
+    const existing = this.managerCareerTracksMap.get(id);
+    if (!existing) return undefined;
+    const updated: ManagerCareerTrack = { ...existing, ...updates, updatedAt: new Date() };
+    this.managerCareerTracksMap.set(id, updated);
+    return updated;
+  }
+
+  async deleteManagerCareerTrack(id: string): Promise<boolean> {
+    return this.managerCareerTracksMap.delete(id);
   }
 
   // Skill Tutorials (MemStorage stub)
