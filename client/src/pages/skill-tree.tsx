@@ -37,7 +37,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/lib/auth-context";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import type { SkillTutorial, CustomSkill, SkillQuizQuestion, SkillQuizAnswer } from "@shared/schema";
+import type { SkillTutorial, CustomSkill, SkillQuizQuestion, SkillQuizAnswer, User } from "@shared/schema";
 import { 
   allDepartmentSkillTrees, 
   type SkillNode, 
@@ -76,8 +76,19 @@ const findDepartmentByName = (name: string | undefined): DepartmentSkillTrees =>
 
 export default function SkillTreePage() {
   const { toast } = useToast();
-  const { user } = useAuth();
+  const { user: authContextUser } = useAuth();
   const [, setLocation] = useLocation();
+  
+  // Fetch fresh user data directly to ensure we have the correct XP
+  const { data: freshUserData } = useQuery<User>({
+    queryKey: ["/api/users", authContextUser?.id],
+    queryFn: () => fetch(`/api/users/${authContextUser?.id}`).then(r => r.json()),
+    enabled: !!authContextUser?.id,
+    staleTime: 0, // Always fetch fresh data
+  });
+  
+  // Use fresh user data if available, otherwise fall back to auth context
+  const user = freshUserData || authContextUser;
   
   const userDepartment = useMemo(() => findDepartmentByName(user?.departmentId || undefined), [user?.departmentId]);
   const [selectedDeptId, setSelectedDeptId] = useState(userDepartment.id);
