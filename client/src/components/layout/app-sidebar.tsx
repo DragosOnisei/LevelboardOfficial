@@ -37,24 +37,32 @@ const employeeNavItems: NavItem[] = [
   { title: "Houses", url: "/houses", icon: Home },
   { title: "Skill Tree", url: "/skill-tree", icon: Target },
   { title: "Assignments", url: "/assignments", icon: ClipboardCheck },
-  { title: "Assessments", url: "/assessments", icon: ClipboardList },
   { title: "Career Path", url: "/career", icon: TrendingUp },
+  { title: "Assessments", url: "/assessments", icon: ClipboardList },
   { title: "Profile", url: "/profile", icon: User },
 ];
 
-const managerNavItems: NavItem[] = [
+// Manager has two sections - regular items + manager-specific tools
+const managerBaseItems: NavItem[] = [
   { title: "Dashboard", url: "/", icon: LayoutDashboard },
+  { title: "Houses", url: "/houses", icon: Home },
+  { title: "Skill Tree", url: "/skill-tree", icon: Target },
+  { title: "Assignments", url: "/assignments", icon: ClipboardCheck },
   { title: "Career Path", url: "/career", icon: TrendingUp },
+  { title: "Assessments", url: "/assessments", icon: ClipboardList },
+];
+
+const managerToolsItems: NavItem[] = [
   { title: "Team Analytics", url: "/team-analytics", icon: BarChart3 },
   { title: "Leaderboard", url: "/leaderboard", icon: Trophy },
   { title: "XP Rules", url: "/xp-rules", icon: Target },
   { title: "Tutorials", url: "/tutorials", icon: BookOpen },
   { title: "Reward Approvals", url: "/rewards", icon: Gift },
-  { title: "Assignments", url: "/assignments", icon: ClipboardCheck },
-  { title: "Assessments", url: "/assessments", icon: ClipboardList },
-  { title: "Houses", url: "/houses", icon: Home },
   { title: "Profile", url: "/profile", icon: User },
 ];
+
+// Combined for backward compatibility
+const managerNavItems: NavItem[] = [...managerBaseItems, ...managerToolsItems];
 
 const ownerNavItems: NavItem[] = [
   { title: "Dashboard", url: "/", icon: LayoutDashboard },
@@ -161,27 +169,74 @@ export function AppSidebar() {
       </SidebarHeader>
 
       <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupLabel>Navigation</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {navItems.map((item) => (
-                <SidebarMenuItem key={item.title}>
-                  <SidebarMenuButton
-                    asChild
-                    isActive={location === item.url}
-                    data-testid={`nav-${item.title.toLowerCase().replace(/\s+/g, '-')}`}
-                  >
-                    <Link href={item.url} onClick={handleNavClick}>
-                      <item.icon className="h-4 w-4" />
-                      <span>{item.title}</span>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+        {user.role === "manager" ? (
+          <>
+            <SidebarGroup>
+              <SidebarGroupLabel>Navigation</SidebarGroupLabel>
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  {managerBaseItems.map((item) => (
+                    <SidebarMenuItem key={item.title}>
+                      <SidebarMenuButton
+                        asChild
+                        isActive={location === item.url}
+                        data-testid={`nav-${item.title.toLowerCase().replace(/\s+/g, '-')}`}
+                      >
+                        <Link href={item.url} onClick={handleNavClick}>
+                          <item.icon className="h-4 w-4" />
+                          <span>{item.title}</span>
+                        </Link>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  ))}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+            <SidebarGroup>
+              <SidebarGroupLabel>Manager Tools</SidebarGroupLabel>
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  {managerToolsItems.map((item) => (
+                    <SidebarMenuItem key={item.title}>
+                      <SidebarMenuButton
+                        asChild
+                        isActive={location === item.url}
+                        data-testid={`nav-${item.title.toLowerCase().replace(/\s+/g, '-')}`}
+                      >
+                        <Link href={item.url} onClick={handleNavClick}>
+                          <item.icon className="h-4 w-4" />
+                          <span>{item.title}</span>
+                        </Link>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  ))}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+          </>
+        ) : (
+          <SidebarGroup>
+            <SidebarGroupLabel>Navigation</SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {navItems.map((item) => (
+                  <SidebarMenuItem key={item.title}>
+                    <SidebarMenuButton
+                      asChild
+                      isActive={location === item.url}
+                      data-testid={`nav-${item.title.toLowerCase().replace(/\s+/g, '-')}`}
+                    >
+                      <Link href={item.url} onClick={handleNavClick}>
+                        <item.icon className="h-4 w-4" />
+                        <span>{item.title}</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        )}
       </SidebarContent>
 
       <SidebarFooter className="p-4 border-t border-sidebar-border">
