@@ -37,7 +37,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/lib/auth-context";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import type { SkillTutorial } from "@shared/schema";
+import type { SkillTutorial, CustomSkill } from "@shared/schema";
 import { 
   allDepartmentSkillTrees, 
   type SkillNode, 
@@ -95,11 +95,29 @@ export default function SkillTreePage() {
   const { data: skillTutorials = [] } = useQuery<SkillTutorial[]>({
     queryKey: ["/api/skill-tutorials"],
   });
+
+  // Fetch custom skills for selected department and path
+  const { data: customSkills = [] } = useQuery<CustomSkill[]>({
+    queryKey: ["/api/custom-skills", selectedDeptId, selectedPath],
+    enabled: !!selectedDeptId && !!selectedPath,
+  });
   
   // Get tutorial for a specific skill - uses just the nodeId since it's unique
   const getSkillTutorial = (nodeId: string) => {
     return skillTutorials.find(t => t.skillId === nodeId);
   };
+
+  // Convert custom skill to SkillNode format
+  const customSkillToNode = (skill: CustomSkill): SkillNode => ({
+    id: `custom-${skill.id}`,
+    name: skill.name,
+    description: skill.description,
+    xpRequired: skill.xpRequired,
+    xpReward: skill.xpReward,
+    status: "available",
+    prerequisiteIds: [],
+    tier: skill.tier,
+  });
   
   // Mutation to update skill tutorial
   const updateTutorialMutation = useMutation({
@@ -161,8 +179,18 @@ export default function SkillTreePage() {
   const skillPaths = currentDepartment.paths;
 
   const currentPath = skillPaths.find(p => p.id === selectedPath) || skillPaths[0];
-  const completedNodes = currentPath?.nodes.filter(n => n.status === "completed").length || 0;
-  const totalNodes = currentPath?.nodes.length || 0;
+  
+  // Merge static nodes with custom skills for this path
+  const allNodes = useMemo(() => {
+    const staticNodes = currentPath?.nodes || [];
+    const customNodes = customSkills
+      .filter(s => s.pathId === selectedPath)
+      .map(customSkillToNode);
+    return [...staticNodes, ...customNodes];
+  }, [currentPath?.nodes, customSkills, selectedPath]);
+
+  const completedNodes = allNodes.filter(n => n.status === "completed").length;
+  const totalNodes = allNodes.length;
 
   const handleUnlockSkill = (node: SkillNode) => {
     if (node.status !== "available") return;
@@ -173,11 +201,11 @@ export default function SkillTreePage() {
     setLocation("/tutorials");
   };
 
-  const groupedNodes = currentPath?.nodes.reduce((acc, node) => {
+  const groupedNodes = allNodes.reduce((acc, node) => {
     if (!acc[node.tier]) acc[node.tier] = [];
     acc[node.tier].push(node);
     return acc;
-  }, {} as Record<number, SkillNode[]>) || {};
+  }, {} as Record<number, SkillNode[]>);
 
   const handleDepartmentChange = (deptId: string) => {
     setSelectedDeptId(deptId);
