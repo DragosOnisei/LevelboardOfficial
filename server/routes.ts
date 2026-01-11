@@ -911,12 +911,16 @@ export async function registerRoutes(
         updates.titleLabel = titleLabel || null;
       }
       
-      console.log("[Promote] Updates to apply:", updates);
-      
-      // Update career path if it changed
-      if (targetCareerPathId && targetCareerPathId !== existingUser.careerPathId) {
+      // Clear career path when promoting to manager role (managers use fixed progression, not templates)
+      if (role === "manager") {
+        updates.careerPathId = null;
+        console.log("[Promote] Clearing careerPathId for manager role");
+      } else if (targetCareerPathId && targetCareerPathId !== existingUser.careerPathId) {
+        // Update career path if it changed (for non-managers)
         updates.careerPathId = targetCareerPathId;
       }
+      
+      console.log("[Promote] Updates to apply:", updates);
 
       // Update department if specified, or preserve existing department
       if (departmentId) {

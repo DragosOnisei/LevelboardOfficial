@@ -85,7 +85,8 @@ export default function CareerOverviewPage() {
   const currentLevel = dashboardUser?.currentLevel || user.currentLevel;
   const totalXpLifetime = dashboardUser?.totalXpLifetime || user.totalXpLifetime || 0;
 
-  const hasCustomCareer = !!careerTemplate && careerTemplate.ranks && Array.isArray(careerTemplate.ranks) && careerTemplate.ranks.length > 0;
+  // Managers always use fixed progression track, never career path templates
+  const hasCustomCareer = !isManager && !!careerTemplate && careerTemplate.ranks && Array.isArray(careerTemplate.ranks) && careerTemplate.ranks.length > 0;
   
   const customRanks: CareerRank[] = hasCustomCareer ? (careerTemplate.ranks as CareerRank[]) : [];
   const customRankNames = customRanks.map(r => r.name);
