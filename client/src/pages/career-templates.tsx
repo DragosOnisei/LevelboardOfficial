@@ -1078,9 +1078,6 @@ export default function CareerTemplatesPage() {
                     {activatedTemplates.length} active
                   </Badge>
                 </div>
-                <p className="text-sm text-muted-foreground">
-                  Pre-built career paths you've activated for your organization.
-                </p>
                 <div className="grid gap-4">
                   {activatedTemplates.map((template, index) => (
                     <motion.div
