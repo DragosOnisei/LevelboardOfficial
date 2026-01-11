@@ -99,6 +99,7 @@ export default function SkillTreePage() {
   // Fetch custom skills for selected department and path
   const { data: customSkills = [] } = useQuery<CustomSkill[]>({
     queryKey: ["/api/custom-skills", selectedDeptId, selectedPath],
+    queryFn: () => fetch(`/api/custom-skills?departmentId=${selectedDeptId}&pathId=${selectedPath}`).then(r => r.json()),
     enabled: !!selectedDeptId && !!selectedPath,
   });
   
