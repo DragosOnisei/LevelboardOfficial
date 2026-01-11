@@ -325,28 +325,28 @@ export default function AssignmentsPage() {
       </div>
 
       <Tabs value={selectedTab} onValueChange={setSelectedTab} className="space-y-6">
-        <TabsList>
+        <TabsList className="grid w-full h-auto gap-1 grid-cols-2 sm:grid-cols-3 md:inline-flex md:w-auto">
           {isManagerOrOwner ? (
             <>
-              <TabsTrigger value="created" data-testid="tab-created">
-                Created Assignments ({createdAssignments.length})
+              <TabsTrigger value="created" data-testid="tab-created" className="px-2 py-2 text-xs sm:text-sm">
+                Created ({createdAssignments.length})
               </TabsTrigger>
-              <TabsTrigger value="my-assignments" data-testid="tab-my-assignments">
-                My Assignments ({myAvailableAssignments.length})
+              <TabsTrigger value="my-assignments" data-testid="tab-my-assignments" className="px-2 py-2 text-xs sm:text-sm">
+                My Tasks ({myAvailableAssignments.length})
               </TabsTrigger>
-              <TabsTrigger value="my-completed" data-testid="tab-my-completed">
-                My Completed ({myCompletedAssignments.length})
+              <TabsTrigger value="my-completed" data-testid="tab-my-completed" className="px-2 py-2 text-xs sm:text-sm">
+                Completed ({myCompletedAssignments.length})
               </TabsTrigger>
             </>
           ) : (
             <>
-              <TabsTrigger value="available" data-testid="tab-available">
+              <TabsTrigger value="available" data-testid="tab-available" className="px-2 py-2 text-xs sm:text-sm">
                 Available ({availableAssignments.length})
               </TabsTrigger>
-              <TabsTrigger value="completed" data-testid="tab-completed">
+              <TabsTrigger value="completed" data-testid="tab-completed" className="px-2 py-2 text-xs sm:text-sm">
                 Completed ({completedAssignments.length})
               </TabsTrigger>
-              <TabsTrigger value="locked" data-testid="tab-locked">
+              <TabsTrigger value="locked" data-testid="tab-locked" className="px-2 py-2 text-xs sm:text-sm">
                 Locked ({lockedAssignments.length})
               </TabsTrigger>
             </>
