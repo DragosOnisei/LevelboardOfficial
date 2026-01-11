@@ -1432,20 +1432,6 @@ export default function CareerTemplatesPage() {
                         </div>
                       ))}
                     </div>
-
-                    <p className="text-sm text-muted-foreground mb-4">
-                      Create custom manager tracks to define department-specific progression paths with unique requirements and benefits.
-                    </p>
-                    
-                    <Button 
-                      variant="outline" 
-                      className="gap-2"
-                      data-testid="button-create-first-manager-track"
-                      onClick={handleOpenManagerTrackCreate}
-                    >
-                      <Plus className="h-4 w-4" />
-                      Create Custom Track
-                    </Button>
                   </div>
                 </CardContent>
               </Card>
