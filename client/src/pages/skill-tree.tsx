@@ -116,10 +116,10 @@ export default function SkillTreePage() {
 
   // Combine questions with their answers
   const editingQuestions: QuizQuestionWithAnswers[] = useMemo(() => {
-    if (!editingQuizData) return [];
+    if (!editingQuizData?.questions) return [];
     return editingQuizData.questions.map(q => ({
       ...q,
-      answers: editingQuizData.answers.filter(a => a.questionId === q.id)
+      answers: (editingQuizData.answers || []).filter(a => a.questionId === q.id)
     }));
   }, [editingQuizData]);
 
