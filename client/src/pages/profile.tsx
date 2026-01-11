@@ -1027,27 +1027,24 @@ function DocumentsTab({ userId, userRole }: { userId: string; userRole: "employe
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <Tabs value={activeSubTab} onValueChange={(v) => setActiveSubTab(v as "inbox" | "outbox" | "signed" | "templates")} className="w-full sm:w-auto">
-          <ScrollArea className="w-full whitespace-nowrap">
-            <TabsList className="inline-flex w-max gap-1">
-              <TabsTrigger value="inbox" data-testid="subtab-inbox" className="flex-none gap-2 px-3">
-                <Inbox className="h-4 w-4" />
-                Inbox
-              </TabsTrigger>
-              <TabsTrigger value="outbox" data-testid="subtab-sent" className="flex-none gap-2 px-3">
-                <SendIcon className="h-4 w-4" />
-                Sent
-              </TabsTrigger>
-              <TabsTrigger value="signed" data-testid="subtab-approved" className="flex-none gap-2 px-3">
-                <Check className="h-4 w-4" />
-                Approved
-              </TabsTrigger>
-              <TabsTrigger value="templates" data-testid="subtab-templates" className="flex-none gap-2 px-3">
-                <FolderOpen className="h-4 w-4" />
-                Templates
-              </TabsTrigger>
-            </TabsList>
-            <ScrollBar orientation="horizontal" className="h-1.5" />
-          </ScrollArea>
+          <TabsList className="grid w-full grid-cols-2 gap-1 h-auto sm:inline-flex sm:w-auto">
+            <TabsTrigger value="inbox" data-testid="subtab-inbox" className="gap-1.5 px-2 py-2 text-xs sm:text-sm sm:px-3">
+              <Inbox className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+              Inbox
+            </TabsTrigger>
+            <TabsTrigger value="outbox" data-testid="subtab-sent" className="gap-1.5 px-2 py-2 text-xs sm:text-sm sm:px-3">
+              <SendIcon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+              Sent
+            </TabsTrigger>
+            <TabsTrigger value="signed" data-testid="subtab-approved" className="gap-1.5 px-2 py-2 text-xs sm:text-sm sm:px-3">
+              <Check className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+              Approved
+            </TabsTrigger>
+            <TabsTrigger value="templates" data-testid="subtab-templates" className="gap-1.5 px-2 py-2 text-xs sm:text-sm sm:px-3">
+              <FolderOpen className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+              Templates
+            </TabsTrigger>
+          </TabsList>
         </Tabs>
         
         {canManageDocuments && activeSubTab !== "templates" && activeSubTab !== "outbox" && (
@@ -2961,16 +2958,13 @@ export default function ProfilePage() {
       </motion.div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <ScrollArea className="w-full whitespace-nowrap">
-          <TabsList className="inline-flex w-max gap-1 md:grid md:w-full md:grid-cols-5">
-            <TabsTrigger value="overview" data-testid="tab-overview" className="flex-none px-4">Overview</TabsTrigger>
-            <TabsTrigger value="badges" data-testid="tab-badges" className="flex-none px-4">Badges</TabsTrigger>
-            <TabsTrigger value="documents" data-testid="tab-documents" className="flex-none px-4">Documents</TabsTrigger>
-            <TabsTrigger value="timeoff" data-testid="tab-timeoff" className="flex-none px-4">Time Off</TabsTrigger>
-            <TabsTrigger value="settings" data-testid="tab-settings" className="flex-none px-4">Settings</TabsTrigger>
+        <TabsList className="grid w-full grid-cols-3 gap-1 h-auto sm:grid-cols-5">
+            <TabsTrigger value="overview" data-testid="tab-overview" className="px-2 py-2 text-xs sm:text-sm">Overview</TabsTrigger>
+            <TabsTrigger value="badges" data-testid="tab-badges" className="px-2 py-2 text-xs sm:text-sm">Badges</TabsTrigger>
+            <TabsTrigger value="documents" data-testid="tab-documents" className="px-2 py-2 text-xs sm:text-sm">Documents</TabsTrigger>
+            <TabsTrigger value="timeoff" data-testid="tab-timeoff" className="px-2 py-2 text-xs sm:text-sm">Time Off</TabsTrigger>
+            <TabsTrigger value="settings" data-testid="tab-settings" className="px-2 py-2 text-xs sm:text-sm">Settings</TabsTrigger>
           </TabsList>
-          <ScrollBar orientation="horizontal" className="h-1.5" />
-        </ScrollArea>
 
         <TabsContent value="overview">
           <OverviewTab 
