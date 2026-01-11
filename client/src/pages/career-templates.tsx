@@ -1580,7 +1580,7 @@ export default function CareerTemplatesPage() {
             </DialogDescription>
           </DialogHeader>
 
-          <ScrollArea className="flex-1 pr-4">
+          <ScrollArea className="flex-1 max-h-[calc(90vh-180px)] pr-4">
             <div className="space-y-6 py-4">
               {/* Basic Info */}
               <div className="space-y-4">
