@@ -128,17 +128,33 @@ export default function SkillTreePage() {
     return skillTutorials.find(t => t.skillId === nodeId);
   };
 
-  // Convert custom skill to SkillNode format
-  const customSkillToNode = (skill: CustomSkill): SkillNode => ({
-    id: `custom-${skill.id}`,
-    name: skill.name,
-    description: skill.description,
-    xpRequired: skill.xpRequired,
-    xpReward: skill.xpReward,
-    status: "available",
-    prerequisiteIds: [],
-    tier: skill.tier,
-  });
+  // Get user's total XP for lock/unlock calculations
+  const userXp = user?.totalXpLifetime || 0;
+
+  // Convert custom skill to SkillNode format with dynamic status
+  const customSkillToNode = (skill: CustomSkill): SkillNode => {
+    const isLocked = skill.xpRequired > 0 && userXp < skill.xpRequired;
+    return {
+      id: `custom-${skill.id}`,
+      name: skill.name,
+      description: skill.description,
+      xpRequired: skill.xpRequired,
+      xpReward: skill.xpReward,
+      status: isLocked ? "locked" : "available",
+      prerequisiteIds: [],
+      tier: skill.tier,
+    };
+  };
+
+  // Apply dynamic lock status to static nodes based on user XP
+  const applyDynamicStatus = (node: SkillNode): SkillNode => {
+    if (node.status === "completed") return node; // Keep completed status
+    const isLocked = node.xpRequired > 0 && userXp < node.xpRequired;
+    return {
+      ...node,
+      status: isLocked ? "locked" : "available",
+    };
+  };
   
   // Open edit dialog for a skill
   const openEditDialog = (node: SkillNode, customSkill?: CustomSkill) => {
@@ -176,14 +192,14 @@ export default function SkillTreePage() {
 
   const currentPath = skillPaths.find(p => p.id === selectedPath) || skillPaths[0];
   
-  // Merge static nodes with custom skills for this path
+  // Merge static nodes with custom skills for this path, applying dynamic status
   const allNodes = useMemo(() => {
-    const staticNodes = currentPath?.nodes || [];
+    const staticNodes = (currentPath?.nodes || []).map(applyDynamicStatus);
     const customNodes = customSkills
       .filter(s => s.pathId === selectedPath)
       .map(customSkillToNode);
     return [...staticNodes, ...customNodes];
-  }, [currentPath?.nodes, customSkills, selectedPath]);
+  }, [currentPath?.nodes, customSkills, selectedPath, userXp]);
 
   const completedNodes = allNodes.filter(n => n.status === "completed").length;
   const totalNodes = allNodes.length;
