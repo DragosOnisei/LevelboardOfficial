@@ -321,6 +321,7 @@ export default function OwnerDashboard() {
   const [selectedCareerPath, setSelectedCareerPath] = useState("");
   const [selectedHouse, setSelectedHouse] = useState("");
   const [selectedLeadershipTitle, setSelectedLeadershipTitle] = useState("");
+  const [selectedHeadOfHouseId, setSelectedHeadOfHouseId] = useState("");
   const [employeeInitialized, setEmployeeInitialized] = useState(false);
   
   // Department management state
@@ -668,10 +669,10 @@ export default function OwnerDashboard() {
 
   const promoteMutation = useMutation({
     mutationFn: async ({ 
-      userId, tier, titleKey, level, careerPathId, houseId, departmentId, leadershipTitle 
+      userId, tier, titleKey, level, careerPathId, houseId, departmentId, leadershipTitle, headOfHouseId 
     }: { 
       userId: string; tier: RoleTier; titleKey: string; level: number; 
-      careerPathId?: string; houseId?: string; departmentId?: string; leadershipTitle?: string;
+      careerPathId?: string; houseId?: string; departmentId?: string; leadershipTitle?: string; headOfHouseId?: string;
     }) => {
       const titleInfo = CORPORATE_TITLES[tier].find(t => t.key === titleKey);
       const legacyRole = tier === "governance" || tier === "executive" ? "owner" 
@@ -687,6 +688,7 @@ export default function OwnerDashboard() {
         houseId,
         departmentId,
         titleLabel: leadershipTitle || undefined,
+        headOfHouseId: headOfHouseId || undefined,
       });
       return response.json();
     },
@@ -695,12 +697,15 @@ export default function OwnerDashboard() {
       queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
       queryClient.invalidateQueries({ queryKey: ["/api/xp-events"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/houses"] });
       setPromoteDialogOpen(false);
       setSelectedEmployeeToPromote("");
       setEmployeeSearchQuery("");
       setSelectedTier("staff");
       setSelectedTitleKey("junior");
       setSelectedLevel(1);
+      setSelectedLeadershipTitle("");
+      setSelectedHeadOfHouseId("");
       const titleInfo = CORPORATE_TITLES[selectedTier].find(t => t.key === selectedTitleKey);
       toast({
         title: "Position Updated",
@@ -734,7 +739,8 @@ export default function OwnerDashboard() {
       careerPathId: selectedTier === "staff" ? (selectedCareerPath || undefined) : undefined,
       houseId: selectedTier === "staff" ? (selectedHouse || undefined) : undefined,
       departmentId: selectedDepartment || selectedEmployee?.departmentId || undefined,
-      leadershipTitle: selectedTier === "staff" ? (selectedLeadershipTitle || undefined) : undefined,
+      leadershipTitle: selectedLeadershipTitle || undefined,
+      headOfHouseId: selectedLeadershipTitle === "Head of House" ? (selectedHeadOfHouseId || undefined) : undefined,
     });
   };
 
@@ -1238,7 +1244,12 @@ export default function OwnerDashboard() {
                       <Label htmlFor="change-leadership-title">Title (Optional)</Label>
                       <Select 
                         value={selectedLeadershipTitle || "none"} 
-                        onValueChange={(v) => setSelectedLeadershipTitle(v === "none" ? "" : v)}
+                        onValueChange={(v) => {
+                          setSelectedLeadershipTitle(v === "none" ? "" : v);
+                          if (v !== "Head of House") {
+                            setSelectedHeadOfHouseId("");
+                          }
+                        }}
                       >
                         <SelectTrigger id="change-leadership-title" data-testid="select-leadership-title">
                           <SelectValue placeholder="Select title" />
@@ -1254,6 +1265,31 @@ export default function OwnerDashboard() {
                         Leadership titles are displayed as special badges
                       </p>
                     </div>
+
+                    {selectedLeadershipTitle === "Head of House" && (
+                      <div className="space-y-2">
+                        <Label htmlFor="select-head-of-house">Head of Which House?</Label>
+                        <Select 
+                          value={selectedHeadOfHouseId || "none"} 
+                          onValueChange={(v) => setSelectedHeadOfHouseId(v === "none" ? "" : v)}
+                        >
+                          <SelectTrigger id="select-head-of-house" data-testid="select-head-of-house">
+                            <SelectValue placeholder="Select house" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="none">Select a house</SelectItem>
+                            {houses.map((house) => (
+                              <SelectItem key={house.id} value={house.id}>
+                                {house.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <p className="text-xs text-muted-foreground">
+                          This person will be assigned as the head of the selected house
+                        </p>
+                      </div>
+                    )}
                   </>
                 )}
 
@@ -1322,26 +1358,58 @@ export default function OwnerDashboard() {
 
                     {/* Leadership Title for Management tier */}
                     {selectedTier === "management" && (
-                      <div className="space-y-2">
-                        <Label htmlFor="change-leadership-title-mgmt">Title (Optional)</Label>
-                        <Select 
-                          value={selectedLeadershipTitle || "none"} 
-                          onValueChange={(v) => setSelectedLeadershipTitle(v === "none" ? "" : v)}
-                        >
-                          <SelectTrigger id="change-leadership-title-mgmt" data-testid="select-leadership-title-mgmt">
-                            <SelectValue placeholder="Select title" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="none">No Title</SelectItem>
-                            <SelectItem value="Minister">Minister</SelectItem>
-                            <SelectItem value="Head Master">Head Master</SelectItem>
-                            <SelectItem value="Head of House">Head of House</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        <p className="text-xs text-muted-foreground">
-                          Leadership titles are displayed as special badges
-                        </p>
-                      </div>
+                      <>
+                        <div className="space-y-2">
+                          <Label htmlFor="change-leadership-title-mgmt">Title (Optional)</Label>
+                          <Select 
+                            value={selectedLeadershipTitle || "none"} 
+                            onValueChange={(v) => {
+                              setSelectedLeadershipTitle(v === "none" ? "" : v);
+                              if (v !== "Head of House") {
+                                setSelectedHeadOfHouseId("");
+                              }
+                            }}
+                          >
+                            <SelectTrigger id="change-leadership-title-mgmt" data-testid="select-leadership-title-mgmt">
+                              <SelectValue placeholder="Select title" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="none">No Title</SelectItem>
+                              <SelectItem value="Minister">Minister</SelectItem>
+                              <SelectItem value="Head Master">Head Master</SelectItem>
+                              <SelectItem value="Head of House">Head of House</SelectItem>
+                            </SelectContent>
+                          </Select>
+                          <p className="text-xs text-muted-foreground">
+                            Leadership titles are displayed as special badges
+                          </p>
+                        </div>
+
+                        {selectedLeadershipTitle === "Head of House" && (
+                          <div className="space-y-2">
+                            <Label htmlFor="select-head-of-house-mgmt">Head of Which House?</Label>
+                            <Select 
+                              value={selectedHeadOfHouseId || "none"} 
+                              onValueChange={(v) => setSelectedHeadOfHouseId(v === "none" ? "" : v)}
+                            >
+                              <SelectTrigger id="select-head-of-house-mgmt" data-testid="select-head-of-house-mgmt">
+                                <SelectValue placeholder="Select house" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="none">Select a house</SelectItem>
+                                {houses.map((house) => (
+                                  <SelectItem key={house.id} value={house.id}>
+                                    {house.name}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                            <p className="text-xs text-muted-foreground">
+                              This person will be assigned as the head of the selected house
+                            </p>
+                          </div>
+                        )}
+                      </>
                     )}
                   </>
                 )}

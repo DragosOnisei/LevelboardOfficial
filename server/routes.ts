@@ -789,7 +789,7 @@ export async function registerRoutes(
   // Promote user to a new role/rank with automatic point adjustment
   app.post("/api/users/:id/promote", async (req, res) => {
     try {
-      const { role, currentRank, currentLevel, promotedBy, careerPathId, houseId, departmentId, titleLabel } = req.body;
+      const { role, currentRank, currentLevel, promotedBy, careerPathId, houseId, departmentId, titleLabel, headOfHouseId } = req.body;
       
       console.log("[Promote] Request received:", { 
         userId: req.params.id, 
@@ -945,6 +945,17 @@ export async function registerRoutes(
           }
         } catch (e) {
           console.error("Failed to update house assignment during promotion:", e);
+        }
+      }
+
+      // Handle Head of House assignment
+      if (headOfHouseId && headOfHouseId !== "" && headOfHouseId !== "none") {
+        try {
+          // Update the house to set this user as head of house
+          await storage.updateHouse(headOfHouseId, { headOfHouseId: req.params.id });
+          console.log(`[Promote] Set user ${req.params.id} as head of house ${headOfHouseId}`);
+        } catch (e) {
+          console.error("Failed to update head of house assignment:", e);
         }
       }
 
