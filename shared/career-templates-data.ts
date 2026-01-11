@@ -439,4 +439,22 @@ export const PRE_BUILT_CAREER_TEMPLATES: DepartmentCategory[] = [
       },
     ],
   },
+  {
+    name: "Management",
+    icon: "briefcase",
+    description: "Leadership, team management, and organizational development",
+    templates: [
+      {
+        name: "Manager",
+        description: "Leadership and team management career path from execution support to strategic leadership",
+        ranks: [
+          { name: "Assistant Manager", levels: 5, xpPerLevel: 100, xpToRankUp: 500, levelUpBonus: "Execution support", salaryRaisePercent: 5, color: "#94a3b8" },
+          { name: "Junior Manager", levels: 5, xpPerLevel: 100, xpToRankUp: 500, levelUpBonus: "Small scope ownership", salaryRaisePercent: 8, color: "#22c55e" },
+          { name: "Manager", levels: 5, xpPerLevel: 100, xpToRankUp: 500, levelUpBonus: "Full ownership", salaryRaisePercent: 12, color: "#3b82f6" },
+          { name: "Senior Manager", levels: 5, xpPerLevel: 100, xpToRankUp: 500, levelUpBonus: "People & systems", salaryRaisePercent: 16, color: "#a855f7" },
+          { name: "Lead Manager", levels: 5, xpPerLevel: 100, xpToRankUp: 0, levelUpBonus: "Strategy & scale", salaryRaisePercent: 20, color: "#f59e0b" },
+        ],
+      },
+    ],
+  },
 ];
