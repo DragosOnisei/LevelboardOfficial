@@ -82,9 +82,19 @@ export default function SkillTreePage() {
   // Fetch fresh user data directly to ensure we have the correct XP
   const { data: freshUserData } = useQuery<User>({
     queryKey: ["/api/users", authContextUser?.id],
-    queryFn: () => fetch(`/api/users/${authContextUser?.id}`).then(r => r.json()),
+    queryFn: async () => {
+      const response = await fetch(`/api/users/${authContextUser?.id}`, {
+        cache: "no-cache",
+        headers: { "Cache-Control": "no-cache" }
+      });
+      if (!response.ok) {
+        throw new Error("Failed to fetch user data");
+      }
+      return response.json();
+    },
     enabled: !!authContextUser?.id,
-    staleTime: 0, // Always fetch fresh data
+    staleTime: 0,
+    refetchOnMount: "always",
   });
   
   // Use fresh user data if available, otherwise fall back to auth context
