@@ -9,6 +9,7 @@ import { registerObjectStorageRoutes } from "./replit_integrations/object_storag
 import { authStorage } from "./replit_integrations/auth/storage";
 import { format } from "date-fns";
 import { sendPushNotification, getVapidPublicKey } from './pushService';
+import { calculateProgression, synchronizeUserProgression } from './xp-progression-service';
 
 const REPLIT_SIDECAR_ENDPOINT = "http://127.0.0.1:1106";
 
@@ -399,7 +400,44 @@ export async function registerRoutes(
         return res.status(404).json({ error: "User not found" });
       }
     }
+    
+    // Synchronize progression based on XP (if not owner)
+    if (user && user.role !== "owner") {
+      const syncResult = synchronizeUserProgression({
+        totalXpLifetime: user.totalXpLifetime || 0,
+        currentRank: user.currentRank || "",
+        currentLevel: user.currentLevel || 1,
+        role: user.role || "employee"
+      });
+      
+      if (syncResult.needsUpdate) {
+        console.log(`[XP Sync] User ${user.id}: Updating from ${user.currentRank} L${user.currentLevel} to ${syncResult.currentRank} L${syncResult.currentLevel} (XP: ${user.totalXpLifetime})`);
+        user = await storage.updateUser(user.id, {
+          currentRank: syncResult.currentRank,
+          currentLevel: syncResult.currentLevel
+        });
+      }
+    }
+    
     res.json(user);
+  });
+
+  // Get user progression calculated from XP
+  app.get("/api/users/:id/progression", async (req, res) => {
+    const requestedId = req.params.id;
+    const user = await storage.getUser(requestedId);
+    
+    if (!user) {
+      return res.status(404).json({ error: "User not found" });
+    }
+    
+    const progression = calculateProgression(user.totalXpLifetime || 0, user.role || "employee");
+    
+    res.json({
+      userId: user.id,
+      totalXpLifetime: user.totalXpLifetime || 0,
+      ...progression
+    });
   });
 
   // Debug endpoint to check user state in both tables
