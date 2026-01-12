@@ -28,6 +28,8 @@ export function calculateManagerProgression(totalXp: number): ProgressionState {
     const rankName = ranks[rankIdx] as ManagerRank;
     const rankThresholds = thresholds[rankName];
     
+    if (!rankThresholds || rankThresholds.length === 0) continue;
+    
     if (totalXp >= rankThresholds[0]) {
       currentRankIndex = rankIdx;
       
@@ -43,6 +45,19 @@ export function calculateManagerProgression(totalXp: number): ProgressionState {
   
   const currentRank = ranks[currentRankIndex] as ManagerRank;
   const rankThresholds = thresholds[currentRank];
+  
+  if (!rankThresholds || rankThresholds.length === 0) {
+    return {
+      currentRank,
+      currentLevel: 1,
+      rankIndex: currentRankIndex,
+      xpIntoCurrentRank: totalXp,
+      xpToNextLevel: 100,
+      xpProgress: 0,
+      isMaxLevel: false
+    };
+  }
+  
   const rankStartXp = rankThresholds[0];
   const xpIntoCurrentRank = totalXp - rankStartXp;
   
@@ -54,13 +69,14 @@ export function calculateManagerProgression(totalXp: number): ProgressionState {
   let xpProgress = 100;
   
   if (!isMaxLevel) {
-    const currentLevelThreshold = rankThresholds[currentLevel - 1];
+    const currentLevelThreshold = rankThresholds[currentLevel - 1] || 0;
+    const nextRankThresholds = !isLastRank ? thresholds[ranks[currentRankIndex + 1] as ManagerRank] : null;
     const nextLevelThreshold = currentLevel < rankThresholds.length 
       ? rankThresholds[currentLevel]
-      : (isLastRank ? rankThresholds[rankThresholds.length - 1] + 100 : thresholds[ranks[currentRankIndex + 1] as ManagerRank][0]);
+      : (isLastRank ? rankThresholds[rankThresholds.length - 1] + 100 : (nextRankThresholds?.[0] || rankThresholds[rankThresholds.length - 1] + 100));
     
-    xpToNextLevel = nextLevelThreshold - totalXp;
-    const levelXpRange = nextLevelThreshold - currentLevelThreshold;
+    xpToNextLevel = Math.max(0, nextLevelThreshold - totalXp);
+    const levelXpRange = Math.max(1, nextLevelThreshold - currentLevelThreshold);
     const xpIntoLevel = totalXp - currentLevelThreshold;
     xpProgress = Math.min(100, Math.max(0, (xpIntoLevel / levelXpRange) * 100));
   }
@@ -190,5 +206,27 @@ export function synchronizeUserProgression(
     currentRank: progression.currentRank,
     currentLevel: progression.currentLevel,
     needsUpdate
+  };
+}
+
+export function getProgressionUpdates(
+  newTotalXp: number,
+  role: string,
+  oldRank: string,
+  oldLevel: number
+): { currentRank: string; currentLevel: number; leveledUp: boolean; rankedUp: boolean } {
+  if (role === "owner") {
+    return { currentRank: "Owner", currentLevel: oldLevel, leveledUp: false, rankedUp: false };
+  }
+  
+  const progression = calculateProgression(newTotalXp, role);
+  const newRank = progression.currentRank;
+  const newLevel = progression.currentLevel;
+  
+  return {
+    currentRank: newRank,
+    currentLevel: newLevel,
+    leveledUp: newLevel !== oldLevel || newRank !== oldRank,
+    rankedUp: newRank !== oldRank
   };
 }

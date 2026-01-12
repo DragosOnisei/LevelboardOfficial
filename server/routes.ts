@@ -9,7 +9,7 @@ import { registerObjectStorageRoutes } from "./replit_integrations/object_storag
 import { authStorage } from "./replit_integrations/auth/storage";
 import { format } from "date-fns";
 import { sendPushNotification, getVapidPublicKey } from './pushService';
-import { calculateProgression, synchronizeUserProgression } from './xp-progression-service';
+import { calculateProgression, synchronizeUserProgression, getProgressionUpdates } from './xp-progression-service';
 
 const REPLIT_SIDECAR_ENDPOINT = "http://127.0.0.1:1106";
 
@@ -2496,12 +2496,35 @@ export async function registerRoutes(
           reason: `Completed assignment: ${assignment.title}`,
         });
         
-        // Update user's lifetime XP
+        // Update user's lifetime XP and sync progression
         const user = await storage.getUser(req.params.userId);
         if (user) {
+          const newTotalXp = (user.totalXpLifetime || 0) + assignment.xpReward;
+          const progressionUpdates = getProgressionUpdates(
+            newTotalXp,
+            user.role || "employee",
+            user.currentRank || "Entry",
+            user.currentLevel || 1
+          );
+          
           await storage.updateUser(req.params.userId, {
-            totalXpLifetime: (user.totalXpLifetime || 0) + assignment.xpReward,
+            totalXpLifetime: newTotalXp,
+            currentRank: progressionUpdates.currentRank,
+            currentLevel: progressionUpdates.currentLevel,
           });
+          
+          // Create level up notification if applicable
+          if (progressionUpdates.leveledUp) {
+            await storage.createNotification({
+              userId: req.params.userId,
+              type: "level_up",
+              title: progressionUpdates.rankedUp ? "Rank Up!" : "Level Up!",
+              message: progressionUpdates.rankedUp 
+                ? `Congratulations! You've advanced to ${progressionUpdates.currentRank} Level ${progressionUpdates.currentLevel}!`
+                : `You've reached Level ${progressionUpdates.currentLevel}!`,
+              data: { currentRank: progressionUpdates.currentRank, currentLevel: progressionUpdates.currentLevel, totalXp: newTotalXp },
+            });
+          }
         }
         
         // Create notification for XP gain
@@ -3332,10 +3355,33 @@ export async function registerRoutes(
       if (passed) {
         const user = await storage.getUser(userId);
         if (user) {
+          const newTotalXp = (user.totalXpLifetime || 0) + xpToAward;
+          const progressionUpdates = getProgressionUpdates(
+            newTotalXp,
+            user.role || "employee",
+            user.currentRank || "Entry",
+            user.currentLevel || 1
+          );
+          
           await storage.updateUser(userId, {
             currentPoints: user.currentPoints + xpToAward,
-            totalXpLifetime: user.totalXpLifetime + xpToAward,
+            totalXpLifetime: newTotalXp,
+            currentRank: progressionUpdates.currentRank,
+            currentLevel: progressionUpdates.currentLevel,
           });
+          
+          // Create level up notification if applicable
+          if (progressionUpdates.leveledUp) {
+            await storage.createNotification({
+              userId,
+              type: "level_up",
+              title: progressionUpdates.rankedUp ? "Rank Up!" : "Level Up!",
+              message: progressionUpdates.rankedUp 
+                ? `Congratulations! You've advanced to ${progressionUpdates.currentRank} Level ${progressionUpdates.currentLevel}!`
+                : `You've reached Level ${progressionUpdates.currentLevel}!`,
+              data: { currentRank: progressionUpdates.currentRank, currentLevel: progressionUpdates.currentLevel, totalXp: newTotalXp },
+            });
+          }
 
           // Create XP event
           await storage.createXpEvent({
@@ -5945,11 +5991,33 @@ export async function registerRoutes(
       if (userRecord.role === "employee" && actualWorkSeconds >= FULL_DAY_THRESHOLD_SECONDS) {
         xpAwarded = 1;
         
-        // Update user's totalXpLifetime
+        // Update user's totalXpLifetime and sync progression
         const newTotalXp = (userRecord.totalXpLifetime || 0) + xpAwarded;
+        const progressionUpdates = getProgressionUpdates(
+          newTotalXp,
+          userRecord.role || "employee",
+          userRecord.currentRank || "Entry",
+          userRecord.currentLevel || 1
+        );
+        
         await storage.updateUser(userRecord.id, {
-          totalXpLifetime: newTotalXp
+          totalXpLifetime: newTotalXp,
+          currentRank: progressionUpdates.currentRank,
+          currentLevel: progressionUpdates.currentLevel,
         });
+        
+        // Create level up notification if applicable
+        if (progressionUpdates.leveledUp) {
+          await storage.createNotification({
+            userId: userRecord.id,
+            type: "level_up",
+            title: progressionUpdates.rankedUp ? "Rank Up!" : "Level Up!",
+            message: progressionUpdates.rankedUp 
+              ? `Congratulations! You've advanced to ${progressionUpdates.currentRank} Level ${progressionUpdates.currentLevel}!`
+              : `You've reached Level ${progressionUpdates.currentLevel}!`,
+            data: { currentRank: progressionUpdates.currentRank, currentLevel: progressionUpdates.currentLevel, totalXp: newTotalXp },
+          });
+        }
         
         // Create XP event for tracking
         await storage.createXpEvent({
