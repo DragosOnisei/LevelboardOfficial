@@ -76,6 +76,18 @@ export function calculateManagerProgression(totalXp: number): ProgressionState {
   };
 }
 
+export function calculateOwnerProgression(currentLevel: number): ProgressionState {
+  return {
+    currentRank: "Owner",
+    currentLevel: currentLevel || 1,
+    rankIndex: 0,
+    xpIntoCurrentRank: 0,
+    xpToNextLevel: 0,
+    xpProgress: 100,
+    isMaxLevel: true
+  };
+}
+
 export function calculateEmployeeProgression(totalXp: number): ProgressionState {
   const ranks = RANKS.filter(r => r !== "Owner");
   const thresholds = RANK_XP_THRESHOLDS;
@@ -86,6 +98,8 @@ export function calculateEmployeeProgression(totalXp: number): ProgressionState 
   for (let rankIdx = ranks.length - 1; rankIdx >= 0; rankIdx--) {
     const rankName = ranks[rankIdx] as Rank;
     const rankThresholds = thresholds[rankName];
+    
+    if (!rankThresholds || rankThresholds.length === 0) continue;
     
     if (totalXp >= rankThresholds[0]) {
       currentRankIndex = rankIdx;
@@ -102,6 +116,19 @@ export function calculateEmployeeProgression(totalXp: number): ProgressionState 
   
   const currentRank = ranks[currentRankIndex] as Rank;
   const rankThresholds = thresholds[currentRank];
+  
+  if (!rankThresholds || rankThresholds.length === 0) {
+    return {
+      currentRank,
+      currentLevel: 1,
+      rankIndex: currentRankIndex,
+      xpIntoCurrentRank: totalXp,
+      xpToNextLevel: 100,
+      xpProgress: 0,
+      isMaxLevel: false
+    };
+  }
+  
   const rankStartXp = rankThresholds[0];
   const xpIntoCurrentRank = totalXp - rankStartXp;
   
@@ -113,13 +140,14 @@ export function calculateEmployeeProgression(totalXp: number): ProgressionState 
   let xpProgress = 100;
   
   if (!isMaxLevel) {
-    const currentLevelThreshold = rankThresholds[currentLevel - 1];
+    const currentLevelThreshold = rankThresholds[currentLevel - 1] || 0;
+    const nextRankThresholds = !isLastRank ? thresholds[ranks[currentRankIndex + 1] as Rank] : null;
     const nextLevelThreshold = currentLevel < rankThresholds.length 
       ? rankThresholds[currentLevel]
-      : (isLastRank ? rankThresholds[rankThresholds.length - 1] + 100 : thresholds[ranks[currentRankIndex + 1] as Rank][0]);
+      : (isLastRank ? rankThresholds[rankThresholds.length - 1] + 100 : (nextRankThresholds?.[0] || rankThresholds[rankThresholds.length - 1] + 100));
     
-    xpToNextLevel = nextLevelThreshold - totalXp;
-    const levelXpRange = nextLevelThreshold - currentLevelThreshold;
+    xpToNextLevel = Math.max(0, nextLevelThreshold - totalXp);
+    const levelXpRange = Math.max(1, nextLevelThreshold - currentLevelThreshold);
     const xpIntoLevel = totalXp - currentLevelThreshold;
     xpProgress = Math.min(100, Math.max(0, (xpIntoLevel / levelXpRange) * 100));
   }
@@ -135,7 +163,10 @@ export function calculateEmployeeProgression(totalXp: number): ProgressionState 
   };
 }
 
-export function calculateProgression(totalXp: number, role: string): ProgressionState {
+export function calculateProgression(totalXp: number, role: string, currentLevel?: number): ProgressionState {
+  if (role === "owner") {
+    return calculateOwnerProgression(currentLevel || 1);
+  }
   if (role === "manager") {
     return calculateManagerProgression(totalXp);
   }

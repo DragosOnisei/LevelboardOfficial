@@ -431,7 +431,11 @@ export async function registerRoutes(
       return res.status(404).json({ error: "User not found" });
     }
     
-    const progression = calculateProgression(user.totalXpLifetime || 0, user.role || "employee");
+    const progression = calculateProgression(
+      user.totalXpLifetime || 0, 
+      user.role || "employee",
+      user.currentLevel || 1
+    );
     
     res.json({
       userId: user.id,
@@ -1369,28 +1373,6 @@ export async function registerRoutes(
     res.json(events);
   });
 
-  // Helper function to calculate rank and level from cumulative XP
-  function getRankAndLevelFromXp(totalXp: number): { rank: typeof RANKS[number]; level: number } {
-    // Iterate through ranks from highest to lowest to find where the user belongs
-    for (let i = RANKS.length - 1; i >= 0; i--) {
-      const rank = RANKS[i];
-      if (rank === "Owner") continue; // Skip Owner rank
-      
-      const thresholds = RANK_XP_THRESHOLDS[rank];
-      // Check if XP is at or above this rank's starting threshold
-      if (totalXp >= thresholds[0]) {
-        // Find the level within this rank
-        for (let level = 5; level >= 1; level--) {
-          if (totalXp >= thresholds[level - 1]) {
-            return { rank, level };
-          }
-        }
-      }
-    }
-    // Default to Entry Level 1
-    return { rank: "Entry", level: 1 };
-  }
-
   // Create XP event (for tutorial/skill completions - adds to totalXpLifetime)
   // XP drives career progression (leveling up), NOT House Points
   app.post("/api/xp-events", async (req, res) => {
@@ -1400,14 +1382,16 @@ export async function registerRoutes(
       
       // Update user's lifetime XP and check for level up
       const user = await storage.getUser(data.userId);
-      if (user) {
+      if (user && user.role !== "owner") {
         const oldTotalXp = user.totalXpLifetime || 0;
         const newTotalXp = oldTotalXp + data.amount;
         const oldLevel = user.currentLevel || 1;
-        const oldRank = user.currentRank as typeof RANKS[number] || "Entry";
+        const oldRank = user.currentRank || "Entry";
         
-        // Calculate new rank and level based on cumulative XP
-        const { rank: newRank, level: newLevel } = getRankAndLevelFromXp(newTotalXp);
+        // Calculate new rank and level using unified progression service
+        const progression = calculateProgression(newTotalXp, user.role || "employee");
+        const newRank = progression.currentRank;
+        const newLevel = progression.currentLevel;
         
         const leveledUp = newLevel !== oldLevel || newRank !== oldRank;
         const rankedUp = newRank !== oldRank;
@@ -1432,6 +1416,10 @@ export async function registerRoutes(
         }
         
         await storage.updateUser(data.userId, updates);
+      } else if (user) {
+        // For owners, just update XP without changing rank/level
+        const newTotalXp = (user.totalXpLifetime || 0) + data.amount;
+        await storage.updateUser(data.userId, { totalXpLifetime: newTotalXp });
       }
       
       res.status(201).json(event);
