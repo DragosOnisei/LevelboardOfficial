@@ -8581,6 +8581,38 @@ export async function registerRoutes(
     }
   });
 
+  // POST /api/coins/reward - Owner rewards coins to an employee
+  app.post("/api/coins/reward", async (req, res) => {
+    try {
+      const { userId, companyId, role } = await getTenantContext(req);
+      if (!userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      if (role !== "owner") {
+        return res.status(403).json({ error: "Only owners can reward coins" });
+      }
+      
+      const { employeeId, amount, reason } = req.body;
+      if (!employeeId || !amount || amount <= 0) {
+        return res.status(400).json({ error: "Invalid employee or amount" });
+      }
+      
+      // Verify employee belongs to same company
+      const employee = await storage.getUser(employeeId);
+      if (!employee || employee.companyId !== companyId) {
+        return res.status(404).json({ error: "Employee not found" });
+      }
+      
+      // Add coins to employee
+      await storage.addCoins(employeeId, Math.floor(amount), reason || "Owner reward");
+      
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Reward coins error:", error);
+      res.status(500).json({ error: "Failed to reward coins" });
+    }
+  });
+
   // GET /api/coins/balance - Get user's coin balance
   app.get("/api/coins/balance", async (req, res) => {
     try {

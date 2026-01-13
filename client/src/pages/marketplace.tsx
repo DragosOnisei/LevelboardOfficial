@@ -47,7 +47,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import type { MarketplaceItem, MarketplaceOrderWithDetails } from "@shared/schema";
+import type { MarketplaceItem, MarketplaceOrderWithDetails, User } from "@shared/schema";
 import { format } from "date-fns";
 
 const CATEGORIES = [
@@ -468,6 +468,10 @@ export default function MarketplacePage() {
   const [editItem, setEditItem] = useState<MarketplaceItem | null>(null);
   const [deleteItem, setDeleteItem] = useState<MarketplaceItem | null>(null);
   const [showAddDialog, setShowAddDialog] = useState(false);
+  const [showRewardDialog, setShowRewardDialog] = useState(false);
+  const [rewardEmployeeId, setRewardEmployeeId] = useState("");
+  const [rewardAmount, setRewardAmount] = useState("");
+  const [rewardReason, setRewardReason] = useState("");
   
   const isManager = user?.role === "manager" || user?.role === "owner";
   const isOwner = user?.role === "owner";
@@ -486,6 +490,29 @@ export default function MarketplacePage() {
   const { data: orders = [], isLoading: ordersLoading } = useQuery<MarketplaceOrderWithDetails[]>({
     queryKey: ["/api/marketplace/orders"],
     enabled: !!user,
+  });
+  
+  const { data: employees = [] } = useQuery<User[]>({
+    queryKey: ["/api/users"],
+    enabled: isOwner,
+  });
+  
+  const rewardCoinsMutation = useMutation({
+    mutationFn: async ({ employeeId, amount, reason }: { employeeId: string; amount: number; reason: string }) => {
+      const res = await apiRequest("POST", "/api/coins/reward", { employeeId, amount, reason });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/coins/balance"] });
+      setShowRewardDialog(false);
+      setRewardEmployeeId("");
+      setRewardAmount("");
+      setRewardReason("");
+      toast({ title: "Coins Rewarded", description: "Coins have been added to the employee's balance." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to reward coins.", variant: "destructive" });
+    },
   });
   
   const createItemMutation = useMutation({
@@ -652,6 +679,12 @@ export default function MarketplacePage() {
               <span className="text-sm text-muted-foreground">coins</span>
             </div>
           </Card>
+          {isOwner && (
+            <Button variant="outline" onClick={() => setShowRewardDialog(true)} data-testid="button-reward-coins">
+              <Gift className="h-4 w-4 mr-1" />
+              Reward Coins
+            </Button>
+          )}
           {isManager && (
             <Button onClick={() => setShowAddDialog(true)} data-testid="button-add-item">
               <Plus className="h-4 w-4 mr-1" />
@@ -888,6 +921,75 @@ export default function MarketplacePage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      
+      <Dialog open={showRewardDialog} onOpenChange={setShowRewardDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Reward Coins</DialogTitle>
+            <DialogDescription>
+              Give coins to an employee as a reward
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="reward-employee">Employee</Label>
+              <Select value={rewardEmployeeId} onValueChange={setRewardEmployeeId}>
+                <SelectTrigger data-testid="select-reward-employee">
+                  <SelectValue placeholder="Select employee" />
+                </SelectTrigger>
+                <SelectContent>
+                  {employees
+                    .filter(e => e.id !== user?.id)
+                    .map((emp) => (
+                      <SelectItem key={emp.id} value={emp.id} data-testid={`option-employee-${emp.id}`}>
+                        {emp.displayName || emp.username}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="reward-amount">Coins to Award</Label>
+              <Input
+                id="reward-amount"
+                type="number"
+                min={1}
+                placeholder="Enter amount"
+                value={rewardAmount}
+                onChange={(e) => setRewardAmount(e.target.value)}
+                data-testid="input-reward-amount"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="reward-reason">Reason (Optional)</Label>
+              <Textarea
+                id="reward-reason"
+                placeholder="e.g., Great work on the project!"
+                value={rewardReason}
+                onChange={(e) => setRewardReason(e.target.value)}
+                data-testid="input-reward-reason"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowRewardDialog(false)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={() => {
+                const amount = parseInt(rewardAmount);
+                if (rewardEmployeeId && amount > 0) {
+                  rewardCoinsMutation.mutate({ employeeId: rewardEmployeeId, amount, reason: rewardReason });
+                }
+              }}
+              disabled={!rewardEmployeeId || !rewardAmount || parseInt(rewardAmount) <= 0 || rewardCoinsMutation.isPending}
+              data-testid="button-confirm-reward"
+            >
+              {rewardCoinsMutation.isPending ? "Rewarding..." : "Reward Coins"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
