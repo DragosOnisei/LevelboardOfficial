@@ -8855,7 +8855,7 @@ export async function registerRoutes(
         return res.status(400).json({ error: "Insufficient stock available" });
       }
       
-      await storage.deductCoins(userId, companyId, totalCost, "marketplace_purchase", `Purchase: ${item.name} x${orderQuantity}`, item.id);
+      // Note: createMarketplaceOrder already deducts coins, no need to call deductCoins here
       
       const order = await storage.createMarketplaceOrder({
         companyId,
