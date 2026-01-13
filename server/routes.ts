@@ -9050,6 +9050,18 @@ export async function registerRoutes(
       
       const updated = await storage.rejectMarketplaceOrder(req.params.id, userId, notes);
       
+      // Notify the employee about the rejection
+      const rejector = await storage.getUser(userId);
+      await storage.createNotification({
+        userId: order.userId,
+        type: "marketplace_order_rejected",
+        title: "Order Rejected",
+        message: notes 
+          ? `Your order for ${order.itemNameSnapshot} was rejected: ${notes}` 
+          : `Your order for ${order.itemNameSnapshot} was rejected. Your ${order.totalCoinCost} coins have been refunded.`,
+        data: { orderId: order.id, itemName: order.itemNameSnapshot, reason: notes, rejectedBy: rejector?.displayName },
+      });
+      
       res.json(updated);
     } catch (error) {
       console.error("Reject marketplace order error:", error);

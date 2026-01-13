@@ -247,7 +247,7 @@ function OrderCard({
               
               {order.reviewerNotes && (
                 <p className="mt-1 text-sm text-muted-foreground italic">
-                  Reviewer: {order.reviewerNotes}
+                  {order.status === "rejected" ? "Rejection reason: " : "Reviewer notes: "}{order.reviewerNotes}
                 </p>
               )}
 
