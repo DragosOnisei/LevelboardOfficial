@@ -933,7 +933,8 @@ export async function registerRoutes(
         minPointsRequired = corporateThreshold.minLifetimePoints;
       } else {
         // Career path specific rank - search all career templates
-        const allTemplates = await storage.getCareerTemplates();
+        const { companyId: promotionCompanyId } = await getTenantContext(req);
+        const allTemplates = await storage.getCareerTemplates(promotionCompanyId || undefined);
         let foundTemplate = null;
         let rankIndex = -1;
         
@@ -1341,13 +1342,15 @@ export async function registerRoutes(
 
   // Get all badges
   app.get("/api/badges", async (req, res) => {
-    const badges = await storage.getAllBadges();
+    const { companyId } = await getTenantContext(req);
+    const badges = await storage.getAllBadges(companyId || undefined);
     res.json(badges);
   });
 
   // Get awardable badges (special badges that managers can award)
   app.get("/api/badges/awardable", async (req, res) => {
-    const badges = await storage.getAwardableBadges();
+    const { companyId } = await getTenantContext(req);
+    const badges = await storage.getAwardableBadges(companyId || undefined);
     res.json(badges);
   });
 
@@ -1359,6 +1362,7 @@ export async function registerRoutes(
         return res.status(400).json({ error: "name, description, icon, and createdBy are required" });
       }
       
+      const { companyId } = await getTenantContext(req);
       const badge = await storage.createBadge({
         name,
         description,
@@ -1367,6 +1371,7 @@ export async function registerRoutes(
         rarity: "special", // Manager-created badges are always special rarity
         isSystemBadge: false,
         createdBy,
+        companyId: companyId || undefined,
       });
       
       res.status(201).json(badge);
@@ -1687,7 +1692,8 @@ export async function registerRoutes(
 
   // Get all tutorials
   app.get("/api/tutorials", async (req, res) => {
-    const tutorials = await storage.getAllTutorials();
+    const { companyId } = await getTenantContext(req);
+    const tutorials = await storage.getAllTutorials(companyId || undefined);
     res.json(tutorials);
   });
 
@@ -1703,8 +1709,9 @@ export async function registerRoutes(
   // Create tutorial
   app.post("/api/tutorials", async (req, res) => {
     try {
+      const { companyId } = await getTenantContext(req);
       const data = insertTutorialSchema.parse(req.body);
-      const tutorial = await storage.createTutorial(data);
+      const tutorial = await storage.createTutorial({ ...data, companyId: companyId || undefined });
       res.status(201).json(tutorial);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -1759,7 +1766,8 @@ export async function registerRoutes(
 
   // Get all teams
   app.get("/api/teams", async (req, res) => {
-    const teams = await storage.getAllTeams();
+    const { companyId } = await getTenantContext(req);
+    const teams = await storage.getAllTeams(companyId || undefined);
     res.json(teams);
   });
 
@@ -1774,7 +1782,8 @@ export async function registerRoutes(
 
   // Get all departments
   app.get("/api/departments", async (req, res) => {
-    const departments = await storage.getAllDepartments();
+    const { companyId } = await getTenantContext(req);
+    const departments = await storage.getAllDepartments(companyId || undefined);
     res.json(departments);
   });
 
@@ -1850,15 +1859,17 @@ export async function registerRoutes(
 
   // Get all XP rules
   app.get("/api/xp-rules", async (req, res) => {
-    const rules = await storage.getAllXpRules();
+    const { companyId } = await getTenantContext(req);
+    const rules = await storage.getAllXpRules(companyId || undefined);
     res.json(rules);
   });
 
   // Create XP rule
   app.post("/api/xp-rules", async (req, res) => {
     try {
+      const { companyId } = await getTenantContext(req);
       const data = insertXpRuleSchema.parse(req.body);
-      const rule = await storage.createXpRule(data);
+      const rule = await storage.createXpRule({ ...data, companyId: companyId || undefined });
       res.status(201).json(rule);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -1954,7 +1965,8 @@ export async function registerRoutes(
     if (roleScope && !validRoleScopes.includes(roleScope as any)) {
       return res.status(400).json({ error: "Invalid roleScope. Must be 'employee' or 'manager'" });
     }
-    const houses = await storage.getHouses(roleScope);
+    const { companyId } = await getTenantContext(req);
+    const houses = await storage.getHouses(roleScope, companyId || undefined);
     res.json(houses);
   });
 
@@ -1964,7 +1976,8 @@ export async function registerRoutes(
     if (roleScope && !validRoleScopes.includes(roleScope as any)) {
       return res.status(400).json({ error: "Invalid roleScope. Must be 'employee' or 'manager'" });
     }
-    const leaderboard = await storage.getHouseLeaderboard(roleScope);
+    const { companyId } = await getTenantContext(req);
+    const leaderboard = await storage.getHouseLeaderboard(roleScope, companyId || undefined);
     res.json(leaderboard);
   });
 
@@ -2042,8 +2055,9 @@ export async function registerRoutes(
   // Create house
   app.post("/api/houses", async (req, res) => {
     try {
+      const { companyId } = await getTenantContext(req);
       const data = createHouseSchema.parse(req.body);
-      const house = await storage.createHouse(data);
+      const house = await storage.createHouse({ ...data, companyId: companyId || undefined });
       res.status(201).json(house);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -2201,9 +2215,10 @@ export async function registerRoutes(
     const userId = user.id;
 
     if (role === "employee") {
+      const { companyId: dashboardCompanyId } = await getTenantContext(req);
       const badges = await storage.getUserBadges(userId);
       const xpEvents = await storage.getXpEvents(userId, 10);
-      const tutorials = await storage.getAllTutorials();
+      const tutorials = await storage.getAllTutorials(dashboardCompanyId || undefined);
       
       // Get house name if user is in a house
       let houseName: string | null = null;
@@ -2277,9 +2292,10 @@ export async function registerRoutes(
       });
     } else {
       // Owner
+      const { companyId } = await getTenantContext(req);
       const allUsers = await getUsersForTenant(req);
-      const departments = await storage.getAllDepartments();
-      const teams = await storage.getAllTeams();
+      const departments = await storage.getAllDepartments(companyId || undefined);
+      const teams = await storage.getAllTeams(companyId || undefined);
       const employees = allUsers.filter(u => u.role === "employee");
       const totalXp = employees.reduce((sum, u) => sum + (u.totalXpLifetime || 0), 0);
       
@@ -2299,9 +2315,10 @@ export async function registerRoutes(
   // Create a new assignment (with optional questions and assignees)
   app.post("/api/assignments", async (req, res) => {
     try {
+      const { companyId } = await getTenantContext(req);
       const { questions, assignees, ...assignmentData } = req.body;
       const data = insertAssignmentSchema.parse(assignmentData);
-      const assignment = await storage.createAssignment(data);
+      const assignment = await storage.createAssignment({ ...data, companyId: companyId || undefined });
 
       // Create questions if provided
       if (questions && Array.isArray(questions)) {
@@ -2692,7 +2709,8 @@ export async function registerRoutes(
   // Get all career templates
   app.get("/api/career-templates", async (req, res) => {
     try {
-      const templates = await storage.getCareerTemplates();
+      const { companyId } = await getTenantContext(req);
+      const templates = await storage.getCareerTemplates(companyId || undefined);
       res.json(templates);
     } catch (error) {
       console.error("Get career templates error:", error);
@@ -2717,6 +2735,7 @@ export async function registerRoutes(
   // Create a career template (owner only)
   app.post("/api/career-templates", async (req, res) => {
     try {
+      const { companyId } = await getTenantContext(req);
       const { name, description, ranks, status, createdBy } = req.body;
       
       if (!name || !ranks || !createdBy) {
@@ -2729,6 +2748,7 @@ export async function registerRoutes(
         ranks,
         status: status || "draft",
         createdBy,
+        companyId: companyId || undefined,
       });
       
       // If the template is being activated, create a corresponding department
@@ -3126,11 +3146,12 @@ export async function registerRoutes(
   app.get("/api/custom-skills", async (req, res) => {
     try {
       const { departmentId, pathId } = req.query;
+      const { companyId } = await getTenantContext(req);
       if (departmentId && pathId) {
-        const skills = await storage.getCustomSkills(departmentId as string, pathId as string);
+        const skills = await storage.getCustomSkills(departmentId as string, pathId as string, companyId || undefined);
         return res.json(skills);
       }
-      const skills = await storage.getAllCustomSkills();
+      const skills = await storage.getAllCustomSkills(companyId || undefined);
       res.json(skills);
     } catch (error) {
       console.error("Get custom skills error:", error);
@@ -3141,8 +3162,9 @@ export async function registerRoutes(
   // Create custom skill (managers only)
   app.post("/api/custom-skills", async (req, res) => {
     try {
+      const { companyId } = await getTenantContext(req);
       const data = insertCustomSkillSchema.parse(req.body);
-      const skill = await storage.createCustomSkill(data);
+      const skill = await storage.createCustomSkill({ ...data, companyId: companyId || undefined });
       res.status(201).json(skill);
     } catch (error) {
       console.error("Create custom skill error:", error);
@@ -3186,7 +3208,8 @@ export async function registerRoutes(
   // Get all skill tutorials
   app.get("/api/skill-tutorials", async (req, res) => {
     try {
-      const tutorials = await storage.getAllSkillTutorials();
+      const { companyId } = await getTenantContext(req);
+      const tutorials = await storage.getAllSkillTutorials(companyId || undefined);
       res.json(tutorials);
     } catch (error) {
       console.error("Get skill tutorials error:", error);
@@ -3382,7 +3405,8 @@ export async function registerRoutes(
       const passed = score >= 70; // 70% passing threshold
       
       // Get all custom skills once for use throughout the handler
-      const allCustomSkills = await storage.getAllCustomSkills();
+      const { companyId: quizCompanyId } = await getTenantContext(req);
+      const allCustomSkills = await storage.getAllCustomSkills(quizCompanyId || undefined);
       
       // Get the skill XP reward from tutorial or custom skill
       let xpToAward = 0;
@@ -5427,7 +5451,8 @@ export async function registerRoutes(
       }
 
       const departmentId = req.query.departmentId as string | undefined;
-      const templates = await storage.getDocumentTemplates(departmentId);
+      const { companyId } = await getTenantContext(req);
+      const templates = await storage.getDocumentTemplates(departmentId, companyId || undefined);
       res.json(templates);
     } catch (error) {
       console.error("Get document templates error:", error);
@@ -5462,6 +5487,7 @@ export async function registerRoutes(
         return res.status(400).json({ error: "Title, fileUrl, and fileName are required" });
       }
 
+      const { companyId } = await getTenantContext(req);
       const template = await storage.createDocumentTemplate({
         title,
         description: description || null,
@@ -5470,6 +5496,7 @@ export async function registerRoutes(
         fileSize: fileSize || null,
         createdBy: userRecord.id,
         departmentId: departmentId || null,
+        companyId: companyId || undefined,
       });
 
       res.status(201).json(template);
@@ -6354,7 +6381,8 @@ export async function registerRoutes(
       }
 
       // Get all departments
-      const allDepartments = await storage.getAllDepartments();
+      const { companyId } = await getTenantContext(req);
+      const allDepartments = await storage.getAllDepartments(companyId || undefined);
       const allUsers = await getUsersForTenant(req);
       const activeShifts = await storage.getAllActiveShifts();
 

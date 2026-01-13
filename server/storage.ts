@@ -142,8 +142,8 @@ export interface IStorage {
   deletePushSubscriptionsByUser(userId: string): Promise<void>;
 
   // Badges
-  getAllBadges(): Promise<Badge[]>;
-  getAwardableBadges(): Promise<Badge[]>; // Badges that managers can manually award (special badges)
+  getAllBadges(companyId?: string): Promise<Badge[]>;
+  getAwardableBadges(companyId?: string): Promise<Badge[]>; // Badges that managers can manually award (special badges)
   getBadge(id: string): Promise<Badge | undefined>;
   createBadge(badge: InsertBadge): Promise<Badge>;
   getUserBadges(userId: string): Promise<(UserBadge & { badge: Badge })[]>;
@@ -162,7 +162,7 @@ export interface IStorage {
   awardPoints(userId: string, managerId: string, amount: number, reason: string): Promise<{ user: User; event: PointEvent; leveledUp: boolean }>;
 
   // Tutorials
-  getAllTutorials(): Promise<Tutorial[]>;
+  getAllTutorials(companyId?: string): Promise<Tutorial[]>;
   getTutorial(id: string): Promise<Tutorial | undefined>;
   createTutorial(tutorial: InsertTutorial): Promise<Tutorial>;
 
@@ -173,9 +173,9 @@ export interface IStorage {
   deleteTutorialRequirement(id: string): Promise<boolean>;
 
   // Teams & Departments
-  getAllTeams(): Promise<Team[]>;
+  getAllTeams(companyId?: string): Promise<Team[]>;
   getTeam(id: string): Promise<Team | undefined>;
-  getAllDepartments(): Promise<Department[]>;
+  getAllDepartments(tenantId?: string): Promise<Department[]>;
   getDepartment(id: string): Promise<Department | undefined>;
   getDepartmentByName(name: string, tenantId: string): Promise<Department | undefined>;
   createDepartment(dept: InsertDepartment): Promise<Department>;
@@ -188,7 +188,7 @@ export interface IStorage {
   updateRewardRequest(id: string, updates: Partial<RewardRequest>): Promise<RewardRequest | undefined>;
 
   // XP Rules
-  getAllXpRules(): Promise<XpRule[]>;
+  getAllXpRules(companyId?: string): Promise<XpRule[]>;
   getXpRule(id: string): Promise<XpRule | undefined>;
   createXpRule(rule: InsertXpRule): Promise<XpRule>;
   updateXpRule(id: string, updates: Partial<XpRule>): Promise<XpRule | undefined>;
@@ -208,7 +208,7 @@ export interface IStorage {
   getLeaderboard(teamId?: string, limit?: number): Promise<User[]>;
 
   // Houses
-  getHouses(roleScope?: string): Promise<House[]>;
+  getHouses(roleScope?: string, companyId?: string): Promise<House[]>;
   getHouse(id: string): Promise<House | undefined>;
   createHouse(house: InsertHouse): Promise<House>;
   updateHouse(id: string, updates: Partial<House>): Promise<House | undefined>;
@@ -217,7 +217,7 @@ export interface IStorage {
   getUserHouse(userId: string, roleScope: string): Promise<House | undefined>;
   assignUserToHouse(houseId: string, userId: string, assignedBy: string): Promise<HouseMember>;
   removeUserFromHouse(houseId: string, userId: string): Promise<boolean>;
-  getHouseLeaderboard(roleScope?: string): Promise<{ house: House; totalPoints: number; memberCount: number }[]>;
+  getHouseLeaderboard(roleScope?: string, companyId?: string): Promise<{ house: House; totalPoints: number; memberCount: number }[]>;
   getHouseCupDeadline(): Promise<{ deadline: Date; updatedBy: string | null }>;
   setHouseCupDeadline(deadline: Date, updatedBy: string): Promise<HouseCupSettings>;
   getHouseTopMembers(houseId: string, limit?: number): Promise<{ userId: string; displayName: string; avatar: string | null; lifetimePoints: number }[]>;
@@ -245,14 +245,14 @@ export interface IStorage {
   updateAssignmentProgress(id: string, updates: { status?: string; score?: number; startedAt?: Date; completedAt?: Date }): Promise<AssignmentAssignee | undefined>;
 
   // Career Templates
-  getCareerTemplates(): Promise<CareerTemplate[]>;
+  getCareerTemplates(companyId?: string): Promise<CareerTemplate[]>;
   getCareerTemplate(id: string): Promise<CareerTemplate | undefined>;
   createCareerTemplate(template: InsertCareerTemplate): Promise<CareerTemplate>;
   updateCareerTemplate(id: string, updates: Partial<InsertCareerTemplate>): Promise<CareerTemplate | undefined>;
   deleteCareerTemplate(id: string): Promise<boolean>;
 
   // Manager Career Tracks
-  getManagerCareerTracks(): Promise<ManagerCareerTrack[]>;
+  getManagerCareerTracks(companyId?: string): Promise<ManagerCareerTrack[]>;
   getManagerCareerTrack(id: string): Promise<ManagerCareerTrack | undefined>;
   getDefaultManagerCareerTrack(): Promise<ManagerCareerTrack | undefined>;
   createManagerCareerTrack(track: InsertManagerCareerTrack): Promise<ManagerCareerTrack>;
@@ -261,13 +261,13 @@ export interface IStorage {
 
   // Custom Skills
   getCustomSkills(departmentId: string, pathId: string): Promise<CustomSkill[]>;
-  getAllCustomSkills(): Promise<CustomSkill[]>;
+  getAllCustomSkills(companyId?: string): Promise<CustomSkill[]>;
   createCustomSkill(skill: InsertCustomSkill): Promise<CustomSkill>;
   updateCustomSkill(id: string, updates: Partial<InsertCustomSkill>): Promise<CustomSkill | undefined>;
   deleteCustomSkill(id: string): Promise<boolean>;
 
   // Skill Tutorials
-  getAllSkillTutorials(): Promise<SkillTutorial[]>;
+  getAllSkillTutorials(companyId?: string): Promise<SkillTutorial[]>;
   getSkillTutorial(skillId: string): Promise<SkillTutorial | undefined>;
   upsertSkillTutorial(data: InsertSkillTutorial): Promise<SkillTutorial>;
   updateSkillTutorialVideo(skillId: string, videoUrl: string): Promise<SkillTutorial | undefined>;
@@ -800,11 +800,25 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Badges
-  async getAllBadges(): Promise<Badge[]> {
+  async getAllBadges(companyId?: string): Promise<Badge[]> {
+    if (companyId) {
+      // Return system badges (companyId is null) OR company-specific badges
+      return await db!.select().from(badges).where(
+        or(isNull(badges.companyId), eq(badges.companyId, companyId))
+      );
+    }
     return await db!.select().from(badges);
   }
 
-  async getAwardableBadges(): Promise<Badge[]> {
+  async getAwardableBadges(companyId?: string): Promise<Badge[]> {
+    if (companyId) {
+      return await db!.select().from(badges).where(
+        and(
+          eq(badges.rarity, "special"),
+          or(isNull(badges.companyId), eq(badges.companyId, companyId))
+        )
+      );
+    }
     return await db!.select().from(badges).where(eq(badges.rarity, "special"));
   }
 
@@ -948,7 +962,10 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Tutorials
-  async getAllTutorials(): Promise<Tutorial[]> {
+  async getAllTutorials(companyId?: string): Promise<Tutorial[]> {
+    if (companyId) {
+      return await db!.select().from(tutorials).where(eq(tutorials.companyId, companyId));
+    }
     return await db!.select().from(tutorials);
   }
 
@@ -1013,7 +1030,10 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Teams & Departments
-  async getAllTeams(): Promise<Team[]> {
+  async getAllTeams(companyId?: string): Promise<Team[]> {
+    if (companyId) {
+      return await db!.select().from(teams).where(eq(teams.companyId, companyId));
+    }
     return await db!.select().from(teams);
   }
 
@@ -1022,7 +1042,10 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
-  async getAllDepartments(): Promise<Department[]> {
+  async getAllDepartments(tenantId?: string): Promise<Department[]> {
+    if (tenantId) {
+      return await db!.select().from(departments).where(eq(departments.tenantId, tenantId));
+    }
     return await db!.select().from(departments);
   }
 
@@ -1101,7 +1124,10 @@ export class DatabaseStorage implements IStorage {
   }
 
   // XP Rules
-  async getAllXpRules(): Promise<XpRule[]> {
+  async getAllXpRules(companyId?: string): Promise<XpRule[]> {
+    if (companyId) {
+      return await db!.select().from(xpRules).where(eq(xpRules.companyId, companyId));
+    }
     return await db!.select().from(xpRules);
   }
 
@@ -1247,10 +1273,18 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Houses
-  async getHouses(roleScope?: string): Promise<House[]> {
-    let result: House[];
+  async getHouses(roleScope?: string, companyId?: string): Promise<House[]> {
+    let conditions: any[] = [];
     if (roleScope) {
-      result = await db!.select().from(houses).where(eq(houses.roleScope, roleScope));
+      conditions.push(eq(houses.roleScope, roleScope));
+    }
+    if (companyId) {
+      conditions.push(eq(houses.companyId, companyId));
+    }
+    
+    let result: House[];
+    if (conditions.length > 0) {
+      result = await db!.select().from(houses).where(and(...conditions));
     } else {
       result = await db!.select().from(houses);
     }
@@ -1341,9 +1375,9 @@ export class DatabaseStorage implements IStorage {
     return false;
   }
 
-  async getHouseLeaderboard(roleScope?: string): Promise<{ house: House; totalPoints: number; memberCount: number }[]> {
-    // Get all houses filtered by roleScope
-    const allHouses = await this.getHouses(roleScope);
+  async getHouseLeaderboard(roleScope?: string, companyId?: string): Promise<{ house: House; totalPoints: number; memberCount: number }[]> {
+    // Get all houses filtered by roleScope and companyId
+    const allHouses = await this.getHouses(roleScope, companyId);
     if (allHouses.length === 0) return [];
 
     // Get all members and users in batch queries to avoid N+1
@@ -1561,7 +1595,10 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Career Templates
-  async getCareerTemplates(): Promise<CareerTemplate[]> {
+  async getCareerTemplates(companyId?: string): Promise<CareerTemplate[]> {
+    if (companyId) {
+      return await db!.select().from(careerTemplates).where(eq(careerTemplates.companyId, companyId)).orderBy(desc(careerTemplates.createdAt));
+    }
     return await db!.select().from(careerTemplates).orderBy(desc(careerTemplates.createdAt));
   }
 
@@ -1599,7 +1636,10 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Manager Career Tracks
-  async getManagerCareerTracks(): Promise<ManagerCareerTrack[]> {
+  async getManagerCareerTracks(companyId?: string): Promise<ManagerCareerTrack[]> {
+    if (companyId) {
+      return await db!.select().from(managerCareerTracks).where(eq(managerCareerTracks.companyId, companyId)).orderBy(desc(managerCareerTracks.createdAt));
+    }
     return await db!.select().from(managerCareerTracks).orderBy(desc(managerCareerTracks.createdAt));
   }
 
@@ -1650,7 +1690,10 @@ export class DatabaseStorage implements IStorage {
       .orderBy(customSkills.tier, customSkills.orderIndex);
   }
 
-  async getAllCustomSkills(): Promise<CustomSkill[]> {
+  async getAllCustomSkills(companyId?: string): Promise<CustomSkill[]> {
+    if (companyId) {
+      return await db!.select().from(customSkills).where(eq(customSkills.companyId, companyId)).orderBy(customSkills.tier, customSkills.orderIndex);
+    }
     return await db!.select().from(customSkills).orderBy(customSkills.tier, customSkills.orderIndex);
   }
 
@@ -1687,7 +1730,10 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Skill Tutorials
-  async getAllSkillTutorials(): Promise<SkillTutorial[]> {
+  async getAllSkillTutorials(companyId?: string): Promise<SkillTutorial[]> {
+    if (companyId) {
+      return await db!.select().from(skillTutorials).where(eq(skillTutorials.companyId, companyId));
+    }
     return await db!.select().from(skillTutorials);
   }
 
@@ -4166,10 +4212,17 @@ export class MemStorage implements IStorage {
   }
 
   // Badges - Persisted to PostgreSQL database
-  async getAllBadges(): Promise<Badge[]> {
+  async getAllBadges(companyId?: string): Promise<Badge[]> {
     if (db) {
-      const dbBadges = await db.select().from(badges);
-      return dbBadges;
+      if (companyId) {
+        return await db.select().from(badges).where(
+          or(isNull(badges.companyId), eq(badges.companyId, companyId))
+        );
+      }
+      return await db.select().from(badges);
+    }
+    if (companyId) {
+      return Array.from(this.badges.values()).filter(b => !b.companyId || b.companyId === companyId);
     }
     return Array.from(this.badges.values());
   }
@@ -4212,13 +4265,24 @@ export class MemStorage implements IStorage {
     return newBadge;
   }
 
-  async getAwardableBadges(): Promise<Badge[]> {
+  async getAwardableBadges(companyId?: string): Promise<Badge[]> {
     // Return all special badges (manually created by managers) that can be awarded
     if (db) {
-      const dbBadges = await db.select().from(badges).where(eq(badges.rarity, "special"));
-      return dbBadges;
+      if (companyId) {
+        return await db.select().from(badges).where(
+          and(
+            eq(badges.rarity, "special"),
+            or(isNull(badges.companyId), eq(badges.companyId, companyId))
+          )
+        );
+      }
+      return await db.select().from(badges).where(eq(badges.rarity, "special"));
     }
-    return Array.from(this.badges.values()).filter(b => b.rarity === "special");
+    let result = Array.from(this.badges.values()).filter(b => b.rarity === "special");
+    if (companyId) {
+      result = result.filter(b => !b.companyId || b.companyId === companyId);
+    }
+    return result;
   }
 
   async hasUserBadge(userId: string, badgeId: string): Promise<boolean> {
@@ -4346,7 +4410,10 @@ export class MemStorage implements IStorage {
   }
 
   // Tutorials
-  async getAllTutorials(): Promise<Tutorial[]> {
+  async getAllTutorials(companyId?: string): Promise<Tutorial[]> {
+    if (companyId) {
+      return Array.from(this.tutorials.values()).filter(t => t.companyId === companyId);
+    }
     return Array.from(this.tutorials.values());
   }
 
@@ -4409,7 +4476,10 @@ export class MemStorage implements IStorage {
   }
 
   // Teams & Departments
-  async getAllTeams(): Promise<Team[]> {
+  async getAllTeams(companyId?: string): Promise<Team[]> {
+    if (companyId) {
+      return Array.from(this.teams.values()).filter(t => t.companyId === companyId);
+    }
     return Array.from(this.teams.values());
   }
 
@@ -4417,7 +4487,10 @@ export class MemStorage implements IStorage {
     return this.teams.get(id);
   }
 
-  async getAllDepartments(): Promise<Department[]> {
+  async getAllDepartments(tenantId?: string): Promise<Department[]> {
+    if (tenantId) {
+      return Array.from(this.departments.values()).filter(d => d.tenantId === tenantId);
+    }
     return Array.from(this.departments.values());
   }
 
@@ -4486,7 +4559,10 @@ export class MemStorage implements IStorage {
   }
 
   // XP Rules
-  async getAllXpRules(): Promise<XpRule[]> {
+  async getAllXpRules(companyId?: string): Promise<XpRule[]> {
+    if (companyId) {
+      return Array.from(this.xpRules.values()).filter(r => r.companyId === companyId);
+    }
     return Array.from(this.xpRules.values());
   }
 
@@ -4609,13 +4685,22 @@ export class MemStorage implements IStorage {
   }
 
   // Houses - using database for persistence
-  async getHouses(roleScope?: string): Promise<House[]> {
+  async getHouses(roleScope?: string, companyId?: string): Promise<House[]> {
     if (!db) return [];
-    let query = db.select().from(houses);
+    let conditions: any[] = [];
     if (roleScope) {
-      query = query.where(eq(houses.roleScope, roleScope)) as typeof query;
+      conditions.push(eq(houses.roleScope, roleScope));
     }
-    const result = await query;
+    if (companyId) {
+      conditions.push(eq(houses.companyId, companyId));
+    }
+    
+    let result: House[];
+    if (conditions.length > 0) {
+      result = await db.select().from(houses).where(and(...conditions));
+    } else {
+      result = await db.select().from(houses);
+    }
     return result.sort((a, b) => a.name.localeCompare(b.name));
   }
 
@@ -4720,9 +4805,9 @@ export class MemStorage implements IStorage {
     return false;
   }
 
-  async getHouseLeaderboard(roleScope?: string): Promise<{ house: House; totalPoints: number; memberCount: number }[]> {
-    // Get all houses filtered by roleScope
-    const allHouses = await this.getHouses(roleScope);
+  async getHouseLeaderboard(roleScope?: string, companyId?: string): Promise<{ house: House; totalPoints: number; memberCount: number }[]> {
+    // Get all houses filtered by roleScope and companyId
+    const allHouses = await this.getHouses(roleScope, companyId);
     if (allHouses.length === 0) return [];
 
     // Get all members and users in batch queries to avoid N+1
@@ -4955,9 +5040,12 @@ export class MemStorage implements IStorage {
   }
 
   // Career Templates
-  async getCareerTemplates(): Promise<CareerTemplate[]> {
-    return Array.from(this.careerTemplatesMap.values())
-      .sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
+  async getCareerTemplates(companyId?: string): Promise<CareerTemplate[]> {
+    let templates = Array.from(this.careerTemplatesMap.values());
+    if (companyId) {
+      templates = templates.filter(t => t.companyId === companyId);
+    }
+    return templates.sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
   }
 
   async getCareerTemplate(id: string): Promise<CareerTemplate | undefined> {
@@ -4993,9 +5081,12 @@ export class MemStorage implements IStorage {
   }
 
   // Manager Career Tracks
-  async getManagerCareerTracks(): Promise<ManagerCareerTrack[]> {
-    return Array.from(this.managerCareerTracksMap.values())
-      .sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
+  async getManagerCareerTracks(companyId?: string): Promise<ManagerCareerTrack[]> {
+    let tracks = Array.from(this.managerCareerTracksMap.values());
+    if (companyId) {
+      tracks = tracks.filter(t => t.companyId === companyId);
+    }
+    return tracks.sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
   }
 
   async getManagerCareerTrack(id: string): Promise<ManagerCareerTrack | undefined> {
@@ -5045,9 +5136,12 @@ export class MemStorage implements IStorage {
       .sort((a, b) => (a.tier - b.tier) || ((a.orderIndex || 0) - (b.orderIndex || 0)));
   }
 
-  async getAllCustomSkills(): Promise<CustomSkill[]> {
-    return Array.from(this.customSkillsMap.values())
-      .sort((a, b) => (a.tier - b.tier) || ((a.orderIndex || 0) - (b.orderIndex || 0)));
+  async getAllCustomSkills(companyId?: string): Promise<CustomSkill[]> {
+    let skills = Array.from(this.customSkillsMap.values());
+    if (companyId) {
+      skills = skills.filter(s => s.companyId === companyId);
+    }
+    return skills.sort((a, b) => (a.tier - b.tier) || ((a.orderIndex || 0) - (b.orderIndex || 0)));
   }
 
   async createCustomSkill(skill: InsertCustomSkill): Promise<CustomSkill> {
@@ -5085,7 +5179,10 @@ export class MemStorage implements IStorage {
   // Skill Tutorials (MemStorage stub)
   private skillTutorialsMap: Map<string, SkillTutorial> = new Map();
 
-  async getAllSkillTutorials(): Promise<SkillTutorial[]> {
+  async getAllSkillTutorials(companyId?: string): Promise<SkillTutorial[]> {
+    if (companyId) {
+      return Array.from(this.skillTutorialsMap.values()).filter(t => t.companyId === companyId);
+    }
     return Array.from(this.skillTutorialsMap.values());
   }
 
