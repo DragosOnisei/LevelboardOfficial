@@ -573,6 +573,7 @@ export default function MarketplacePage() {
       queryClient.invalidateQueries({ queryKey: ["/api/coins/balance"] });
       queryClient.invalidateQueries({ queryKey: ["/api/marketplace/orders"] });
       queryClient.invalidateQueries({ queryKey: ["/api/marketplace/items"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/me"] });
       setPurchaseItem(null);
       toast({ 
         title: "Order Placed!", 
@@ -610,6 +611,7 @@ export default function MarketplacePage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/marketplace/orders"] });
       queryClient.invalidateQueries({ queryKey: ["/api/coins/balance"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/me"] });
       setRejectOrder(null);
       setRejectReason("");
       toast({ title: "Order Rejected", description: "The order has been rejected and coins refunded." });
