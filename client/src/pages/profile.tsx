@@ -258,7 +258,7 @@ function EditableStatCard({
   disabled
 }: { 
   icon: typeof Zap; 
-  label: string; 
+  label?: string; 
   value: string | number; 
   secondaryValue?: string;
   color: string;
@@ -284,7 +284,7 @@ function EditableStatCard({
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-2xl font-bold truncate">{value}</p>
-              <p className="text-sm text-muted-foreground">{label}</p>
+              {label && <p className="text-sm text-muted-foreground">{label}</p>}
               {secondaryValue && (
                 <p className="text-xs text-muted-foreground mt-1">{secondaryValue}</p>
               )}
@@ -572,7 +572,7 @@ function OverviewTab({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <EditableStatCard
           icon={MapPin}
-          label="Location"
+          label={locationValue === "Not set" ? "Location" : undefined}
           value={locationValue}
           secondaryValue={timezoneValue !== "Not set" ? `Timezone: ${timezoneValue}` : undefined}
           color="bg-cyan-100 dark:bg-cyan-900/30 text-cyan-600 dark:text-cyan-400"
