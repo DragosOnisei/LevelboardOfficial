@@ -662,6 +662,12 @@ export class DatabaseStorage implements IStorage {
       employmentStartDate: user.employmentStartDate || new Date(),
       workStatus: user.workStatus || "home",
       workStatusSource: user.workStatusSource || "manual",
+      country: user.country || null,
+      city: user.city || null,
+      timezone: user.timezone || null,
+      coins: user.coins || 0,
+      workingHoursStart: user.workingHoursStart || null,
+      workingHoursEnd: user.workingHoursEnd || null,
     };
     await db!.insert(users).values(newUser);
     return newUser;
@@ -4113,6 +4119,12 @@ export class MemStorage implements IStorage {
       employmentStartDate: insertUser.employmentStartDate || new Date(),
       workStatus: insertUser.workStatus || "home",
       workStatusSource: insertUser.workStatusSource || "manual",
+      country: insertUser.country || null,
+      city: insertUser.city || null,
+      timezone: insertUser.timezone || null,
+      coins: insertUser.coins || 0,
+      workingHoursStart: insertUser.workingHoursStart || null,
+      workingHoursEnd: insertUser.workingHoursEnd || null,
     };
     this.usersMap.set(id, user);
     return user;
