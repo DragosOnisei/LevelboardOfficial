@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import { 
   User, Bell, Palette, Shield, Key, Mail,
   Moon, Sun, Volume2, Target, Users, FileText,
-  Building2, Link2, AlertTriangle, Trash2, LogOut
+  Building2, Link2, AlertTriangle, Trash2, LogOut, Coins
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -233,9 +233,56 @@ function ManagerSettings({ settings, onUpdate }: { settings: UserSettings | null
 
 function OwnerSettings({ settings, onUpdate }: { settings: UserSettings | null; onUpdate: (updates: Partial<UserSettings>) => void }) {
   const [, setLocation] = useLocation();
+  const { toast } = useToast();
   const [auditNotifications, setAuditNotifications] = useState(settings?.auditLogNotifications ?? true);
   const [integrationAlerts, setIntegrationAlerts] = useState(settings?.integrationAlerts ?? true);
   const [securityAlerts, setSecurityAlerts] = useState(true);
+
+  // Fetch company settings for coin rewards toggle
+  const { data: company, isLoading: isCompanyLoading } = useQuery<{ coinRewardsEnabled?: boolean }>({
+    queryKey: ["/api/company"],
+  });
+
+  const [coinRewardsEnabled, setCoinRewardsEnabled] = useState(company?.coinRewardsEnabled ?? true);
+
+  useEffect(() => {
+    if (company) {
+      setCoinRewardsEnabled(company.coinRewardsEnabled ?? true);
+    }
+  }, [company]);
+
+  // Mutation to update company settings
+  const updateCompanyMutation = useMutation({
+    mutationFn: async (updates: { coinRewardsEnabled: boolean }) => {
+      const res = await apiRequest("PATCH", "/api/company/settings", updates);
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || "Failed to update settings");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/company"] });
+      toast({
+        title: "Settings updated",
+        description: "Coin rewards setting has been saved.",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to update settings.",
+        variant: "destructive",
+      });
+      // Revert local state on error
+      setCoinRewardsEnabled(company?.coinRewardsEnabled ?? true);
+    },
+  });
+
+  const handleCoinRewardsChange = (checked: boolean) => {
+    setCoinRewardsEnabled(checked);
+    updateCompanyMutation.mutate({ coinRewardsEnabled: checked });
+  };
 
   useEffect(() => {
     if (settings) {
@@ -256,6 +303,36 @@ function OwnerSettings({ settings, onUpdate }: { settings: UserSettings | null; 
 
   return (
     <div className="space-y-6">
+      {/* Coin Rewards System */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Coins className="h-5 w-5" />
+            Coin Rewards System
+          </CardTitle>
+          <CardDescription>
+            Configure the company-wide coin rewards feature
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="space-y-0.5">
+              <Label htmlFor="coin-rewards">Enable Coin Rewards</Label>
+              <p className="text-sm text-muted-foreground">
+                Allow employees to earn coins for overtime work and redeem them in the marketplace
+              </p>
+            </div>
+            <Switch
+              id="coin-rewards"
+              checked={coinRewardsEnabled}
+              onCheckedChange={handleCoinRewardsChange}
+              disabled={isCompanyLoading || updateCompanyMutation.isPending}
+              data-testid="switch-coin-rewards"
+            />
+          </div>
+        </CardContent>
+      </Card>
+
       {/* System Notifications */}
       <Card>
         <CardHeader>

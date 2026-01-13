@@ -6676,6 +6676,48 @@ export async function registerRoutes(
 
   // ============ TIME-OFF REQUEST ROUTES ============
 
+  // Helper function to calculate business days (excluding weekends)
+  function getBusinessDays(startDate: Date, endDate: Date): number {
+    let count = 0;
+    const current = new Date(startDate);
+    while (current <= endDate) {
+      const day = current.getDay();
+      if (day !== 0 && day !== 6) count++;
+      current.setDate(current.getDate() + 1);
+    }
+    return count;
+  }
+
+  // Calculate coin cost for time-off request
+  app.get("/api/time-off/coin-cost", async (req, res) => {
+    try {
+      const { startDate, endDate } = req.query;
+
+      if (!startDate || !endDate) {
+        return res.status(400).json({ error: "startDate and endDate query params are required (YYYY-MM-DD format)" });
+      }
+
+      const start = new Date(startDate as string);
+      const end = new Date(endDate as string);
+
+      if (isNaN(start.getTime()) || isNaN(end.getTime())) {
+        return res.status(400).json({ error: "Invalid date format. Use YYYY-MM-DD" });
+      }
+
+      if (start > end) {
+        return res.status(400).json({ error: "startDate must be before or equal to endDate" });
+      }
+
+      const days = getBusinessDays(start, end);
+      const coinCost = days * 8; // 8 coins per day
+
+      res.json({ days, coinCost });
+    } catch (error) {
+      console.error("Calculate coin cost error:", error);
+      res.status(500).json({ error: "Failed to calculate coin cost" });
+    }
+  });
+
   // Create new time-off request (employee)
   app.post("/api/time-off/requests", async (req, res) => {
     try {
@@ -6684,7 +6726,7 @@ export async function registerRoutes(
         return res.status(401).json({ error: "Not authenticated" });
       }
 
-      const { type, notes, dates } = req.body;
+      const { type, notes, dates, isCoinBased } = req.body;
 
       if (!type || !dates || !Array.isArray(dates) || dates.length === 0) {
         return res.status(400).json({ error: "type and dates array are required" });
@@ -6700,20 +6742,50 @@ export async function registerRoutes(
         return res.status(404).json({ error: "User not found" });
       }
 
-      // Check PTO balance if requesting PTO
-      if (type === "pto") {
-        const ptoDaysTotal = user.ptoDaysTotal || 0;
-        const ptoDaysUsed = user.ptoDaysUsed || 0;
-        const ptoAvailable = ptoDaysTotal - ptoDaysUsed;
-        if (dates.length > ptoAvailable) {
-          return res.status(400).json({ 
-            error: `Insufficient PTO balance. Requesting ${dates.length} days but only ${ptoAvailable} available.` 
+      const { companyId } = await getTenantContext(req);
+
+      // Handle coin-based time-off requests
+      let coinCost: number | undefined = undefined;
+      let coinsDeducted = false;
+
+      if (isCoinBased === true) {
+        // Calculate coin cost (8 coins per business day)
+        coinCost = dates.length * 8;
+        
+        // Check user has enough coins
+        const userCoins = user.coins || 0;
+        if (userCoins < coinCost) {
+          return res.status(400).json({
+            error: `Insufficient coin balance. Requesting ${dates.length} days requires ${coinCost} coins but you only have ${userCoins}.`
           });
+        }
+
+        // Deduct coins on submission (not on approval)
+        if (companyId) {
+          await storage.deductCoins(
+            authUser.id,
+            companyId,
+            coinCost,
+            "time_off_request",
+            `Coin-based time off request: ${dates.length} day(s)`
+          );
+          coinsDeducted = true;
+        }
+      } else {
+        // Check PTO balance if requesting regular PTO
+        if (type === "pto") {
+          const ptoDaysTotal = user.ptoDaysTotal || 0;
+          const ptoDaysUsed = user.ptoDaysUsed || 0;
+          const ptoAvailable = ptoDaysTotal - ptoDaysUsed;
+          if (dates.length > ptoAvailable) {
+            return res.status(400).json({ 
+              error: `Insufficient PTO balance. Requesting ${dates.length} days but only ${ptoAvailable} available.` 
+            });
+          }
         }
       }
 
       const parsedDates = dates.map((d: string) => new Date(d));
-      const { companyId } = await getTenantContext(req);
 
       const request = await storage.createTimeOffRequest(
         {
@@ -6723,6 +6795,8 @@ export async function registerRoutes(
           notes: notes || null,
           status: "pending",
           companyId: companyId || undefined,
+          coinCost: coinCost,
+          coinsHeld: coinsDeducted,
         },
         parsedDates
       );
@@ -6919,12 +6993,29 @@ export async function registerRoutes(
           link: `/profile?tab=time-off#request-history`,
         });
       } else {
+        // Refund coins if a coin-based request is denied
+        if (status === "denied" && updated.coinCost && updated.coinCost > 0 && updated.coinsHeld === true) {
+          const { companyId } = await getTenantContext(req);
+          if (companyId) {
+            await storage.addCoins(
+              updated.userId,
+              companyId,
+              updated.coinCost,
+              "time_off_refund",
+              `Refund for denied time-off request: ${updated.coinCost} coins`
+            );
+          }
+        }
+
         // Regular time-off request notification
+        const coinRefundMessage = (status === "denied" && updated.coinCost && updated.coinsHeld) 
+          ? ` Your ${updated.coinCost} coins have been refunded.`
+          : "";
         await storage.createNotification({
           userId: updated.userId,
           type: status === "approved" ? "success" : "error",
           title: `Time-Off Request ${status === "approved" ? "Approved" : "Denied"}`,
-          message: `Your ${updated.type.toUpperCase()} request has been ${status}${managerNotes ? `: ${managerNotes}` : "."}`,
+          message: `Your ${updated.type.toUpperCase()} request has been ${status}${managerNotes ? `: ${managerNotes}` : "."}${coinRefundMessage}`,
           link: `/profile?tab=time-off#request-history`,
         });
       }
@@ -6958,12 +7049,29 @@ export async function registerRoutes(
         return res.status(400).json({ error: "Can only cancel pending requests" });
       }
 
+      // Refund coins if this was a coin-based request
+      if (request.coinCost && request.coinCost > 0 && request.coinsHeld === true) {
+        const { companyId } = await getTenantContext(req);
+        if (companyId) {
+          await storage.addCoins(
+            request.userId,
+            companyId,
+            request.coinCost,
+            "time_off_refund",
+            `Refund for cancelled time-off request: ${request.coinCost} coins`
+          );
+        }
+      }
+
       const cancelled = await storage.cancelTimeOffRequest(req.params.id);
       if (!cancelled) {
         return res.status(400).json({ error: "Failed to cancel request" });
       }
 
-      res.json({ success: true, message: "Request cancelled" });
+      const coinRefundMessage = (request.coinCost && request.coinsHeld)
+        ? ` Your ${request.coinCost} coins have been refunded.`
+        : "";
+      res.json({ success: true, message: `Request cancelled.${coinRefundMessage}` });
     } catch (error) {
       console.error("Cancel time-off request error:", error);
       res.status(500).json({ error: "Failed to cancel time-off request" });
