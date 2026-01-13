@@ -183,7 +183,7 @@ export interface IStorage {
   deleteDepartment(id: string): Promise<boolean>;
 
   // Reward Requests
-  getRewardRequests(status?: string): Promise<RewardRequest[]>;
+  getRewardRequests(status?: string, companyId?: string): Promise<RewardRequest[]>;
   getTeamRewardRequests(teamId: string, status?: string): Promise<RewardRequest[]>;
   updateRewardRequest(id: string, updates: Partial<RewardRequest>): Promise<RewardRequest | undefined>;
 
@@ -199,13 +199,13 @@ export interface IStorage {
   updateUserSettings(userId: string, settings: Partial<InsertUserSettings>): Promise<UserSettings>;
 
   // Point Approvals
-  getPointApprovals(status?: string): Promise<PointApproval[]>;
+  getPointApprovals(status?: string, companyId?: string): Promise<PointApproval[]>;
   createPointApproval(approval: InsertPointApproval): Promise<PointApproval>;
   updatePointApproval(id: string, updates: Partial<PointApproval>): Promise<PointApproval | undefined>;
   getManagerDailyPointsGiven(managerId: string, date: Date, type?: 'award' | 'deduct'): Promise<number>;
 
   // Leaderboard
-  getLeaderboard(teamId?: string, limit?: number): Promise<User[]>;
+  getLeaderboard(teamId?: string, limit?: number, companyId?: string): Promise<User[]>;
 
   // Houses
   getHouses(roleScope?: string, companyId?: string): Promise<House[]>;
@@ -345,8 +345,8 @@ export interface IStorage {
   createLevelProgress(event: InsertLevelProgressEvent): Promise<LevelProgressEvent>;
   updateLevelProgress(id: string, updates: Partial<LevelProgressEvent>): Promise<LevelProgressEvent | undefined>;
   completeLevelProgress(id: string): Promise<LevelProgressEvent | undefined>;
-  getAllActiveLevelProgress(): Promise<LevelProgressEvent[]>;
-  getOverdueLevelProgress(): Promise<LevelProgressEvent[]>;
+  getAllActiveLevelProgress(companyId?: string): Promise<LevelProgressEvent[]>;
+  getOverdueLevelProgress(companyId?: string): Promise<LevelProgressEvent[]>;
 
   // Tour Status (database-based tour tracking)
   getTourStatusByEmail(email: string): Promise<UserTourStatus | undefined>;
@@ -409,14 +409,14 @@ export interface IStorage {
   seedHolidays(): Promise<void>;
 
   // Assessment Cycles
-  getAssessmentCycles(): Promise<AssessmentCycle[]>;
+  getAssessmentCycles(companyId?: string): Promise<AssessmentCycle[]>;
   getAssessmentCycleById(id: string): Promise<AssessmentCycle | undefined>;
   createAssessmentCycle(cycle: InsertAssessmentCycle): Promise<AssessmentCycle>;
   updateAssessmentCycle(id: string, updates: Partial<InsertAssessmentCycle>): Promise<AssessmentCycle | undefined>;
   deleteAssessmentCycle(id: string): Promise<boolean>;
 
   // Assessment Question Groups
-  getAssessmentQuestionGroups(cycleId?: string, departmentId?: string, careerPathId?: string): Promise<AssessmentQuestionGroup[]>;
+  getAssessmentQuestionGroups(cycleId?: string, departmentId?: string, careerPathId?: string, companyId?: string): Promise<AssessmentQuestionGroup[]>;
   getAssessmentQuestionGroupById(id: string): Promise<AssessmentQuestionGroup | undefined>;
   createAssessmentQuestionGroup(group: InsertAssessmentQuestionGroup): Promise<AssessmentQuestionGroup>;
   updateAssessmentQuestionGroup(id: string, updates: Partial<InsertAssessmentQuestionGroup>): Promise<AssessmentQuestionGroup | undefined>;
@@ -431,7 +431,7 @@ export interface IStorage {
   copyQuestionsToGroup(sourceGroupId: string, targetGroupId: string): Promise<AssessmentQuestion[]>;
 
   // Assessment Assignments
-  getAssessmentAssignments(filters: { cycleId?: string; assessorId?: string; assesseeId?: string; isSelfAssessment?: boolean }): Promise<AssessmentAssignment[]>;
+  getAssessmentAssignments(filters: { cycleId?: string; assessorId?: string; assesseeId?: string; isSelfAssessment?: boolean; companyId?: string }): Promise<AssessmentAssignment[]>;
   getAssessmentAssignmentById(id: string): Promise<AssessmentAssignment | undefined>;
   createAssessmentAssignment(assignment: InsertAssessmentAssignment): Promise<AssessmentAssignment>;
   updateAssessmentAssignment(id: string, updates: Partial<AssessmentAssignment>): Promise<AssessmentAssignment | undefined>;
@@ -1087,10 +1087,14 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Reward Requests
-  async getRewardRequests(status?: string): Promise<RewardRequest[]> {
-    if (status) {
+  async getRewardRequests(status?: string, companyId?: string): Promise<RewardRequest[]> {
+    const conditions: any[] = [];
+    if (status) conditions.push(eq(rewardRequests.status, status));
+    if (companyId) conditions.push(eq(rewardRequests.companyId, companyId));
+    
+    if (conditions.length > 0) {
       return await db!.select().from(rewardRequests)
-        .where(eq(rewardRequests.status, status))
+        .where(and(...conditions))
         .orderBy(desc(rewardRequests.createdAt));
     }
     return await db!.select().from(rewardRequests).orderBy(desc(rewardRequests.createdAt));
@@ -1199,10 +1203,14 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Point Approvals
-  async getPointApprovals(status?: string): Promise<PointApproval[]> {
-    if (status) {
+  async getPointApprovals(status?: string, companyId?: string): Promise<PointApproval[]> {
+    const conditions: any[] = [];
+    if (status) conditions.push(eq(pointApprovals.status, status));
+    if (companyId) conditions.push(eq(pointApprovals.companyId, companyId));
+    
+    if (conditions.length > 0) {
       return await db!.select().from(pointApprovals)
-        .where(eq(pointApprovals.status, status))
+        .where(and(...conditions))
         .orderBy(desc(pointApprovals.createdAt));
     }
     return await db!.select().from(pointApprovals).orderBy(desc(pointApprovals.createdAt));
@@ -1212,6 +1220,7 @@ export class DatabaseStorage implements IStorage {
     const id = randomUUID();
     const pointApproval: PointApproval = {
       id,
+      companyId: approval.companyId || null,
       userId: approval.userId,
       managerId: approval.managerId,
       amount: approval.amount,
@@ -1256,20 +1265,15 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Leaderboard
-  async getLeaderboard(teamId?: string, limit = 10): Promise<User[]> {
-    let allUsers: User[];
-    if (teamId) {
-      allUsers = await db!.select().from(users)
-        .where(and(eq(users.role, "employee"), eq(users.teamId, teamId)))
-        .orderBy(desc(users.lifetimePoints))
-        .limit(limit);
-    } else {
-      allUsers = await db!.select().from(users)
-        .where(eq(users.role, "employee"))
-        .orderBy(desc(users.lifetimePoints))
-        .limit(limit);
-    }
-    return allUsers;
+  async getLeaderboard(teamId?: string, limit = 10, companyId?: string): Promise<User[]> {
+    const conditions: any[] = [eq(users.role, "employee")];
+    if (teamId) conditions.push(eq(users.teamId, teamId));
+    if (companyId) conditions.push(eq(users.companyId, companyId));
+    
+    return await db!.select().from(users)
+      .where(and(...conditions))
+      .orderBy(desc(users.lifetimePoints))
+      .limit(limit);
   }
 
   // Houses
@@ -2483,22 +2487,26 @@ export class DatabaseStorage implements IStorage {
     return result;
   }
 
-  async getAllActiveLevelProgress(): Promise<LevelProgressEvent[]> {
+  async getAllActiveLevelProgress(companyId?: string): Promise<LevelProgressEvent[]> {
+    const conditions: any[] = [eq(levelProgressEvents.status, "active")];
+    if (companyId) conditions.push(eq(levelProgressEvents.companyId, companyId));
+    
     return await db!.select()
       .from(levelProgressEvents)
-      .where(eq(levelProgressEvents.status, "active"));
+      .where(and(...conditions));
   }
 
-  async getOverdueLevelProgress(): Promise<LevelProgressEvent[]> {
+  async getOverdueLevelProgress(companyId?: string): Promise<LevelProgressEvent[]> {
     const now = new Date();
+    const conditions: any[] = [
+      eq(levelProgressEvents.status, "active"),
+      lte(levelProgressEvents.deadlineAt, now)
+    ];
+    if (companyId) conditions.push(eq(levelProgressEvents.companyId, companyId));
+    
     return await db!.select()
       .from(levelProgressEvents)
-      .where(
-        and(
-          eq(levelProgressEvents.status, "active"),
-          lte(levelProgressEvents.deadlineAt, now)
-        )
-      );
+      .where(and(...conditions));
   }
 
   // Tour Status
@@ -3045,7 +3053,12 @@ export class DatabaseStorage implements IStorage {
   // ============ ASSESSMENT SYSTEM ============
 
   // Assessment Cycles
-  async getAssessmentCycles(): Promise<AssessmentCycle[]> {
+  async getAssessmentCycles(companyId?: string): Promise<AssessmentCycle[]> {
+    if (companyId) {
+      return await db!.select().from(assessmentCycles)
+        .where(eq(assessmentCycles.companyId, companyId))
+        .orderBy(desc(assessmentCycles.createdAt));
+    }
     return await db!.select().from(assessmentCycles).orderBy(desc(assessmentCycles.createdAt));
   }
 
@@ -3087,7 +3100,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Assessment Question Groups
-  async getAssessmentQuestionGroups(cycleId?: string, departmentId?: string, careerPathId?: string): Promise<AssessmentQuestionGroup[]> {
+  async getAssessmentQuestionGroups(cycleId?: string, departmentId?: string, careerPathId?: string, companyId?: string): Promise<AssessmentQuestionGroup[]> {
     let conditions: any[] = [];
     if (cycleId) {
       conditions.push(eq(assessmentQuestionGroups.cycleId, cycleId));
@@ -3103,6 +3116,9 @@ export class DatabaseStorage implements IStorage {
         isNull(assessmentQuestionGroups.careerPathId),
         eq(assessmentQuestionGroups.careerPathId, careerPathId)
       ));
+    }
+    if (companyId) {
+      conditions.push(eq(assessmentQuestionGroups.companyId, companyId));
     }
     if (conditions.length === 0) {
       return await db!.select().from(assessmentQuestionGroups);
@@ -3187,7 +3203,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Assessment Assignments
-  async getAssessmentAssignments(filters: { cycleId?: string; assessorId?: string; assesseeId?: string; isSelfAssessment?: boolean }): Promise<AssessmentAssignment[]> {
+  async getAssessmentAssignments(filters: { cycleId?: string; assessorId?: string; assesseeId?: string; isSelfAssessment?: boolean; companyId?: string }): Promise<AssessmentAssignment[]> {
     let conditions: any[] = [];
     if (filters.cycleId) {
       conditions.push(eq(assessmentAssignments.cycleId, filters.cycleId));
@@ -3200,6 +3216,9 @@ export class DatabaseStorage implements IStorage {
     }
     if (filters.isSelfAssessment !== undefined) {
       conditions.push(eq(assessmentAssignments.isSelfAssessment, filters.isSelfAssessment));
+    }
+    if (filters.companyId) {
+      conditions.push(eq(assessmentAssignments.companyId, filters.companyId));
     }
     if (conditions.length === 0) {
       return await db!.select().from(assessmentAssignments);
@@ -3751,6 +3770,7 @@ export class MemStorage implements IStorage {
         xpReward: 50,
         category: "colorist",
         skillTreeId: "colorist",
+        companyId: "default-company",
         createdBy: "mgr-1",
       },
       {
@@ -3760,6 +3780,7 @@ export class MemStorage implements IStorage {
         xpReward: 75,
         category: "motion",
         skillTreeId: "motion",
+        companyId: "default-company",
         createdBy: "mgr-1",
       },
       {
@@ -3769,6 +3790,7 @@ export class MemStorage implements IStorage {
         xpReward: 50,
         category: "sound",
         skillTreeId: "sound",
+        companyId: "default-company",
         createdBy: "mgr-1",
       },
     ];
@@ -3779,6 +3801,7 @@ export class MemStorage implements IStorage {
       tutorialIds.push(id);
       this.tutorials.set(id, { 
         id,
+        companyId: tutorial.companyId,
         title: tutorial.title,
         description: tutorial.description,
         youtubeUrl: tutorial.youtubeUrl || null,
@@ -3855,6 +3878,7 @@ export class MemStorage implements IStorage {
     const rewardRequests: RewardRequest[] = [
       {
         id: "req-1",
+        companyId: null,
         userId: "emp-1",
         type: "level_up",
         status: "pending",
@@ -3866,6 +3890,7 @@ export class MemStorage implements IStorage {
       },
       {
         id: "req-2",
+        companyId: null,
         userId: "jordan.lee",
         type: "contribution",
         status: "pending",
@@ -3888,6 +3913,7 @@ export class MemStorage implements IStorage {
         description: "XP awarded for completing a tutorial",
         xpAmount: 50,
         source: "tutorial",
+        companyId: "default-company",
         createdBy: "own-1",
       },
       {
@@ -3895,6 +3921,7 @@ export class MemStorage implements IStorage {
         description: "XP awarded for passing an assignment",
         xpAmount: 100,
         source: "assignment",
+        companyId: "default-company",
         createdBy: "own-1",
       },
       {
@@ -3902,6 +3929,7 @@ export class MemStorage implements IStorage {
         description: "XP awarded for completing a skill tree node",
         xpAmount: 75,
         source: "skill_completion",
+        companyId: "default-company",
         createdBy: "own-1",
       },
     ];
@@ -3911,6 +3939,7 @@ export class MemStorage implements IStorage {
       this.xpRules.set(id, { 
         id,
         name: rule.name,
+        companyId: rule.companyId,
         description: rule.description,
         xpAmount: rule.xpAmount,
         source: rule.source,
@@ -4529,10 +4558,13 @@ export class MemStorage implements IStorage {
   }
 
   // Reward Requests
-  async getRewardRequests(status?: string): Promise<RewardRequest[]> {
+  async getRewardRequests(status?: string, companyId?: string): Promise<RewardRequest[]> {
     let requests = Array.from(this.rewardRequests.values());
     if (status) {
       requests = requests.filter(r => r.status === status);
+    }
+    if (companyId) {
+      requests = requests.filter(r => r.companyId === companyId);
     }
     return requests.sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
   }
@@ -4623,10 +4655,13 @@ export class MemStorage implements IStorage {
   }
 
   // Leaderboard
-  async getPointApprovals(status?: string): Promise<PointApproval[]> {
+  async getPointApprovals(status?: string, companyId?: string): Promise<PointApproval[]> {
     let approvals = Array.from(this.pointApprovals.values());
     if (status) {
       approvals = approvals.filter(a => a.status === status);
+    }
+    if (companyId) {
+      approvals = approvals.filter(a => a.companyId === companyId);
     }
     return approvals.sort((a, b) => 
       (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0)
@@ -4638,6 +4673,7 @@ export class MemStorage implements IStorage {
     const pointApproval: PointApproval = {
       ...approval,
       id,
+      companyId: approval.companyId || null,
       status: approval.status || "pending",
       approvedBy: null,
       createdAt: new Date(),
@@ -4674,10 +4710,13 @@ export class MemStorage implements IStorage {
     return todayEvents.reduce((sum, e) => sum + Math.abs(e.amount), 0);
   }
 
-  async getLeaderboard(teamId?: string, limit = 10): Promise<User[]> {
+  async getLeaderboard(teamId?: string, limit = 10, companyId?: string): Promise<User[]> {
     let users = Array.from(this.usersMap.values()).filter(u => u.role === "employee");
     if (teamId) {
       users = users.filter(u => u.teamId === teamId);
+    }
+    if (companyId) {
+      users = users.filter(u => u.companyId === companyId);
     }
     return users
       .sort((a, b) => (b.lifetimePoints || 0) - (a.lifetimePoints || 0))
@@ -5855,12 +5894,16 @@ export class MemStorage implements IStorage {
     return result;
   }
 
-  async getAllActiveLevelProgress(): Promise<LevelProgressEvent[]> {
-    return await db!.select().from(levelProgressEvents).where(eq(levelProgressEvents.status, "active"));
+  async getAllActiveLevelProgress(companyId?: string): Promise<LevelProgressEvent[]> {
+    const conditions: any[] = [eq(levelProgressEvents.status, "active")];
+    if (companyId) conditions.push(eq(levelProgressEvents.companyId, companyId));
+    return await db!.select().from(levelProgressEvents).where(and(...conditions));
   }
 
-  async getOverdueLevelProgress(): Promise<LevelProgressEvent[]> {
-    return await db!.select().from(levelProgressEvents).where(and(eq(levelProgressEvents.status, "active"), lte(levelProgressEvents.deadlineAt, new Date())));
+  async getOverdueLevelProgress(companyId?: string): Promise<LevelProgressEvent[]> {
+    const conditions: any[] = [eq(levelProgressEvents.status, "active"), lte(levelProgressEvents.deadlineAt, new Date())];
+    if (companyId) conditions.push(eq(levelProgressEvents.companyId, companyId));
+    return await db!.select().from(levelProgressEvents).where(and(...conditions));
   }
 
   // Tour Status (MemStorage uses database for these since it requires persistence)
@@ -6401,7 +6444,7 @@ export class MemStorage implements IStorage {
 
   // ============ ASSESSMENT SYSTEM (Stubs - assessment requires database) ============
 
-  async getAssessmentCycles(): Promise<AssessmentCycle[]> {
+  async getAssessmentCycles(_companyId?: string): Promise<AssessmentCycle[]> {
     throw new Error("Assessment system requires database storage");
   }
 
@@ -6421,7 +6464,7 @@ export class MemStorage implements IStorage {
     throw new Error("Assessment system requires database storage");
   }
 
-  async getAssessmentQuestionGroups(_cycleId?: string, _departmentId?: string, _careerPathId?: string): Promise<AssessmentQuestionGroup[]> {
+  async getAssessmentQuestionGroups(_cycleId?: string, _departmentId?: string, _careerPathId?: string, _companyId?: string): Promise<AssessmentQuestionGroup[]> {
     throw new Error("Assessment system requires database storage");
   }
 
@@ -6465,7 +6508,7 @@ export class MemStorage implements IStorage {
     throw new Error("Assessment system requires database storage");
   }
 
-  async getAssessmentAssignments(_filters: { cycleId?: string; assessorId?: string; assesseeId?: string; isSelfAssessment?: boolean }): Promise<AssessmentAssignment[]> {
+  async getAssessmentAssignments(_filters: { cycleId?: string; assessorId?: string; assesseeId?: string; isSelfAssessment?: boolean; companyId?: string }): Promise<AssessmentAssignment[]> {
     throw new Error("Assessment system requires database storage");
   }
 

@@ -1536,12 +1536,14 @@ export async function registerRoutes(
 
       if (absAmount > DAILY_LIMIT) {
         // Amount exceeds daily limit - needs owner approval
+        const { companyId } = await getTenantContext(req);
         const approval = await storage.createPointApproval({
           userId: req.params.userId,
           managerId,
           amount,
           reason,
           status: "pending",
+          companyId: companyId || undefined,
         });
 
         // Notify owners about pending approval
@@ -1605,7 +1607,8 @@ export async function registerRoutes(
   // Get point approvals (for owners)
   app.get("/api/point-approvals", async (req, res) => {
     const status = req.query.status as string | undefined;
-    const approvals = await storage.getPointApprovals(status);
+    const { companyId } = await getTenantContext(req);
+    const approvals = await storage.getPointApprovals(status, companyId || undefined);
     res.json(approvals);
   });
 
@@ -1829,12 +1832,13 @@ export async function registerRoutes(
   app.get("/api/reward-requests", async (req, res) => {
     const status = req.query.status as string;
     const teamId = req.query.teamId as string;
+    const { companyId } = await getTenantContext(req);
     
     let requests;
     if (teamId) {
-      requests = await storage.getTeamRewardRequests(teamId, status);
+      requests = await storage.getTeamRewardRequests(teamId, status, companyId || undefined);
     } else {
-      requests = await storage.getRewardRequests(status);
+      requests = await storage.getRewardRequests(status, companyId || undefined);
     }
     res.json(requests);
   });
@@ -1903,7 +1907,8 @@ export async function registerRoutes(
   app.get("/api/leaderboard", async (req, res) => {
     const teamId = req.query.teamId as string;
     const limit = parseInt(req.query.limit as string) || 10;
-    const users = await storage.getLeaderboard(teamId, limit);
+    const { companyId } = await getTenantContext(req);
+    const users = await storage.getLeaderboard(teamId, limit, companyId || undefined);
     res.json(users);
   });
 
@@ -2955,6 +2960,7 @@ export async function registerRoutes(
         const deadlineAt = new Date(now.getTime() + (deadlineWeeks * 7 * 24 * 60 * 60 * 1000));
         const graceEndsAt = new Date(deadlineAt.getTime() + (graceWeeks * 7 * 24 * 60 * 60 * 1000));
         
+        const { companyId } = await getTenantContext(req);
         progress = await storage.createLevelProgress({
           userId,
           rank: user.currentRank,
@@ -2965,6 +2971,7 @@ export async function registerRoutes(
           xpAtStart: user.totalXpLifetime || 0,
           xpRequired: 100,
           status: "active",
+          companyId: companyId || undefined,
         });
       }
       
@@ -3049,6 +3056,7 @@ export async function registerRoutes(
       const deadlineAt = new Date(now.getTime() + (deadlineWeeks * 7 * 24 * 60 * 60 * 1000));
       const graceEndsAt = new Date(deadlineAt.getTime() + (graceWeeks * 7 * 24 * 60 * 60 * 1000));
       
+      const { companyId } = await getTenantContext(req);
       const progress = await storage.createLevelProgress({
         userId,
         rank: user.currentRank,
@@ -3059,6 +3067,7 @@ export async function registerRoutes(
         xpAtStart: user.totalXpLifetime,
         xpRequired: 100, // Each level requires 100 XP
         status: "active",
+        companyId: companyId || undefined,
       });
       
       res.json(progress);
@@ -6532,6 +6541,7 @@ export async function registerRoutes(
       }
 
       const parsedDates = dates.map((d: string) => new Date(d));
+      const { companyId } = await getTenantContext(req);
 
       const request = await storage.createTimeOffRequest(
         {
@@ -6540,6 +6550,7 @@ export async function registerRoutes(
           type,
           notes: notes || null,
           status: "pending",
+          companyId: companyId || undefined,
         },
         parsedDates
       );
@@ -6595,7 +6606,8 @@ export async function registerRoutes(
         return res.status(403).json({ error: "Only owners can access all pending requests" });
       }
 
-      const requests = await storage.getAllPendingTimeOffRequests();
+      const { companyId } = await getTenantContext(req);
+      const requests = await storage.getAllPendingTimeOffRequests(companyId || undefined);
       res.json(requests);
     } catch (error) {
       console.error("Get all pending time-off requests error:", error);
@@ -6838,12 +6850,14 @@ export async function registerRoutes(
 
       // Create a removal request with the dates to remove
       const removalDates = dates.map(d => new Date(d));
+      const { companyId } = await getTenantContext(req);
       const removalRequest = await storage.createTimeOffRequest({
         userId,
         departmentId: user.departmentId,
         type: "removal",
         status: "pending",
         notes: notes ? `Removal request: ${notes}\nOriginal type: ${removalType}\nOriginal request IDs: ${Array.from(matchedRequestIds).join(", ")}` : `Removal request for ${removalType} days. Original request IDs: ${Array.from(matchedRequestIds).join(", ")}`,
+        companyId: companyId || undefined,
       }, removalDates);
 
       // Notify the user's direct manager about the removal request
@@ -6972,7 +6986,8 @@ export async function registerRoutes(
         return res.status(401).json({ error: "Not authenticated" });
       }
       
-      const cycles = await storage.getAssessmentCycles();
+      const { companyId } = await getTenantContext(req);
+      const cycles = await storage.getAssessmentCycles(companyId || undefined);
       res.json(cycles);
     } catch (error) {
       console.error("Get assessment cycles error:", error);
@@ -7338,11 +7353,13 @@ export async function registerRoutes(
       }
       
       const { cycleId, departmentId, careerPathId } = req.query;
+      const { companyId } = await getTenantContext(req);
       
       const groups = await storage.getAssessmentQuestionGroups(
         cycleId as string | undefined,
         departmentId as string | undefined,
-        careerPathId as string | undefined
+        careerPathId as string | undefined,
+        companyId || undefined
       );
       
       res.json(groups);
@@ -7390,9 +7407,11 @@ export async function registerRoutes(
         return res.status(403).json({ error: "Managers can only create question groups for their own department" });
       }
       
+      const { companyId } = await getTenantContext(req);
       const validatedData = insertAssessmentQuestionGroupSchema.parse({
         ...req.body,
         createdBy: currentUser.id,
+        companyId: companyId || undefined,
       });
       
       const group = await storage.createAssessmentQuestionGroup(validatedData);
@@ -7630,12 +7649,14 @@ export async function registerRoutes(
       }
       
       const { cycleId, assessorId, assesseeId, isSelfAssessment } = req.query;
+      const { companyId } = await getTenantContext(req);
       
-      const filters: { cycleId?: string; assessorId?: string; assesseeId?: string; isSelfAssessment?: boolean } = {};
+      const filters: { cycleId?: string; assessorId?: string; assesseeId?: string; isSelfAssessment?: boolean; companyId?: string } = {};
       if (cycleId) filters.cycleId = cycleId as string;
       if (assessorId) filters.assessorId = assessorId as string;
       if (assesseeId) filters.assesseeId = assesseeId as string;
       if (isSelfAssessment !== undefined) filters.isSelfAssessment = isSelfAssessment === "true";
+      if (companyId) filters.companyId = companyId;
       
       let assignments = await storage.getAssessmentAssignments(filters);
       
@@ -7724,7 +7745,11 @@ export async function registerRoutes(
         return res.status(403).json({ error: "Only owners and managers can create assignments" });
       }
       
-      const validatedData = insertAssessmentAssignmentSchema.parse(req.body);
+      const { companyId } = await getTenantContext(req);
+      const validatedData = insertAssessmentAssignmentSchema.parse({
+        ...req.body,
+        companyId: companyId || undefined,
+      });
       
       // Verify cycle is active
       const cycle = await storage.getAssessmentCycleById(validatedData.cycleId);
@@ -7769,6 +7794,7 @@ export async function registerRoutes(
       const allUsers = await getUsersForTenant(req);
       const employees = allUsers.filter(u => u.role === "employee" || u.role === "manager");
       const managers = allUsers.filter(u => u.role === "manager" || u.role === "owner");
+      const { companyId } = await getTenantContext(req);
       
       const createdAssignments = [];
       const notificationsToSend: Array<{ userId: string; notification: any }> = [];
@@ -7782,6 +7808,7 @@ export async function registerRoutes(
           assesseeId: employee.id,
           isSelfAssessment: true,
           status: "pending",
+          companyId: companyId || undefined,
         });
         createdAssignments.push(selfAssignment);
         
@@ -7809,6 +7836,7 @@ export async function registerRoutes(
             assesseeId: employee.id,
             isSelfAssessment: false,
             status: "pending",
+            companyId: companyId || undefined,
           });
           createdAssignments.push(managerAssignment);
           
