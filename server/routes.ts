@@ -8634,7 +8634,7 @@ export async function registerRoutes(
         rewardedBy: {
           id: userId,
           displayName: owner?.displayName || "Owner",
-          avatarUrl: owner?.avatarUrl || null,
+          avatarUrl: owner?.avatar || null,
         }
       });
       
