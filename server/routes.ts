@@ -9046,8 +9046,7 @@ export async function registerRoutes(
       
       const { notes } = req.body;
       
-      await storage.addCoins(order.userId, order.companyId, order.totalCoinCost, "marketplace_refund", `Refund: ${order.itemNameSnapshot}`, order.id);
-      
+      // Note: rejectMarketplaceOrder already handles the coin refund internally
       const updated = await storage.rejectMarketplaceOrder(req.params.id, userId, notes);
       
       // Notify the employee about the rejection
