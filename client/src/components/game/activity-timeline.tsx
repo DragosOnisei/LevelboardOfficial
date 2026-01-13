@@ -1,13 +1,16 @@
 import { motion } from "framer-motion";
-import { TrendingUp, Gift, Star, BookOpen, Award } from "lucide-react";
+import { TrendingUp, Gift, Star, BookOpen, Award, Coins, Clock, Zap } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
 interface ActivityItem {
   id: string;
-  type: "xp_gain" | "level_up" | "badge_unlock" | "tutorial_complete" | "rank_up";
+  type: "xp_gain" | "level_up" | "badge_unlock" | "tutorial_complete" | "rank_up" | "xp" | "points" | "coins" | "shift";
   title: string;
   description: string;
   xpAmount?: number;
+  amount?: number;
+  unit?: string;
+  positive?: boolean;
   timestamp: Date;
 }
 
@@ -19,6 +22,7 @@ interface ActivityTimelineProps {
 function getActivityIcon(type: ActivityItem["type"]) {
   switch (type) {
     case "xp_gain":
+    case "xp":
       return <TrendingUp className="h-4 w-4 text-blue-500" />;
     case "level_up":
       return <Star className="h-4 w-4 text-green-500" />;
@@ -28,6 +32,14 @@ function getActivityIcon(type: ActivityItem["type"]) {
       return <BookOpen className="h-4 w-4 text-cyan-500" />;
     case "rank_up":
       return <Award className="h-4 w-4 text-yellow-500" />;
+    case "coins":
+      return <Coins className="h-4 w-4 text-amber-500" />;
+    case "shift":
+      return <Clock className="h-4 w-4 text-green-500" />;
+    case "points":
+      return <Zap className="h-4 w-4 text-orange-500" />;
+    default:
+      return <TrendingUp className="h-4 w-4 text-muted-foreground" />;
   }
 }
 
@@ -64,9 +76,17 @@ export function ActivityTimeline({ activities, maxItems = 10 }: ActivityTimeline
           <div className="flex-1 min-w-0">
             <div className="flex items-center justify-between gap-2">
               <p className="text-sm font-medium truncate">{activity.title}</p>
-              {activity.xpAmount !== undefined && activity.xpAmount !== 0 && (
-                <Badge variant="secondary" className="flex-shrink-0 text-xs">
-                  {activity.xpAmount > 0 ? '+' : ''}{activity.xpAmount} XP
+              {(activity.amount !== undefined || activity.xpAmount !== undefined) && (
+                <Badge 
+                  variant="secondary" 
+                  className={`flex-shrink-0 text-xs ${
+                    activity.positive === false 
+                      ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' 
+                      : 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
+                  }`}
+                >
+                  {activity.positive !== false ? '+' : '-'}
+                  {activity.amount ?? activity.xpAmount} {activity.unit ?? 'XP'}
                 </Badge>
               )}
             </div>

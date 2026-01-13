@@ -2305,8 +2305,108 @@ export async function registerRoutes(
     if (role === "employee") {
       const { companyId: dashboardCompanyId } = await getTenantContext(req);
       const badges = await storage.getUserBadges(userId);
-      const xpEvents = await storage.getXpEvents(userId, 10);
+      const xpEvents = await storage.getXpEvents(userId, 20);
       const tutorials = await storage.getAllTutorials(dashboardCompanyId || undefined);
+      
+      // Get all activity types for unified Recent Activity
+      const pointEventsData = await storage.getPointEvents(userId, 10);
+      const coinTransactionsData = dashboardCompanyId ? await storage.getCoinTransactions(userId, dashboardCompanyId, 10) : [];
+      const allShiftSessions = await storage.getShiftHistoryByUser(userId);
+      const shiftSessionsData = allShiftSessions.slice(0, 10);
+      
+      // Combine all activities into a unified format
+      interface UnifiedActivity {
+        id: string;
+        type: 'xp' | 'points' | 'coins' | 'shift';
+        title: string;
+        description: string;
+        amount?: number;
+        unit?: string;
+        positive?: boolean;
+        createdAt: Date | null;
+      }
+      
+      const unifiedActivities: UnifiedActivity[] = [];
+      
+      // Add XP events
+      for (const event of xpEvents) {
+        unifiedActivities.push({
+          id: event.id,
+          type: 'xp',
+          title: event.reason,
+          description: `Via ${event.source}`,
+          amount: event.amount,
+          unit: 'XP',
+          positive: event.amount > 0,
+          createdAt: event.createdAt,
+        });
+      }
+      
+      // Add point events
+      for (const event of pointEventsData) {
+        unifiedActivities.push({
+          id: event.id,
+          type: 'points',
+          title: event.reason,
+          description: 'Manager award',
+          amount: event.amount,
+          unit: 'pts',
+          positive: event.amount > 0,
+          createdAt: event.createdAt,
+        });
+      }
+      
+      // Add coin transactions
+      for (const tx of coinTransactionsData) {
+        const sourceLabels: Record<string, string> = {
+          overtime: 'Overtime work',
+          weekend_bonus: 'Weekend bonus',
+          holiday_bonus: 'Holiday bonus',
+          owner_reward: 'Owner reward',
+          time_off_request: 'Time off',
+          marketplace_purchase: 'Purchase',
+          marketplace_refund: 'Refund',
+          manual_adjust: 'Adjustment',
+        };
+        unifiedActivities.push({
+          id: tx.id,
+          type: 'coins',
+          title: tx.description || sourceLabels[tx.source] || tx.source,
+          description: sourceLabels[tx.source] || tx.source,
+          amount: Math.abs(tx.deltaCoins),
+          unit: 'coins',
+          positive: tx.deltaCoins > 0,
+          createdAt: tx.occurredAt,
+        });
+      }
+      
+      // Add shift sessions (completed only)
+      for (const shift of shiftSessionsData) {
+        if (shift.status === 'completed' && shift.shiftEndAt) {
+          const durationMs = new Date(shift.shiftEndAt).getTime() - new Date(shift.shiftStartAt).getTime();
+          const hours = Math.round(durationMs / (1000 * 60 * 60) * 10) / 10;
+          unifiedActivities.push({
+            id: shift.id,
+            type: 'shift',
+            title: `Shift completed`,
+            description: `${hours}h worked`,
+            amount: hours,
+            unit: 'hours',
+            positive: true,
+            createdAt: shift.shiftEndAt,
+          });
+        }
+      }
+      
+      // Sort by date descending
+      unifiedActivities.sort((a, b) => {
+        const dateA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+        const dateB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+        return dateB - dateA;
+      });
+      
+      // Limit to most recent 15
+      const recentActivities = unifiedActivities.slice(0, 15);
       
       // Get house name if user is in a house
       let houseName: string | null = null;
@@ -2340,7 +2440,7 @@ export async function registerRoutes(
           departmentName,
         },
         badges: badges.map(ub => ub.badge),
-        recentActivity: xpEvents,
+        recentActivity: recentActivities,
         tutorialsCompleted: 0, // TODO: Implement tutorial progress tracking per user
         tutorialsAvailable: tutorials.length,
         currentLevelStartedAt, // Timestamp for deadline calculation

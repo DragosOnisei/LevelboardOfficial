@@ -340,20 +340,25 @@ export default function EmployeeDashboard() {
     })) || [])
   ];
 
-  const formatSource = (source: string) => {
-    return source
-      .split("_")
-      .map(word => word.charAt(0).toUpperCase() + word.slice(1))
-      .join(" ");
-  };
+  interface UnifiedActivity {
+    id: string;
+    type: 'xp' | 'points' | 'coins' | 'shift';
+    title: string;
+    description: string;
+    amount?: number;
+    unit?: string;
+    positive?: boolean;
+    createdAt: Date | string | null;
+  }
 
-  const activities = stats?.recentActivity?.map((e, i) => ({
+  const activities = (stats?.recentActivity as UnifiedActivity[] | undefined)?.map((e, i) => ({
     id: e.id || String(i),
-    type: e.source === "tutorial" ? "tutorial_complete" as const : 
-          e.source === "badge_unlock" ? "badge_unlock" as const : "xp_gain" as const,
-    title: e.reason,
-    description: `Via ${formatSource(e.source)}`,
-    xpAmount: e.amount,
+    type: e.type,
+    title: e.title,
+    description: e.description,
+    amount: e.amount,
+    unit: e.unit,
+    positive: e.positive !== false,
     timestamp: new Date(e.createdAt || Date.now()),
   })) || [];
 
