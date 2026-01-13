@@ -2284,7 +2284,8 @@ export async function registerRoutes(
       // Fallback to team-based queries if no department
       const effectiveTeamId = teamIdParam || user.teamId;
       const teamXpStats = effectiveTeamId ? await storage.getTeamXpStats(effectiveTeamId) : { totalXp: 0 };
-      const pendingApprovals = effectiveTeamId ? await storage.getTeamRewardRequests(effectiveTeamId, "pending") : [];
+      const { companyId } = await getTenantContext(req);
+      const pendingApprovals = effectiveTeamId ? await storage.getTeamRewardRequests(effectiveTeamId, "pending", companyId || undefined) : [];
       
       res.json({
         user,
@@ -6892,10 +6893,12 @@ export async function registerRoutes(
         return res.status(400).json({ error: "departmentId, year, and month are required" });
       }
 
+      const { companyId } = await getTenantContext(req);
       const calendarData = await storage.getTimeOffCalendarByDepartment(
         departmentId as string,
         parseInt(year as string),
-        parseInt(month as string)
+        parseInt(month as string),
+        companyId || undefined
       );
 
       res.json(calendarData);
@@ -6937,9 +6940,11 @@ export async function registerRoutes(
 
       const parsedDates = (dates as string).split(",").map(d => new Date(d.trim()));
 
+      const { companyId } = await getTenantContext(req);
       const overlaps = await storage.getOverlappingRequests(
         departmentId as string,
-        parsedDates
+        parsedDates,
+        companyId || undefined
       );
 
       res.json(overlaps);
@@ -7008,8 +7013,14 @@ export async function registerRoutes(
         return res.status(404).json({ error: "Assessment cycle not found" });
       }
       
+      // Multi-tenant: verify cycle belongs to current company
+      const { companyId } = await getTenantContext(req);
+      if (companyId && cycle.companyId && cycle.companyId !== companyId) {
+        return res.status(404).json({ error: "Assessment cycle not found" });
+      }
+      
       // Get stats for this cycle
-      const assignments = await storage.getAssessmentAssignments({ cycleId: cycle.id });
+      const assignments = await storage.getAssessmentAssignments({ cycleId: cycle.id, companyId: companyId || undefined });
       const completedAssignments = assignments.filter(a => a.status === "submitted" || a.status === "discussed").length;
       const pendingAssignments = assignments.filter(a => a.status === "pending" || a.status === "in_progress").length;
       
@@ -7081,6 +7092,12 @@ export async function registerRoutes(
         return res.status(404).json({ error: "Assessment cycle not found" });
       }
       
+      // Multi-tenant: verify cycle belongs to current company
+      const { companyId } = await getTenantContext(req);
+      if (companyId && cycle.companyId && cycle.companyId !== companyId) {
+        return res.status(404).json({ error: "Assessment cycle not found" });
+      }
+      
       const updated = await storage.updateAssessmentCycle(req.params.id, req.body);
       res.json(updated);
     } catch (error) {
@@ -7102,6 +7119,12 @@ export async function registerRoutes(
       
       const cycle = await storage.getAssessmentCycleById(req.params.id);
       if (!cycle) {
+        return res.status(404).json({ error: "Assessment cycle not found" });
+      }
+      
+      // Multi-tenant: verify cycle belongs to current company
+      const { companyId } = await getTenantContext(req);
+      if (companyId && cycle.companyId && cycle.companyId !== companyId) {
         return res.status(404).json({ error: "Assessment cycle not found" });
       }
       
@@ -7128,6 +7151,13 @@ export async function registerRoutes(
       if (!cycle) {
         return res.status(404).json({ error: "Assessment cycle not found" });
       }
+      
+      // Multi-tenant: verify cycle belongs to current company
+      const { companyId } = await getTenantContext(req);
+      if (companyId && cycle.companyId && cycle.companyId !== companyId) {
+        return res.status(404).json({ error: "Assessment cycle not found" });
+      }
+      
       if (cycle.status !== "draft") {
         return res.status(400).json({ error: "Only draft cycles can be activated" });
       }
@@ -7706,6 +7736,12 @@ export async function registerRoutes(
         return res.status(404).json({ error: "Assignment not found" });
       }
       
+      // Multi-tenant: verify assignment belongs to current company
+      const { companyId } = await getTenantContext(req);
+      if (companyId && assignment.companyId && assignment.companyId !== companyId) {
+        return res.status(404).json({ error: "Assignment not found" });
+      }
+      
       // Authorization: employees can only see their own assignments
       if (currentUser.role === "employee" && 
           assignment.assessorId !== currentUser.id && 
@@ -7790,11 +7826,16 @@ export async function registerRoutes(
         return res.status(400).json({ error: "Can only create assignments for active cycles" });
       }
       
+      // Multi-tenant: verify cycle belongs to current company
+      const { companyId } = await getTenantContext(req);
+      if (companyId && cycle.companyId && cycle.companyId !== companyId) {
+        return res.status(404).json({ error: "Assessment cycle not found" });
+      }
+      
       // Get all employees and managers
       const allUsers = await getUsersForTenant(req);
       const employees = allUsers.filter(u => u.role === "employee" || u.role === "manager");
       const managers = allUsers.filter(u => u.role === "manager" || u.role === "owner");
-      const { companyId } = await getTenantContext(req);
       
       const createdAssignments = [];
       const notificationsToSend: Array<{ userId: string; notification: any }> = [];
@@ -7885,6 +7926,12 @@ export async function registerRoutes(
         return res.status(404).json({ error: "Assignment not found" });
       }
       
+      // Multi-tenant: verify assignment belongs to current company
+      const { companyId } = await getTenantContext(req);
+      if (companyId && assignment.companyId && assignment.companyId !== companyId) {
+        return res.status(404).json({ error: "Assignment not found" });
+      }
+      
       // Authorization check
       if (currentUser.role === "employee" && 
           assignment.assessorId !== currentUser.id && 
@@ -7919,6 +7966,12 @@ export async function registerRoutes(
       
       const assignment = await storage.getAssessmentAssignmentById(req.params.id);
       if (!assignment) {
+        return res.status(404).json({ error: "Assignment not found" });
+      }
+      
+      // Multi-tenant: verify assignment belongs to current company
+      const { companyId } = await getTenantContext(req);
+      if (companyId && assignment.companyId && assignment.companyId !== companyId) {
         return res.status(404).json({ error: "Assignment not found" });
       }
       
@@ -7991,6 +8044,12 @@ export async function registerRoutes(
         return res.status(404).json({ error: "Assignment not found" });
       }
       
+      // Multi-tenant: verify assignment belongs to current company
+      const { companyId } = await getTenantContext(req);
+      if (companyId && assignment.companyId && assignment.companyId !== companyId) {
+        return res.status(404).json({ error: "Assignment not found" });
+      }
+      
       if (!assignment.isSelfAssessment || assignment.assesseeId !== currentUser.id) {
         return res.status(403).json({ error: "You can only submit your own self-assessment" });
       }
@@ -8059,6 +8118,12 @@ export async function registerRoutes(
       
       const assignment = await storage.getAssessmentAssignmentById(req.params.id);
       if (!assignment) {
+        return res.status(404).json({ error: "Assignment not found" });
+      }
+      
+      // Multi-tenant: verify assignment belongs to current company
+      const { companyId } = await getTenantContext(req);
+      if (companyId && assignment.companyId && assignment.companyId !== companyId) {
         return res.status(404).json({ error: "Assignment not found" });
       }
       
@@ -8144,6 +8209,12 @@ export async function registerRoutes(
       
       const assignment = await storage.getAssessmentAssignmentById(req.params.id);
       if (!assignment) {
+        return res.status(404).json({ error: "Assignment not found" });
+      }
+      
+      // Multi-tenant: verify assignment belongs to current company
+      const { companyId } = await getTenantContext(req);
+      if (companyId && assignment.companyId && assignment.companyId !== companyId) {
         return res.status(404).json({ error: "Assignment not found" });
       }
       

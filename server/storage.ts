@@ -184,7 +184,7 @@ export interface IStorage {
 
   // Reward Requests
   getRewardRequests(status?: string, companyId?: string): Promise<RewardRequest[]>;
-  getTeamRewardRequests(teamId: string, status?: string): Promise<RewardRequest[]>;
+  getTeamRewardRequests(teamId: string, status?: string, companyId?: string): Promise<RewardRequest[]>;
   updateRewardRequest(id: string, updates: Partial<RewardRequest>): Promise<RewardRequest | undefined>;
 
   // XP Rules
@@ -398,10 +398,10 @@ export interface IStorage {
   updateTimeOffRequestStatus(id: string, status: TimeOffStatus, reviewedBy: string, managerNotes?: string): Promise<TimeOffRequestWithDays | undefined>;
   cancelTimeOffRequest(id: string): Promise<boolean>;
   deleteTimeOffRequestDay(dayId: string): Promise<boolean>;
-  getTimeOffCalendarByDepartment(departmentId: string, year: number, month: number): Promise<{date: Date, userId: string, userName: string, type: TimeOffType, status: TimeOffStatus}[]>;
-  getOverlappingRequests(departmentId: string, dates: Date[]): Promise<{date: Date, userId: string, userName: string, type: TimeOffType}[]>;
-  getAllPendingTimeOffRequests(): Promise<TimeOffRequestWithDays[]>;
-  getApprovedTimeOffForDate(date: Date): Promise<{userId: string, type: TimeOffType}[]>;
+  getTimeOffCalendarByDepartment(departmentId: string, year: number, month: number, companyId?: string): Promise<{date: Date, userId: string, userName: string, type: TimeOffType, status: TimeOffStatus}[]>;
+  getOverlappingRequests(departmentId: string, dates: Date[], companyId?: string): Promise<{date: Date, userId: string, userName: string, type: TimeOffType}[]>;
+  getAllPendingTimeOffRequests(companyId?: string): Promise<TimeOffRequestWithDays[]>;
+  getApprovedTimeOffForDate(date: Date, companyId?: string): Promise<{userId: string, type: TimeOffType}[]>;
 
   // Holidays
   getHolidaysByCountry(country: string, year: number): Promise<TimeOffHoliday[]>;
@@ -1100,7 +1100,7 @@ export class DatabaseStorage implements IStorage {
     return await db!.select().from(rewardRequests).orderBy(desc(rewardRequests.createdAt));
   }
 
-  async getTeamRewardRequests(teamId: string, status?: string): Promise<RewardRequest[]> {
+  async getTeamRewardRequests(teamId: string, status?: string, companyId?: string): Promise<RewardRequest[]> {
     const teamUsers = await this.getUsersByTeam(teamId);
     const userIds = teamUsers.map(u => u.id);
     
@@ -1109,6 +1109,9 @@ export class DatabaseStorage implements IStorage {
     
     if (status) {
       allRequests = allRequests.filter(r => r.status === status);
+    }
+    if (companyId) {
+      allRequests = allRequests.filter(r => r.companyId === companyId);
     }
     return allRequests;
   }
@@ -2792,9 +2795,14 @@ export class DatabaseStorage implements IStorage {
     return this.getTimeOffRequestsByDepartment(departmentId, "pending");
   }
 
-  async getAllPendingTimeOffRequests(): Promise<TimeOffRequestWithDays[]> {
+  async getAllPendingTimeOffRequests(companyId?: string): Promise<TimeOffRequestWithDays[]> {
+    const conditions = [eq(timeOffRequests.status, "pending")];
+    if (companyId) {
+      conditions.push(eq(timeOffRequests.companyId, companyId));
+    }
+    
     const requests = await db!.select().from(timeOffRequests)
-      .where(eq(timeOffRequests.status, "pending"))
+      .where(and(...conditions))
       .orderBy(desc(timeOffRequests.createdAt));
 
     const results: TimeOffRequestWithDays[] = [];
@@ -2814,9 +2822,18 @@ export class DatabaseStorage implements IStorage {
     return results;
   }
 
-  async getApprovedTimeOffForDate(date: Date): Promise<{userId: string, type: TimeOffType}[]> {
+  async getApprovedTimeOffForDate(date: Date, companyId?: string): Promise<{userId: string, type: TimeOffType}[]> {
     const startOfDay = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, 0, 0);
     const endOfDay = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 23, 59, 59);
+    
+    const conditions = [
+      eq(timeOffRequests.status, "approved"),
+      gte(timeOffRequestDays.date, startOfDay),
+      lte(timeOffRequestDays.date, endOfDay)
+    ];
+    if (companyId) {
+      conditions.push(eq(timeOffRequests.companyId, companyId));
+    }
     
     const results = await db!.select({
       userId: timeOffRequests.userId,
@@ -2824,13 +2841,7 @@ export class DatabaseStorage implements IStorage {
     })
     .from(timeOffRequests)
     .innerJoin(timeOffRequestDays, eq(timeOffRequestDays.requestId, timeOffRequests.id))
-    .where(
-      and(
-        eq(timeOffRequests.status, "approved"),
-        gte(timeOffRequestDays.date, startOfDay),
-        lte(timeOffRequestDays.date, endOfDay)
-      )
-    );
+    .where(and(...conditions));
     
     return results.map(r => ({ userId: r.userId, type: r.type as TimeOffType }));
   }
@@ -2889,15 +2900,20 @@ export class DatabaseStorage implements IStorage {
     return true;
   }
 
-  async getTimeOffCalendarByDepartment(departmentId: string, year: number, month: number): Promise<{date: Date, userId: string, userName: string, type: TimeOffType, status: TimeOffStatus}[]> {
+  async getTimeOffCalendarByDepartment(departmentId: string, year: number, month: number, companyId?: string): Promise<{date: Date, userId: string, userName: string, type: TimeOffType, status: TimeOffStatus}[]> {
     const startDate = new Date(year, month - 1, 1);
     const endDate = new Date(year, month, 0, 23, 59, 59);
 
+    const conditions = [
+      eq(timeOffRequests.departmentId, departmentId),
+      or(eq(timeOffRequests.status, "approved"), eq(timeOffRequests.status, "pending"))
+    ];
+    if (companyId) {
+      conditions.push(eq(timeOffRequests.companyId, companyId));
+    }
+
     const requests = await db!.select().from(timeOffRequests)
-      .where(and(
-        eq(timeOffRequests.departmentId, departmentId),
-        or(eq(timeOffRequests.status, "approved"), eq(timeOffRequests.status, "pending"))
-      ));
+      .where(and(...conditions));
 
     const results: {date: Date, userId: string, userName: string, type: TimeOffType, status: TimeOffStatus}[] = [];
 
@@ -2928,14 +2944,19 @@ export class DatabaseStorage implements IStorage {
     return results;
   }
 
-  async getOverlappingRequests(departmentId: string, dates: Date[]): Promise<{date: Date, userId: string, userName: string, type: TimeOffType}[]> {
+  async getOverlappingRequests(departmentId: string, dates: Date[], companyId?: string): Promise<{date: Date, userId: string, userName: string, type: TimeOffType}[]> {
     if (dates.length === 0) return [];
 
+    const conditions = [
+      eq(timeOffRequests.departmentId, departmentId),
+      eq(timeOffRequests.status, "approved")
+    ];
+    if (companyId) {
+      conditions.push(eq(timeOffRequests.companyId, companyId));
+    }
+
     const requests = await db!.select().from(timeOffRequests)
-      .where(and(
-        eq(timeOffRequests.departmentId, departmentId),
-        eq(timeOffRequests.status, "approved")
-      ));
+      .where(and(...conditions));
 
     const results: {date: Date, userId: string, userName: string, type: TimeOffType}[] = [];
 
@@ -4569,12 +4590,15 @@ export class MemStorage implements IStorage {
     return requests.sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
   }
 
-  async getTeamRewardRequests(teamId: string, status?: string): Promise<RewardRequest[]> {
+  async getTeamRewardRequests(teamId: string, status?: string, companyId?: string): Promise<RewardRequest[]> {
     const teamUsers = await this.getUsersByTeam(teamId);
     const userIds = teamUsers.map(u => u.id);
     let requests = Array.from(this.rewardRequests.values()).filter(r => userIds.includes(r.userId));
     if (status) {
       requests = requests.filter(r => r.status === status);
+    }
+    if (companyId) {
+      requests = requests.filter(r => r.companyId === companyId);
     }
     return requests;
   }
@@ -6177,9 +6201,14 @@ export class MemStorage implements IStorage {
     return this.getTimeOffRequestsByDepartment(departmentId, "pending");
   }
 
-  async getAllPendingTimeOffRequests(): Promise<TimeOffRequestWithDays[]> {
+  async getAllPendingTimeOffRequests(companyId?: string): Promise<TimeOffRequestWithDays[]> {
+    const conditions = [eq(timeOffRequests.status, "pending")];
+    if (companyId) {
+      conditions.push(eq(timeOffRequests.companyId, companyId));
+    }
+    
     const requests = await db!.select().from(timeOffRequests)
-      .where(eq(timeOffRequests.status, "pending"))
+      .where(and(...conditions))
       .orderBy(desc(timeOffRequests.createdAt));
 
     const results: TimeOffRequestWithDays[] = [];
@@ -6199,9 +6228,18 @@ export class MemStorage implements IStorage {
     return results;
   }
 
-  async getApprovedTimeOffForDate(date: Date): Promise<{userId: string, type: TimeOffType}[]> {
+  async getApprovedTimeOffForDate(date: Date, companyId?: string): Promise<{userId: string, type: TimeOffType}[]> {
     const startOfDay = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, 0, 0);
     const endOfDay = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 23, 59, 59);
+    
+    const conditions = [
+      eq(timeOffRequests.status, "approved"),
+      gte(timeOffRequestDays.date, startOfDay),
+      lte(timeOffRequestDays.date, endOfDay)
+    ];
+    if (companyId) {
+      conditions.push(eq(timeOffRequests.companyId, companyId));
+    }
     
     const results = await db!.select({
       userId: timeOffRequests.userId,
@@ -6209,13 +6247,7 @@ export class MemStorage implements IStorage {
     })
     .from(timeOffRequests)
     .innerJoin(timeOffRequestDays, eq(timeOffRequestDays.requestId, timeOffRequests.id))
-    .where(
-      and(
-        eq(timeOffRequests.status, "approved"),
-        gte(timeOffRequestDays.date, startOfDay),
-        lte(timeOffRequestDays.date, endOfDay)
-      )
-    );
+    .where(and(...conditions));
     
     return results.map(r => ({ userId: r.userId, type: r.type as TimeOffType }));
   }
@@ -6277,15 +6309,20 @@ export class MemStorage implements IStorage {
     return true;
   }
 
-  async getTimeOffCalendarByDepartment(departmentId: string, year: number, month: number): Promise<{date: Date, userId: string, userName: string, type: TimeOffType, status: TimeOffStatus}[]> {
+  async getTimeOffCalendarByDepartment(departmentId: string, year: number, month: number, companyId?: string): Promise<{date: Date, userId: string, userName: string, type: TimeOffType, status: TimeOffStatus}[]> {
     const startDate = new Date(year, month - 1, 1);
     const endDate = new Date(year, month, 0, 23, 59, 59);
 
+    const conditions = [
+      eq(timeOffRequests.departmentId, departmentId),
+      or(eq(timeOffRequests.status, "approved"), eq(timeOffRequests.status, "pending"))
+    ];
+    if (companyId) {
+      conditions.push(eq(timeOffRequests.companyId, companyId));
+    }
+
     const requests = await db!.select().from(timeOffRequests)
-      .where(and(
-        eq(timeOffRequests.departmentId, departmentId),
-        or(eq(timeOffRequests.status, "approved"), eq(timeOffRequests.status, "pending"))
-      ));
+      .where(and(...conditions));
 
     const results: {date: Date, userId: string, userName: string, type: TimeOffType, status: TimeOffStatus}[] = [];
 
@@ -6316,14 +6353,19 @@ export class MemStorage implements IStorage {
     return results;
   }
 
-  async getOverlappingRequests(departmentId: string, dates: Date[]): Promise<{date: Date, userId: string, userName: string, type: TimeOffType}[]> {
+  async getOverlappingRequests(departmentId: string, dates: Date[], companyId?: string): Promise<{date: Date, userId: string, userName: string, type: TimeOffType}[]> {
     if (dates.length === 0) return [];
 
+    const conditions = [
+      eq(timeOffRequests.departmentId, departmentId),
+      eq(timeOffRequests.status, "approved")
+    ];
+    if (companyId) {
+      conditions.push(eq(timeOffRequests.companyId, companyId));
+    }
+
     const requests = await db!.select().from(timeOffRequests)
-      .where(and(
-        eq(timeOffRequests.departmentId, departmentId),
-        eq(timeOffRequests.status, "approved")
-      ));
+      .where(and(...conditions));
 
     const results: {date: Date, userId: string, userName: string, type: TimeOffType}[] = [];
 
