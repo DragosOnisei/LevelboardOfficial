@@ -36,14 +36,14 @@ async function getTenantContext(req: Request): Promise<TenantContext> {
   return { companyId, userId };
 }
 
-// Get users filtered by company - returns all users if no company context (dev mode)
+// Get users filtered by company - returns empty array if no company context
 async function getUsersForTenant(req: Request): Promise<any[]> {
   const { companyId } = await getTenantContext(req);
-  if (companyId) {
-    return await storage.getUsersByCompany(companyId);
+  if (!companyId) {
+    console.warn('[Multi-tenant] No companyId found - returning empty user list');
+    return [];
   }
-  console.warn("[Tenant] No company context - returning unfiltered users (dev mode only)");
-  return await storage.getAllUsers();
+  return await storage.getUsersByCompany(companyId);
 }
 
 // For background jobs: get all unique company IDs to iterate over
@@ -542,12 +542,17 @@ export async function registerRoutes(
 
   // Get all users (filtered by company for multi-tenant isolation)
   app.get("/api/users", async (req, res) => {
+    const { companyId } = await getTenantContext(req);
+    if (!companyId) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
+    
     const role = req.query.role as string;
     const teamId = req.query.teamId as string;
     const departmentId = req.query.departmentId as string;
     
     // Use tenant-aware user fetching
-    let users = await getUsersForTenant(req);
+    let users = await storage.getUsersByCompany(companyId);
     
     // Apply additional filters on the tenant-filtered list
     if (role) {
@@ -1343,14 +1348,20 @@ export async function registerRoutes(
   // Get all badges
   app.get("/api/badges", async (req, res) => {
     const { companyId } = await getTenantContext(req);
-    const badges = await storage.getAllBadges(companyId || undefined);
+    if (!companyId) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
+    const badges = await storage.getAllBadges(companyId);
     res.json(badges);
   });
 
   // Get awardable badges (special badges that managers can award)
   app.get("/api/badges/awardable", async (req, res) => {
     const { companyId } = await getTenantContext(req);
-    const badges = await storage.getAwardableBadges(companyId || undefined);
+    if (!companyId) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
+    const badges = await storage.getAwardableBadges(companyId);
     res.json(badges);
   });
 
@@ -1696,7 +1707,10 @@ export async function registerRoutes(
   // Get all tutorials
   app.get("/api/tutorials", async (req, res) => {
     const { companyId } = await getTenantContext(req);
-    const tutorials = await storage.getAllTutorials(companyId || undefined);
+    if (!companyId) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
+    const tutorials = await storage.getAllTutorials(companyId);
     res.json(tutorials);
   });
 
@@ -1770,7 +1784,10 @@ export async function registerRoutes(
   // Get all teams
   app.get("/api/teams", async (req, res) => {
     const { companyId } = await getTenantContext(req);
-    const teams = await storage.getAllTeams(companyId || undefined);
+    if (!companyId) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
+    const teams = await storage.getAllTeams(companyId);
     res.json(teams);
   });
 
@@ -1786,7 +1803,10 @@ export async function registerRoutes(
   // Get all departments
   app.get("/api/departments", async (req, res) => {
     const { companyId } = await getTenantContext(req);
-    const departments = await storage.getAllDepartments(companyId || undefined);
+    if (!companyId) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
+    const departments = await storage.getAllDepartments(companyId);
     res.json(departments);
   });
 
@@ -1830,15 +1850,19 @@ export async function registerRoutes(
 
   // Get reward requests
   app.get("/api/reward-requests", async (req, res) => {
+    const { companyId } = await getTenantContext(req);
+    if (!companyId) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
+    
     const status = req.query.status as string;
     const teamId = req.query.teamId as string;
-    const { companyId } = await getTenantContext(req);
     
     let requests;
     if (teamId) {
-      requests = await storage.getTeamRewardRequests(teamId, status, companyId || undefined);
+      requests = await storage.getTeamRewardRequests(teamId, status, companyId);
     } else {
-      requests = await storage.getRewardRequests(status, companyId || undefined);
+      requests = await storage.getRewardRequests(status, companyId);
     }
     res.json(requests);
   });
@@ -1864,7 +1888,10 @@ export async function registerRoutes(
   // Get all XP rules
   app.get("/api/xp-rules", async (req, res) => {
     const { companyId } = await getTenantContext(req);
-    const rules = await storage.getAllXpRules(companyId || undefined);
+    if (!companyId) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
+    const rules = await storage.getAllXpRules(companyId);
     res.json(rules);
   });
 
@@ -1905,10 +1932,13 @@ export async function registerRoutes(
 
   // Get leaderboard
   app.get("/api/leaderboard", async (req, res) => {
+    const { companyId } = await getTenantContext(req);
+    if (!companyId) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
     const teamId = req.query.teamId as string;
     const limit = parseInt(req.query.limit as string) || 10;
-    const { companyId } = await getTenantContext(req);
-    const users = await storage.getLeaderboard(teamId, limit, companyId || undefined);
+    const users = await storage.getLeaderboard(teamId, limit, companyId);
     res.json(users);
   });
 
@@ -1966,23 +1996,29 @@ export async function registerRoutes(
 
   // Get all houses (optionally filtered by roleScope)
   app.get("/api/houses", async (req, res) => {
+    const { companyId } = await getTenantContext(req);
+    if (!companyId) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
     const roleScope = req.query.roleScope as string | undefined;
     if (roleScope && !validRoleScopes.includes(roleScope as any)) {
       return res.status(400).json({ error: "Invalid roleScope. Must be 'employee' or 'manager'" });
     }
-    const { companyId } = await getTenantContext(req);
-    const houses = await storage.getHouses(roleScope, companyId || undefined);
+    const houses = await storage.getHouses(roleScope, companyId);
     res.json(houses);
   });
 
   // Get house leaderboard with aggregated points
   app.get("/api/houses/leaderboard", async (req, res) => {
+    const { companyId } = await getTenantContext(req);
+    if (!companyId) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
     const roleScope = req.query.roleScope as string | undefined;
     if (roleScope && !validRoleScopes.includes(roleScope as any)) {
       return res.status(400).json({ error: "Invalid roleScope. Must be 'employee' or 'manager'" });
     }
-    const { companyId } = await getTenantContext(req);
-    const leaderboard = await storage.getHouseLeaderboard(roleScope, companyId || undefined);
+    const leaderboard = await storage.getHouseLeaderboard(roleScope, companyId);
     res.json(leaderboard);
   });
 
@@ -2716,7 +2752,10 @@ export async function registerRoutes(
   app.get("/api/career-templates", async (req, res) => {
     try {
       const { companyId } = await getTenantContext(req);
-      const templates = await storage.getCareerTemplates(companyId || undefined);
+      if (!companyId) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+      const templates = await storage.getCareerTemplates(companyId);
       res.json(templates);
     } catch (error) {
       console.error("Get career templates error:", error);
@@ -6992,7 +7031,10 @@ export async function registerRoutes(
       }
       
       const { companyId } = await getTenantContext(req);
-      const cycles = await storage.getAssessmentCycles(companyId || undefined);
+      if (!companyId) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+      const cycles = await storage.getAssessmentCycles(companyId);
       res.json(cycles);
     } catch (error) {
       console.error("Get assessment cycles error:", error);
@@ -7021,7 +7063,7 @@ export async function registerRoutes(
       
       // Get stats for this cycle
       const assignments = await storage.getAssessmentAssignments({ cycleId: cycle.id, companyId: companyId || undefined });
-      const completedAssignments = assignments.filter(a => a.status === "submitted" || a.status === "discussed").length;
+      const completedAssignments = assignments.filter((a: any) => a.status === "submitted" || a.status === "discussed").length;
       const pendingAssignments = assignments.filter(a => a.status === "pending" || a.status === "in_progress").length;
       
       const cycleWithStats: AssessmentCycleWithStats = {
@@ -7382,14 +7424,18 @@ export async function registerRoutes(
         return res.status(401).json({ error: "Not authenticated" });
       }
       
-      const { cycleId, departmentId, careerPathId } = req.query;
       const { companyId } = await getTenantContext(req);
+      if (!companyId) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+      
+      const { cycleId, departmentId, careerPathId } = req.query;
       
       const groups = await storage.getAssessmentQuestionGroups(
         cycleId as string | undefined,
         departmentId as string | undefined,
         careerPathId as string | undefined,
-        companyId || undefined
+        companyId
       );
       
       res.json(groups);

@@ -807,7 +807,8 @@ export class DatabaseStorage implements IStorage {
         or(isNull(badges.companyId), eq(badges.companyId, companyId))
       );
     }
-    return await db!.select().from(badges);
+    // Security: if no companyId, only return system badges (not tenant-owned)
+    return await db!.select().from(badges).where(isNull(badges.companyId));
   }
 
   async getAwardableBadges(companyId?: string): Promise<Badge[]> {
@@ -963,10 +964,9 @@ export class DatabaseStorage implements IStorage {
 
   // Tutorials
   async getAllTutorials(companyId?: string): Promise<Tutorial[]> {
-    if (companyId) {
-      return await db!.select().from(tutorials).where(eq(tutorials.companyId, companyId));
-    }
-    return await db!.select().from(tutorials);
+    // Security: require companyId for tenant data
+    if (!companyId) return [];
+    return await db!.select().from(tutorials).where(eq(tutorials.companyId, companyId));
   }
 
   async getTutorial(id: string): Promise<Tutorial | undefined> {
@@ -1031,10 +1031,9 @@ export class DatabaseStorage implements IStorage {
 
   // Teams & Departments
   async getAllTeams(companyId?: string): Promise<Team[]> {
-    if (companyId) {
-      return await db!.select().from(teams).where(eq(teams.companyId, companyId));
-    }
-    return await db!.select().from(teams);
+    // Security: require companyId for tenant data
+    if (!companyId) return [];
+    return await db!.select().from(teams).where(eq(teams.companyId, companyId));
   }
 
   async getTeam(id: string): Promise<Team | undefined> {
@@ -1043,10 +1042,9 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getAllDepartments(tenantId?: string): Promise<Department[]> {
-    if (tenantId) {
-      return await db!.select().from(departments).where(eq(departments.tenantId, tenantId));
-    }
-    return await db!.select().from(departments);
+    // Security: require tenantId for tenant data
+    if (!tenantId) return [];
+    return await db!.select().from(departments).where(eq(departments.tenantId, tenantId));
   }
 
   async getDepartment(id: string): Promise<Department | undefined> {
@@ -1088,16 +1086,15 @@ export class DatabaseStorage implements IStorage {
 
   // Reward Requests
   async getRewardRequests(status?: string, companyId?: string): Promise<RewardRequest[]> {
-    const conditions: any[] = [];
-    if (status) conditions.push(eq(rewardRequests.status, status));
-    if (companyId) conditions.push(eq(rewardRequests.companyId, companyId));
+    // Security: require companyId for tenant data
+    if (!companyId) return [];
     
-    if (conditions.length > 0) {
-      return await db!.select().from(rewardRequests)
-        .where(and(...conditions))
-        .orderBy(desc(rewardRequests.createdAt));
-    }
-    return await db!.select().from(rewardRequests).orderBy(desc(rewardRequests.createdAt));
+    const conditions: any[] = [eq(rewardRequests.companyId, companyId)];
+    if (status) conditions.push(eq(rewardRequests.status, status));
+    
+    return await db!.select().from(rewardRequests)
+      .where(and(...conditions))
+      .orderBy(desc(rewardRequests.createdAt));
   }
 
   async getTeamRewardRequests(teamId: string, status?: string, companyId?: string): Promise<RewardRequest[]> {
@@ -1132,10 +1129,9 @@ export class DatabaseStorage implements IStorage {
 
   // XP Rules
   async getAllXpRules(companyId?: string): Promise<XpRule[]> {
-    if (companyId) {
-      return await db!.select().from(xpRules).where(eq(xpRules.companyId, companyId));
-    }
-    return await db!.select().from(xpRules);
+    // Security: require companyId for tenant data
+    if (!companyId) return [];
+    return await db!.select().from(xpRules).where(eq(xpRules.companyId, companyId));
   }
 
   async getXpRule(id: string): Promise<XpRule | undefined> {
@@ -1207,16 +1203,15 @@ export class DatabaseStorage implements IStorage {
 
   // Point Approvals
   async getPointApprovals(status?: string, companyId?: string): Promise<PointApproval[]> {
-    const conditions: any[] = [];
-    if (status) conditions.push(eq(pointApprovals.status, status));
-    if (companyId) conditions.push(eq(pointApprovals.companyId, companyId));
+    // Security: require companyId for tenant data
+    if (!companyId) return [];
     
-    if (conditions.length > 0) {
-      return await db!.select().from(pointApprovals)
-        .where(and(...conditions))
-        .orderBy(desc(pointApprovals.createdAt));
-    }
-    return await db!.select().from(pointApprovals).orderBy(desc(pointApprovals.createdAt));
+    const conditions: any[] = [eq(pointApprovals.companyId, companyId)];
+    if (status) conditions.push(eq(pointApprovals.status, status));
+    
+    return await db!.select().from(pointApprovals)
+      .where(and(...conditions))
+      .orderBy(desc(pointApprovals.createdAt));
   }
 
   async createPointApproval(approval: InsertPointApproval): Promise<PointApproval> {
@@ -1281,20 +1276,15 @@ export class DatabaseStorage implements IStorage {
 
   // Houses
   async getHouses(roleScope?: string, companyId?: string): Promise<House[]> {
-    let conditions: any[] = [];
+    // Security: require companyId for tenant data
+    if (!companyId) return [];
+    
+    let conditions: any[] = [eq(houses.companyId, companyId)];
     if (roleScope) {
       conditions.push(eq(houses.roleScope, roleScope));
     }
-    if (companyId) {
-      conditions.push(eq(houses.companyId, companyId));
-    }
     
-    let result: House[];
-    if (conditions.length > 0) {
-      result = await db!.select().from(houses).where(and(...conditions));
-    } else {
-      result = await db!.select().from(houses);
-    }
+    const result = await db!.select().from(houses).where(and(...conditions));
     return result.sort((a, b) => a.name.localeCompare(b.name));
   }
 
@@ -1383,6 +1373,9 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getHouseLeaderboard(roleScope?: string, companyId?: string): Promise<{ house: House; totalPoints: number; memberCount: number }[]> {
+    // Security: require companyId for tenant data
+    if (!companyId) return [];
+    
     // Get all houses filtered by roleScope and companyId
     const allHouses = await this.getHouses(roleScope, companyId);
     if (allHouses.length === 0) return [];
@@ -1603,10 +1596,9 @@ export class DatabaseStorage implements IStorage {
 
   // Career Templates
   async getCareerTemplates(companyId?: string): Promise<CareerTemplate[]> {
-    if (companyId) {
-      return await db!.select().from(careerTemplates).where(eq(careerTemplates.companyId, companyId)).orderBy(desc(careerTemplates.createdAt));
-    }
-    return await db!.select().from(careerTemplates).orderBy(desc(careerTemplates.createdAt));
+    // Security: require companyId for tenant data
+    if (!companyId) return [];
+    return await db!.select().from(careerTemplates).where(eq(careerTemplates.companyId, companyId)).orderBy(desc(careerTemplates.createdAt));
   }
 
   async getCareerTemplate(id: string): Promise<CareerTemplate | undefined> {
@@ -1644,10 +1636,9 @@ export class DatabaseStorage implements IStorage {
 
   // Manager Career Tracks
   async getManagerCareerTracks(companyId?: string): Promise<ManagerCareerTrack[]> {
-    if (companyId) {
-      return await db!.select().from(managerCareerTracks).where(eq(managerCareerTracks.companyId, companyId)).orderBy(desc(managerCareerTracks.createdAt));
-    }
-    return await db!.select().from(managerCareerTracks).orderBy(desc(managerCareerTracks.createdAt));
+    // Security: require companyId for tenant data
+    if (!companyId) return [];
+    return await db!.select().from(managerCareerTracks).where(eq(managerCareerTracks.companyId, companyId)).orderBy(desc(managerCareerTracks.createdAt));
   }
 
   async getManagerCareerTrack(id: string): Promise<ManagerCareerTrack | undefined> {
@@ -1698,10 +1689,9 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getAllCustomSkills(companyId?: string): Promise<CustomSkill[]> {
-    if (companyId) {
-      return await db!.select().from(customSkills).where(eq(customSkills.companyId, companyId)).orderBy(customSkills.tier, customSkills.orderIndex);
-    }
-    return await db!.select().from(customSkills).orderBy(customSkills.tier, customSkills.orderIndex);
+    // Security: require companyId for tenant data
+    if (!companyId) return [];
+    return await db!.select().from(customSkills).where(eq(customSkills.companyId, companyId)).orderBy(customSkills.tier, customSkills.orderIndex);
   }
 
   async createCustomSkill(skill: InsertCustomSkill): Promise<CustomSkill> {
@@ -1738,10 +1728,9 @@ export class DatabaseStorage implements IStorage {
 
   // Skill Tutorials
   async getAllSkillTutorials(companyId?: string): Promise<SkillTutorial[]> {
-    if (companyId) {
-      return await db!.select().from(skillTutorials).where(eq(skillTutorials.companyId, companyId));
-    }
-    return await db!.select().from(skillTutorials);
+    // Security: require companyId for tenant data
+    if (!companyId) return [];
+    return await db!.select().from(skillTutorials).where(eq(skillTutorials.companyId, companyId));
   }
 
   async getSkillTutorial(skillId: string): Promise<SkillTutorial | undefined> {
@@ -3075,12 +3064,11 @@ export class DatabaseStorage implements IStorage {
 
   // Assessment Cycles
   async getAssessmentCycles(companyId?: string): Promise<AssessmentCycle[]> {
-    if (companyId) {
-      return await db!.select().from(assessmentCycles)
-        .where(eq(assessmentCycles.companyId, companyId))
-        .orderBy(desc(assessmentCycles.createdAt));
-    }
-    return await db!.select().from(assessmentCycles).orderBy(desc(assessmentCycles.createdAt));
+    // Security: require companyId for tenant data
+    if (!companyId) return [];
+    return await db!.select().from(assessmentCycles)
+      .where(eq(assessmentCycles.companyId, companyId))
+      .orderBy(desc(assessmentCycles.createdAt));
   }
 
   async getAssessmentCycleById(id: string): Promise<AssessmentCycle | undefined> {
@@ -4269,12 +4257,14 @@ export class MemStorage implements IStorage {
           or(isNull(badges.companyId), eq(badges.companyId, companyId))
         );
       }
-      return await db.select().from(badges);
+      // Security: if no companyId, only return system badges (not tenant-owned)
+      return await db.select().from(badges).where(isNull(badges.companyId));
     }
     if (companyId) {
       return Array.from(this.badges.values()).filter(b => !b.companyId || b.companyId === companyId);
     }
-    return Array.from(this.badges.values());
+    // Security: if no companyId, only return system badges (not tenant-owned)
+    return Array.from(this.badges.values()).filter(b => !b.companyId);
   }
 
   async getBadge(id: string): Promise<Badge | undefined> {
@@ -4461,10 +4451,9 @@ export class MemStorage implements IStorage {
 
   // Tutorials
   async getAllTutorials(companyId?: string): Promise<Tutorial[]> {
-    if (companyId) {
-      return Array.from(this.tutorials.values()).filter(t => t.companyId === companyId);
-    }
-    return Array.from(this.tutorials.values());
+    // Security: require companyId for tenant data
+    if (!companyId) return [];
+    return Array.from(this.tutorials.values()).filter(t => t.companyId === companyId);
   }
 
   async getTutorial(id: string): Promise<Tutorial | undefined> {
@@ -4527,10 +4516,9 @@ export class MemStorage implements IStorage {
 
   // Teams & Departments
   async getAllTeams(companyId?: string): Promise<Team[]> {
-    if (companyId) {
-      return Array.from(this.teams.values()).filter(t => t.companyId === companyId);
-    }
-    return Array.from(this.teams.values());
+    // Security: require companyId for tenant data
+    if (!companyId) return [];
+    return Array.from(this.teams.values()).filter(t => t.companyId === companyId);
   }
 
   async getTeam(id: string): Promise<Team | undefined> {
@@ -4538,10 +4526,9 @@ export class MemStorage implements IStorage {
   }
 
   async getAllDepartments(tenantId?: string): Promise<Department[]> {
-    if (tenantId) {
-      return Array.from(this.departments.values()).filter(d => d.tenantId === tenantId);
-    }
-    return Array.from(this.departments.values());
+    // Security: require tenantId for tenant data
+    if (!tenantId) return [];
+    return Array.from(this.departments.values()).filter(d => d.tenantId === tenantId);
   }
 
   async getDepartment(id: string): Promise<Department | undefined> {
@@ -4580,12 +4567,12 @@ export class MemStorage implements IStorage {
 
   // Reward Requests
   async getRewardRequests(status?: string, companyId?: string): Promise<RewardRequest[]> {
-    let requests = Array.from(this.rewardRequests.values());
+    // Security: require companyId for tenant data
+    if (!companyId) return [];
+    
+    let requests = Array.from(this.rewardRequests.values()).filter(r => r.companyId === companyId);
     if (status) {
       requests = requests.filter(r => r.status === status);
-    }
-    if (companyId) {
-      requests = requests.filter(r => r.companyId === companyId);
     }
     return requests.sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
   }
@@ -4616,10 +4603,9 @@ export class MemStorage implements IStorage {
 
   // XP Rules
   async getAllXpRules(companyId?: string): Promise<XpRule[]> {
-    if (companyId) {
-      return Array.from(this.xpRules.values()).filter(r => r.companyId === companyId);
-    }
-    return Array.from(this.xpRules.values());
+    // Security: require companyId for tenant data
+    if (!companyId) return [];
+    return Array.from(this.xpRules.values()).filter(r => r.companyId === companyId);
   }
 
   async getXpRule(id: string): Promise<XpRule | undefined> {
@@ -4680,12 +4666,12 @@ export class MemStorage implements IStorage {
 
   // Leaderboard
   async getPointApprovals(status?: string, companyId?: string): Promise<PointApproval[]> {
-    let approvals = Array.from(this.pointApprovals.values());
+    // Security: require companyId for tenant data
+    if (!companyId) return [];
+    
+    let approvals = Array.from(this.pointApprovals.values()).filter(a => a.companyId === companyId);
     if (status) {
       approvals = approvals.filter(a => a.status === status);
-    }
-    if (companyId) {
-      approvals = approvals.filter(a => a.companyId === companyId);
     }
     return approvals.sort((a, b) => 
       (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0)
@@ -4749,21 +4735,16 @@ export class MemStorage implements IStorage {
 
   // Houses - using database for persistence
   async getHouses(roleScope?: string, companyId?: string): Promise<House[]> {
+    // Security: require companyId for tenant data
+    if (!companyId) return [];
     if (!db) return [];
-    let conditions: any[] = [];
+    
+    let conditions: any[] = [eq(houses.companyId, companyId)];
     if (roleScope) {
       conditions.push(eq(houses.roleScope, roleScope));
     }
-    if (companyId) {
-      conditions.push(eq(houses.companyId, companyId));
-    }
     
-    let result: House[];
-    if (conditions.length > 0) {
-      result = await db.select().from(houses).where(and(...conditions));
-    } else {
-      result = await db.select().from(houses);
-    }
+    const result = await db.select().from(houses).where(and(...conditions));
     return result.sort((a, b) => a.name.localeCompare(b.name));
   }
 
@@ -4869,6 +4850,9 @@ export class MemStorage implements IStorage {
   }
 
   async getHouseLeaderboard(roleScope?: string, companyId?: string): Promise<{ house: House; totalPoints: number; memberCount: number }[]> {
+    // Security: require companyId for tenant data
+    if (!companyId) return [];
+    
     // Get all houses filtered by roleScope and companyId
     const allHouses = await this.getHouses(roleScope, companyId);
     if (allHouses.length === 0) return [];
@@ -5104,10 +5088,9 @@ export class MemStorage implements IStorage {
 
   // Career Templates
   async getCareerTemplates(companyId?: string): Promise<CareerTemplate[]> {
-    let templates = Array.from(this.careerTemplatesMap.values());
-    if (companyId) {
-      templates = templates.filter(t => t.companyId === companyId);
-    }
+    // Security: require companyId for tenant data
+    if (!companyId) return [];
+    const templates = Array.from(this.careerTemplatesMap.values()).filter(t => t.companyId === companyId);
     return templates.sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
   }
 
@@ -5145,10 +5128,9 @@ export class MemStorage implements IStorage {
 
   // Manager Career Tracks
   async getManagerCareerTracks(companyId?: string): Promise<ManagerCareerTrack[]> {
-    let tracks = Array.from(this.managerCareerTracksMap.values());
-    if (companyId) {
-      tracks = tracks.filter(t => t.companyId === companyId);
-    }
+    // Security: require companyId for tenant data
+    if (!companyId) return [];
+    const tracks = Array.from(this.managerCareerTracksMap.values()).filter(t => t.companyId === companyId);
     return tracks.sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
   }
 
@@ -5200,10 +5182,9 @@ export class MemStorage implements IStorage {
   }
 
   async getAllCustomSkills(companyId?: string): Promise<CustomSkill[]> {
-    let skills = Array.from(this.customSkillsMap.values());
-    if (companyId) {
-      skills = skills.filter(s => s.companyId === companyId);
-    }
+    // Security: require companyId for tenant data
+    if (!companyId) return [];
+    const skills = Array.from(this.customSkillsMap.values()).filter(s => s.companyId === companyId);
     return skills.sort((a, b) => (a.tier - b.tier) || ((a.orderIndex || 0) - (b.orderIndex || 0)));
   }
 
@@ -5243,10 +5224,9 @@ export class MemStorage implements IStorage {
   private skillTutorialsMap: Map<string, SkillTutorial> = new Map();
 
   async getAllSkillTutorials(companyId?: string): Promise<SkillTutorial[]> {
-    if (companyId) {
-      return Array.from(this.skillTutorialsMap.values()).filter(t => t.companyId === companyId);
-    }
-    return Array.from(this.skillTutorialsMap.values());
+    // Security: require companyId for tenant data
+    if (!companyId) return [];
+    return Array.from(this.skillTutorialsMap.values()).filter(t => t.companyId === companyId);
   }
 
   async getSkillTutorial(skillId: string): Promise<SkillTutorial | undefined> {
