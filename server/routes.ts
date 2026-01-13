@@ -8683,7 +8683,10 @@ export async function registerRoutes(
       
       const items = await storage.getMarketplaceItems(companyId);
       
-      res.json(items);
+      // Sort by price (cheapest first)
+      const sortedItems = items.sort((a, b) => a.coinCost - b.coinCost);
+      
+      res.json(sortedItems);
     } catch (error) {
       console.error("Get marketplace items error:", error);
       res.status(500).json({ error: "Failed to get marketplace items" });
