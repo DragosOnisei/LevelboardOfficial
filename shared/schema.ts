@@ -179,6 +179,7 @@ export type BadgeRarity = typeof BADGE_RARITIES[number];
 // Badges table
 export const badges = pgTable("badges", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  companyId: varchar("company_id"), // Multi-tenant: links badge to company (null for system badges)
   name: text("name").notNull(),
   description: text("description").notNull(),
   icon: text("icon").notNull(),
@@ -224,6 +225,7 @@ export const pointEvents = pgTable("point_events", {
 // Tutorials
 export const tutorials = pgTable("tutorials", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  companyId: varchar("company_id").notNull(), // Multi-tenant: links tutorial to company
   title: text("title").notNull(),
   description: text("description").notNull(),
   youtubeUrl: text("youtube_url"),
@@ -259,6 +261,7 @@ export const tutorialCompletions = pgTable("tutorial_completions", {
 // Teams
 export const teams = pgTable("teams", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  companyId: varchar("company_id").notNull(), // Multi-tenant: links team to their company
   name: text("name").notNull(),
   departmentId: varchar("department_id").notNull(),
   managerId: varchar("manager_id"),
@@ -290,6 +293,7 @@ export const rewardRequests = pgTable("reward_requests", {
 // XP Rules
 export const xpRules = pgTable("xp_rules", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  companyId: varchar("company_id").notNull(), // Multi-tenant: links XP rule to company
   name: text("name").notNull(),
   description: text("description").notNull(),
   xpAmount: integer("xp_amount").notNull(),
@@ -315,6 +319,7 @@ export const pointApprovals = pgTable("point_approvals", {
 // Houses (Harry Potter-style groupings)
 export const houses = pgTable("houses", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  companyId: varchar("company_id").notNull(), // Multi-tenant: links house to their company
   name: text("name").notNull(),
   roleScope: text("role_scope").notNull(), // "employee" for team member houses, "manager" for manager houses
   description: text("description"),
@@ -337,6 +342,7 @@ export const houseMembers = pgTable("house_members", {
 // Assignments (tasks created by managers for employees)
 export const assignments = pgTable("assignments", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  companyId: varchar("company_id").notNull(), // Multi-tenant: links assignment to company
   title: text("title").notNull(),
   description: text("description").notNull(),
   category: text("category").notNull(),
@@ -396,6 +402,7 @@ export const userSettings = pgTable("user_settings", {
 // Custom Skills (manager-created skills for each tier in skill trees)
 export const customSkills = pgTable("custom_skills", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  companyId: varchar("company_id").notNull(), // Multi-tenant: links skill to company
   departmentId: text("department_id").notNull(), // e.g., "post-production", "marketing"
   pathId: text("path_id").notNull(), // e.g., "editing", "color"
   tier: integer("tier").notNull(), // 1, 2, or 3
@@ -412,7 +419,8 @@ export const customSkills = pgTable("custom_skills", {
 // Skill Tutorials (links skills in skill trees to tutorials with video and quiz)
 export const skillTutorials = pgTable("skill_tutorials", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  skillId: text("skill_id").notNull().unique(), // Format: nodeId e.g. "e1", "dm1"
+  companyId: varchar("company_id").notNull(), // Multi-tenant: links skill tutorial to company
+  skillId: text("skill_id").notNull(), // Format: nodeId e.g. "e1", "dm1" (unique per company now)
   tutorialUrl: text("tutorial_url"), // Legacy external URL (optional)
   tutorialTitle: text("tutorial_title"),
   videoUrl: text("video_url"), // YouTube/Vimeo embed URL
@@ -501,6 +509,7 @@ export const careerPathTransitions = pgTable("career_path_transitions", {
 // Career Templates (owner-created progression paths for teams)
 export const careerTemplates = pgTable("career_templates", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  companyId: varchar("company_id").notNull(), // Multi-tenant: links career template to company
   name: text("name").notNull(),
   description: text("description"),
   ranks: jsonb("ranks").notNull(), // Array of RankConfig: { name, levels, xpPerLevel, xpToRankUp, levelUpBonus, salaryRaisePercent, color }
@@ -522,6 +531,7 @@ export interface ManagerRankConfig {
 // Manager Career Tracks (customizable progression paths for managers by department/type)
 export const managerCareerTracks = pgTable("manager_career_tracks", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  companyId: varchar("company_id").notNull(), // Multi-tenant: links manager track to company
   name: text("name").notNull(), // e.g., "Post-Production Management", "IT Management"
   description: text("description"),
   departmentId: varchar("department_id"), // Optional: link to specific department
@@ -536,6 +546,7 @@ export const managerCareerTracks = pgTable("manager_career_tracks", {
 // House Cup Settings (configurable deadline for house cup competition)
 export const houseCupSettings = pgTable("house_cup_settings", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  companyId: varchar("company_id").notNull(), // Multi-tenant: links settings to company
   deadline: timestamp("deadline").notNull(), // When the house cup is awarded
   updatedBy: varchar("updated_by").notNull(),
   updatedAt: timestamp("updated_at").defaultNow(),
@@ -565,6 +576,7 @@ export const employeeDocuments = pgTable("employee_documents", {
 // Document Templates - company-wide template documents for employees to download
 export const documentTemplates = pgTable("document_templates", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  companyId: varchar("company_id").notNull(), // Multi-tenant: links template to company
   title: text("title").notNull(),
   description: text("description"),
   fileUrl: text("file_url").notNull(), // URL to the template file
