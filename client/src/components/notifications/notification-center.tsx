@@ -90,6 +90,14 @@ function getNotificationRoute(notification: Notification): string | null {
     case "approval_request":
       return "/#pending-approvals";
     
+    // Marketplace order notifications -> Marketplace pending orders tab
+    case "marketplace_order":
+      return "/marketplace?tab=pending";
+    
+    // Marketplace rejection notifications -> My Orders tab (for employees)
+    case "marketplace_order_rejected":
+      return "/marketplace?tab=my-orders";
+    
     // Time-off response notifications -> Profile time-off tab
     case "success":
     case "error":

@@ -464,6 +464,18 @@ export default function MarketplacePage() {
   const { user } = useAuth();
   const { toast } = useToast();
   
+  // Read tab from URL query parameters for notification navigation
+  const urlParams = new URLSearchParams(window.location.search);
+  const tabFromUrl = urlParams.get('tab');
+  const isManager = user?.role === "manager" || user?.role === "owner";
+  
+  // Determine valid tabs based on role
+  const validManagerTabs = ['shop', 'pending', 'approved'];
+  const validEmployeeTabs = ['shop', 'my-orders'];
+  const validTabs = isManager ? validManagerTabs : validEmployeeTabs;
+  const initialTab = tabFromUrl && validTabs.includes(tabFromUrl) ? tabFromUrl : 'shop';
+  
+  const [activeTab, setActiveTab] = useState(initialTab);
   const [purchaseItem, setPurchaseItem] = useState<MarketplaceItem | null>(null);
   const [editItem, setEditItem] = useState<MarketplaceItem | null>(null);
   const [deleteItem, setDeleteItem] = useState<MarketplaceItem | null>(null);
@@ -475,7 +487,6 @@ export default function MarketplacePage() {
   const [rewardAmount, setRewardAmount] = useState("");
   const [rewardReason, setRewardReason] = useState("");
   
-  const isManager = user?.role === "manager" || user?.role === "owner";
   const isOwner = user?.role === "owner";
   
   const { data: balanceData, isLoading: balanceLoading } = useQuery<{ balance: number }>({
@@ -691,7 +702,7 @@ export default function MarketplacePage() {
         </div>
       </motion.div>
       
-      <Tabs defaultValue="shop">
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList>
           <TabsTrigger value="shop" data-testid="tab-shop">
             <ShoppingBag className="h-4 w-4 mr-1" />
