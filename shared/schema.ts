@@ -124,6 +124,7 @@ export const users = pgTable("users", {
   bio: text("bio"),
   avatar: text("avatar"),
   role: text("role").notNull().default("employee"),
+  companyId: varchar("company_id"), // Multi-tenant: links user to their company
   teamId: varchar("team_id"),
   departmentId: varchar("department_id"),
   currentRank: text("current_rank").notNull().default("Team Member"),

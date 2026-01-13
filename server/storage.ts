@@ -113,6 +113,7 @@ export interface IStorage {
   getUsersByRole(role: UserRole): Promise<User[]>;
   getUsersByTeam(teamId: string): Promise<User[]>;
   getUsersByDepartment(departmentId: string): Promise<User[]>;
+  getUsersByCompany(companyId: string): Promise<User[]>;
   getAllUsers(): Promise<User[]>;
   getSuspendedUsers(): Promise<User[]>;
   createUser(user: InsertUser, explicitId?: string): Promise<User>;
@@ -579,6 +580,15 @@ export class DatabaseStorage implements IStorage {
 
   async getUsersByDepartment(departmentId: string): Promise<User[]> {
     return await db!.select().from(users).where(eq(users.departmentId, departmentId));
+  }
+
+  async getUsersByCompany(companyId: string): Promise<User[]> {
+    return await db!.select().from(users).where(
+      and(
+        eq(users.companyId, companyId),
+        or(eq(users.status, "active"), isNull(users.status))
+      )
+    );
   }
 
   async getAllUsers(): Promise<User[]> {
@@ -3910,6 +3920,14 @@ export class MemStorage implements IStorage {
 
   async getUsersByDepartment(departmentId: string): Promise<User[]> {
     const memUsers = Array.from(this.usersMap.values()).filter(u => u.departmentId === departmentId);
+    await this.syncAvatarsFromDb(memUsers);
+    return memUsers;
+  }
+
+  async getUsersByCompany(companyId: string): Promise<User[]> {
+    const memUsers = Array.from(this.usersMap.values()).filter(
+      u => u.companyId === companyId && u.status !== "suspended"
+    );
     await this.syncAvatarsFromDb(memUsers);
     return memUsers;
   }

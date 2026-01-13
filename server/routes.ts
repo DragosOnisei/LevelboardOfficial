@@ -486,21 +486,51 @@ export async function registerRoutes(
     }
   });
 
-  // Get all users
+  // Get all users (filtered by company for multi-tenant isolation)
   app.get("/api/users", async (req, res) => {
     const role = req.query.role as string;
     const teamId = req.query.teamId as string;
     const departmentId = req.query.departmentId as string;
     
+    // Get authenticated user's company ID for multi-tenant filtering
+    const authUser = (req as any).user;
+    let companyId: string | null = null;
+    
+    if (authUser) {
+      // Get company ID from auth user (session)
+      const authUserId = authUser.id || authUser.claims?.sub;
+      if (authUserId) {
+        const authUserRecord = await authStorage.getUser(authUserId);
+        companyId = authUserRecord?.companyId || null;
+      }
+    }
+    
     let users;
-    if (role) {
-      users = await storage.getUsersByRole(role as any);
-    } else if (teamId) {
-      users = await storage.getUsersByTeam(teamId);
-    } else if (departmentId) {
-      users = await storage.getUsersByDepartment(departmentId);
+    if (companyId) {
+      // Filter by company first, then apply additional filters
+      const companyUsers = await storage.getUsersByCompany(companyId);
+      
+      if (role) {
+        users = companyUsers.filter(u => u.role === role);
+      } else if (teamId) {
+        users = companyUsers.filter(u => u.teamId === teamId);
+      } else if (departmentId) {
+        users = companyUsers.filter(u => u.departmentId === departmentId);
+      } else {
+        users = companyUsers;
+      }
     } else {
-      users = await storage.getAllUsers();
+      // Fallback for dev/testing (no auth) - still use old behavior but log warning
+      console.warn("GET /api/users: No companyId found - returning unfiltered results (dev mode only)");
+      if (role) {
+        users = await storage.getUsersByRole(role as any);
+      } else if (teamId) {
+        users = await storage.getUsersByTeam(teamId);
+      } else if (departmentId) {
+        users = await storage.getUsersByDepartment(departmentId);
+      } else {
+        users = await storage.getAllUsers();
+      }
     }
     
     // Debug: log returned user IDs
