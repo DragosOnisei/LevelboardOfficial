@@ -625,13 +625,6 @@ function OverviewTab({
               color="bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400"
               testId="stat-house-points"
             />
-            <StatCard
-              icon={Coins}
-              label="Coin Balance"
-              value={(user.coins || 0).toLocaleString()}
-              color="bg-yellow-100 dark:bg-yellow-900/30 text-yellow-600 dark:text-yellow-400"
-              testId="stat-coins"
-            />
           </>
         )}
         <StatCard

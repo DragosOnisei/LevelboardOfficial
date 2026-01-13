@@ -658,6 +658,27 @@ export async function registerRoutes(
     }
   });
 
+  // ============ GET CURRENT USER PROFILE ============
+  // Returns the full user profile for the authenticated user
+  app.get("/api/me", async (req, res) => {
+    try {
+      const { userId } = await getTenantContext(req);
+      if (!userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+      
+      res.json(user);
+    } catch (error) {
+      console.error("Get current user error:", error);
+      res.status(500).json({ error: "Failed to get user profile" });
+    }
+  });
+
   // ============ DEDICATED WORK STATUS UPDATE ENDPOINT ============
   // This endpoint resolves the user from the authenticated session, avoiding ID mismatch issues
   app.post("/api/me/status", async (req, res) => {
