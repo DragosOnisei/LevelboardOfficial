@@ -408,32 +408,24 @@ function WorkingHoursDialog({
   isPending: boolean;
 }) {
   const [startTime, setStartTime] = useState(currentStart || "09:00");
-  const [endTime, setEndTime] = useState(currentEnd || "18:00");
-  const [error, setError] = useState("");
+  
+  const calculateEndTime = (start: string): string => {
+    const [hours, minutes] = start.split(":").map(Number);
+    const totalMinutes = hours * 60 + minutes + 540;
+    const endHours = Math.floor(totalMinutes / 60) % 24;
+    const endMinutes = totalMinutes % 60;
+    return `${endHours.toString().padStart(2, "0")}:${endMinutes.toString().padStart(2, "0")}`;
+  };
+  
+  const endTime = calculateEndTime(startTime);
   
   useEffect(() => {
     if (open) {
       setStartTime(currentStart || "09:00");
-      setEndTime(currentEnd || "18:00");
-      setError("");
     }
-  }, [open, currentStart, currentEnd]);
-  
-  const validateHours = () => {
-    const [startH, startM] = startTime.split(":").map(Number);
-    const [endH, endM] = endTime.split(":").map(Number);
-    const startMinutes = startH * 60 + startM;
-    const endMinutes = endH * 60 + endM;
-    const diffMinutes = endMinutes - startMinutes;
-    return diffMinutes === 540;
-  };
+  }, [open, currentStart]);
   
   const handleSave = () => {
-    if (!validateHours()) {
-      setError("Working hours must total exactly 9 hours (8-hour shift + 1-hour break)");
-      return;
-    }
-    setError("");
     onSave(startTime, endTime);
   };
   
@@ -448,7 +440,7 @@ function WorkingHoursDialog({
         </DialogHeader>
         <div className="space-y-4 py-4">
           <p className="text-sm text-muted-foreground">
-            Set your work schedule. Total working hours must be exactly 9 hours (8-hour shift + 1-hour break).
+            Set your start time. End time is automatically calculated (9 hours total: 8-hour shift + 1-hour break).
           </p>
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
@@ -457,27 +449,22 @@ function WorkingHoursDialog({
                 id="start-time"
                 type="time"
                 value={startTime}
-                onChange={(e) => { setStartTime(e.target.value); setError(""); }}
+                onChange={(e) => setStartTime(e.target.value)}
                 data-testid="input-start-time"
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="end-time">End Time</Label>
+              <Label htmlFor="end-time">End Time (auto-calculated)</Label>
               <Input
                 id="end-time"
                 type="time"
                 value={endTime}
-                onChange={(e) => { setEndTime(e.target.value); setError(""); }}
+                disabled
+                className="bg-muted cursor-not-allowed"
                 data-testid="input-end-time"
               />
             </div>
           </div>
-          {error && (
-            <div className="flex items-center gap-2 p-3 rounded-lg bg-destructive/10 text-destructive">
-              <AlertCircle className="h-4 w-4" />
-              <p className="text-sm">{error}</p>
-            </div>
-          )}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
