@@ -8625,7 +8625,23 @@ export async function registerRoutes(
       }
       
       // Add coins to employee
-      await storage.addCoins(employeeId, companyId!, Math.floor(amount), "owner_reward", reason || "Owner reward");
+      const coinAmount = Math.floor(amount);
+      await storage.addCoins(employeeId, companyId!, coinAmount, "owner_reward", reason || "Owner reward");
+      
+      // Get owner's name for notification
+      const owner = await storage.getUser(userId);
+      const ownerName = owner?.displayName || "The owner";
+      
+      // Send notification to employee
+      await storage.createNotification({
+        userId: employeeId,
+        type: "coin_reward",
+        title: "Coins Received!",
+        message: reason 
+          ? `${ownerName} rewarded you ${coinAmount} coins: "${reason}"`
+          : `${ownerName} rewarded you ${coinAmount} coins!`,
+        link: "/marketplace",
+      });
       
       res.json({ success: true });
     } catch (error) {
