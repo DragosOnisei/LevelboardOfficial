@@ -50,6 +50,7 @@ import AssessmentsPage from "@/pages/assessments";
 import AssessmentQuestionsPage from "@/pages/assessment-questions";
 import AssessmentFormPage from "@/pages/assessment-form";
 import MarketplacePage from "@/pages/marketplace";
+import CoinActivityPage from "@/pages/coin-activity";
 import type { UserRole } from "@shared/schema";
 
 function DashboardRouter() {
@@ -94,6 +95,7 @@ function Router() {
       <Route path="/profile/:userId" component={ProfilePage} />
       <Route path="/profile" component={ProfilePage} />
       <Route path="/marketplace" component={MarketplacePage} />
+      <Route path="/coins" component={CoinActivityPage} />
       
       {/* Manager Routes */}
       <Route path="/team-analytics" component={TeamAnalyticsPage} />

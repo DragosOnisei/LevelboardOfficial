@@ -7,6 +7,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useAuth } from "@/lib/auth-context";
 import { LogOut, Coins } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "wouter";
 
 interface UserProfile {
   coins?: number;
@@ -34,15 +35,17 @@ export function Header() {
       <div className="flex items-center gap-1">
         <Tooltip>
           <TooltipTrigger asChild>
-            <div 
-              className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-400"
-              data-testid="display-coins"
-            >
-              <Coins className="h-4 w-4" />
-              <span className="text-sm font-medium">{coins.toLocaleString()}</span>
-            </div>
+            <Link href="/coins">
+              <div 
+                className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-400 cursor-pointer hover-elevate"
+                data-testid="display-coins"
+              >
+                <Coins className="h-4 w-4" />
+                <span className="text-sm font-medium">{coins.toLocaleString()}</span>
+              </div>
+            </Link>
           </TooltipTrigger>
-          <TooltipContent>Your Coins</TooltipContent>
+          <TooltipContent>View Coin Activity</TooltipContent>
         </Tooltip>
         <NotificationCenter />
         <ThemeToggle />
