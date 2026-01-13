@@ -8624,13 +8624,19 @@ export async function registerRoutes(
         return res.status(404).json({ error: "Employee not found" });
       }
       
-      // Add coins to employee
-      const coinAmount = Math.floor(amount);
-      await storage.addCoins(employeeId, companyId!, coinAmount, "owner_reward", reason || "Owner reward");
-      
-      // Get owner's name for notification
+      // Get owner's info first
       const owner = await storage.getUser(userId);
       const ownerName = owner?.displayName || "The owner";
+      
+      // Add coins to employee with owner metadata
+      const coinAmount = Math.floor(amount);
+      await storage.addCoins(employeeId, companyId!, coinAmount, "owner_reward", reason || "Owner reward", undefined, {
+        rewardedBy: {
+          id: userId,
+          displayName: owner?.displayName || "Owner",
+          avatarUrl: owner?.avatarUrl || null,
+        }
+      });
       
       // Send notification to employee
       await storage.createNotification({

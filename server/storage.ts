@@ -474,8 +474,8 @@ export interface IStorage {
   getCoinTransactions(userId: string, companyId: string, limit?: number): Promise<CoinTransaction[]>;
   getCoinBalance(userId: string): Promise<number>;
   createCoinTransaction(transaction: InsertCoinTransaction): Promise<CoinTransaction>;
-  addCoins(userId: string, companyId: string, amount: number, source: string, description: string, referenceId?: string): Promise<{ user: User; transaction: CoinTransaction }>;
-  deductCoins(userId: string, companyId: string, amount: number, source: string, description: string, referenceId?: string): Promise<{ user: User; transaction: CoinTransaction }>;
+  addCoins(userId: string, companyId: string, amount: number, source: string, description: string, referenceId?: string, metadata?: Record<string, unknown>): Promise<{ user: User; transaction: CoinTransaction }>;
+  deductCoins(userId: string, companyId: string, amount: number, source: string, description: string, referenceId?: string, metadata?: Record<string, unknown>): Promise<{ user: User; transaction: CoinTransaction }>;
 
   // Holiday Catalog
   getHolidayCatalog(countryCode: string, year: number): Promise<HolidayCatalogEntry[]>;
@@ -3509,7 +3509,7 @@ export class DatabaseStorage implements IStorage {
     return created;
   }
 
-  async addCoins(userId: string, companyId: string, amount: number, source: string, description: string, referenceId?: string): Promise<{ user: User; transaction: CoinTransaction }> {
+  async addCoins(userId: string, companyId: string, amount: number, source: string, description: string, referenceId?: string, metadata?: Record<string, unknown>): Promise<{ user: User; transaction: CoinTransaction }> {
     const user = await this.getUser(userId);
     if (!user) throw new Error("User not found");
 
@@ -3527,6 +3527,7 @@ export class DatabaseStorage implements IStorage {
       deltaCoins: amount,
       balanceAfter: newBalance,
       description,
+      metadata: metadata || null,
     });
 
     return { user: updatedUser, transaction };
@@ -7240,11 +7241,11 @@ export class MemStorage implements IStorage {
     throw new Error("Coin rewards system requires database storage");
   }
 
-  async addCoins(_userId: string, _companyId: string, _amount: number, _source: string, _description: string, _referenceId?: string): Promise<{ user: User; transaction: CoinTransaction }> {
+  async addCoins(_userId: string, _companyId: string, _amount: number, _source: string, _description: string, _referenceId?: string, _metadata?: Record<string, unknown>): Promise<{ user: User; transaction: CoinTransaction }> {
     throw new Error("Coin rewards system requires database storage");
   }
 
-  async deductCoins(_userId: string, _companyId: string, _amount: number, _source: string, _description: string, _referenceId?: string): Promise<{ user: User; transaction: CoinTransaction }> {
+  async deductCoins(_userId: string, _companyId: string, _amount: number, _source: string, _description: string, _referenceId?: string, _metadata?: Record<string, unknown>): Promise<{ user: User; transaction: CoinTransaction }> {
     throw new Error("Coin rewards system requires database storage");
   }
 

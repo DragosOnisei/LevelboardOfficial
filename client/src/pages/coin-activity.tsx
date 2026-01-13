@@ -3,10 +3,17 @@ import { Coins, ArrowUp, ArrowDown, Clock, Gift, ShoppingCart, Calendar, Briefca
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth-context";
 import { format } from "date-fns";
 import type { CoinTransaction } from "@shared/schema";
+
+interface RewardedBy {
+  id: string;
+  displayName: string;
+  avatarUrl: string | null;
+}
 
 const SOURCE_CONFIG: Record<string, { label: string; icon: typeof Coins; color: string }> = {
   overtime: { label: "Overtime Work", icon: Clock, color: "text-blue-600 dark:text-blue-400" },
@@ -28,6 +35,10 @@ function TransactionCard({ transaction }: { transaction: CoinTransaction }) {
     color: "text-gray-600 dark:text-gray-400" 
   };
   const Icon = config.icon;
+  
+  const metadata = transaction.metadata as { rewardedBy?: RewardedBy } | null;
+  const rewardedBy = metadata?.rewardedBy;
+  const isOwnerReward = transaction.source === "owner_reward" && rewardedBy;
 
   return (
     <motion.div
@@ -35,16 +46,26 @@ function TransactionCard({ transaction }: { transaction: CoinTransaction }) {
       animate={{ opacity: 1, y: 0 }}
       className="flex items-center gap-4 p-4 rounded-lg border bg-card hover-elevate"
     >
-      <div className={`p-2 rounded-full ${isPositive ? 'bg-green-100 dark:bg-green-900/30' : 'bg-red-100 dark:bg-red-900/30'}`}>
-        <Icon className={`h-5 w-5 ${config.color}`} />
-      </div>
+      {isOwnerReward ? (
+        <Avatar className="h-10 w-10">
+          <AvatarImage src={rewardedBy.avatarUrl || undefined} alt={rewardedBy.displayName} />
+          <AvatarFallback className="bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400">
+            {rewardedBy.displayName.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2)}
+          </AvatarFallback>
+        </Avatar>
+      ) : (
+        <div className={`p-2 rounded-full ${isPositive ? 'bg-green-100 dark:bg-green-900/30' : 'bg-red-100 dark:bg-red-900/30'}`}>
+          <Icon className={`h-5 w-5 ${config.color}`} />
+        </div>
+      )}
       
       <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2">
-          <span className="font-medium">{config.label}</span>
-          <Badge variant="outline" className="text-xs">
-            {transaction.source}
-          </Badge>
+        <div className="flex items-center gap-2 flex-wrap">
+          {isOwnerReward ? (
+            <span className="font-medium">Reward from {rewardedBy.displayName}</span>
+          ) : (
+            <span className="font-medium">{config.label}</span>
+          )}
         </div>
         {transaction.description && (
           <p className="text-sm text-muted-foreground truncate mt-0.5">
