@@ -467,6 +467,8 @@ export default function MarketplacePage() {
   const [purchaseItem, setPurchaseItem] = useState<MarketplaceItem | null>(null);
   const [editItem, setEditItem] = useState<MarketplaceItem | null>(null);
   const [deleteItem, setDeleteItem] = useState<MarketplaceItem | null>(null);
+  const [rejectOrder, setRejectOrder] = useState<MarketplaceOrderWithDetails | null>(null);
+  const [rejectReason, setRejectReason] = useState("");
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [showRewardDialog, setShowRewardDialog] = useState(false);
   const [rewardEmployeeId, setRewardEmployeeId] = useState("");
@@ -601,13 +603,15 @@ export default function MarketplacePage() {
   });
   
   const rejectOrderMutation = useMutation({
-    mutationFn: async (orderId: string) => {
-      const res = await apiRequest("PATCH", `/api/marketplace/orders/${orderId}/reject`, {});
+    mutationFn: async ({ orderId, reason }: { orderId: string; reason?: string }) => {
+      const res = await apiRequest("PATCH", `/api/marketplace/orders/${orderId}/reject`, { notes: reason });
       return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/marketplace/orders"] });
       queryClient.invalidateQueries({ queryKey: ["/api/coins/balance"] });
+      setRejectOrder(null);
+      setRejectReason("");
       toast({ title: "Order Rejected", description: "The order has been rejected and coins refunded." });
     },
     onError: () => {
@@ -759,7 +763,7 @@ export default function MarketplacePage() {
                     order={order}
                     isManager={true}
                     onApprove={() => approveOrderMutation.mutate(order.id)}
-                    onReject={() => rejectOrderMutation.mutate(order.id)}
+                    onReject={() => setRejectOrder(order)}
                     onFulfill={() => fulfillOrderMutation.mutate(order.id)}
                     isPending={approveOrderMutation.isPending || rejectOrderMutation.isPending}
                   />
@@ -912,6 +916,56 @@ export default function MarketplacePage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      
+      <Dialog open={!!rejectOrder} onOpenChange={() => { setRejectOrder(null); setRejectReason(""); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Reject Order</DialogTitle>
+            <DialogDescription>
+              Provide a reason for rejecting this order. The employee will be notified and their coins will be refunded.
+            </DialogDescription>
+          </DialogHeader>
+          {rejectOrder && (
+            <div className="flex items-center gap-4 p-4 bg-muted rounded-lg">
+              <div className="flex-1">
+                <h4 className="font-semibold">{rejectOrder.itemNameSnapshot}</h4>
+                <p className="text-sm text-muted-foreground">
+                  Ordered by {rejectOrder.userName}
+                </p>
+                <div className="flex items-center gap-1 mt-1">
+                  <Coins className="h-4 w-4 text-amber-500" />
+                  <span className="font-bold">{rejectOrder.totalCoinCost.toLocaleString()}</span>
+                  <span className="text-sm text-muted-foreground">coins</span>
+                </div>
+              </div>
+            </div>
+          )}
+          <div className="space-y-2">
+            <label className="text-sm font-medium">Reason for rejection (optional)</label>
+            <Textarea
+              placeholder="Enter reason for rejection..."
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+              className="resize-none"
+              rows={3}
+              data-testid="input-reject-reason"
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setRejectOrder(null); setRejectReason(""); }}>
+              Cancel
+            </Button>
+            <Button 
+              onClick={() => rejectOrder && rejectOrderMutation.mutate({ orderId: rejectOrder.id, reason: rejectReason || undefined })}
+              disabled={rejectOrderMutation.isPending}
+              className="bg-red-600 hover:bg-red-700 text-white border-red-600"
+              data-testid="button-confirm-reject"
+            >
+              {rejectOrderMutation.isPending ? "Rejecting..." : "Reject Order"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       
       <Dialog open={showRewardDialog} onOpenChange={setShowRewardDialog}>
         <DialogContent>
