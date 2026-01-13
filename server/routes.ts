@@ -4369,9 +4369,10 @@ export async function registerRoutes(
               }
             }
             
-            if (templateData) {
+            if (templateData && onboardingState.companyId) {
               // Use the pre-built template's proper ranks structure
               await storage.createCareerTemplate({
+                companyId: onboardingState.companyId,
                 name: templateData.name,
                 description: templateData.description,
                 ranks: JSON.stringify(templateData.ranks),
@@ -4385,8 +4386,10 @@ export async function registerRoutes(
 
       // CRITICAL: Create a user record for the owner in the main users table
       // This ensures the owner has a proper profile with all the expected fields
+      // Get fresh onboarding state to ensure we have companyId
+      const freshOnboardingState = await storage.getOnboardingState(authUser.id);
       const existingUser = await storage.getUser(authUser.id);
-      if (!existingUser) {
+      if (!existingUser && freshOnboardingState?.companyId) {
         await storage.createUser({
           username: authUser.email.split("@")[0] + "_owner",
           password: "oauth", // OAuth users don't need passwords
@@ -4396,6 +4399,7 @@ export async function registerRoutes(
             : authUser.email.split("@")[0],
           avatar: authUser.profileImageUrl || null,
           role: "owner",
+          companyId: freshOnboardingState.companyId, // Link owner to their company
           departmentId: null, // Owners are not assigned to departments
           careerPathId: null, // Owners don't have career paths
           currentRank: "Owner",

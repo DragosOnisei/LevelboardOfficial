@@ -643,6 +643,7 @@ export class DatabaseStorage implements IStorage {
       bio: user.bio || null,
       avatar: user.avatar || null,
       role: user.role || "employee",
+      companyId: user.companyId || null,
       teamId: user.teamId || null,
       departmentId: user.departmentId || null,
       currentRank: user.currentRank || "Team Member",
@@ -653,7 +654,14 @@ export class DatabaseStorage implements IStorage {
       titleLabel: user.titleLabel || "Team Member",
       careerPathId: user.careerPathId || null,
       createdAt: new Date(),
+      status: "active",
+      suspendedAt: null,
+      suspendedBy: null,
+      ptoDaysTotal: user.ptoDaysTotal || 21,
+      ptoDaysUsed: user.ptoDaysUsed || 0,
       employmentStartDate: user.employmentStartDate || new Date(),
+      workStatus: user.workStatus || "home",
+      workStatusSource: user.workStatusSource || "manual",
     };
     await db!.insert(users).values(newUser);
     return newUser;
@@ -1610,6 +1618,7 @@ export class DatabaseStorage implements IStorage {
   async createCareerTemplate(template: InsertCareerTemplate): Promise<CareerTemplate> {
     const newTemplate: CareerTemplate = {
       id: randomUUID(),
+      companyId: template.companyId,
       name: template.name,
       description: template.description ?? null,
       ranks: template.ranks,
@@ -4082,9 +4091,10 @@ export class MemStorage implements IStorage {
       password: insertUser.password,
       email: insertUser.email,
       displayName: insertUser.displayName,
-      bio: null,
-      avatar: null,
+      bio: insertUser.bio || null,
+      avatar: insertUser.avatar || null,
       role: insertUser.role || "employee",
+      companyId: insertUser.companyId || null,
       teamId: insertUser.teamId || null,
       departmentId: insertUser.departmentId || null,
       currentRank: insertUser.currentRank || "Team Member",
@@ -4095,7 +4105,14 @@ export class MemStorage implements IStorage {
       titleLabel: insertUser.titleLabel || "Team Member",
       careerPathId: insertUser.careerPathId || null,
       createdAt: new Date(),
+      status: "active",
+      suspendedAt: null,
+      suspendedBy: null,
+      ptoDaysTotal: insertUser.ptoDaysTotal || 21,
+      ptoDaysUsed: insertUser.ptoDaysUsed || 0,
       employmentStartDate: insertUser.employmentStartDate || new Date(),
+      workStatus: insertUser.workStatus || "home",
+      workStatusSource: insertUser.workStatusSource || "manual",
     };
     this.usersMap.set(id, user);
     return user;
@@ -5104,6 +5121,7 @@ export class MemStorage implements IStorage {
     const id = randomUUID();
     const newTemplate: CareerTemplate = {
       id,
+      companyId: template.companyId,
       name: template.name,
       description: template.description ?? null,
       ranks: template.ranks,
