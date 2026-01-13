@@ -14,26 +14,31 @@ import { calculateProgression, synchronizeUserProgression, getProgressionUpdates
 const REPLIT_SIDECAR_ENDPOINT = "http://127.0.0.1:1106";
 
 // === MULTI-TENANT CONTEXT HELPER ===
-// Extracts companyId from the authenticated user for data isolation
+// Extracts companyId, userId, and role from the authenticated user for data isolation and authorization
 interface TenantContext {
   companyId: string | null;
   userId: string | null;
+  role: string | null;
 }
 
 async function getTenantContext(req: Request): Promise<TenantContext> {
   const authUser = (req as any).user;
   let companyId: string | null = null;
   let userId: string | null = null;
+  let role: string | null = null;
   
   if (authUser) {
     userId = authUser.id || authUser.claims?.sub || null;
     if (userId) {
       const authUserRecord = await authStorage.getUser(userId);
       companyId = authUserRecord?.companyId || null;
+      // Get the user's role from the users table
+      const userRecord = await storage.getUser(userId);
+      role = userRecord?.role || null;
     }
   }
   
-  return { companyId, userId };
+  return { companyId, userId, role };
 }
 
 // Get users filtered by company - returns empty array if no company context
@@ -8613,18 +8618,13 @@ export async function registerRoutes(
   // POST /api/marketplace/items - Create marketplace item (owner/manager only)
   app.post("/api/marketplace/items", async (req, res) => {
     try {
-      const currentUser = await getRequestUser(req);
-      if (!currentUser) {
+      const { userId, companyId, role } = await getTenantContext(req);
+      if (!userId || !companyId) {
         return res.status(401).json({ error: "Not authenticated" });
       }
       
-      if (currentUser.role !== "owner" && currentUser.role !== "manager") {
-        return res.status(403).json({ error: "Only owners and managers can create marketplace items" });
-      }
-      
-      const { companyId } = await getTenantContext(req);
-      if (!companyId) {
-        return res.status(400).json({ error: "No company context found" });
+      if (role !== "owner" && role !== "manager") {
+        return res.status(403).json({ error: "Forbidden" });
       }
       
       const { name, description, coinCost, category, imageUrl, stockQuantity, isActive } = req.body;
@@ -8642,7 +8642,7 @@ export async function registerRoutes(
         imageUrl,
         stockQuantity,
         isActive: isActive !== false,
-        createdBy: currentUser.id,
+        createdBy: userId,
       });
       
       res.status(201).json(item);
@@ -8655,22 +8655,17 @@ export async function registerRoutes(
   // PATCH /api/marketplace/items/:id - Update marketplace item (owner/manager only)
   app.patch("/api/marketplace/items/:id", async (req, res) => {
     try {
-      const currentUser = await getRequestUser(req);
-      if (!currentUser) {
+      const { userId, companyId, role } = await getTenantContext(req);
+      if (!userId || !companyId) {
         return res.status(401).json({ error: "Not authenticated" });
       }
       
-      if (currentUser.role !== "owner" && currentUser.role !== "manager") {
-        return res.status(403).json({ error: "Only owners and managers can update marketplace items" });
+      if (role !== "owner" && role !== "manager") {
+        return res.status(403).json({ error: "Forbidden" });
       }
       
       const item = await storage.getMarketplaceItemById(req.params.id);
-      if (!item) {
-        return res.status(404).json({ error: "Marketplace item not found" });
-      }
-      
-      const { companyId } = await getTenantContext(req);
-      if (item.companyId && item.companyId !== companyId) {
+      if (!item || (item.companyId !== null && item.companyId !== companyId)) {
         return res.status(404).json({ error: "Marketplace item not found" });
       }
       
@@ -8696,22 +8691,17 @@ export async function registerRoutes(
   // DELETE /api/marketplace/items/:id - Delete marketplace item (owner/manager only)
   app.delete("/api/marketplace/items/:id", async (req, res) => {
     try {
-      const currentUser = await getRequestUser(req);
-      if (!currentUser) {
+      const { userId, companyId, role } = await getTenantContext(req);
+      if (!userId || !companyId) {
         return res.status(401).json({ error: "Not authenticated" });
       }
       
-      if (currentUser.role !== "owner" && currentUser.role !== "manager") {
-        return res.status(403).json({ error: "Only owners and managers can delete marketplace items" });
+      if (role !== "owner" && role !== "manager") {
+        return res.status(403).json({ error: "Forbidden" });
       }
       
       const item = await storage.getMarketplaceItemById(req.params.id);
-      if (!item) {
-        return res.status(404).json({ error: "Marketplace item not found" });
-      }
-      
-      const { companyId } = await getTenantContext(req);
-      if (item.companyId && item.companyId !== companyId) {
+      if (!item || (item.companyId !== null && item.companyId !== companyId)) {
         return res.status(404).json({ error: "Marketplace item not found" });
       }
       
@@ -8727,22 +8717,17 @@ export async function registerRoutes(
   // GET /api/marketplace/orders - Get orders (employees see own, managers/owners see all)
   app.get("/api/marketplace/orders", async (req, res) => {
     try {
-      const currentUser = await getRequestUser(req);
-      if (!currentUser) {
+      const { userId, companyId, role } = await getTenantContext(req);
+      if (!userId || !companyId) {
         return res.status(401).json({ error: "Not authenticated" });
       }
       
-      const { companyId } = await getTenantContext(req);
-      if (!companyId) {
-        return res.status(400).json({ error: "No company context found" });
-      }
-      
       let orders;
-      if (currentUser.role === "owner" || currentUser.role === "manager") {
+      if (role === "owner" || role === "manager") {
         const status = req.query.status as string | undefined;
         orders = await storage.getMarketplaceOrders(companyId, { status });
       } else {
-        orders = await storage.getMarketplaceOrdersByUser(currentUser.id, companyId);
+        orders = await storage.getMarketplaceOrdersByUser(userId, companyId);
       }
       
       res.json(orders);
@@ -8755,14 +8740,9 @@ export async function registerRoutes(
   // POST /api/marketplace/orders - Create purchase order (anyone)
   app.post("/api/marketplace/orders", async (req, res) => {
     try {
-      const currentUser = await getRequestUser(req);
-      if (!currentUser) {
-        return res.status(401).json({ error: "Not authenticated" });
-      }
-      
       const { companyId, userId } = await getTenantContext(req);
       if (!companyId || !userId) {
-        return res.status(400).json({ error: "No company context found" });
+        return res.status(401).json({ error: "Not authenticated" });
       }
       
       const { itemId, quantity, notes } = req.body;
@@ -8773,6 +8753,11 @@ export async function registerRoutes(
       
       const item = await storage.getMarketplaceItemById(itemId);
       if (!item) {
+        return res.status(404).json({ error: "Marketplace item not found" });
+      }
+      
+      // Verify item belongs to user's company or is a global item (companyId is null)
+      if (item.companyId !== null && item.companyId !== companyId) {
         return res.status(404).json({ error: "Marketplace item not found" });
       }
       
@@ -8816,22 +8801,17 @@ export async function registerRoutes(
   // PATCH /api/marketplace/orders/:id/approve - Approve order (owner/manager only)
   app.patch("/api/marketplace/orders/:id/approve", async (req, res) => {
     try {
-      const currentUser = await getRequestUser(req);
-      if (!currentUser) {
+      const { userId, companyId, role } = await getTenantContext(req);
+      if (!userId || !companyId) {
         return res.status(401).json({ error: "Not authenticated" });
       }
       
-      if (currentUser.role !== "owner" && currentUser.role !== "manager") {
-        return res.status(403).json({ error: "Only owners and managers can approve orders" });
+      if (role !== "owner" && role !== "manager") {
+        return res.status(403).json({ error: "Forbidden" });
       }
       
       const order = await storage.getMarketplaceOrderById(req.params.id);
-      if (!order) {
-        return res.status(404).json({ error: "Order not found" });
-      }
-      
-      const { companyId } = await getTenantContext(req);
-      if (order.companyId !== companyId) {
+      if (!order || order.companyId !== companyId) {
         return res.status(404).json({ error: "Order not found" });
       }
       
@@ -8841,7 +8821,7 @@ export async function registerRoutes(
       
       const { notes } = req.body;
       
-      const updated = await storage.approveMarketplaceOrder(req.params.id, currentUser.id, notes);
+      const updated = await storage.approveMarketplaceOrder(req.params.id, userId, notes);
       
       res.json(updated);
     } catch (error) {
@@ -8853,22 +8833,17 @@ export async function registerRoutes(
   // PATCH /api/marketplace/orders/:id/reject - Reject order (owner/manager only)
   app.patch("/api/marketplace/orders/:id/reject", async (req, res) => {
     try {
-      const currentUser = await getRequestUser(req);
-      if (!currentUser) {
+      const { userId, companyId, role } = await getTenantContext(req);
+      if (!userId || !companyId) {
         return res.status(401).json({ error: "Not authenticated" });
       }
       
-      if (currentUser.role !== "owner" && currentUser.role !== "manager") {
-        return res.status(403).json({ error: "Only owners and managers can reject orders" });
+      if (role !== "owner" && role !== "manager") {
+        return res.status(403).json({ error: "Forbidden" });
       }
       
       const order = await storage.getMarketplaceOrderById(req.params.id);
-      if (!order) {
-        return res.status(404).json({ error: "Order not found" });
-      }
-      
-      const { companyId } = await getTenantContext(req);
-      if (order.companyId !== companyId) {
+      if (!order || order.companyId !== companyId) {
         return res.status(404).json({ error: "Order not found" });
       }
       
@@ -8880,7 +8855,7 @@ export async function registerRoutes(
       
       await storage.addCoins(order.userId, order.companyId, order.totalCoinCost, "marketplace_refund", `Refund: ${order.itemNameSnapshot}`, order.id);
       
-      const updated = await storage.rejectMarketplaceOrder(req.params.id, currentUser.id, notes);
+      const updated = await storage.rejectMarketplaceOrder(req.params.id, userId, notes);
       
       res.json(updated);
     } catch (error) {
@@ -8892,22 +8867,17 @@ export async function registerRoutes(
   // PATCH /api/marketplace/orders/:id/fulfill - Mark fulfilled (owner/manager only)
   app.patch("/api/marketplace/orders/:id/fulfill", async (req, res) => {
     try {
-      const currentUser = await getRequestUser(req);
-      if (!currentUser) {
+      const { userId, companyId, role } = await getTenantContext(req);
+      if (!userId || !companyId) {
         return res.status(401).json({ error: "Not authenticated" });
       }
       
-      if (currentUser.role !== "owner" && currentUser.role !== "manager") {
-        return res.status(403).json({ error: "Only owners and managers can fulfill orders" });
+      if (role !== "owner" && role !== "manager") {
+        return res.status(403).json({ error: "Forbidden" });
       }
       
       const order = await storage.getMarketplaceOrderById(req.params.id);
-      if (!order) {
-        return res.status(404).json({ error: "Order not found" });
-      }
-      
-      const { companyId } = await getTenantContext(req);
-      if (order.companyId !== companyId) {
+      if (!order || order.companyId !== companyId) {
         return res.status(404).json({ error: "Order not found" });
       }
       
