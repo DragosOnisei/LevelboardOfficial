@@ -518,6 +518,9 @@ function OverviewTab({
       queryClient.invalidateQueries({ queryKey: ["/api/me"] });
       queryClient.invalidateQueries({ queryKey: ["/api/users"] });
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats?role=employee"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats?role=manager"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats?role=owner"] });
       if (user?.id) {
         queryClient.invalidateQueries({ queryKey: ["/api/users", user.id] });
       }
