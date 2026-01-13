@@ -145,6 +145,16 @@ export const users = pgTable("users", {
   // Work status (home, vacation, sick, remote)
   workStatus: text("work_status").notNull().default("home"),
   workStatusSource: text("work_status_source").notNull().default("manual"),
+  // Location for government holiday tracking
+  country: text("country"),
+  city: text("city"),
+  // Timezone derived from country/city
+  timezone: text("timezone"),
+  // Coins (system-managed gamification currency)
+  coins: integer("coins").notNull().default(0),
+  // Working hours (9-hour total: 8-hour shift + 1-hour break)
+  workingHoursStart: text("working_hours_start"),
+  workingHoursEnd: text("working_hours_end"),
 });
 
 // Notifications table
