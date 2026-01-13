@@ -49,6 +49,7 @@ import EditEmployeePage from "@/pages/edit-employee";
 import AssessmentsPage from "@/pages/assessments";
 import AssessmentQuestionsPage from "@/pages/assessment-questions";
 import AssessmentFormPage from "@/pages/assessment-form";
+import MarketplacePage from "@/pages/marketplace";
 import type { UserRole } from "@shared/schema";
 
 function DashboardRouter() {
@@ -92,6 +93,7 @@ function Router() {
       <Route path="/team" component={TeamMembersPage} />
       <Route path="/profile/:userId" component={ProfilePage} />
       <Route path="/profile" component={ProfilePage} />
+      <Route path="/marketplace" component={MarketplacePage} />
       
       {/* Manager Routes */}
       <Route path="/team-analytics" component={TeamAnalyticsPage} />

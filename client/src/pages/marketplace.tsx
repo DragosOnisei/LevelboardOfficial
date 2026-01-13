@@ -1,0 +1,892 @@
+import { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { 
+  ShoppingBag, Coins, Package, Plus, Edit, Trash2, 
+  CheckCircle, XCircle, Clock, ShoppingCart, Gift,
+  Image as ImageIcon
+} from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { queryClient, apiRequest } from "@/lib/queryClient";
+import { useAuth } from "@/lib/auth-context";
+import { useToast } from "@/hooks/use-toast";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import type { MarketplaceItem, MarketplaceOrderWithDetails } from "@shared/schema";
+import { format } from "date-fns";
+
+const CATEGORIES = [
+  { value: "electronics", label: "Electronics" },
+  { value: "office", label: "Office Supplies" },
+  { value: "accessories", label: "Accessories" },
+  { value: "gift_cards", label: "Gift Cards" },
+  { value: "experience", label: "Experiences" },
+  { value: "other", label: "Other" },
+];
+
+const itemFormSchema = z.object({
+  name: z.string().min(1, "Name is required"),
+  description: z.string().optional(),
+  imageUrl: z.string().optional(),
+  coinCost: z.coerce.number().min(1, "Cost must be at least 1 coin"),
+  category: z.string().optional(),
+  stockQuantity: z.coerce.number().min(0).optional().nullable(),
+});
+
+type ItemFormData = z.infer<typeof itemFormSchema>;
+
+function ItemCard({ 
+  item, 
+  balance, 
+  canManage, 
+  onPurchase, 
+  onEdit, 
+  onDelete 
+}: { 
+  item: MarketplaceItem; 
+  balance: number;
+  canManage: boolean;
+  onPurchase: () => void;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
+  const canAfford = balance >= item.coinCost;
+  const inStock = item.stockQuantity === null || item.stockQuantity > 0;
+  
+  return (
+    <motion.div
+      layout
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+    >
+      <Card className="h-full flex flex-col overflow-hidden">
+        <div className="relative aspect-video bg-muted flex items-center justify-center">
+          {item.imageUrl ? (
+            <img 
+              src={item.imageUrl} 
+              alt={item.name} 
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            <Package className="h-12 w-12 text-muted-foreground/30" />
+          )}
+          {item.category && (
+            <Badge variant="secondary" className="absolute top-2 right-2 text-xs">
+              {CATEGORIES.find(c => c.value === item.category)?.label || item.category}
+            </Badge>
+          )}
+        </div>
+        <CardContent className="flex-1 flex flex-col p-4">
+          <h3 className="font-semibold line-clamp-1" data-testid={`text-item-name-${item.id}`}>
+            {item.name}
+          </h3>
+          {item.description && (
+            <p className="text-sm text-muted-foreground mt-1 line-clamp-2">
+              {item.description}
+            </p>
+          )}
+          <div className="mt-auto pt-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1">
+                <Coins className="h-4 w-4 text-amber-500" />
+                <span className="font-bold text-lg" data-testid={`text-item-price-${item.id}`}>
+                  {item.coinCost.toLocaleString()}
+                </span>
+              </div>
+              {item.stockQuantity !== null && (
+                <span className="text-xs text-muted-foreground">
+                  {item.stockQuantity} left
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-2 mt-3">
+              <Button
+                className="flex-1"
+                disabled={!canAfford || !inStock}
+                onClick={onPurchase}
+                data-testid={`button-purchase-${item.id}`}
+              >
+                <ShoppingCart className="h-4 w-4 mr-1" />
+                {!inStock ? "Out of Stock" : !canAfford ? "Not Enough Coins" : "Purchase"}
+              </Button>
+              {canManage && (
+                <>
+                  <Button variant="outline" size="icon" onClick={onEdit} data-testid={`button-edit-${item.id}`}>
+                    <Edit className="h-4 w-4" />
+                  </Button>
+                  <Button variant="outline" size="icon" onClick={onDelete} data-testid={`button-delete-${item.id}`}>
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </>
+              )}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </motion.div>
+  );
+}
+
+function OrderCard({ 
+  order, 
+  isManager, 
+  onApprove, 
+  onReject, 
+  onFulfill,
+  isPending 
+}: { 
+  order: MarketplaceOrderWithDetails;
+  isManager: boolean;
+  onApprove: () => void;
+  onReject: () => void;
+  onFulfill: () => void;
+  isPending: boolean;
+}) {
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case "approved":
+        return <Badge className="bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400">Approved</Badge>;
+      case "rejected":
+        return <Badge className="bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400">Rejected</Badge>;
+      case "fulfilled":
+        return <Badge className="bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400">Fulfilled</Badge>;
+      case "cancelled":
+        return <Badge variant="secondary">Cancelled</Badge>;
+      default:
+        return <Badge variant="secondary">Pending</Badge>;
+    }
+  };
+
+  return (
+    <motion.div
+      layout
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+    >
+      <Card>
+        <CardContent className="p-4">
+          <div className="flex items-start gap-4">
+            <div className="w-16 h-16 rounded bg-muted flex items-center justify-center flex-shrink-0">
+              {order.itemImageUrl ? (
+                <img src={order.itemImageUrl} alt={order.itemNameSnapshot} className="w-full h-full object-cover rounded" />
+              ) : (
+                <Package className="h-6 w-6 text-muted-foreground/50" />
+              )}
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-start justify-between gap-2 flex-wrap">
+                <div>
+                  <h3 className="font-semibold" data-testid={`text-order-name-${order.id}`}>
+                    {order.itemNameSnapshot}
+                  </h3>
+                  {isManager && order.userName && (
+                    <div className="flex items-center gap-2 mt-1">
+                      <Avatar className="h-5 w-5">
+                        {order.userAvatar && <AvatarImage src={order.userAvatar} />}
+                        <AvatarFallback className="text-xs">
+                          {order.userName.split(" ").map(n => n[0]).join("").slice(0, 2)}
+                        </AvatarFallback>
+                      </Avatar>
+                      <span className="text-sm text-muted-foreground">{order.userName}</span>
+                    </div>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  {getStatusBadge(order.status)}
+                  <div className="flex items-center gap-1 text-sm">
+                    <Coins className="h-3 w-3 text-amber-500" />
+                    <span>{order.totalCoinCost.toLocaleString()}</span>
+                  </div>
+                </div>
+              </div>
+              
+              <div className="mt-2 text-xs text-muted-foreground">
+                Ordered: {order.submittedAt ? format(new Date(order.submittedAt), "MMM d, yyyy 'at' h:mm a") : "Recently"}
+              </div>
+              
+              {order.notes && (
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Note: {order.notes}
+                </p>
+              )}
+              
+              {order.reviewerNotes && (
+                <p className="mt-1 text-sm text-muted-foreground italic">
+                  Reviewer: {order.reviewerNotes}
+                </p>
+              )}
+
+              {isManager && order.status === "pending" && (
+                <div className="flex items-center gap-2 mt-3">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={onReject}
+                    disabled={isPending}
+                    data-testid={`button-reject-order-${order.id}`}
+                  >
+                    <XCircle className="h-4 w-4 mr-1" />
+                    Reject
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={onApprove}
+                    disabled={isPending}
+                    data-testid={`button-approve-order-${order.id}`}
+                  >
+                    <CheckCircle className="h-4 w-4 mr-1" />
+                    Approve
+                  </Button>
+                </div>
+              )}
+              
+              {isManager && order.status === "approved" && (
+                <div className="flex items-center gap-2 mt-3">
+                  <Button
+                    size="sm"
+                    onClick={onFulfill}
+                    disabled={isPending}
+                    data-testid={`button-fulfill-order-${order.id}`}
+                  >
+                    <Gift className="h-4 w-4 mr-1" />
+                    Mark Fulfilled
+                  </Button>
+                </div>
+              )}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </motion.div>
+  );
+}
+
+function ItemFormDialog({ 
+  open, 
+  onOpenChange, 
+  item,
+  onSubmit,
+  isSubmitting
+}: { 
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  item?: MarketplaceItem | null;
+  onSubmit: (data: ItemFormData) => void;
+  isSubmitting: boolean;
+}) {
+  const form = useForm<ItemFormData>({
+    resolver: zodResolver(itemFormSchema),
+    defaultValues: {
+      name: item?.name || "",
+      description: item?.description || "",
+      imageUrl: item?.imageUrl || "",
+      coinCost: item?.coinCost || 100,
+      category: item?.category || "",
+      stockQuantity: item?.stockQuantity ?? null,
+    },
+  });
+  
+  const handleSubmit = form.handleSubmit((data) => {
+    onSubmit(data);
+  });
+  
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-[500px]">
+        <DialogHeader>
+          <DialogTitle>{item ? "Edit Item" : "Add New Item"}</DialogTitle>
+          <DialogDescription>
+            {item ? "Update the marketplace item details." : "Create a new item for the marketplace."}
+          </DialogDescription>
+        </DialogHeader>
+        <Form {...form}>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <FormField
+              control={form.control}
+              name="name"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Name</FormLabel>
+                  <FormControl>
+                    <Input placeholder="Item name" {...field} data-testid="input-item-name" />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            
+            <FormField
+              control={form.control}
+              name="description"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Description</FormLabel>
+                  <FormControl>
+                    <Textarea 
+                      placeholder="Describe the item..." 
+                      className="resize-none" 
+                      {...field} 
+                      data-testid="input-item-description"
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            
+            <FormField
+              control={form.control}
+              name="imageUrl"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Image URL</FormLabel>
+                  <FormControl>
+                    <Input placeholder="https://..." {...field} data-testid="input-item-image" />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            
+            <div className="grid grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="coinCost"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Price (Coins)</FormLabel>
+                    <FormControl>
+                      <Input type="number" min={1} {...field} data-testid="input-item-cost" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <FormField
+                control={form.control}
+                name="category"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Category</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <FormControl>
+                        <SelectTrigger data-testid="select-item-category">
+                          <SelectValue placeholder="Select category" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {CATEGORIES.map(cat => (
+                          <SelectItem key={cat.value} value={cat.value}>
+                            {cat.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+            
+            <FormField
+              control={form.control}
+              name="stockQuantity"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Stock Quantity (leave empty for unlimited)</FormLabel>
+                  <FormControl>
+                    <Input 
+                      type="number" 
+                      min={0} 
+                      placeholder="Unlimited"
+                      value={field.value ?? ""}
+                      onChange={(e) => field.onChange(e.target.value === "" ? null : parseInt(e.target.value))}
+                      data-testid="input-item-stock"
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={isSubmitting} data-testid="button-save-item">
+                {isSubmitting ? "Saving..." : item ? "Update Item" : "Create Item"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </Form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export default function MarketplacePage() {
+  const { user } = useAuth();
+  const { toast } = useToast();
+  
+  const [purchaseItem, setPurchaseItem] = useState<MarketplaceItem | null>(null);
+  const [editItem, setEditItem] = useState<MarketplaceItem | null>(null);
+  const [deleteItem, setDeleteItem] = useState<MarketplaceItem | null>(null);
+  const [showAddDialog, setShowAddDialog] = useState(false);
+  
+  const isManager = user?.role === "manager" || user?.role === "owner";
+  const isOwner = user?.role === "owner";
+  
+  const { data: balance = 0, isLoading: balanceLoading } = useQuery<number>({
+    queryKey: ["/api/coins/balance"],
+    enabled: !!user,
+  });
+  
+  const { data: items = [], isLoading: itemsLoading } = useQuery<MarketplaceItem[]>({
+    queryKey: ["/api/marketplace/items"],
+    enabled: !!user,
+  });
+  
+  const { data: orders = [], isLoading: ordersLoading } = useQuery<MarketplaceOrderWithDetails[]>({
+    queryKey: ["/api/marketplace/orders"],
+    enabled: !!user,
+  });
+  
+  const createItemMutation = useMutation({
+    mutationFn: async (data: ItemFormData) => {
+      const res = await apiRequest("POST", "/api/marketplace/items", data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/marketplace/items"] });
+      setShowAddDialog(false);
+      toast({ title: "Item Created", description: "The marketplace item has been added." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to create item.", variant: "destructive" });
+    },
+  });
+  
+  const updateItemMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: ItemFormData }) => {
+      const res = await apiRequest("PATCH", `/api/marketplace/items/${id}`, data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/marketplace/items"] });
+      setEditItem(null);
+      toast({ title: "Item Updated", description: "The marketplace item has been updated." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update item.", variant: "destructive" });
+    },
+  });
+  
+  const deleteItemMutation = useMutation({
+    mutationFn: async (id: string) => {
+      await apiRequest("DELETE", `/api/marketplace/items/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/marketplace/items"] });
+      setDeleteItem(null);
+      toast({ title: "Item Deleted", description: "The marketplace item has been removed." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to delete item.", variant: "destructive" });
+    },
+  });
+  
+  const purchaseMutation = useMutation({
+    mutationFn: async (itemId: string) => {
+      const res = await apiRequest("POST", "/api/marketplace/orders", { 
+        itemId,
+        quantity: 1,
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/coins/balance"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/marketplace/orders"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/marketplace/items"] });
+      setPurchaseItem(null);
+      toast({ 
+        title: "Order Placed!", 
+        description: "Your purchase is pending approval." 
+      });
+    },
+    onError: (error: any) => {
+      toast({ 
+        title: "Purchase Failed", 
+        description: error.message || "Could not complete purchase.", 
+        variant: "destructive" 
+      });
+    },
+  });
+  
+  const approveOrderMutation = useMutation({
+    mutationFn: async (orderId: string) => {
+      const res = await apiRequest("PATCH", `/api/marketplace/orders/${orderId}/approve`, {});
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/marketplace/orders"] });
+      toast({ title: "Order Approved", description: "The order has been approved." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to approve order.", variant: "destructive" });
+    },
+  });
+  
+  const rejectOrderMutation = useMutation({
+    mutationFn: async (orderId: string) => {
+      const res = await apiRequest("PATCH", `/api/marketplace/orders/${orderId}/reject`, {});
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/marketplace/orders"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/coins/balance"] });
+      toast({ title: "Order Rejected", description: "The order has been rejected and coins refunded." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to reject order.", variant: "destructive" });
+    },
+  });
+  
+  const fulfillOrderMutation = useMutation({
+    mutationFn: async (orderId: string) => {
+      const res = await apiRequest("PATCH", `/api/marketplace/orders/${orderId}/fulfill`, {});
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/marketplace/orders"] });
+      toast({ title: "Order Fulfilled", description: "The order has been marked as fulfilled." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to fulfill order.", variant: "destructive" });
+    },
+  });
+  
+  const canManageItem = (item: MarketplaceItem) => {
+    if (isOwner) return true;
+    if (isManager && item.createdBy === user?.id) return true;
+    return false;
+  };
+  
+  const activeItems = items.filter(item => item.isActive);
+  const pendingOrders = orders.filter(o => o.status === "pending");
+  const approvedOrders = orders.filter(o => o.status === "approved");
+  const myOrders = orders.filter(o => o.userId === user?.id);
+  
+  const isLoading = balanceLoading || itemsLoading;
+  
+  if (isLoading) {
+    return (
+      <div className="p-6 space-y-6 max-w-7xl mx-auto">
+        <Skeleton className="h-10 w-48" />
+        <Skeleton className="h-24 w-full" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          {[...Array(8)].map((_, i) => (
+            <Skeleton key={i} className="h-64 rounded-lg" />
+          ))}
+        </div>
+      </div>
+    );
+  }
+  
+  return (
+    <div className="p-6 space-y-6 max-w-7xl mx-auto">
+      <motion.div
+        initial={{ opacity: 0, y: -10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+      >
+        <div>
+          <h1 className="text-2xl font-bold">Marketplace</h1>
+          <p className="text-muted-foreground">
+            Redeem your coins for rewards
+          </p>
+        </div>
+        <div className="flex items-center gap-3">
+          <Card className="px-4 py-3">
+            <div className="flex items-center gap-2">
+              <Coins className="h-5 w-5 text-amber-500" />
+              <span className="text-xl font-bold" data-testid="text-coin-balance">
+                {balance.toLocaleString()}
+              </span>
+              <span className="text-sm text-muted-foreground">coins</span>
+            </div>
+          </Card>
+          {isManager && (
+            <Button onClick={() => setShowAddDialog(true)} data-testid="button-add-item">
+              <Plus className="h-4 w-4 mr-1" />
+              Add Item
+            </Button>
+          )}
+        </div>
+      </motion.div>
+      
+      <Tabs defaultValue="shop">
+        <TabsList>
+          <TabsTrigger value="shop" data-testid="tab-shop">
+            <ShoppingBag className="h-4 w-4 mr-1" />
+            Shop
+          </TabsTrigger>
+          {isManager ? (
+            <>
+              <TabsTrigger value="pending" data-testid="tab-pending-orders">
+                <Clock className="h-4 w-4 mr-1" />
+                Pending Orders
+                {pendingOrders.length > 0 && (
+                  <Badge variant="secondary" className="ml-2">{pendingOrders.length}</Badge>
+                )}
+              </TabsTrigger>
+              <TabsTrigger value="approved" data-testid="tab-approved-orders">
+                <CheckCircle className="h-4 w-4 mr-1" />
+                Approved
+                {approvedOrders.length > 0 && (
+                  <Badge variant="secondary" className="ml-2">{approvedOrders.length}</Badge>
+                )}
+              </TabsTrigger>
+            </>
+          ) : (
+            <TabsTrigger value="my-orders" data-testid="tab-my-orders">
+              <Package className="h-4 w-4 mr-1" />
+              My Orders
+              {myOrders.length > 0 && (
+                <Badge variant="secondary" className="ml-2">{myOrders.length}</Badge>
+              )}
+            </TabsTrigger>
+          )}
+        </TabsList>
+        
+        <TabsContent value="shop" className="mt-6">
+          {activeItems.length === 0 ? (
+            <Card className="text-center py-12">
+              <CardContent>
+                <ShoppingBag className="h-12 w-12 mx-auto text-muted-foreground/50 mb-4" />
+                <h3 className="text-lg font-semibold mb-2">No Items Available</h3>
+                <p className="text-muted-foreground">
+                  {isManager ? "Add items to the marketplace to get started." : "Check back later for new rewards."}
+                </p>
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+              <AnimatePresence mode="popLayout">
+                {activeItems.map((item) => (
+                  <ItemCard
+                    key={item.id}
+                    item={item}
+                    balance={balance}
+                    canManage={canManageItem(item)}
+                    onPurchase={() => setPurchaseItem(item)}
+                    onEdit={() => setEditItem(item)}
+                    onDelete={() => setDeleteItem(item)}
+                  />
+                ))}
+              </AnimatePresence>
+            </div>
+          )}
+        </TabsContent>
+        
+        {isManager ? (
+          <>
+            <TabsContent value="pending" className="mt-6 space-y-4">
+              <AnimatePresence mode="popLayout">
+                {pendingOrders.length > 0 ? pendingOrders.map((order) => (
+                  <OrderCard
+                    key={order.id}
+                    order={order}
+                    isManager={true}
+                    onApprove={() => approveOrderMutation.mutate(order.id)}
+                    onReject={() => rejectOrderMutation.mutate(order.id)}
+                    onFulfill={() => fulfillOrderMutation.mutate(order.id)}
+                    isPending={approveOrderMutation.isPending || rejectOrderMutation.isPending}
+                  />
+                )) : (
+                  <Card className="text-center py-12">
+                    <CardContent>
+                      <CheckCircle className="h-12 w-12 mx-auto text-green-500/50 mb-4" />
+                      <h3 className="text-lg font-semibold mb-2">All Caught Up!</h3>
+                      <p className="text-muted-foreground">
+                        No pending orders to review.
+                      </p>
+                    </CardContent>
+                  </Card>
+                )}
+              </AnimatePresence>
+            </TabsContent>
+            
+            <TabsContent value="approved" className="mt-6 space-y-4">
+              <AnimatePresence mode="popLayout">
+                {approvedOrders.length > 0 ? approvedOrders.map((order) => (
+                  <OrderCard
+                    key={order.id}
+                    order={order}
+                    isManager={true}
+                    onApprove={() => {}}
+                    onReject={() => {}}
+                    onFulfill={() => fulfillOrderMutation.mutate(order.id)}
+                    isPending={fulfillOrderMutation.isPending}
+                  />
+                )) : (
+                  <Card className="text-center py-12">
+                    <CardContent>
+                      <Package className="h-12 w-12 mx-auto text-muted-foreground/50 mb-4" />
+                      <h3 className="text-lg font-semibold mb-2">No Approved Orders</h3>
+                      <p className="text-muted-foreground">
+                        Approved orders awaiting fulfillment will appear here.
+                      </p>
+                    </CardContent>
+                  </Card>
+                )}
+              </AnimatePresence>
+            </TabsContent>
+          </>
+        ) : (
+          <TabsContent value="my-orders" className="mt-6 space-y-4">
+            <AnimatePresence mode="popLayout">
+              {myOrders.length > 0 ? myOrders.map((order) => (
+                <OrderCard
+                  key={order.id}
+                  order={order}
+                  isManager={false}
+                  onApprove={() => {}}
+                  onReject={() => {}}
+                  onFulfill={() => {}}
+                  isPending={false}
+                />
+              )) : (
+                <Card className="text-center py-12">
+                  <CardContent>
+                    <Package className="h-12 w-12 mx-auto text-muted-foreground/50 mb-4" />
+                    <h3 className="text-lg font-semibold mb-2">No Orders Yet</h3>
+                    <p className="text-muted-foreground">
+                      Your purchases will appear here.
+                    </p>
+                  </CardContent>
+                </Card>
+              )}
+            </AnimatePresence>
+          </TabsContent>
+        )}
+      </Tabs>
+      
+      <Dialog open={!!purchaseItem} onOpenChange={() => setPurchaseItem(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Confirm Purchase</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to purchase this item?
+            </DialogDescription>
+          </DialogHeader>
+          {purchaseItem && (
+            <div className="flex items-center gap-4 p-4 bg-muted rounded-lg">
+              <div className="w-16 h-16 rounded bg-background flex items-center justify-center flex-shrink-0">
+                {purchaseItem.imageUrl ? (
+                  <img src={purchaseItem.imageUrl} alt={purchaseItem.name} className="w-full h-full object-cover rounded" />
+                ) : (
+                  <Package className="h-6 w-6 text-muted-foreground/50" />
+                )}
+              </div>
+              <div className="flex-1">
+                <h4 className="font-semibold">{purchaseItem.name}</h4>
+                <div className="flex items-center gap-1 mt-1">
+                  <Coins className="h-4 w-4 text-amber-500" />
+                  <span className="font-bold">{purchaseItem.coinCost.toLocaleString()}</span>
+                  <span className="text-sm text-muted-foreground">coins</span>
+                </div>
+              </div>
+            </div>
+          )}
+          <div className="text-sm text-muted-foreground">
+            Your order will be submitted for approval. Coins will be deducted from your balance immediately.
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPurchaseItem(null)}>
+              Cancel
+            </Button>
+            <Button 
+              onClick={() => purchaseItem && purchaseMutation.mutate(purchaseItem.id)}
+              disabled={purchaseMutation.isPending}
+              data-testid="button-confirm-purchase"
+            >
+              {purchaseMutation.isPending ? "Processing..." : "Confirm Purchase"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      
+      <ItemFormDialog
+        open={showAddDialog}
+        onOpenChange={setShowAddDialog}
+        onSubmit={(data) => createItemMutation.mutate(data)}
+        isSubmitting={createItemMutation.isPending}
+      />
+      
+      <ItemFormDialog
+        open={!!editItem}
+        onOpenChange={() => setEditItem(null)}
+        item={editItem}
+        onSubmit={(data) => editItem && updateItemMutation.mutate({ id: editItem.id, data })}
+        isSubmitting={updateItemMutation.isPending}
+      />
+      
+      <AlertDialog open={!!deleteItem} onOpenChange={() => setDeleteItem(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Item</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete "{deleteItem?.name}"? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => deleteItem && deleteItemMutation.mutate(deleteItem.id)}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              data-testid="button-confirm-delete"
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}

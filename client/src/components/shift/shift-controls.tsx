@@ -6,10 +6,15 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { PlayCircle, StopCircle, Coffee, ArrowRightCircle, Clock, History, TrendingUp, TrendingDown, Minus, Users } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { PlayCircle, StopCircle, Coffee, ArrowRightCircle, Clock, History, TrendingUp, TrendingDown, Minus, Users, Coins, Flame } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 import type { User } from "@shared/schema";
+
+interface CompanySettings {
+  coinRewardsEnabled?: boolean;
+}
 
 interface ShiftSession {
   id: string;
@@ -102,6 +107,17 @@ export function ShiftControls({ userRole = "employee", viewOnly = false, targetU
 
   const isManagerOrOwner = userRole === "manager" || userRole === "owner";
   const canViewOthersShifts = viewerRole === "manager" || viewerRole === "owner";
+
+  // Fetch company settings to check if coin rewards are enabled
+  const { data: companySettings } = useQuery<CompanySettings>({
+    queryKey: ["/api/company"],
+    staleTime: 60000,
+  });
+  const coinRewardsEnabled = companySettings?.coinRewardsEnabled ?? false;
+
+  // Constants for overtime calculation
+  const EXPECTED_WORK_SECONDS = 28800; // 8 hours
+  const COINS_PER_HOUR = 10; // Base coins per overtime hour
 
   // Fetch current shift - for own profile or target user if viewing another's profile
   const shiftQueryKey = viewOnly && targetUserId 
@@ -308,9 +324,14 @@ export function ShiftControls({ userRole = "employee", viewOnly = false, targetU
       const workHours = Math.floor(summary.actualWorkSeconds / 3600);
       const workMinutes = Math.floor((summary.actualWorkSeconds % 3600) / 60);
       const xpMessage = summary.xpAwarded > 0 ? ` (+${summary.xpAwarded} XP for full day!)` : "";
+      const coinsMessage = summary.coinsAwarded > 0 ? ` (+${summary.coinsAwarded} coins for overtime!)` : "";
+      const hasBonus = summary.isWeekend || summary.isHoliday;
+      const bonusMessage = hasBonus && summary.coinsAwarded > 0 
+        ? ` (2x ${summary.isHoliday ? 'Holiday' : 'Weekend'} Bonus!)` 
+        : "";
       toast({
-        title: summary.xpAwarded > 0 ? "Great Work!" : "Shift Ended",
-        description: `Total work time: ${workHours}h ${workMinutes}m${xpMessage}`,
+        title: summary.coinsAwarded > 0 ? "Overtime Rewarded!" : (summary.xpAwarded > 0 ? "Great Work!" : "Shift Ended"),
+        description: `Total work time: ${workHours}h ${workMinutes}m${xpMessage}${coinsMessage}${bonusMessage}`,
       });
     },
     onError: (error: Error) => {
@@ -495,6 +516,48 @@ export function ShiftControls({ userRole = "employee", viewOnly = false, targetU
                     <p className="text-lg font-mono font-semibold text-orange-600 dark:text-orange-400">{formatDuration(breakTime)}</p>
                   </div>
                 </div>
+
+                {/* Overtime Mode Indicator */}
+                {workTime > EXPECTED_WORK_SECONDS && coinRewardsEnabled && (
+                  <div 
+                    className="p-3 rounded-lg border border-amber-500/30 bg-gradient-to-r from-amber-500/10 to-orange-500/10"
+                    data-testid="overtime-mode-indicator"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <Badge variant="default" className="bg-amber-500 hover:bg-amber-600 text-white no-default-hover-elevate">
+                          <Flame className="w-3 h-3 mr-1" />
+                          Overtime Mode
+                        </Badge>
+                        <span className="text-sm text-muted-foreground">
+                          +{formatDurationShort(workTime - EXPECTED_WORK_SECONDS)} overtime
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5 text-amber-600 dark:text-amber-400">
+                        <Coins className="w-4 h-4" />
+                        <span className="font-mono font-semibold" data-testid="text-coin-counter">
+                          ~{Math.floor(((workTime - EXPECTED_WORK_SECONDS) / 3600) * COINS_PER_HOUR)}
+                        </span>
+                        <span className="text-xs text-muted-foreground">coins</span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Overtime mode without coins - just show overtime indicator */}
+                {workTime > EXPECTED_WORK_SECONDS && !coinRewardsEnabled && (
+                  <div 
+                    className="p-3 rounded-lg border border-green-500/30 bg-green-500/10"
+                    data-testid="overtime-indicator"
+                  >
+                    <div className="flex items-center gap-2">
+                      <TrendingUp className="w-4 h-4 text-green-600 dark:text-green-400" />
+                      <span className="text-sm font-medium text-green-600 dark:text-green-400">
+                        +{formatDurationShort(workTime - EXPECTED_WORK_SECONDS)} overtime
+                      </span>
+                    </div>
+                  </div>
+                )}
 
                 {!viewOnly && (
                   <>

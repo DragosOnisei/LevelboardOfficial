@@ -8,7 +8,7 @@ import {
   Check, AlertCircle, ChevronRight, ChevronDown, LogOut,
   Download, Upload, Send, Eye, X, Plus, Inbox, Send as SendIcon,
   CloudUpload, Trash2, Laptop, Palmtree, Thermometer, CalendarDays, Info,
-  FolderOpen, Pencil, MapPin
+  FolderOpen, Pencil, MapPin, Coins
 } from "lucide-react";
 import { format } from "date-fns";
 import { Calendar } from "@/components/ui/calendar";
@@ -2400,6 +2400,12 @@ interface TimeOffRequest {
   createdAt: string;
   reviewedAt: string | null;
   reviewedBy: string | null;
+  coinCost?: number | null;
+  coinsHeld?: boolean;
+}
+
+interface CompanySettings {
+  coinRewardsEnabled?: boolean;
 }
 
 interface TimeOffHoliday {
@@ -2411,20 +2417,48 @@ interface TimeOffHoliday {
 function TimeOffTab({ 
   userId, 
   departmentId, 
-  ptoAvailable 
+  ptoAvailable,
+  userCoins,
 }: { 
   userId: string; 
   departmentId: string | null;
   ptoAvailable: number;
+  userCoins: number;
 }) {
   const { toast } = useToast();
   const [selectedDates, setSelectedDates] = useState<Date[]>([]);
   const [requestType, setRequestType] = useState<"PTO" | "Sick" | "Remote" | "UTO">("PTO");
   const [notes, setNotes] = useState("");
+  const [useCoinBased, setUseCoinBased] = useState(false);
   
   const currentYear = new Date().getFullYear();
   
   const [calendarMonth, setCalendarMonth] = useState(new Date());
+  
+  // Fetch company settings to check if coin rewards are enabled
+  const { data: companySettings } = useQuery<CompanySettings>({
+    queryKey: ["/api/company"],
+    staleTime: 60000,
+  });
+  const coinRewardsEnabled = companySettings?.coinRewardsEnabled ?? false;
+  
+  // Fetch coin cost when dates are selected and using coins
+  const { data: coinCostData } = useQuery<{ coinCost: number; days: number }>({
+    queryKey: ["/api/time-off/coin-cost", selectedDates.map(d => format(d, "yyyy-MM-dd")).sort()],
+    queryFn: async () => {
+      if (selectedDates.length === 0) return { coinCost: 0, days: 0 };
+      const sortedDates = selectedDates.map(d => format(d, "yyyy-MM-dd")).sort();
+      const startDate = sortedDates[0];
+      const endDate = sortedDates[sortedDates.length - 1];
+      const response = await fetch(`/api/time-off/coin-cost?startDate=${startDate}&endDate=${endDate}`);
+      if (!response.ok) return { coinCost: selectedDates.length * 8, days: selectedDates.length };
+      return response.json();
+    },
+    enabled: useCoinBased && selectedDates.length > 0,
+  });
+  
+  const coinCost = coinCostData?.coinCost ?? selectedDates.length * 8;
+  const hasInsufficientCoins = useCoinBased && coinCost > userCoins;
   
   // Fetch both US and RO holidays
   const { data: usHolidays = [] } = useQuery<TimeOffHoliday[]>({
@@ -2470,19 +2504,23 @@ function TimeOffTab({
   });
   
   const submitMutation = useMutation({
-    mutationFn: async (data: { userId: string; departmentId: string | null; type: string; notes: string; dates: string[] }) => {
+    mutationFn: async (data: { userId: string; departmentId: string | null; type: string; notes: string; dates: string[]; isCoinBased?: boolean }) => {
       const res = await apiRequest("POST", "/api/time-off/requests", data);
       return res.json();
     },
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ["/api/time-off/requests"] });
       queryClient.invalidateQueries({ queryKey: ["/api/time-off/calendar"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/coins/balance"] });
       toast({
         title: "Request Submitted",
-        description: "Your time off request has been submitted for approval.",
+        description: variables.isCoinBased 
+          ? `Your time off request has been submitted. ${coinCost} coins have been deducted.`
+          : "Your time off request has been submitted for approval.",
       });
       setSelectedDates([]);
       setNotes("");
+      setUseCoinBased(false);
     },
     onError: (error: Error) => {
       toast({
@@ -2517,6 +2555,7 @@ function TimeOffTab({
   
   const handleSubmit = () => {
     if (selectedDates.length === 0) return;
+    if (useCoinBased && hasInsufficientCoins) return;
     
     submitMutation.mutate({
       userId,
@@ -2524,6 +2563,7 @@ function TimeOffTab({
       type: requestType.toLowerCase(),
       notes: notes.trim() || "",
       dates: selectedDates.map(d => format(d, "yyyy-MM-dd")),
+      isCoinBased: useCoinBased,
     });
   };
   
@@ -2572,7 +2612,7 @@ function TimeOffTab({
     }
   };
   
-  const wouldExceedBalance = requestType === "PTO" && selectedDates.length > ptoAvailable;
+  const wouldExceedBalance = requestType === "PTO" && !useCoinBased && selectedDates.length > ptoAvailable;
   
   // Check if selected dates are the user's own approved time-off days (for removal mode)
   const selectedApprovedDays = useMemo(() => {
@@ -2707,16 +2747,53 @@ function TimeOffTab({
                   </RadioGroup>
                 </div>
                 
+                {coinRewardsEnabled && requestType === "PTO" && (
+                  <div className="flex items-center justify-between p-3 rounded-lg bg-amber-50/50 dark:bg-amber-900/10 border border-amber-200/50 dark:border-amber-800/50">
+                    <div className="flex items-center gap-2">
+                      <Coins className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                      <div className="space-y-0.5">
+                        <Label htmlFor="use-coins" className="cursor-pointer">Use Coins Instead of PTO</Label>
+                        <p className="text-xs text-muted-foreground">Your balance: {userCoins} coins</p>
+                      </div>
+                    </div>
+                    <Switch
+                      id="use-coins"
+                      checked={useCoinBased}
+                      onCheckedChange={setUseCoinBased}
+                      data-testid="switch-use-coins"
+                    />
+                  </div>
+                )}
+                
                 <div className="p-4 rounded-lg bg-muted/50 space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-muted-foreground">Selected Days</span>
                     <span className="font-semibold" data-testid="text-selected-days">{selectedDates.length}</span>
                   </div>
-                  {requestType === "PTO" && (
+                  {requestType === "PTO" && !useCoinBased && (
                     <div className="flex items-center justify-between">
                       <span className="text-sm text-muted-foreground">PTO Available</span>
                       <span className="font-semibold text-green-600 dark:text-green-400" data-testid="text-pto-available">{ptoAvailable} days</span>
                     </div>
+                  )}
+                  {useCoinBased && selectedDates.length > 0 && (
+                    <>
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm text-muted-foreground flex items-center gap-1">
+                          <Coins className="h-3.5 w-3.5" />
+                          Coin Cost
+                        </span>
+                        <span className="font-semibold text-amber-600 dark:text-amber-400" data-testid="text-coin-cost">
+                          {coinCost} coins for {selectedDates.length} day{selectedDates.length !== 1 ? 's' : ''}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm text-muted-foreground">Your Coin Balance</span>
+                        <span className={`font-semibold ${hasInsufficientCoins ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'}`} data-testid="text-coin-balance">
+                          {userCoins} coins
+                        </span>
+                      </div>
+                    </>
                   )}
                 </div>
                 
@@ -2725,6 +2802,15 @@ function TimeOffTab({
                     <AlertCircle className="h-4 w-4 text-amber-600 dark:text-amber-400 flex-shrink-0" />
                     <p className="text-sm text-amber-700 dark:text-amber-300" data-testid="text-pto-warning">
                       This request exceeds your available PTO balance ({ptoAvailable} days available, {selectedDates.length} days requested)
+                    </p>
+                  </div>
+                )}
+                
+                {hasInsufficientCoins && (
+                  <div className="flex items-center gap-2 p-3 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800">
+                    <AlertCircle className="h-4 w-4 text-red-600 dark:text-red-400 flex-shrink-0" />
+                    <p className="text-sm text-red-700 dark:text-red-300" data-testid="text-coin-warning">
+                      Insufficient coins! You need {coinCost} coins but only have {userCoins}.
                     </p>
                   </div>
                 )}
@@ -2744,10 +2830,10 @@ function TimeOffTab({
                 <Button
                   className="w-full"
                   onClick={handleSubmit}
-                  disabled={selectedDates.length === 0 || submitMutation.isPending}
+                  disabled={selectedDates.length === 0 || submitMutation.isPending || hasInsufficientCoins}
                   data-testid="button-submit-time-off"
                 >
-                  {submitMutation.isPending ? "Submitting..." : "Submit Request"}
+                  {submitMutation.isPending ? "Submitting..." : useCoinBased ? `Submit (${coinCost} coins)` : "Submit Request"}
                 </Button>
               </>
             ) : (
@@ -2830,6 +2916,12 @@ function TimeOffTab({
                         <div className="flex items-center gap-2 flex-wrap">
                           {getTypeBadge(request.type)}
                           {getStatusBadge(request.status)}
+                          {request.coinCost && request.coinCost > 0 && (
+                            <Badge variant="outline" className="text-amber-600 dark:text-amber-400 border-amber-300 dark:border-amber-600 flex items-center gap-1">
+                              <Coins className="h-3 w-3" />
+                              {request.coinCost} coins
+                            </Badge>
+                          )}
                         </div>
                         <p className="text-sm font-medium">
                           {request.days && request.days.length > 0 ? (
@@ -2839,7 +2931,10 @@ function TimeOffTab({
                                 : `${format(new Date(request.days[0].date), "MMM d")} - ${format(new Date(request.days[request.days.length - 1].date), "MMM d, yyyy")}`
                               }
                               <span className="text-muted-foreground ml-2">
-                                ({request.days.length} day{request.days.length !== 1 ? 's' : ''})
+                                {request.coinCost && request.coinCost > 0 
+                                  ? `(${request.coinCost} coins)`
+                                  : `(${request.days.length} day${request.days.length !== 1 ? 's' : ''})`
+                                }
                               </span>
                             </>
                           ) : (
@@ -3369,6 +3464,7 @@ export default function ProfilePage() {
               userId={profileUserId} 
               departmentId={user?.departmentId || null}
               ptoAvailable={(user?.ptoDaysTotal || 21) - (user?.ptoDaysUsed || 0)}
+              userCoins={user?.coins || 0}
             />
           ) : (
             <Card>
