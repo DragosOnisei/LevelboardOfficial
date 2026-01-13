@@ -631,7 +631,7 @@ export default function MarketplacePage() {
   
   const canManageItem = (item: MarketplaceItem) => {
     if (isOwner) return true;
-    if (isManager && item.createdBy === user?.id) return true;
+    if (isManager) return true;
     return false;
   };
   
