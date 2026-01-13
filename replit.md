@@ -15,20 +15,21 @@ Levelboard is built with a modern web stack including **React + TypeScript** for
 
 **Core Architectural Principles:**
 
-1.  **Role-Based Access Control (RBAC):** The application provides distinct experiences for Employees, Managers, and Owners through separate dashboards, each with tailored features and permissions.
-2.  **Gamification Engine:**
+1.  **Multi-Tenant Data Isolation:** Each company sees only their own employees and data. Implemented via `companyId` on users/authUsers/assessmentCycles with tenant context helpers (`getTenantContext`, `getUsersForTenant`) filtering all data access.
+2.  **Role-Based Access Control (RBAC):** The application provides distinct experiences for Employees, Managers, and Owners through separate dashboards, each with tailored features and permissions.
+3.  **Gamification Engine:**
     *   **XP (Experience Points):** Drives career progression. 100 XP per level, 5 levels per rank (500 XP per rank). XP is cumulative and never resets.
     *   **House Points:** Manager-awarded for achievements, used for team competitions, not career progression.
     *   **Badges:** Awarded for milestones and achievements.
-3.  **Hierarchical Progression Model:**
+4.  **Hierarchical Progression Model:**
     *   **Department:** Top-level organizational division.
     *   **Career Path:** Job role within a department, with custom ranks.
     *   **Rank:** Progression levels within a career path, each having 5 levels.
-4.  **Career Path Preservation:** Employee progress (XP, points, badges, skills) is preserved when changing career paths or departments, allowing restoration upon return.
-5.  **Interactive Onboarding & Training:** Role-specific interactive tutorials (using `react-joyride`) guide users through their respective dashboards upon role change or initial access.
-6.  **Comprehensive Self-Assessment System:** A bi-annual performance review system with role-based workflows, configurable questions, and multi-phase deadlines (Kickoff, Self-Assessment, Manager Assessment, Discussion). Supports draft saving and push notifications.
-7.  **Notification System:** Animated notification center and toast notifications with celebration effects.
-8.  **Employee Invitation System:** Secure, token-based invitation system for new employees with a 3-step wizard, Google OAuth validation, and pre-configured assignments.
+5.  **Career Path Preservation:** Employee progress (XP, points, badges, skills) is preserved when changing career paths or departments, allowing restoration upon return.
+6.  **Interactive Onboarding & Training:** Role-specific interactive tutorials (using `react-joyride`) guide users through their respective dashboards upon role change or initial access.
+7.  **Comprehensive Self-Assessment System:** A bi-annual performance review system with role-based workflows, configurable questions, and multi-phase deadlines (Kickoff, Self-Assessment, Manager Assessment, Discussion). Supports draft saving and push notifications.
+8.  **Notification System:** Animated notification center and toast notifications with celebration effects.
+9.  **Employee Invitation System:** Secure, token-based invitation system for new employees with a 3-step wizard, Google OAuth validation, and pre-configured assignments.
 
 **Technical Implementations & Features:**
 
