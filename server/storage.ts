@@ -1297,6 +1297,7 @@ export class DatabaseStorage implements IStorage {
     const id = randomUUID();
     const newHouse: House = {
       id,
+      companyId: house.companyId,
       name: house.name,
       roleScope: house.roleScope,
       description: house.description || null,
@@ -4759,6 +4760,7 @@ export class MemStorage implements IStorage {
     const id = randomUUID();
     const newHouse: House = {
       id,
+      companyId: house.companyId,
       name: house.name,
       roleScope: house.roleScope,
       description: house.description || null,

@@ -4252,14 +4252,15 @@ export async function registerRoutes(
             .where(eq(companies.id, onboardingState.companyId));
         }
 
-        // Create houses if provided
-        if (houses && Array.isArray(houses) && houses.length > 0) {
+        // Create houses if provided (requires companyId)
+        if (houses && Array.isArray(houses) && houses.length > 0 && onboardingState.companyId) {
           const houseColors = ["blue", "green", "purple", "orange", "red", "teal", "pink", "amber"];
           const houseIcons = ["users", "trophy", "star", "zap", "crown", "target", "flag", "shield"];
           
           for (let i = 0; i < houses.length; i++) {
             const houseName = houses[i];
             await storage.createHouse({
+              companyId: onboardingState.companyId,
               name: houseName,
               roleScope: "employee",
               description: `${houseName} - created during onboarding`,
