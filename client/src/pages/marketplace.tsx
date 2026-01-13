@@ -670,15 +670,6 @@ export default function MarketplacePage() {
           </p>
         </div>
         <div className="flex items-center gap-3">
-          <Card className="px-4 py-3">
-            <div className="flex items-center gap-2">
-              <Coins className="h-5 w-5 text-amber-500" />
-              <span className="text-xl font-bold" data-testid="text-coin-balance">
-                {balance.toLocaleString()}
-              </span>
-              <span className="text-sm text-muted-foreground">coins</span>
-            </div>
-          </Card>
           {isOwner && (
             <Button variant="outline" onClick={() => setShowRewardDialog(true)} data-testid="button-reward-coins">
               <Gift className="h-4 w-4 mr-1" />
