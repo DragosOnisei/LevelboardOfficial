@@ -8969,6 +8969,21 @@ export async function registerRoutes(
         notes,
       });
       
+      // Notify managers and owners about the new order
+      const orderingUser = await storage.getUser(userId);
+      const companyUsers = await storage.getUsersByCompany(companyId);
+      const managersAndOwners = companyUsers.filter(u => u.role === "manager" || u.role === "owner");
+      
+      for (const recipient of managersAndOwners) {
+        await storage.createNotification({
+          userId: recipient.id,
+          type: "marketplace_order",
+          title: "New Marketplace Order",
+          message: `${orderingUser?.displayName || "An employee"} ordered ${item.name} for ${totalCost} coins`,
+          data: { orderId: order.id, itemName: item.name, totalCost },
+        });
+      }
+      
       res.status(201).json(order);
     } catch (error) {
       console.error("Create marketplace order error:", error);
