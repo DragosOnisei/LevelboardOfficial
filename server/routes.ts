@@ -56,6 +56,22 @@ async function getAllCompanyIds(): Promise<string[]> {
   return Array.from(companyIds);
 }
 
+// === OVERTIME TRACKING HELPERS ===
+// Check if a date is a weekend (Saturday or Sunday)
+function isWeekend(date: Date): boolean {
+  const day = date.getDay();
+  return day === 0 || day === 6; // Sunday or Saturday
+}
+
+// Map country names to ISO codes for holiday lookup
+const COUNTRY_ISO_CODES: Record<string, string> = {
+  "Romania": "RO",
+  "United States": "US",
+  "United Kingdom": "GB",
+  "Germany": "DE",
+  "France": "FR"
+};
+
 async function signDocumentUploadURL(objectPath: string): Promise<string> {
   const pathParts = objectPath.startsWith('/') ? objectPath.slice(1).split('/') : objectPath.split('/');
   const bucketName = pathParts[0];
@@ -6186,6 +6202,111 @@ export async function registerRoutes(
         await sendPushNotification(userRecord.id, xpNotification);
       }
 
+      // === OVERTIME COIN REWARDS ===
+      // If worked time > 8 hours (28800 seconds), award coins for overtime
+      const OVERTIME_THRESHOLD_SECONDS = 8 * 60 * 60; // 8 hours = 28800 seconds
+      let coinsAwarded = 0;
+      
+      if (actualWorkSeconds > OVERTIME_THRESHOLD_SECONDS) {
+        try {
+          // Get user's company to check if coin rewards are enabled
+          const { companyId } = await getTenantContext(req);
+          let coinRewardsEnabled = false;
+          
+          if (companyId) {
+            const company = await storage.getCompanyById(companyId);
+            coinRewardsEnabled = company?.coinRewardsEnabled ?? false;
+          }
+          
+          if (coinRewardsEnabled && companyId) {
+            // Calculate overtime minutes
+            const overtimeMinutes = Math.floor((actualWorkSeconds - OVERTIME_THRESHOLD_SECONDS) / 60);
+            
+            // Check if the shift date is a weekend
+            const shiftDate = currentShift.sessionDate ? new Date(currentShift.sessionDate) : now;
+            const isWeekendDay = isWeekend(shiftDate);
+            
+            // Check if the shift date is a holiday
+            let isHolidayDay = false;
+            let holidayName: string | undefined;
+            const userCountry = userRecord.country || "";
+            const countryCode = COUNTRY_ISO_CODES[userCountry] || userCountry;
+            
+            if (countryCode) {
+              const dateString = format(shiftDate, "yyyy-MM-dd");
+              const holidayCheck = await storage.isHoliday(countryCode, dateString);
+              isHolidayDay = holidayCheck.isHoliday;
+              holidayName = holidayCheck.holidayName;
+            }
+            
+            // Calculate coins: weekend/holiday = 2 coins per hour, regular = 1 coin per hour
+            const coinsPerHour = (isWeekendDay || isHolidayDay) ? 2 : 1;
+            coinsAwarded = Math.floor((overtimeMinutes / 60) * coinsPerHour);
+            
+            // Only award if there are coins to give
+            if (coinsAwarded > 0) {
+              // Get or create overtime session for this shift
+              let overtimeSession = await storage.getOvertimeSessionByShift(currentShift.id);
+              
+              if (!overtimeSession) {
+                overtimeSession = await storage.createOvertimeSession({
+                  userId: userRecord.id,
+                  companyId,
+                  shiftSessionId: currentShift.id,
+                  sessionDate: currentShift.sessionDate,
+                  startAt: new Date(now.getTime() - overtimeMinutes * 60 * 1000),
+                  endAt: now,
+                  durationMinutes: overtimeMinutes,
+                  status: "completed",
+                });
+              }
+              
+              // Award coins
+              await storage.addCoins(
+                userRecord.id,
+                companyId,
+                coinsAwarded,
+                "overtime",
+                `Earned ${coinsAwarded} coins for ${overtimeMinutes} minutes of overtime${isHolidayDay ? ` (${holidayName || 'Holiday'})` : isWeekendDay ? ' (Weekend)' : ''}`,
+                overtimeSession.id
+              );
+              
+              // Update overtime session with coin award details
+              await storage.updateOvertimeSession(overtimeSession.id, {
+                coinsAwarded,
+                isWeekend: isWeekendDay,
+                isHoliday: isHolidayDay,
+                status: "completed",
+              });
+              
+              // Create notification about coins earned
+              const coinNotification = {
+                userId: userRecord.id,
+                type: "coins_earned" as const,
+                title: "Coins Earned!",
+                message: `You earned ${coinsAwarded} coin${coinsAwarded > 1 ? 's' : ''} for ${overtimeMinutes} minutes of overtime!${isWeekendDay ? ' (2x Weekend Bonus)' : ''}${isHolidayDay ? ` (2x Holiday Bonus - ${holidayName || 'Holiday'})` : ''}`,
+                link: "/rewards",
+                data: { 
+                  amount: coinsAwarded, 
+                  source: "overtime",
+                  overtimeMinutes,
+                  isWeekend: isWeekendDay,
+                  isHoliday: isHolidayDay,
+                  holidayName
+                }
+              };
+              await storage.createNotification(coinNotification);
+              await sendPushNotification(userRecord.id, coinNotification);
+              
+              console.log(`[Overtime] Awarded ${coinsAwarded} coins to user ${userRecord.id} for ${overtimeMinutes} min overtime (weekend: ${isWeekendDay}, holiday: ${isHolidayDay})`);
+            }
+          }
+        } catch (overtimeError) {
+          console.error("[Overtime] Error processing overtime coins:", overtimeError);
+          // Don't fail the shift end - overtime coins are a bonus feature
+        }
+      }
+
       // Send notification to the person responsible for this user
       // Employees → notify their department managers
       // Managers → notify owners
@@ -6228,7 +6349,8 @@ export async function registerRoutes(
           expectedSeconds,
           overtimeSeconds,
           deficitSeconds,
-          xpAwarded
+          xpAwarded,
+          coinsAwarded
         }
       });
     } catch (error) {
@@ -8297,6 +8419,444 @@ export async function registerRoutes(
     }
   });
 
+  // ============ COIN REWARDS SYSTEM ROUTES ============
+
+  // PATCH /api/company/settings - Update company settings (owner only)
+  app.patch("/api/company/settings", async (req, res) => {
+    try {
+      const currentUser = await getRequestUser(req);
+      if (!currentUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      if (currentUser.role !== "owner") {
+        return res.status(403).json({ error: "Only owners can update company settings" });
+      }
+      
+      const { companyId } = await getTenantContext(req);
+      if (!companyId) {
+        return res.status(400).json({ error: "No company context found" });
+      }
+      
+      const { coinRewardsEnabled } = req.body;
+      
+      const updated = await storage.updateCompany(companyId, { coinRewardsEnabled });
+      
+      res.json(updated);
+    } catch (error) {
+      console.error("Update company settings error:", error);
+      res.status(500).json({ error: "Failed to update company settings" });
+    }
+  });
+
+  // GET /api/coins/transactions - Get user's coin transaction history
+  app.get("/api/coins/transactions", async (req, res) => {
+    try {
+      const { companyId, userId } = await getTenantContext(req);
+      if (!companyId || !userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : undefined;
+      
+      const transactions = await storage.getCoinTransactions(userId, companyId, limit);
+      
+      res.json(transactions);
+    } catch (error) {
+      console.error("Get coin transactions error:", error);
+      res.status(500).json({ error: "Failed to get coin transactions" });
+    }
+  });
+
+  // GET /api/coins/balance - Get user's coin balance
+  app.get("/api/coins/balance", async (req, res) => {
+    try {
+      const { userId } = await getTenantContext(req);
+      if (!userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      const balance = await storage.getCoinBalance(userId);
+      
+      res.json({ balance });
+    } catch (error) {
+      console.error("Get coin balance error:", error);
+      res.status(500).json({ error: "Failed to get coin balance" });
+    }
+  });
+
+  // GET /api/marketplace/items - Get all marketplace items
+  app.get("/api/marketplace/items", async (req, res) => {
+    try {
+      const { companyId } = await getTenantContext(req);
+      if (!companyId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      const items = await storage.getMarketplaceItems(companyId);
+      
+      res.json(items);
+    } catch (error) {
+      console.error("Get marketplace items error:", error);
+      res.status(500).json({ error: "Failed to get marketplace items" });
+    }
+  });
+
+  // POST /api/marketplace/items - Create marketplace item (owner/manager only)
+  app.post("/api/marketplace/items", async (req, res) => {
+    try {
+      const currentUser = await getRequestUser(req);
+      if (!currentUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      if (currentUser.role !== "owner" && currentUser.role !== "manager") {
+        return res.status(403).json({ error: "Only owners and managers can create marketplace items" });
+      }
+      
+      const { companyId } = await getTenantContext(req);
+      if (!companyId) {
+        return res.status(400).json({ error: "No company context found" });
+      }
+      
+      const { name, description, coinCost, category, imageUrl, stockQuantity, isActive } = req.body;
+      
+      if (!name || coinCost === undefined) {
+        return res.status(400).json({ error: "Name and coin cost are required" });
+      }
+      
+      const item = await storage.createMarketplaceItem({
+        companyId,
+        name,
+        description,
+        coinCost,
+        category: category || "other",
+        imageUrl,
+        stockQuantity,
+        isActive: isActive !== false,
+        createdBy: currentUser.id,
+      });
+      
+      res.status(201).json(item);
+    } catch (error) {
+      console.error("Create marketplace item error:", error);
+      res.status(500).json({ error: "Failed to create marketplace item" });
+    }
+  });
+
+  // PATCH /api/marketplace/items/:id - Update marketplace item (owner/manager only)
+  app.patch("/api/marketplace/items/:id", async (req, res) => {
+    try {
+      const currentUser = await getRequestUser(req);
+      if (!currentUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      if (currentUser.role !== "owner" && currentUser.role !== "manager") {
+        return res.status(403).json({ error: "Only owners and managers can update marketplace items" });
+      }
+      
+      const item = await storage.getMarketplaceItemById(req.params.id);
+      if (!item) {
+        return res.status(404).json({ error: "Marketplace item not found" });
+      }
+      
+      const { companyId } = await getTenantContext(req);
+      if (item.companyId && item.companyId !== companyId) {
+        return res.status(404).json({ error: "Marketplace item not found" });
+      }
+      
+      const { name, description, coinCost, category, imageUrl, stockQuantity, isActive } = req.body;
+      
+      const updated = await storage.updateMarketplaceItem(req.params.id, {
+        name,
+        description,
+        coinCost,
+        category,
+        imageUrl,
+        stockQuantity,
+        isActive,
+      });
+      
+      res.json(updated);
+    } catch (error) {
+      console.error("Update marketplace item error:", error);
+      res.status(500).json({ error: "Failed to update marketplace item" });
+    }
+  });
+
+  // DELETE /api/marketplace/items/:id - Delete marketplace item (owner/manager only)
+  app.delete("/api/marketplace/items/:id", async (req, res) => {
+    try {
+      const currentUser = await getRequestUser(req);
+      if (!currentUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      if (currentUser.role !== "owner" && currentUser.role !== "manager") {
+        return res.status(403).json({ error: "Only owners and managers can delete marketplace items" });
+      }
+      
+      const item = await storage.getMarketplaceItemById(req.params.id);
+      if (!item) {
+        return res.status(404).json({ error: "Marketplace item not found" });
+      }
+      
+      const { companyId } = await getTenantContext(req);
+      if (item.companyId && item.companyId !== companyId) {
+        return res.status(404).json({ error: "Marketplace item not found" });
+      }
+      
+      await storage.deleteMarketplaceItem(req.params.id);
+      
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Delete marketplace item error:", error);
+      res.status(500).json({ error: "Failed to delete marketplace item" });
+    }
+  });
+
+  // GET /api/marketplace/orders - Get orders (employees see own, managers/owners see all)
+  app.get("/api/marketplace/orders", async (req, res) => {
+    try {
+      const currentUser = await getRequestUser(req);
+      if (!currentUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      const { companyId } = await getTenantContext(req);
+      if (!companyId) {
+        return res.status(400).json({ error: "No company context found" });
+      }
+      
+      let orders;
+      if (currentUser.role === "owner" || currentUser.role === "manager") {
+        const status = req.query.status as string | undefined;
+        orders = await storage.getMarketplaceOrders(companyId, { status });
+      } else {
+        orders = await storage.getMarketplaceOrdersByUser(currentUser.id, companyId);
+      }
+      
+      res.json(orders);
+    } catch (error) {
+      console.error("Get marketplace orders error:", error);
+      res.status(500).json({ error: "Failed to get marketplace orders" });
+    }
+  });
+
+  // POST /api/marketplace/orders - Create purchase order (anyone)
+  app.post("/api/marketplace/orders", async (req, res) => {
+    try {
+      const currentUser = await getRequestUser(req);
+      if (!currentUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      const { companyId, userId } = await getTenantContext(req);
+      if (!companyId || !userId) {
+        return res.status(400).json({ error: "No company context found" });
+      }
+      
+      const { itemId, quantity, notes } = req.body;
+      
+      if (!itemId) {
+        return res.status(400).json({ error: "Item ID is required" });
+      }
+      
+      const item = await storage.getMarketplaceItemById(itemId);
+      if (!item) {
+        return res.status(404).json({ error: "Marketplace item not found" });
+      }
+      
+      if (!item.isActive) {
+        return res.status(400).json({ error: "Item is not available for purchase" });
+      }
+      
+      const orderQuantity = quantity || 1;
+      const totalCost = item.coinCost * orderQuantity;
+      
+      const userBalance = await storage.getCoinBalance(userId);
+      if (userBalance < totalCost) {
+        return res.status(400).json({ error: "Insufficient coin balance" });
+      }
+      
+      if (item.stockQuantity !== null && item.stockQuantity < orderQuantity) {
+        return res.status(400).json({ error: "Insufficient stock available" });
+      }
+      
+      await storage.deductCoins(userId, companyId, totalCost, "marketplace_purchase", `Purchase: ${item.name} x${orderQuantity}`, item.id);
+      
+      const order = await storage.createMarketplaceOrder({
+        companyId,
+        userId,
+        itemId,
+        quantity: orderQuantity,
+        itemCoinCostSnapshot: item.coinCost,
+        totalCoinCost: totalCost,
+        itemNameSnapshot: item.name,
+        status: "pending",
+        notes,
+      });
+      
+      res.status(201).json(order);
+    } catch (error) {
+      console.error("Create marketplace order error:", error);
+      res.status(500).json({ error: "Failed to create marketplace order" });
+    }
+  });
+
+  // PATCH /api/marketplace/orders/:id/approve - Approve order (owner/manager only)
+  app.patch("/api/marketplace/orders/:id/approve", async (req, res) => {
+    try {
+      const currentUser = await getRequestUser(req);
+      if (!currentUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      if (currentUser.role !== "owner" && currentUser.role !== "manager") {
+        return res.status(403).json({ error: "Only owners and managers can approve orders" });
+      }
+      
+      const order = await storage.getMarketplaceOrderById(req.params.id);
+      if (!order) {
+        return res.status(404).json({ error: "Order not found" });
+      }
+      
+      const { companyId } = await getTenantContext(req);
+      if (order.companyId !== companyId) {
+        return res.status(404).json({ error: "Order not found" });
+      }
+      
+      if (order.status !== "pending") {
+        return res.status(400).json({ error: "Order is not pending" });
+      }
+      
+      const { notes } = req.body;
+      
+      const updated = await storage.approveMarketplaceOrder(req.params.id, currentUser.id, notes);
+      
+      res.json(updated);
+    } catch (error) {
+      console.error("Approve marketplace order error:", error);
+      res.status(500).json({ error: "Failed to approve marketplace order" });
+    }
+  });
+
+  // PATCH /api/marketplace/orders/:id/reject - Reject order (owner/manager only)
+  app.patch("/api/marketplace/orders/:id/reject", async (req, res) => {
+    try {
+      const currentUser = await getRequestUser(req);
+      if (!currentUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      if (currentUser.role !== "owner" && currentUser.role !== "manager") {
+        return res.status(403).json({ error: "Only owners and managers can reject orders" });
+      }
+      
+      const order = await storage.getMarketplaceOrderById(req.params.id);
+      if (!order) {
+        return res.status(404).json({ error: "Order not found" });
+      }
+      
+      const { companyId } = await getTenantContext(req);
+      if (order.companyId !== companyId) {
+        return res.status(404).json({ error: "Order not found" });
+      }
+      
+      if (order.status !== "pending") {
+        return res.status(400).json({ error: "Order is not pending" });
+      }
+      
+      const { notes } = req.body;
+      
+      await storage.addCoins(order.userId, order.companyId, order.totalCoinCost, "marketplace_refund", `Refund: ${order.itemNameSnapshot}`, order.id);
+      
+      const updated = await storage.rejectMarketplaceOrder(req.params.id, currentUser.id, notes);
+      
+      res.json(updated);
+    } catch (error) {
+      console.error("Reject marketplace order error:", error);
+      res.status(500).json({ error: "Failed to reject marketplace order" });
+    }
+  });
+
+  // PATCH /api/marketplace/orders/:id/fulfill - Mark fulfilled (owner/manager only)
+  app.patch("/api/marketplace/orders/:id/fulfill", async (req, res) => {
+    try {
+      const currentUser = await getRequestUser(req);
+      if (!currentUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      if (currentUser.role !== "owner" && currentUser.role !== "manager") {
+        return res.status(403).json({ error: "Only owners and managers can fulfill orders" });
+      }
+      
+      const order = await storage.getMarketplaceOrderById(req.params.id);
+      if (!order) {
+        return res.status(404).json({ error: "Order not found" });
+      }
+      
+      const { companyId } = await getTenantContext(req);
+      if (order.companyId !== companyId) {
+        return res.status(404).json({ error: "Order not found" });
+      }
+      
+      if (order.status !== "approved") {
+        return res.status(400).json({ error: "Order must be approved before fulfilling" });
+      }
+      
+      const updated = await storage.fulfillMarketplaceOrder(req.params.id);
+      
+      res.json(updated);
+    } catch (error) {
+      console.error("Fulfill marketplace order error:", error);
+      res.status(500).json({ error: "Failed to fulfill marketplace order" });
+    }
+  });
+
+  // GET /api/holidays/:countryCode/:year - Get holidays for country/year
+  app.get("/api/holidays/:countryCode/:year", async (req, res) => {
+    try {
+      const { countryCode, year } = req.params;
+      
+      if (!countryCode || !year) {
+        return res.status(400).json({ error: "Country code and year are required" });
+      }
+      
+      const yearNum = parseInt(year);
+      if (isNaN(yearNum)) {
+        return res.status(400).json({ error: "Year must be a valid number" });
+      }
+      
+      const holidays = await storage.getHolidayCatalog(countryCode, yearNum);
+      
+      res.json(holidays);
+    } catch (error) {
+      console.error("Get holidays error:", error);
+      res.status(500).json({ error: "Failed to get holidays" });
+    }
+  });
+
+  // GET /api/holidays/check - Check if a specific date is a holiday
+  app.get("/api/holidays/check", async (req, res) => {
+    try {
+      const { countryCode, date } = req.query;
+      
+      if (!countryCode || !date) {
+        return res.status(400).json({ error: "Country code and date are required" });
+      }
+      
+      const result = await storage.isHoliday(countryCode as string, date as string);
+      
+      res.json(result);
+    } catch (error) {
+      console.error("Check holiday error:", error);
+      res.status(500).json({ error: "Failed to check holiday" });
+    }
+  });
+
   // ============ AUTOMATIC SHIFT/BREAK NOTIFICATIONS ============
   // Send push notifications at shift/break milestones
   const FOUR_HOURS_SECONDS = 4 * 60 * 60; // 4 hours = 14,400 seconds
@@ -8468,6 +9028,10 @@ export async function registerRoutes(
 
   // Seed holidays on startup (only runs if no holidays exist)
   storage.seedHolidays().catch(err => console.error("Failed to seed holidays:", err));
+
+  // Seed marketplace items and holiday catalog for coin rewards system
+  storage.seedDefaultMarketplaceItems().catch(err => console.error("Failed to seed marketplace items:", err));
+  storage.seedHolidayCatalog().catch(err => console.error("Failed to seed holiday catalog:", err));
 
   // Start the automatic assignment generation scheduler
   startAssignmentAutoGenerationScheduler();

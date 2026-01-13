@@ -342,7 +342,7 @@ export interface IStorage {
   
   // Company
   getCompanyById(companyId: string): Promise<any | undefined>;
-  updateCompany(companyId: string, updates: { name?: string; logo?: string | null; primaryColor?: string; accentColor?: string }): Promise<any | undefined>;
+  updateCompany(companyId: string, updates: { name?: string; logo?: string | null; primaryColor?: string; accentColor?: string; coinRewardsEnabled?: boolean }): Promise<any | undefined>;
 
   // Employee Invitations
   createEmployeeInvitation(invitation: InsertEmployeeInvitation): Promise<EmployeeInvitation>;
@@ -2421,7 +2421,7 @@ export class DatabaseStorage implements IStorage {
     return company;
   }
 
-  async updateCompany(companyId: string, updates: { name?: string; logo?: string | null; primaryColor?: string; accentColor?: string }): Promise<any | undefined> {
+  async updateCompany(companyId: string, updates: { name?: string; logo?: string | null; primaryColor?: string; accentColor?: string; coinRewardsEnabled?: boolean }): Promise<any | undefined> {
     const { companies } = await import("@shared/models/auth");
     const [updated] = await db!
       .update(companies)
@@ -6417,7 +6417,7 @@ export class MemStorage implements IStorage {
     return this.companiesMap.get(companyId);
   }
 
-  async updateCompany(companyId: string, updates: { name?: string; logo?: string | null; primaryColor?: string; accentColor?: string }): Promise<any | undefined> {
+  async updateCompany(companyId: string, updates: { name?: string; logo?: string | null; primaryColor?: string; accentColor?: string; coinRewardsEnabled?: boolean }): Promise<any | undefined> {
     const company = this.companiesMap.get(companyId);
     if (!company) return undefined;
     const updated = { ...company, ...updates, updatedAt: new Date() };
