@@ -21,6 +21,7 @@ Levelboard is built with a modern web stack including **React + TypeScript** for
     *   **XP (Experience Points):** Drives career progression. 100 XP per level, 5 levels per rank (500 XP per rank). XP is cumulative and never resets.
     *   **House Points:** Manager-awarded for achievements, used for team competitions, not career progression.
     *   **Badges:** Awarded for milestones and achievements.
+    *   **Coins:** Earned through overtime work (1 coin/hour regular, 2 coins/hour on weekends/holidays). Can be spent in the marketplace or redeemed for time off (8 coins = 1 day).
 4.  **Hierarchical Progression Model:**
     *   **Department:** Top-level organizational division.
     *   **Career Path:** Job role within a department, with custom ranks.
@@ -30,6 +31,14 @@ Levelboard is built with a modern web stack including **React + TypeScript** for
 7.  **Comprehensive Self-Assessment System:** A bi-annual performance review system with role-based workflows, configurable questions, and multi-phase deadlines (Kickoff, Self-Assessment, Manager Assessment, Discussion). Supports draft saving and push notifications.
 8.  **Notification System:** Animated notification center and toast notifications with celebration effects.
 9.  **Employee Invitation System:** Secure, token-based invitation system for new employees with a 3-step wizard, Google OAuth validation, and pre-configured assignments.
+10. **Coin Rewards System:** A complete overtime-based rewards system:
+    *   **Overtime Tracking:** Automatically tracks work beyond 8 hours per shift.
+    *   **Coin Earning:** 1 coin/hour for regular overtime, 2 coins/hour on weekends or national holidays.
+    *   **Holiday Detection:** Built-in national holiday catalog for Romania, US, UK, Germany, France (2025-2027) with company-level override support.
+    *   **Marketplace:** Browse and purchase items (electronics, accessories) with earned coins. Managers/owners can add custom items.
+    *   **Order Approval:** Purchases require manager/owner approval before fulfillment.
+    *   **Coin-Based Time Off:** Employees can use 8 coins = 1 day off as an alternative to PTO balance.
+    *   **Company Toggle:** Owners can enable/disable the entire coin system in settings.
 
 **Technical Implementations & Features:**
 
