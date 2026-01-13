@@ -8,7 +8,7 @@ import {
   Check, AlertCircle, ChevronRight, ChevronDown, LogOut,
   Download, Upload, Send, Eye, X, Plus, Inbox, Send as SendIcon,
   CloudUpload, Trash2, Laptop, Palmtree, Thermometer, CalendarDays, Info,
-  FolderOpen, Pencil, MapPin, Coins, Globe
+  FolderOpen, Pencil, MapPin
 } from "lucide-react";
 import { format } from "date-fns";
 import { Calendar } from "@/components/ui/calendar";
@@ -251,6 +251,7 @@ function EditableStatCard({
   icon: Icon, 
   label, 
   value, 
+  secondaryValue,
   color,
   testId,
   onClick,
@@ -259,6 +260,7 @@ function EditableStatCard({
   icon: typeof Zap; 
   label: string; 
   value: string | number; 
+  secondaryValue?: string;
   color: string;
   testId: string;
   onClick?: () => void;
@@ -283,6 +285,9 @@ function EditableStatCard({
             <div className="flex-1 min-w-0">
               <p className="text-2xl font-bold truncate">{value}</p>
               <p className="text-sm text-muted-foreground">{label}</p>
+              {secondaryValue && (
+                <p className="text-xs text-muted-foreground mt-1">{secondaryValue}</p>
+              )}
             </div>
             {onClick && !disabled && (
               <Pencil className="h-4 w-4 text-muted-foreground" />
@@ -565,17 +570,17 @@ function OverviewTab({
     : "Not set";
   
   const timezoneValue = user.timezone || "Not set";
-  const coinsValue = (user.coins || 0).toLocaleString();
   
   const canEdit = !isViewingOther;
   
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <EditableStatCard
           icon={MapPin}
           label="Location"
           value={locationValue}
+          secondaryValue={timezoneValue !== "Not set" ? `Timezone: ${timezoneValue}` : undefined}
           color="bg-cyan-100 dark:bg-cyan-900/30 text-cyan-600 dark:text-cyan-400"
           testId="stat-location"
           onClick={canEdit ? () => setLocationDialogOpen(true) : undefined}
@@ -589,20 +594,6 @@ function OverviewTab({
           testId="stat-working-hours"
           onClick={canEdit ? () => setWorkingHoursDialogOpen(true) : undefined}
           disabled={!canEdit}
-        />
-        <StatCard
-          icon={Coins}
-          label="Coins"
-          value={coinsValue}
-          color="bg-yellow-100 dark:bg-yellow-900/30 text-yellow-600 dark:text-yellow-400"
-          testId="stat-coins"
-        />
-        <StatCard
-          icon={Globe}
-          label="Timezone"
-          value={timezoneValue}
-          color="bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400"
-          testId="stat-timezone"
         />
       </div>
       
