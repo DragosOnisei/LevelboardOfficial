@@ -101,8 +101,15 @@ async function generateAssignmentsForCycle(cycleId: string): Promise<{ createdCo
     return { createdCount: 0, notificationCount: 0 };
   }
   
-  // Get all users
-  const allUsers = await storage.getAllUsers();
+  // Get users filtered by company if cycle has companyId (multi-tenant isolation)
+  let allUsers;
+  if (cycle.companyId) {
+    allUsers = await storage.getUsersByCompany(cycle.companyId);
+  } else {
+    // Fallback for cycles without companyId (legacy data)
+    console.warn(`[Assessment] Cycle ${cycleId} has no companyId - using unfiltered users`);
+    allUsers = await storage.getAllUsers();
+  }
   const createdAssignments: any[] = [];
   const notificationsToSend: Array<{ userId: string; notification: any }> = [];
   
@@ -306,16 +313,20 @@ async function autoUpdateWorkStatusFromTimeOff(): Promise<void> {
     
     // Only reset users whose status was SET BY the time-off system (workStatusSource = 'timeoff')
     // This prevents overwriting manual status changes
-    const allUsers = await storage.getAllUsers();
+    // Iterate by company for multi-tenant safety
+    const companyIds = await getAllCompanyIds();
     const timeOffStatuses = ['vacation', 'sick', 'remote'];
     
-    for (const user of allUsers) {
-      // Only reset if: has time-off status, was set automatically, and no active time-off today
-      if (timeOffStatuses.includes(user.workStatus) && 
-          user.workStatusSource === 'timeoff' && 
-          !todayUserIds.has(user.id)) {
-        await storage.updateUser(user.id, { workStatus: 'home', workStatusSource: 'manual' });
-        console.log(`[TimeOff] Reset ${user.displayName}'s status to home (time-off ended)`);
+    for (const companyId of companyIds) {
+      const companyUsers = await storage.getUsersByCompany(companyId);
+      for (const user of companyUsers) {
+        // Only reset if: has time-off status, was set automatically, and no active time-off today
+        if (timeOffStatuses.includes(user.workStatus) && 
+            user.workStatusSource === 'timeoff' && 
+            !todayUserIds.has(user.id)) {
+          await storage.updateUser(user.id, { workStatus: 'home', workStatusSource: 'manual' });
+          console.log(`[TimeOff] Reset ${user.displayName}'s status to home (time-off ended)`);
+        }
       }
     }
     
