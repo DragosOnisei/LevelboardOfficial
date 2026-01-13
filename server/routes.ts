@@ -1,4 +1,4 @@
-import type { Express } from "express";
+import type { Express, Request } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertNotificationSchema, insertXpEventSchema, insertUserSettingsSchema, insertTutorialSchema, insertXpRuleSchema, insertPointEventSchema, insertTutorialRequirementSchema, insertAssignmentSchema, insertAssignmentQuestionSchema, insertDepartmentSchema, insertEmployeeDocumentSchema, InsertEmployeeDocument, RANK_THRESHOLDS, RANKS, RANK_XP_THRESHOLDS, getMaxLevelForRank, getTierForRank, calculateLevelDeadline, insertAssessmentCycleSchema, insertAssessmentQuestionGroupSchema, insertAssessmentQuestionSchema, insertAssessmentAssignmentSchema, insertAssessmentAnswerSchema, type AssessmentCycleWithStats, insertManagerCareerTrackSchema, insertCustomSkillSchema } from "@shared/schema";
@@ -12,6 +12,49 @@ import { sendPushNotification, getVapidPublicKey } from './pushService';
 import { calculateProgression, synchronizeUserProgression, getProgressionUpdates } from './xp-progression-service';
 
 const REPLIT_SIDECAR_ENDPOINT = "http://127.0.0.1:1106";
+
+// === MULTI-TENANT CONTEXT HELPER ===
+// Extracts companyId from the authenticated user for data isolation
+interface TenantContext {
+  companyId: string | null;
+  userId: string | null;
+}
+
+async function getTenantContext(req: Request): Promise<TenantContext> {
+  const authUser = (req as any).user;
+  let companyId: string | null = null;
+  let userId: string | null = null;
+  
+  if (authUser) {
+    userId = authUser.id || authUser.claims?.sub || null;
+    if (userId) {
+      const authUserRecord = await authStorage.getUser(userId);
+      companyId = authUserRecord?.companyId || null;
+    }
+  }
+  
+  return { companyId, userId };
+}
+
+// Get users filtered by company - returns all users if no company context (dev mode)
+async function getUsersForTenant(req: Request): Promise<any[]> {
+  const { companyId } = await getTenantContext(req);
+  if (companyId) {
+    return await storage.getUsersByCompany(companyId);
+  }
+  console.warn("[Tenant] No company context - returning unfiltered users (dev mode only)");
+  return await storage.getAllUsers();
+}
+
+// For background jobs: get all unique company IDs to iterate over
+async function getAllCompanyIds(): Promise<string[]> {
+  const authUsers = await authStorage.getAllUsers();
+  const companyIds = new Set<string>();
+  for (const u of authUsers) {
+    if (u.companyId) companyIds.add(u.companyId);
+  }
+  return Array.from(companyIds);
+}
 
 async function signDocumentUploadURL(objectPath: string): Promise<string> {
   const pathParts = objectPath.startsWith('/') ? objectPath.slice(1).split('/') : objectPath.split('/');
@@ -459,8 +502,8 @@ export async function registerRoutes(
       const authResult = await db!.select().from(authUsers).where(eq(authUsers.email, email));
       const authUser = authResult[0];
       
-      // Get all users for comparison
-      const allUsers = await storage.getAllUsers();
+      // Get all users for comparison (filtered by tenant for multi-tenant isolation)
+      const allUsers = await getUsersForTenant(req);
       
       res.json({
         email,
@@ -492,49 +535,20 @@ export async function registerRoutes(
     const teamId = req.query.teamId as string;
     const departmentId = req.query.departmentId as string;
     
-    // Get authenticated user's company ID for multi-tenant filtering
-    const authUser = (req as any).user;
-    let companyId: string | null = null;
+    // Use tenant-aware user fetching
+    let users = await getUsersForTenant(req);
     
-    if (authUser) {
-      // Get company ID from auth user (session)
-      const authUserId = authUser.id || authUser.claims?.sub;
-      if (authUserId) {
-        const authUserRecord = await authStorage.getUser(authUserId);
-        companyId = authUserRecord?.companyId || null;
-      }
-    }
-    
-    let users;
-    if (companyId) {
-      // Filter by company first, then apply additional filters
-      const companyUsers = await storage.getUsersByCompany(companyId);
-      
-      if (role) {
-        users = companyUsers.filter(u => u.role === role);
-      } else if (teamId) {
-        users = companyUsers.filter(u => u.teamId === teamId);
-      } else if (departmentId) {
-        users = companyUsers.filter(u => u.departmentId === departmentId);
-      } else {
-        users = companyUsers;
-      }
-    } else {
-      // Fallback for dev/testing (no auth) - still use old behavior but log warning
-      console.warn("GET /api/users: No companyId found - returning unfiltered results (dev mode only)");
-      if (role) {
-        users = await storage.getUsersByRole(role as any);
-      } else if (teamId) {
-        users = await storage.getUsersByTeam(teamId);
-      } else if (departmentId) {
-        users = await storage.getUsersByDepartment(departmentId);
-      } else {
-        users = await storage.getAllUsers();
-      }
+    // Apply additional filters on the tenant-filtered list
+    if (role) {
+      users = users.filter(u => u.role === role);
+    } else if (teamId) {
+      users = users.filter(u => u.teamId === teamId);
+    } else if (departmentId) {
+      users = users.filter(u => u.departmentId === departmentId);
     }
     
     // Debug: log returned user IDs
-    console.log("GET /api/users returning", users.length, "users with IDs:", users.map((u: any) => u.id));
+    console.log("GET /api/users returning", users.length, "users");
     
     res.json(users);
   });
@@ -688,7 +702,7 @@ export async function registerRoutes(
       
       // Step 4: Notify managers when an employee changes their work status
       if (previousStatus !== workStatus && user.role === "employee" && user.departmentId) {
-        const allUsers = await storage.getAllUsers();
+        const allUsers = await getUsersForTenant(req);
         const departmentManagers = allUsers.filter(
           u => u.role === "manager" && u.departmentId === user.departmentId
         );
@@ -1075,7 +1089,7 @@ export async function registerRoutes(
       }
 
       // Check if user with this email already exists
-      const existingUsers = await storage.getAllUsers();
+      const existingUsers = await getUsersForTenant(req);
       const existingUser = existingUsers.find(u => u.email.toLowerCase() === email.toLowerCase());
       if (existingUser) {
         return res.status(400).json({ error: "A user with this email already exists" });
@@ -1142,7 +1156,7 @@ export async function registerRoutes(
       // If an auth user is logged in, look up their users table ID by email
       // (notifications are created with users.id, not auth_users.id)
       if (authUser?.email) {
-        const allUsers = await storage.getAllUsers();
+        const allUsers = await getUsersForTenant(req);
         const userRecord = allUsers.find(u => u.email?.toLowerCase() === authUser.email?.toLowerCase());
         if (userRecord) {
           userId = userRecord.id;
@@ -1198,7 +1212,7 @@ export async function registerRoutes(
       
       // Look up the user's users table ID by email
       if (authUser?.email) {
-        const allUsers = await storage.getAllUsers();
+        const allUsers = await getUsersForTenant(req);
         const userRecord = allUsers.find(u => u.email?.toLowerCase() === authUser.email?.toLowerCase());
         if (userRecord) {
           userId = userRecord.id;
@@ -1225,7 +1239,7 @@ export async function registerRoutes(
       
       // Look up the user's users table ID by email
       if (authUser?.email) {
-        const allUsers = await storage.getAllUsers();
+        const allUsers = await getUsersForTenant(req);
         const userRecord = allUsers.find(u => u.email?.toLowerCase() === authUser.email?.toLowerCase());
         if (userRecord) {
           userId = userRecord.id;
@@ -1515,7 +1529,7 @@ export async function registerRoutes(
         });
 
         // Notify owners about pending approval
-        const allUsers = await storage.getAllUsers();
+        const allUsers = await getUsersForTenant(req);
         const owners = allUsers.filter(u => u.role === "owner");
         for (const owner of owners) {
           await storage.createNotification({
@@ -2252,7 +2266,7 @@ export async function registerRoutes(
       });
     } else {
       // Owner
-      const allUsers = await storage.getAllUsers();
+      const allUsers = await getUsersForTenant(req);
       const departments = await storage.getAllDepartments();
       const teams = await storage.getAllTeams();
       const employees = allUsers.filter(u => u.role === "employee");
@@ -2761,7 +2775,7 @@ export async function registerRoutes(
       // Notify employees assigned to this career path about the changes
       if (ranks !== undefined && template.status === "active") {
         try {
-          const allUsers = await storage.getAllUsers();
+          const allUsers = await getUsersForTenant(req);
           const affectedEmployees = allUsers.filter(u => u.careerPathId === req.params.id && u.role === "employee");
           
           for (const employee of affectedEmployees) {
@@ -4784,7 +4798,7 @@ export async function registerRoutes(
       console.log("POST /api/documents - Session user id:", sessionUser.id, "Full auth user ownerLevel:", fullAuthUser?.ownerLevel);
 
       // Look up the auth user's role from storage by email (users table ID != auth_users ID)
-      const allUsers = await storage.getAllUsers();
+      const allUsers = await getUsersForTenant(req);
       let senderUser = allUsers.find(u => u.email?.toLowerCase() === sessionUser.email?.toLowerCase());
       console.log("Sender user found:", senderUser ? `${senderUser.displayName} (${senderUser.role})` : "NOT FOUND");
       
@@ -4837,7 +4851,7 @@ export async function registerRoutes(
       
       // Extra debug: check all users if not found
       if (!recipientUser) {
-        const allDbUsers = await storage.getAllUsers();
+        const allDbUsers = await getUsersForTenant(req);
         console.log("All users in DB (count):", allDbUsers.length);
         console.log("All user IDs:", allDbUsers.map(u => u.id));
         const matchingUser = allDbUsers.find(u => u.id === userId);
@@ -4894,16 +4908,16 @@ export async function registerRoutes(
       
       if (!recipientUser) {
         // List all users for debugging
-        const allUsers = await storage.getAllUsers();
-        console.log("All available users:", allUsers.map(u => ({ id: u.id, displayName: u.displayName, email: u.email })));
+        const allUsersDebug = await getUsersForTenant(req);
+        console.log("All available users:", allUsersDebug.map(u => ({ id: u.id, displayName: u.displayName, email: u.email })));
         
         // Include debug info in error message
-        const totalUsers = allUsers.length;
-        const directMatch = allUsers.some(u => u.id === userId);
-        const trimmedMatch = allUsers.some(u => u.id?.trim() === userId?.trim());
+        const totalUsers = allUsersDebug.length;
+        const directMatch = allUsersDebug.some(u => u.id === userId);
+        const trimmedMatch = allUsersDebug.some(u => u.id?.trim() === userId?.trim());
         
         console.log("User lookup failed. userId:", userId, "length:", userId?.length, "totalUsers:", totalUsers, "directMatch:", directMatch, "trimmedMatch:", trimmedMatch);
-        console.log("First 5 user IDs in DB:", allUsers.slice(0, 5).map(u => u.id));
+        console.log("First 5 user IDs in DB:", allUsersDebug.slice(0, 5).map(u => u.id));
         
         return res.status(404).json({ 
           error: `User not found. Requested ID: "${userId}" (len=${userId?.length}), DB has ${totalUsers} users, directMatch=${directMatch}` 
@@ -4955,7 +4969,7 @@ export async function registerRoutes(
       }
 
       // Look up the user's users table ID by email (documents use users.id, not auth_users.id)
-      const allUsers = await storage.getAllUsers();
+      const allUsers = await getUsersForTenant(req);
       const userRecord = allUsers.find(u => u.email?.toLowerCase() === authUser.email?.toLowerCase());
       
       if (!userRecord) {
@@ -5013,7 +5027,7 @@ export async function registerRoutes(
       }
 
       // Look up the user's users table ID by email (documents use users.id, not auth_users.id)
-      const allUsers = await storage.getAllUsers();
+      const allUsers = await getUsersForTenant(req);
       const userRecord = allUsers.find(u => u.email?.toLowerCase() === authUser.email?.toLowerCase());
       
       if (!userRecord) {
@@ -5061,7 +5075,7 @@ export async function registerRoutes(
       }
 
       // Look up the user's users table ID by email
-      const allUsers = await storage.getAllUsers();
+      const allUsers = await getUsersForTenant(req);
       const userRecord = allUsers.find(u => u.email?.toLowerCase() === authUser.email?.toLowerCase());
       
       if (!userRecord) {
@@ -5121,7 +5135,7 @@ export async function registerRoutes(
       }
 
       // Look up the user's users table ID by email
-      const allUsers = await storage.getAllUsers();
+      const allUsers = await getUsersForTenant(req);
       const userRecord = allUsers.find(u => u.email?.toLowerCase() === authUser.email?.toLowerCase());
 
       const document = await storage.getDocument(req.params.id);
@@ -5151,7 +5165,7 @@ export async function registerRoutes(
       }
 
       // Look up the user's users table ID by email
-      const allUsers = await storage.getAllUsers();
+      const allUsers = await getUsersForTenant(req);
       const userRecord = allUsers.find(u => u.email?.toLowerCase() === authUser.email?.toLowerCase());
       
       if (!userRecord) {
@@ -5205,7 +5219,7 @@ export async function registerRoutes(
       }
 
       // Look up the user's users table ID by email
-      const allUsers = await storage.getAllUsers();
+      const allUsers = await getUsersForTenant(req);
       const userRecord = allUsers.find(u => u.email?.toLowerCase() === authUser.email?.toLowerCase());
       
       if (!userRecord) {
@@ -5258,7 +5272,7 @@ export async function registerRoutes(
       }
 
       // Look up the user's users table ID by email
-      const allUsers = await storage.getAllUsers();
+      const allUsers = await getUsersForTenant(req);
       const userRecord = allUsers.find(u => u.email?.toLowerCase() === authUser.email?.toLowerCase());
       
       if (!userRecord) {
@@ -5324,7 +5338,7 @@ export async function registerRoutes(
       }
 
       // Look up the user's users table ID by email
-      const allUsers = await storage.getAllUsers();
+      const allUsers = await getUsersForTenant(req);
       const userRecord = allUsers.find(u => u.email?.toLowerCase() === authUser.email?.toLowerCase());
       
       if (!userRecord) {
@@ -5366,7 +5380,7 @@ export async function registerRoutes(
       }
 
       // Look up the user's users table ID by email
-      const allUsers = await storage.getAllUsers();
+      const allUsers = await getUsersForTenant(req);
       const userRecord = allUsers.find(u => u.email?.toLowerCase() === authUser.email?.toLowerCase());
       
       if (!userRecord) {
@@ -5419,7 +5433,7 @@ export async function registerRoutes(
       }
 
       // Look up the user's users table record by email
-      const allUsers = await storage.getAllUsers();
+      const allUsers = await getUsersForTenant(req);
       const userRecord = allUsers.find(u => u.email?.toLowerCase() === authUser.email?.toLowerCase());
       
       if (!userRecord) {
@@ -5463,7 +5477,7 @@ export async function registerRoutes(
       }
 
       // Look up the user's users table record by email
-      const allUsers = await storage.getAllUsers();
+      const allUsers = await getUsersForTenant(req);
       const userRecord = allUsers.find(u => u.email?.toLowerCase() === authUser.email?.toLowerCase());
       
       if (!userRecord) {
@@ -5507,7 +5521,7 @@ export async function registerRoutes(
       }
 
       // Look up the user's users table record by email
-      const allUsers = await storage.getAllUsers();
+      const allUsers = await getUsersForTenant(req);
       const userRecord = allUsers.find(u => u.email?.toLowerCase() === authUser.email?.toLowerCase());
       
       if (!userRecord) {
@@ -5846,7 +5860,7 @@ export async function registerRoutes(
       
       if (userRecord.role === "owner") {
         // Owners can see all shifts
-        const allUsers = await storage.getAllUsers();
+        const allUsers = await getUsersForTenant(req);
         for (const user of allUsers) {
           if (user.role === "employee" || user.role === "manager") {
             const userShifts = await storage.getShiftHistoryByUser(user.id);
@@ -5859,7 +5873,7 @@ export async function registerRoutes(
           return res.json({ shifts: [] });
         }
         const departmentShifts = await storage.getShiftSessionsByDepartment(userRecord.departmentId);
-        const allUsers = await storage.getAllUsers();
+        const allUsers = await getUsersForTenant(req);
         const userMap = new Map(allUsers.map(u => [u.id, u]));
         shifts = departmentShifts.map(s => ({ ...s, user: userMap.get(s.userId) }));
       }
@@ -5915,7 +5929,7 @@ export async function registerRoutes(
       // Managers → notify owners
       // Owners → no notification needed
       if (userRecord.role !== "owner" && userRecord.departmentId) {
-        const allUsers = await storage.getAllUsers();
+        const allUsers = await getUsersForTenant(req);
         
         let notifyUsers: typeof allUsers = [];
         
@@ -6080,7 +6094,7 @@ export async function registerRoutes(
       // Managers → notify owners
       // Owners → no notification needed
       if (userRecord.role !== "owner" && userRecord.departmentId) {
-        const allUsers = await storage.getAllUsers();
+        const allUsers = await getUsersForTenant(req);
         
         let notifyUsers: typeof allUsers = [];
         
@@ -6162,7 +6176,7 @@ export async function registerRoutes(
 
       // Send notification to department managers (unless user is owner)
       if (userRecord.role !== "owner" && userRecord.departmentId) {
-        const allUsers = await storage.getAllUsers();
+        const allUsers = await getUsersForTenant(req);
         const departmentManagers = allUsers.filter(u => 
           u.role === "manager" && u.departmentId === userRecord.departmentId
         );
@@ -6222,7 +6236,7 @@ export async function registerRoutes(
 
       // Send notification to department managers (unless user is owner)
       if (userRecord.role !== "owner" && userRecord.departmentId) {
-        const allUsers = await storage.getAllUsers();
+        const allUsers = await getUsersForTenant(req);
         const departmentManagers = allUsers.filter(u => 
           u.role === "manager" && u.departmentId === userRecord.departmentId
         );
@@ -6269,7 +6283,7 @@ export async function registerRoutes(
       }
 
       // Get all users in the manager's department
-      const allUsers = await storage.getAllUsers();
+      const allUsers = await getUsersForTenant(req);
       const departmentUsers = userRecord.role === "owner" 
         ? allUsers.filter(u => u.role !== "owner")
         : allUsers.filter(u => u.departmentId === userRecord.departmentId && u.id !== userRecord.id);
@@ -6330,7 +6344,7 @@ export async function registerRoutes(
 
       // Get all departments
       const allDepartments = await storage.getAllDepartments();
-      const allUsers = await storage.getAllUsers();
+      const allUsers = await getUsersForTenant(req);
       const activeShifts = await storage.getAllActiveShifts();
 
       const departmentOverviews = await Promise.all(allDepartments.map(async (dept) => {
@@ -6389,7 +6403,7 @@ export async function registerRoutes(
         return res.status(401).json({ error: "Not authenticated" });
       }
 
-      const allUsers = await storage.getAllUsers();
+      const allUsers = await getUsersForTenant(req);
       const usersWithEntry = allUsers.filter(u => u.currentRank === "Entry" && u.careerPathId);
       
       const results: { userId: string; displayName: string; oldRank: string; newRank: string }[] = [];
@@ -6496,7 +6510,7 @@ export async function registerRoutes(
       // Employees submit requests → notify department managers (excluding themselves)
       if (user.role === "manager" || user.role === "owner") {
         // Manager/Owner submitting - notify all company owners except themselves
-        const allUsers = await storage.getAllUsers();
+        const allUsers = await getUsersForTenant(req);
         const companyOwners = allUsers.filter(u => 
           u.role === "owner" && 
           u.id !== user.id // Don't notify yourself
@@ -7076,7 +7090,7 @@ export async function registerRoutes(
         
         if (questionGroups.length > 0) {
           // Get all users
-          const allUsers = await storage.getAllUsers();
+          const allUsers = await getUsersForTenant(req);
           const createdAssignments: any[] = [];
           const notificationsToSend: Array<{ userId: string; notification: any }> = [];
           
@@ -7706,7 +7720,7 @@ export async function registerRoutes(
       }
       
       // Get all employees and managers
-      const allUsers = await storage.getAllUsers();
+      const allUsers = await getUsersForTenant(req);
       const employees = allUsers.filter(u => u.role === "employee" || u.role === "manager");
       const managers = allUsers.filter(u => u.role === "manager" || u.role === "owner");
       
