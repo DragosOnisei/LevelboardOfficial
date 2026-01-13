@@ -2442,22 +2442,8 @@ function TimeOffTab({
   });
   const coinRewardsEnabled = companySettings?.coinRewardsEnabled ?? false;
   
-  // Fetch coin cost when dates are selected and using coins
-  const { data: coinCostData } = useQuery<{ coinCost: number; days: number }>({
-    queryKey: ["/api/time-off/coin-cost", selectedDates.map(d => format(d, "yyyy-MM-dd")).sort()],
-    queryFn: async () => {
-      if (selectedDates.length === 0) return { coinCost: 0, days: 0 };
-      const sortedDates = selectedDates.map(d => format(d, "yyyy-MM-dd")).sort();
-      const startDate = sortedDates[0];
-      const endDate = sortedDates[sortedDates.length - 1];
-      const response = await fetch(`/api/time-off/coin-cost?startDate=${startDate}&endDate=${endDate}`);
-      if (!response.ok) return { coinCost: selectedDates.length * 8, days: selectedDates.length };
-      return response.json();
-    },
-    enabled: useCoinBased && selectedDates.length > 0,
-  });
-  
-  const coinCost = coinCostData?.coinCost ?? selectedDates.length * 8;
+  // Calculate coin cost based on selected dates (8 coins per day)
+  const coinCost = selectedDates.length * 8;
   const hasInsufficientCoins = useCoinBased && coinCost > userCoins;
   
   // Fetch both US and RO holidays
