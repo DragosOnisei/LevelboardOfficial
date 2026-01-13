@@ -106,9 +106,9 @@ async function generateAssignmentsForCycle(cycleId: string): Promise<{ createdCo
   if (cycle.companyId) {
     allUsers = await storage.getUsersByCompany(cycle.companyId);
   } else {
-    // Fallback for cycles without companyId (legacy data)
-    console.warn(`[Assessment] Cycle ${cycleId} has no companyId - using unfiltered users`);
-    allUsers = await storage.getAllUsers();
+    // Skip cycles without companyId to prevent cross-tenant data access
+    console.warn(`[Assessment] Cycle ${cycleId} has no companyId - skipping to prevent cross-tenant access`);
+    return { createdCount: 0, notificationCount: 0 };
   }
   const createdAssignments: any[] = [];
   const notificationsToSend: Array<{ userId: string; notification: any }> = [];
@@ -6995,6 +6995,12 @@ export async function registerRoutes(
         return res.status(403).json({ error: "Only owners can create assessment cycles" });
       }
       
+      // Get companyId from tenant context for multi-tenant isolation
+      const { companyId } = await getTenantContext(req);
+      if (!companyId) {
+        console.warn("[Assessment] Creating cycle without companyId - tenant context unavailable");
+      }
+      
       const validatedData = insertAssessmentCycleSchema.parse({
         ...req.body,
         kickoffDate: req.body.kickoffDate ? new Date(req.body.kickoffDate) : undefined,
@@ -7002,6 +7008,7 @@ export async function registerRoutes(
         managerAssessmentDeadline: req.body.managerAssessmentDeadline ? new Date(req.body.managerAssessmentDeadline) : undefined,
         discussionDeadline: req.body.discussionDeadline ? new Date(req.body.discussionDeadline) : undefined,
         createdBy: currentUser.id,
+        companyId: companyId, // Multi-tenant: associate cycle with company
       });
       
       const cycle = await storage.createAssessmentCycle(validatedData);

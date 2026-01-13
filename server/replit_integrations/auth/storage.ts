@@ -7,6 +7,7 @@ import { eq } from "drizzle-orm";
 // (IMPORTANT) These user operations are mandatory for Replit Auth.
 export interface IAuthStorage {
   getUser(id: string): Promise<User | undefined>;
+  getAllUsers(): Promise<User[]>;
   upsertUser(user: UpsertUser): Promise<User>;
 }
 
@@ -15,6 +16,11 @@ class AuthStorage implements IAuthStorage {
     if (!db) throw new Error("Database not initialized");
     const [user] = await db.select().from(authUsers).where(eq(authUsers.id, id));
     return user;
+  }
+
+  async getAllUsers(): Promise<User[]> {
+    if (!db) throw new Error("Database not initialized");
+    return await db.select().from(authUsers);
   }
 
   async upsertUser(userData: UpsertUser): Promise<User> {
