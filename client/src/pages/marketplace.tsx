@@ -472,10 +472,11 @@ export default function MarketplacePage() {
   const isManager = user?.role === "manager" || user?.role === "owner";
   const isOwner = user?.role === "owner";
   
-  const { data: balance = 0, isLoading: balanceLoading } = useQuery<number>({
+  const { data: balanceData, isLoading: balanceLoading } = useQuery<{ balance: number }>({
     queryKey: ["/api/coins/balance"],
     enabled: !!user,
   });
+  const balance = balanceData?.balance ?? 0;
   
   const { data: items = [], isLoading: itemsLoading } = useQuery<MarketplaceItem[]>({
     queryKey: ["/api/marketplace/items"],
