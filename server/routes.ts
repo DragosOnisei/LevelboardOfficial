@@ -8604,7 +8604,7 @@ export async function registerRoutes(
       }
       
       // Add coins to employee
-      await storage.addCoins(employeeId, Math.floor(amount), reason || "Owner reward");
+      await storage.addCoins(employeeId, companyId!, Math.floor(amount), "owner_reward", reason || "Owner reward");
       
       res.json({ success: true });
     } catch (error) {
