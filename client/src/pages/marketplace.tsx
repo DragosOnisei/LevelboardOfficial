@@ -255,9 +255,9 @@ function OrderCard({
                 <div className="flex items-center gap-2 mt-3">
                   <Button
                     size="sm"
-                    variant="outline"
                     onClick={onReject}
                     disabled={isPending}
+                    className="bg-red-600 hover:bg-red-700 text-white"
                     data-testid={`button-reject-order-${order.id}`}
                   >
                     <XCircle className="h-4 w-4 mr-1" />
