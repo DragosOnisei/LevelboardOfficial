@@ -751,8 +751,8 @@ export async function registerRoutes(
   // Update user (avatar, displayName, etc.)
   app.patch("/api/users/:id", async (req, res) => {
     try {
-      const { avatar, displayName, role, currentRank, bio, titleLabel, level, workStatus } = req.body;
-      const updates: Partial<{ avatar: string | null; displayName: string; role: string; currentRank: string; bio: string | null; titleLabel: string; level: number; workStatus: string; workStatusSource: string }> = {};
+      const { avatar, displayName, role, currentRank, bio, titleLabel, level, workStatus, country, city, timezone, workingHoursStart, workingHoursEnd } = req.body;
+      const updates: Partial<{ avatar: string | null; displayName: string; role: string; currentRank: string; bio: string | null; titleLabel: string; level: number; workStatus: string; workStatusSource: string; country: string | null; city: string | null; timezone: string | null; workingHoursStart: string | null; workingHoursEnd: string | null }> = {};
       
       console.log(`[PATCH /api/users/${req.params.id}] Request body:`, { workStatus, displayName, avatar: avatar ? "present" : "none" });
       
@@ -775,6 +775,11 @@ export async function registerRoutes(
         updates.workStatus = workStatus;
         updates.workStatusSource = 'manual';
       }
+      if (country !== undefined) updates.country = country;
+      if (city !== undefined) updates.city = city;
+      if (timezone !== undefined) updates.timezone = timezone;
+      if (workingHoursStart !== undefined) updates.workingHoursStart = workingHoursStart;
+      if (workingHoursEnd !== undefined) updates.workingHoursEnd = workingHoursEnd;
       
       // Try direct ID lookup first
       let user = await storage.updateUser(req.params.id, updates);

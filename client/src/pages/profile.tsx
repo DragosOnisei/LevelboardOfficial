@@ -8,7 +8,7 @@ import {
   Check, AlertCircle, ChevronRight, ChevronDown, LogOut,
   Download, Upload, Send, Eye, X, Plus, Inbox, Send as SendIcon,
   CloudUpload, Trash2, Laptop, Palmtree, Thermometer, CalendarDays, Info,
-  FolderOpen, Pencil
+  FolderOpen, Pencil, MapPin, Coins, Globe
 } from "lucide-react";
 import { format } from "date-fns";
 import { Calendar } from "@/components/ui/calendar";
@@ -139,6 +139,33 @@ const RARITY_COLORS: Record<string, string> = {
   special: "bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 border-green-300 dark:border-green-700",
 };
 
+const COUNTRIES_CITIES: Record<string, string[]> = {
+  "Romania": ["Bucharest", "Cluj-Napoca", "Timisoara"],
+  "United States": ["New York", "Los Angeles", "Chicago", "San Francisco"],
+  "United Kingdom": ["London", "Manchester", "Birmingham"],
+  "Germany": ["Berlin", "Munich", "Frankfurt"],
+  "France": ["Paris", "Lyon", "Marseille"],
+};
+
+const CITY_TIMEZONES: Record<string, string> = {
+  "Bucharest": "Europe/Bucharest",
+  "Cluj-Napoca": "Europe/Bucharest",
+  "Timisoara": "Europe/Bucharest",
+  "New York": "America/New_York",
+  "Los Angeles": "America/Los_Angeles",
+  "Chicago": "America/Chicago",
+  "San Francisco": "America/Los_Angeles",
+  "London": "Europe/London",
+  "Manchester": "Europe/London",
+  "Birmingham": "Europe/London",
+  "Berlin": "Europe/Berlin",
+  "Munich": "Europe/Berlin",
+  "Frankfurt": "Europe/Berlin",
+  "Paris": "Europe/Paris",
+  "Lyon": "Europe/Paris",
+  "Marseille": "Europe/Paris",
+};
+
 interface DocumentItem {
   id: string;
   userId: string;
@@ -220,6 +247,250 @@ function StatCard({
   );
 }
 
+function EditableStatCard({ 
+  icon: Icon, 
+  label, 
+  value, 
+  color,
+  testId,
+  onClick,
+  disabled
+}: { 
+  icon: typeof Zap; 
+  label: string; 
+  value: string | number; 
+  color: string;
+  testId: string;
+  onClick?: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3 }}
+    >
+      <Card 
+        data-testid={testId}
+        className={onClick && !disabled ? "cursor-pointer hover-elevate" : ""}
+        onClick={onClick && !disabled ? onClick : undefined}
+      >
+        <CardContent className="pt-6">
+          <div className="flex items-center gap-3">
+            <div className={`p-2 rounded-lg ${color}`}>
+              <Icon className="h-5 w-5" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-2xl font-bold truncate">{value}</p>
+              <p className="text-sm text-muted-foreground">{label}</p>
+            </div>
+            {onClick && !disabled && (
+              <Pencil className="h-4 w-4 text-muted-foreground" />
+            )}
+          </div>
+        </CardContent>
+      </Card>
+    </motion.div>
+  );
+}
+
+function LocationDialog({
+  open,
+  onOpenChange,
+  currentCountry,
+  currentCity,
+  onSave,
+  isPending,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  currentCountry: string | null;
+  currentCity: string | null;
+  onSave: (country: string, city: string, timezone: string) => void;
+  isPending: boolean;
+}) {
+  const [country, setCountry] = useState(currentCountry || "");
+  const [city, setCity] = useState(currentCity || "");
+  
+  useEffect(() => {
+    if (open) {
+      setCountry(currentCountry || "");
+      setCity(currentCity || "");
+    }
+  }, [open, currentCountry, currentCity]);
+  
+  const availableCities = country ? COUNTRIES_CITIES[country] || [] : [];
+  
+  const handleSave = () => {
+    if (!country || !city) return;
+    const timezone = CITY_TIMEZONES[city] || "";
+    onSave(country, city, timezone);
+  };
+  
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <MapPin className="h-5 w-5" />
+            Edit Location
+          </DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4 py-4">
+          <div className="space-y-2">
+            <Label htmlFor="country">Country</Label>
+            <Select value={country} onValueChange={(val) => { setCountry(val); setCity(""); }}>
+              <SelectTrigger id="country" data-testid="select-country">
+                <SelectValue placeholder="Select country" />
+              </SelectTrigger>
+              <SelectContent>
+                {Object.keys(COUNTRIES_CITIES).map((c) => (
+                  <SelectItem key={c} value={c}>{c}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="city">City</Label>
+            <Select value={city} onValueChange={setCity} disabled={!country}>
+              <SelectTrigger id="city" data-testid="select-city">
+                <SelectValue placeholder={country ? "Select city" : "Select country first"} />
+              </SelectTrigger>
+              <SelectContent>
+                {availableCities.map((c) => (
+                  <SelectItem key={c} value={c}>{c}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          {city && CITY_TIMEZONES[city] && (
+            <div className="p-3 rounded-lg bg-muted">
+              <p className="text-sm text-muted-foreground">Timezone will be set to:</p>
+              <p className="font-medium">{CITY_TIMEZONES[city]}</p>
+            </div>
+          )}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button 
+            onClick={handleSave} 
+            disabled={!country || !city || isPending}
+            data-testid="button-save-location"
+          >
+            {isPending ? "Saving..." : "Save"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function WorkingHoursDialog({
+  open,
+  onOpenChange,
+  currentStart,
+  currentEnd,
+  onSave,
+  isPending,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  currentStart: string | null;
+  currentEnd: string | null;
+  onSave: (start: string, end: string) => void;
+  isPending: boolean;
+}) {
+  const [startTime, setStartTime] = useState(currentStart || "09:00");
+  const [endTime, setEndTime] = useState(currentEnd || "18:00");
+  const [error, setError] = useState("");
+  
+  useEffect(() => {
+    if (open) {
+      setStartTime(currentStart || "09:00");
+      setEndTime(currentEnd || "18:00");
+      setError("");
+    }
+  }, [open, currentStart, currentEnd]);
+  
+  const validateHours = () => {
+    const [startH, startM] = startTime.split(":").map(Number);
+    const [endH, endM] = endTime.split(":").map(Number);
+    const startMinutes = startH * 60 + startM;
+    const endMinutes = endH * 60 + endM;
+    const diffMinutes = endMinutes - startMinutes;
+    return diffMinutes === 540;
+  };
+  
+  const handleSave = () => {
+    if (!validateHours()) {
+      setError("Working hours must total exactly 9 hours (8-hour shift + 1-hour break)");
+      return;
+    }
+    setError("");
+    onSave(startTime, endTime);
+  };
+  
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Clock className="h-5 w-5" />
+            Edit Working Hours
+          </DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4 py-4">
+          <p className="text-sm text-muted-foreground">
+            Set your work schedule. Total working hours must be exactly 9 hours (8-hour shift + 1-hour break).
+          </p>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="start-time">Start Time</Label>
+              <Input
+                id="start-time"
+                type="time"
+                value={startTime}
+                onChange={(e) => { setStartTime(e.target.value); setError(""); }}
+                data-testid="input-start-time"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="end-time">End Time</Label>
+              <Input
+                id="end-time"
+                type="time"
+                value={endTime}
+                onChange={(e) => { setEndTime(e.target.value); setError(""); }}
+                data-testid="input-end-time"
+              />
+            </div>
+          </div>
+          {error && (
+            <div className="flex items-center gap-2 p-3 rounded-lg bg-destructive/10 text-destructive">
+              <AlertCircle className="h-4 w-4" />
+              <p className="text-sm">{error}</p>
+            </div>
+          )}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button 
+            onClick={handleSave} 
+            disabled={isPending}
+            data-testid="button-save-hours"
+          >
+            {isPending ? "Saving..." : "Save"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function OverviewTab({ 
   user, 
   departmentName, 
@@ -241,13 +512,100 @@ function OverviewTab({
   targetUserId?: string;
   viewerRole?: "employee" | "manager" | "owner";
 }) {
+  const { toast } = useToast();
+  const [locationDialogOpen, setLocationDialogOpen] = useState(false);
+  const [workingHoursDialogOpen, setWorkingHoursDialogOpen] = useState(false);
+  
+  const updateUserMutation = useMutation({
+    mutationFn: async (data: { country?: string; city?: string; timezone?: string; workingHoursStart?: string; workingHoursEnd?: string }) => {
+      if (!user) throw new Error("No user");
+      const res = await apiRequest("PATCH", `/api/users/${user.id}`, data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/me"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+      toast({
+        title: "Profile Updated",
+        description: "Your profile has been updated successfully.",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Update Failed",
+        description: error.message || "Failed to update profile.",
+        variant: "destructive",
+      });
+    },
+  });
+  
+  const handleSaveLocation = (country: string, city: string, timezone: string) => {
+    updateUserMutation.mutate({ country, city, timezone }, {
+      onSuccess: () => setLocationDialogOpen(false),
+    });
+  };
+  
+  const handleSaveWorkingHours = (start: string, end: string) => {
+    updateUserMutation.mutate({ workingHoursStart: start, workingHoursEnd: end }, {
+      onSuccess: () => setWorkingHoursDialogOpen(false),
+    });
+  };
+  
   if (!user) return null;
   
   const ptoRemaining = (user.ptoDaysTotal || 21) - (user.ptoDaysUsed || 0);
   const isOwner = user.role === "owner";
   
+  const locationValue = user.city && user.country 
+    ? `${user.city}, ${user.country}` 
+    : "Not set";
+  
+  const workingHoursValue = user.workingHoursStart && user.workingHoursEnd
+    ? `${user.workingHoursStart} - ${user.workingHoursEnd}`
+    : "Not set";
+  
+  const timezoneValue = user.timezone || "Not set";
+  const coinsValue = (user.coins || 0).toLocaleString();
+  
+  const canEdit = !isViewingOther;
+  
   return (
     <div className="space-y-6">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <EditableStatCard
+          icon={MapPin}
+          label="Location"
+          value={locationValue}
+          color="bg-cyan-100 dark:bg-cyan-900/30 text-cyan-600 dark:text-cyan-400"
+          testId="stat-location"
+          onClick={canEdit ? () => setLocationDialogOpen(true) : undefined}
+          disabled={!canEdit}
+        />
+        <EditableStatCard
+          icon={Clock}
+          label="Working Hours"
+          value={workingHoursValue}
+          color="bg-orange-100 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400"
+          testId="stat-working-hours"
+          onClick={canEdit ? () => setWorkingHoursDialogOpen(true) : undefined}
+          disabled={!canEdit}
+        />
+        <StatCard
+          icon={Coins}
+          label="Coins"
+          value={coinsValue}
+          color="bg-yellow-100 dark:bg-yellow-900/30 text-yellow-600 dark:text-yellow-400"
+          testId="stat-coins"
+        />
+        <StatCard
+          icon={Globe}
+          label="Timezone"
+          value={timezoneValue}
+          color="bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400"
+          testId="stat-timezone"
+        />
+      </div>
+      
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {isOwner ? (
           <>
@@ -368,6 +726,24 @@ function OverviewTab({
         viewOnly={isViewingOther}
         targetUserId={targetUserId}
         viewerRole={viewerRole}
+      />
+      
+      <LocationDialog
+        open={locationDialogOpen}
+        onOpenChange={setLocationDialogOpen}
+        currentCountry={user.country || null}
+        currentCity={user.city || null}
+        onSave={handleSaveLocation}
+        isPending={updateUserMutation.isPending}
+      />
+      
+      <WorkingHoursDialog
+        open={workingHoursDialogOpen}
+        onOpenChange={setWorkingHoursDialogOpen}
+        currentStart={user.workingHoursStart || null}
+        currentEnd={user.workingHoursEnd || null}
+        onSave={handleSaveWorkingHours}
+        isPending={updateUserMutation.isPending}
       />
     </div>
   );
