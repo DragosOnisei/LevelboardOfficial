@@ -25,6 +25,7 @@ export const companies = pgTable("companies", {
   accentColor: varchar("accent_color").default("#22c55e"),
   departments: jsonb("departments").default([]),
   houseRewardPeriod: varchar("house_reward_period").default("monthly"),
+  coinRewardsEnabled: boolean("coin_rewards_enabled").default(true), // Toggle for coin-based rewards system
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

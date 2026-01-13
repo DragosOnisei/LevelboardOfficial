@@ -938,12 +938,15 @@ export const timeOffRequests = pgTable("time_off_requests", {
   companyId: varchar("company_id"), // Multi-tenant: links time-off request to company
   userId: varchar("user_id").notNull(),
   departmentId: varchar("department_id"),
-  type: text("type").notNull(), // pto, sick, remote
+  type: text("type").notNull(), // pto, sick, remote, coin_day_off
   status: text("status").notNull().default("pending"), // pending, approved, denied, cancelled
   notes: text("notes"), // Employee notes when submitting
   managerNotes: text("manager_notes"), // Manager notes when approving/denying
   reviewedBy: varchar("reviewed_by"), // Manager who reviewed
   reviewedAt: timestamp("reviewed_at"),
+  // Coin-based time off fields
+  coinCost: integer("coin_cost"), // Number of coins required (8 per day)
+  coinsHeld: boolean("coins_held").default(false), // Whether coins have been held/deducted
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
@@ -1150,6 +1153,147 @@ export interface AssessmentAssignmentWithDetails extends AssessmentAssignment {
   assessorName: string;
   cycleName: string;
   questions: AssessmentQuestionWithAnswers[];
+}
+
+// ============================================
+// COIN REWARDS SYSTEM
+// ============================================
+
+// Overtime sessions - tracking overtime after 8-hour shift cap
+export const overtimeSessions = pgTable("overtime_sessions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  companyId: varchar("company_id").notNull(), // Multi-tenant isolation
+  userId: varchar("user_id").notNull(),
+  shiftSessionId: varchar("shift_session_id").notNull(), // Links to the original shift
+  sessionDate: text("session_date").notNull(), // YYYY-MM-DD format
+  startAt: timestamp("start_at").notNull(),
+  endAt: timestamp("end_at"), // null if still active
+  durationMinutes: integer("duration_minutes").default(0),
+  isWeekend: boolean("is_weekend").default(false),
+  isHoliday: boolean("is_holiday").default(false),
+  holidayName: text("holiday_name"), // Name of holiday if applicable
+  coinsAwarded: integer("coins_awarded").default(0),
+  status: text("status").notNull().default("active"), // active, completed
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertOvertimeSessionSchema = createInsertSchema(overtimeSessions).omit({ id: true, createdAt: true });
+export type OvertimeSession = typeof overtimeSessions.$inferSelect;
+export type InsertOvertimeSession = z.infer<typeof insertOvertimeSessionSchema>;
+
+// Coin transactions - ledger for all coin changes
+export const COIN_TRANSACTION_SOURCES = ["overtime", "weekend_bonus", "holiday_bonus", "time_off_redeem", "marketplace_purchase", "marketplace_refund", "manual_adjust"] as const;
+export type CoinTransactionSource = typeof COIN_TRANSACTION_SOURCES[number];
+
+export const coinTransactions = pgTable("coin_transactions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  companyId: varchar("company_id").notNull(), // Multi-tenant isolation
+  userId: varchar("user_id").notNull(),
+  source: text("source").notNull(), // overtime, weekend_bonus, holiday_bonus, time_off_redeem, marketplace_purchase, etc.
+  referenceId: varchar("reference_id"), // ID of related entity (overtime_session_id, order_id, etc.)
+  deltaCoins: integer("delta_coins").notNull(), // Positive for earned, negative for spent
+  balanceAfter: integer("balance_after").notNull(), // Running balance after this transaction
+  description: text("description"), // Human-readable description
+  metadata: jsonb("metadata"), // Additional data
+  occurredAt: timestamp("occurred_at").defaultNow(),
+});
+
+export const insertCoinTransactionSchema = createInsertSchema(coinTransactions).omit({ id: true, occurredAt: true });
+export type CoinTransaction = typeof coinTransactions.$inferSelect;
+export type InsertCoinTransaction = z.infer<typeof insertCoinTransactionSchema>;
+
+// Holiday catalog - national holidays by country
+export const holidayCatalog = pgTable("holiday_catalog", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  countryCode: text("country_code").notNull(), // ISO country code (e.g., "RO", "US", "GB")
+  date: text("date").notNull(), // YYYY-MM-DD format
+  name: text("name").notNull(),
+  isNational: boolean("is_national").default(true),
+  year: integer("year").notNull(),
+});
+
+export const insertHolidayCatalogSchema = createInsertSchema(holidayCatalog).omit({ id: true });
+export type HolidayCatalogEntry = typeof holidayCatalog.$inferSelect;
+export type InsertHolidayCatalogEntry = z.infer<typeof insertHolidayCatalogSchema>;
+
+// Company holiday overrides - custom holidays per company
+export const companyHolidayOverrides = pgTable("company_holiday_overrides", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  companyId: varchar("company_id").notNull(),
+  date: text("date").notNull(), // YYYY-MM-DD format
+  name: text("name").notNull(),
+  isWorkday: boolean("is_workday").default(false), // true if this normally-holiday is a workday
+  createdBy: varchar("created_by"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertCompanyHolidayOverrideSchema = createInsertSchema(companyHolidayOverrides).omit({ id: true, createdAt: true });
+export type CompanyHolidayOverride = typeof companyHolidayOverrides.$inferSelect;
+export type InsertCompanyHolidayOverride = z.infer<typeof insertCompanyHolidayOverrideSchema>;
+
+// Marketplace items - products for sale with coins
+export const marketplaceItems = pgTable("marketplace_items", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  companyId: varchar("company_id"), // null for global default items, non-null for company-specific
+  name: text("name").notNull(),
+  description: text("description"),
+  imageUrl: text("image_url"),
+  coinCost: integer("coin_cost").notNull(),
+  category: text("category"), // e.g., "electronics", "accessories", "office"
+  isActive: boolean("is_active").default(true),
+  stockQuantity: integer("stock_quantity"), // null = unlimited
+  createdBy: varchar("created_by"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertMarketplaceItemSchema = createInsertSchema(marketplaceItems).omit({ id: true, createdAt: true, updatedAt: true });
+export type MarketplaceItem = typeof marketplaceItems.$inferSelect;
+export type InsertMarketplaceItem = z.infer<typeof insertMarketplaceItemSchema>;
+
+// Marketplace orders - purchase requests with approval workflow
+export const MARKETPLACE_ORDER_STATUSES = ["pending", "approved", "rejected", "fulfilled", "cancelled"] as const;
+export type MarketplaceOrderStatus = typeof MARKETPLACE_ORDER_STATUSES[number];
+
+export const marketplaceOrders = pgTable("marketplace_orders", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  companyId: varchar("company_id").notNull(), // Multi-tenant isolation
+  userId: varchar("user_id").notNull(), // Buyer
+  itemId: varchar("item_id").notNull(), // The item being purchased
+  itemNameSnapshot: text("item_name_snapshot").notNull(), // Snapshot of item name at time of order
+  itemCoinCostSnapshot: integer("item_coin_cost_snapshot").notNull(), // Snapshot of coin cost at time of order
+  quantity: integer("quantity").notNull().default(1),
+  totalCoinCost: integer("total_coin_cost").notNull(),
+  status: text("status").notNull().default("pending"), // pending, approved, rejected, fulfilled, cancelled
+  notes: text("notes"), // Employee notes
+  reviewedBy: varchar("reviewed_by"),
+  reviewedAt: timestamp("reviewed_at"),
+  reviewerNotes: text("reviewer_notes"),
+  fulfilledAt: timestamp("fulfilled_at"),
+  submittedAt: timestamp("submitted_at").defaultNow(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertMarketplaceOrderSchema = createInsertSchema(marketplaceOrders).omit({ 
+  id: true, 
+  reviewedBy: true, 
+  reviewedAt: true, 
+  reviewerNotes: true,
+  fulfilledAt: true,
+  submittedAt: true,
+  createdAt: true, 
+  updatedAt: true 
+});
+export type MarketplaceOrder = typeof marketplaceOrders.$inferSelect;
+export type InsertMarketplaceOrder = z.infer<typeof insertMarketplaceOrderSchema>;
+
+// Extended marketplace order type with item and user details
+export interface MarketplaceOrderWithDetails extends MarketplaceOrder {
+  userName?: string;
+  userAvatar?: string;
+  userEmail?: string;
+  itemImageUrl?: string;
 }
 
 // Export auth models

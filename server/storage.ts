@@ -98,7 +98,21 @@ import {
   assessmentQuestionGroups,
   assessmentQuestions,
   assessmentAssignments,
-  assessmentAnswers
+  assessmentAnswers,
+  // Coin rewards system
+  type OvertimeSession, type InsertOvertimeSession,
+  type CoinTransaction, type InsertCoinTransaction,
+  type HolidayCatalogEntry, type InsertHolidayCatalogEntry,
+  type CompanyHolidayOverride, type InsertCompanyHolidayOverride,
+  type MarketplaceItem, type InsertMarketplaceItem,
+  type MarketplaceOrder, type InsertMarketplaceOrder,
+  type MarketplaceOrderWithDetails,
+  overtimeSessions,
+  coinTransactions,
+  holidayCatalog,
+  companyHolidayOverrides,
+  marketplaceItems,
+  marketplaceOrders
 } from "@shared/schema";
 import { authUsers } from "@shared/models/auth";
 import { randomUUID } from "crypto";
@@ -443,6 +457,54 @@ export interface IStorage {
   createAssessmentAnswer(answer: InsertAssessmentAnswer): Promise<AssessmentAnswer>;
   updateAssessmentAnswer(id: string, updates: Partial<InsertAssessmentAnswer>): Promise<AssessmentAnswer | undefined>;
   upsertAssessmentAnswer(answer: InsertAssessmentAnswer): Promise<AssessmentAnswer>;
+
+  // ============================================
+  // COIN REWARDS SYSTEM
+  // ============================================
+
+  // Overtime Sessions
+  getOvertimeSession(id: string): Promise<OvertimeSession | undefined>;
+  getOvertimeSessionByShift(shiftSessionId: string): Promise<OvertimeSession | undefined>;
+  getOvertimeSessionsByUser(userId: string, companyId: string): Promise<OvertimeSession[]>;
+  getActiveOvertimeSession(userId: string): Promise<OvertimeSession | undefined>;
+  createOvertimeSession(session: InsertOvertimeSession): Promise<OvertimeSession>;
+  updateOvertimeSession(id: string, updates: Partial<OvertimeSession>): Promise<OvertimeSession | undefined>;
+
+  // Coin Transactions
+  getCoinTransactions(userId: string, companyId: string, limit?: number): Promise<CoinTransaction[]>;
+  getCoinBalance(userId: string): Promise<number>;
+  createCoinTransaction(transaction: InsertCoinTransaction): Promise<CoinTransaction>;
+  addCoins(userId: string, companyId: string, amount: number, source: string, description: string, referenceId?: string): Promise<{ user: User; transaction: CoinTransaction }>;
+  deductCoins(userId: string, companyId: string, amount: number, source: string, description: string, referenceId?: string): Promise<{ user: User; transaction: CoinTransaction }>;
+
+  // Holiday Catalog
+  getHolidayCatalog(countryCode: string, year: number): Promise<HolidayCatalogEntry[]>;
+  isHoliday(countryCode: string, date: string): Promise<{ isHoliday: boolean; holidayName?: string }>;
+  seedHolidayCatalog(): Promise<void>;
+
+  // Company Holiday Overrides
+  getCompanyHolidayOverrides(companyId: string, year?: number): Promise<CompanyHolidayOverride[]>;
+  createCompanyHolidayOverride(override: InsertCompanyHolidayOverride): Promise<CompanyHolidayOverride>;
+  deleteCompanyHolidayOverride(id: string): Promise<boolean>;
+
+  // Marketplace Items
+  getMarketplaceItems(companyId?: string): Promise<MarketplaceItem[]>;
+  getMarketplaceItemById(id: string): Promise<MarketplaceItem | undefined>;
+  createMarketplaceItem(item: InsertMarketplaceItem): Promise<MarketplaceItem>;
+  updateMarketplaceItem(id: string, updates: Partial<MarketplaceItem>): Promise<MarketplaceItem | undefined>;
+  deleteMarketplaceItem(id: string): Promise<boolean>;
+  seedDefaultMarketplaceItems(): Promise<void>;
+
+  // Marketplace Orders
+  getMarketplaceOrders(companyId: string, filters?: { userId?: string; status?: string }): Promise<MarketplaceOrderWithDetails[]>;
+  getMarketplaceOrderById(id: string): Promise<MarketplaceOrder | undefined>;
+  getMarketplaceOrdersByUser(userId: string, companyId: string): Promise<MarketplaceOrderWithDetails[]>;
+  getPendingMarketplaceOrders(companyId: string): Promise<MarketplaceOrderWithDetails[]>;
+  createMarketplaceOrder(order: InsertMarketplaceOrder): Promise<MarketplaceOrder>;
+  updateMarketplaceOrder(id: string, updates: Partial<MarketplaceOrder>): Promise<MarketplaceOrder | undefined>;
+  approveMarketplaceOrder(id: string, reviewedBy: string, notes?: string): Promise<MarketplaceOrder | undefined>;
+  rejectMarketplaceOrder(id: string, reviewedBy: string, notes?: string): Promise<MarketplaceOrder | undefined>;
+  fulfillMarketplaceOrder(id: string): Promise<MarketplaceOrder | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -3373,6 +3435,544 @@ export class DatabaseStorage implements IStorage {
       return updated;
     }
     return await this.createAssessmentAnswer(answer);
+  }
+
+  // ============ COIN REWARDS SYSTEM ============
+
+  // Overtime Sessions
+  async getOvertimeSession(id: string): Promise<OvertimeSession | undefined> {
+    const result = await db!.select().from(overtimeSessions).where(eq(overtimeSessions.id, id));
+    return result[0];
+  }
+
+  async getOvertimeSessionByShift(shiftSessionId: string): Promise<OvertimeSession | undefined> {
+    const result = await db!.select().from(overtimeSessions).where(eq(overtimeSessions.shiftSessionId, shiftSessionId));
+    return result[0];
+  }
+
+  async getOvertimeSessionsByUser(userId: string, companyId: string): Promise<OvertimeSession[]> {
+    return await db!.select().from(overtimeSessions)
+      .where(and(
+        eq(overtimeSessions.userId, userId),
+        eq(overtimeSessions.companyId, companyId)
+      ))
+      .orderBy(desc(overtimeSessions.createdAt));
+  }
+
+  async getActiveOvertimeSession(userId: string): Promise<OvertimeSession | undefined> {
+    const result = await db!.select().from(overtimeSessions)
+      .where(and(
+        eq(overtimeSessions.userId, userId),
+        eq(overtimeSessions.status, "active")
+      ));
+    return result[0];
+  }
+
+  async createOvertimeSession(session: InsertOvertimeSession): Promise<OvertimeSession> {
+    const [created] = await db!.insert(overtimeSessions).values(session).returning();
+    return created;
+  }
+
+  async updateOvertimeSession(id: string, updates: Partial<OvertimeSession>): Promise<OvertimeSession | undefined> {
+    const existing = await this.getOvertimeSession(id);
+    if (!existing) return undefined;
+    const { id: _, ...updateFields } = updates;
+    const [updated] = await db!.update(overtimeSessions)
+      .set(updateFields)
+      .where(eq(overtimeSessions.id, id))
+      .returning();
+    return updated;
+  }
+
+  // Coin Transactions
+  async getCoinTransactions(userId: string, companyId: string, limit?: number): Promise<CoinTransaction[]> {
+    let query = db!.select().from(coinTransactions)
+      .where(and(
+        eq(coinTransactions.userId, userId),
+        eq(coinTransactions.companyId, companyId)
+      ))
+      .orderBy(desc(coinTransactions.occurredAt));
+    
+    if (limit) {
+      query = query.limit(limit) as typeof query;
+    }
+    return await query;
+  }
+
+  async getCoinBalance(userId: string): Promise<number> {
+    const user = await this.getUser(userId);
+    return user?.coins ?? 0;
+  }
+
+  async createCoinTransaction(transaction: InsertCoinTransaction): Promise<CoinTransaction> {
+    const [created] = await db!.insert(coinTransactions).values(transaction).returning();
+    return created;
+  }
+
+  async addCoins(userId: string, companyId: string, amount: number, source: string, description: string, referenceId?: string): Promise<{ user: User; transaction: CoinTransaction }> {
+    const user = await this.getUser(userId);
+    if (!user) throw new Error("User not found");
+
+    const newBalance = (user.coins || 0) + amount;
+    const [updatedUser] = await db!.update(users)
+      .set({ coins: newBalance })
+      .where(eq(users.id, userId))
+      .returning();
+
+    const transaction = await this.createCoinTransaction({
+      companyId,
+      userId,
+      source,
+      referenceId: referenceId || null,
+      deltaCoins: amount,
+      balanceAfter: newBalance,
+      description,
+    });
+
+    return { user: updatedUser, transaction };
+  }
+
+  async deductCoins(userId: string, companyId: string, amount: number, source: string, description: string, referenceId?: string): Promise<{ user: User; transaction: CoinTransaction }> {
+    const user = await this.getUser(userId);
+    if (!user) throw new Error("User not found");
+
+    const currentBalance = user.coins || 0;
+    if (currentBalance < amount) {
+      throw new Error("Insufficient coins");
+    }
+
+    const newBalance = currentBalance - amount;
+    const [updatedUser] = await db!.update(users)
+      .set({ coins: newBalance })
+      .where(eq(users.id, userId))
+      .returning();
+
+    const transaction = await this.createCoinTransaction({
+      companyId,
+      userId,
+      source,
+      referenceId: referenceId || null,
+      deltaCoins: -amount,
+      balanceAfter: newBalance,
+      description,
+    });
+
+    return { user: updatedUser, transaction };
+  }
+
+  // Holiday Catalog
+  async getHolidayCatalog(countryCode: string, year: number): Promise<HolidayCatalogEntry[]> {
+    return await db!.select().from(holidayCatalog)
+      .where(and(
+        eq(holidayCatalog.countryCode, countryCode),
+        eq(holidayCatalog.year, year)
+      ))
+      .orderBy(holidayCatalog.date);
+  }
+
+  async isHoliday(countryCode: string, date: string): Promise<{ isHoliday: boolean; holidayName?: string }> {
+    const result = await db!.select().from(holidayCatalog)
+      .where(and(
+        eq(holidayCatalog.countryCode, countryCode),
+        eq(holidayCatalog.date, date)
+      ));
+    
+    if (result.length > 0) {
+      return { isHoliday: true, holidayName: result[0].name };
+    }
+    return { isHoliday: false };
+  }
+
+  async seedHolidayCatalog(): Promise<void> {
+    const existingHolidays = await db!.select().from(holidayCatalog).limit(1);
+    if (existingHolidays.length > 0) {
+      console.log("[DatabaseStorage] Holiday catalog already seeded, skipping...");
+      return;
+    }
+
+    console.log("[DatabaseStorage] Seeding holiday catalog for RO, US, GB, DE, FR (2025-2027)...");
+
+    const holidays: InsertHolidayCatalogEntry[] = [
+      // Romania (RO) 2025
+      { countryCode: "RO", date: "2025-01-01", name: "New Year's Day", year: 2025 },
+      { countryCode: "RO", date: "2025-01-02", name: "Day After New Year", year: 2025 },
+      { countryCode: "RO", date: "2025-01-24", name: "Unification Day", year: 2025 },
+      { countryCode: "RO", date: "2025-04-20", name: "Orthodox Easter Sunday", year: 2025 },
+      { countryCode: "RO", date: "2025-04-21", name: "Orthodox Easter Monday", year: 2025 },
+      { countryCode: "RO", date: "2025-05-01", name: "Labour Day", year: 2025 },
+      { countryCode: "RO", date: "2025-06-01", name: "Children's Day", year: 2025 },
+      { countryCode: "RO", date: "2025-06-08", name: "Pentecost Sunday", year: 2025 },
+      { countryCode: "RO", date: "2025-06-09", name: "Pentecost Monday", year: 2025 },
+      { countryCode: "RO", date: "2025-08-15", name: "Assumption of Mary", year: 2025 },
+      { countryCode: "RO", date: "2025-11-30", name: "St. Andrew's Day", year: 2025 },
+      { countryCode: "RO", date: "2025-12-01", name: "National Day", year: 2025 },
+      { countryCode: "RO", date: "2025-12-25", name: "Christmas Day", year: 2025 },
+      { countryCode: "RO", date: "2025-12-26", name: "Second Day of Christmas", year: 2025 },
+      // Romania (RO) 2026
+      { countryCode: "RO", date: "2026-01-01", name: "New Year's Day", year: 2026 },
+      { countryCode: "RO", date: "2026-01-02", name: "Day After New Year", year: 2026 },
+      { countryCode: "RO", date: "2026-01-24", name: "Unification Day", year: 2026 },
+      { countryCode: "RO", date: "2026-04-12", name: "Orthodox Easter Sunday", year: 2026 },
+      { countryCode: "RO", date: "2026-04-13", name: "Orthodox Easter Monday", year: 2026 },
+      { countryCode: "RO", date: "2026-05-01", name: "Labour Day", year: 2026 },
+      { countryCode: "RO", date: "2026-05-31", name: "Pentecost Sunday", year: 2026 },
+      { countryCode: "RO", date: "2026-06-01", name: "Children's Day / Pentecost Monday", year: 2026 },
+      { countryCode: "RO", date: "2026-08-15", name: "Assumption of Mary", year: 2026 },
+      { countryCode: "RO", date: "2026-11-30", name: "St. Andrew's Day", year: 2026 },
+      { countryCode: "RO", date: "2026-12-01", name: "National Day", year: 2026 },
+      { countryCode: "RO", date: "2026-12-25", name: "Christmas Day", year: 2026 },
+      { countryCode: "RO", date: "2026-12-26", name: "Second Day of Christmas", year: 2026 },
+      // Romania (RO) 2027
+      { countryCode: "RO", date: "2027-01-01", name: "New Year's Day", year: 2027 },
+      { countryCode: "RO", date: "2027-01-02", name: "Day After New Year", year: 2027 },
+      { countryCode: "RO", date: "2027-01-24", name: "Unification Day", year: 2027 },
+      { countryCode: "RO", date: "2027-05-02", name: "Orthodox Easter Sunday", year: 2027 },
+      { countryCode: "RO", date: "2027-05-03", name: "Orthodox Easter Monday", year: 2027 },
+      { countryCode: "RO", date: "2027-05-01", name: "Labour Day", year: 2027 },
+      { countryCode: "RO", date: "2027-06-01", name: "Children's Day", year: 2027 },
+      { countryCode: "RO", date: "2027-06-20", name: "Pentecost Sunday", year: 2027 },
+      { countryCode: "RO", date: "2027-06-21", name: "Pentecost Monday", year: 2027 },
+      { countryCode: "RO", date: "2027-08-15", name: "Assumption of Mary", year: 2027 },
+      { countryCode: "RO", date: "2027-11-30", name: "St. Andrew's Day", year: 2027 },
+      { countryCode: "RO", date: "2027-12-01", name: "National Day", year: 2027 },
+      { countryCode: "RO", date: "2027-12-25", name: "Christmas Day", year: 2027 },
+      { countryCode: "RO", date: "2027-12-26", name: "Second Day of Christmas", year: 2027 },
+
+      // United States (US) 2025
+      { countryCode: "US", date: "2025-01-01", name: "New Year's Day", year: 2025 },
+      { countryCode: "US", date: "2025-01-20", name: "Martin Luther King Jr. Day", year: 2025 },
+      { countryCode: "US", date: "2025-02-17", name: "Presidents Day", year: 2025 },
+      { countryCode: "US", date: "2025-05-26", name: "Memorial Day", year: 2025 },
+      { countryCode: "US", date: "2025-07-04", name: "Independence Day", year: 2025 },
+      { countryCode: "US", date: "2025-09-01", name: "Labor Day", year: 2025 },
+      { countryCode: "US", date: "2025-10-13", name: "Columbus Day", year: 2025 },
+      { countryCode: "US", date: "2025-11-11", name: "Veterans Day", year: 2025 },
+      { countryCode: "US", date: "2025-11-27", name: "Thanksgiving Day", year: 2025 },
+      { countryCode: "US", date: "2025-12-25", name: "Christmas Day", year: 2025 },
+      // United States (US) 2026
+      { countryCode: "US", date: "2026-01-01", name: "New Year's Day", year: 2026 },
+      { countryCode: "US", date: "2026-01-19", name: "Martin Luther King Jr. Day", year: 2026 },
+      { countryCode: "US", date: "2026-02-16", name: "Presidents Day", year: 2026 },
+      { countryCode: "US", date: "2026-05-25", name: "Memorial Day", year: 2026 },
+      { countryCode: "US", date: "2026-07-03", name: "Independence Day (Observed)", year: 2026 },
+      { countryCode: "US", date: "2026-09-07", name: "Labor Day", year: 2026 },
+      { countryCode: "US", date: "2026-10-12", name: "Columbus Day", year: 2026 },
+      { countryCode: "US", date: "2026-11-11", name: "Veterans Day", year: 2026 },
+      { countryCode: "US", date: "2026-11-26", name: "Thanksgiving Day", year: 2026 },
+      { countryCode: "US", date: "2026-12-25", name: "Christmas Day", year: 2026 },
+      // United States (US) 2027
+      { countryCode: "US", date: "2027-01-01", name: "New Year's Day", year: 2027 },
+      { countryCode: "US", date: "2027-01-18", name: "Martin Luther King Jr. Day", year: 2027 },
+      { countryCode: "US", date: "2027-02-15", name: "Presidents Day", year: 2027 },
+      { countryCode: "US", date: "2027-05-31", name: "Memorial Day", year: 2027 },
+      { countryCode: "US", date: "2027-07-05", name: "Independence Day (Observed)", year: 2027 },
+      { countryCode: "US", date: "2027-09-06", name: "Labor Day", year: 2027 },
+      { countryCode: "US", date: "2027-10-11", name: "Columbus Day", year: 2027 },
+      { countryCode: "US", date: "2027-11-11", name: "Veterans Day", year: 2027 },
+      { countryCode: "US", date: "2027-11-25", name: "Thanksgiving Day", year: 2027 },
+      { countryCode: "US", date: "2027-12-24", name: "Christmas Day (Observed)", year: 2027 },
+
+      // United Kingdom (GB) 2025
+      { countryCode: "GB", date: "2025-01-01", name: "New Year's Day", year: 2025 },
+      { countryCode: "GB", date: "2025-04-18", name: "Good Friday", year: 2025 },
+      { countryCode: "GB", date: "2025-04-21", name: "Easter Monday", year: 2025 },
+      { countryCode: "GB", date: "2025-05-05", name: "Early May Bank Holiday", year: 2025 },
+      { countryCode: "GB", date: "2025-05-26", name: "Spring Bank Holiday", year: 2025 },
+      { countryCode: "GB", date: "2025-08-25", name: "Summer Bank Holiday", year: 2025 },
+      { countryCode: "GB", date: "2025-12-25", name: "Christmas Day", year: 2025 },
+      { countryCode: "GB", date: "2025-12-26", name: "Boxing Day", year: 2025 },
+      // United Kingdom (GB) 2026
+      { countryCode: "GB", date: "2026-01-01", name: "New Year's Day", year: 2026 },
+      { countryCode: "GB", date: "2026-04-03", name: "Good Friday", year: 2026 },
+      { countryCode: "GB", date: "2026-04-06", name: "Easter Monday", year: 2026 },
+      { countryCode: "GB", date: "2026-05-04", name: "Early May Bank Holiday", year: 2026 },
+      { countryCode: "GB", date: "2026-05-25", name: "Spring Bank Holiday", year: 2026 },
+      { countryCode: "GB", date: "2026-08-31", name: "Summer Bank Holiday", year: 2026 },
+      { countryCode: "GB", date: "2026-12-25", name: "Christmas Day", year: 2026 },
+      { countryCode: "GB", date: "2026-12-28", name: "Boxing Day (Observed)", year: 2026 },
+      // United Kingdom (GB) 2027
+      { countryCode: "GB", date: "2027-01-01", name: "New Year's Day", year: 2027 },
+      { countryCode: "GB", date: "2027-03-26", name: "Good Friday", year: 2027 },
+      { countryCode: "GB", date: "2027-03-29", name: "Easter Monday", year: 2027 },
+      { countryCode: "GB", date: "2027-05-03", name: "Early May Bank Holiday", year: 2027 },
+      { countryCode: "GB", date: "2027-05-31", name: "Spring Bank Holiday", year: 2027 },
+      { countryCode: "GB", date: "2027-08-30", name: "Summer Bank Holiday", year: 2027 },
+      { countryCode: "GB", date: "2027-12-27", name: "Christmas Day (Observed)", year: 2027 },
+      { countryCode: "GB", date: "2027-12-28", name: "Boxing Day (Observed)", year: 2027 },
+
+      // Germany (DE) 2025
+      { countryCode: "DE", date: "2025-01-01", name: "Neujahr", year: 2025 },
+      { countryCode: "DE", date: "2025-04-18", name: "Karfreitag", year: 2025 },
+      { countryCode: "DE", date: "2025-04-21", name: "Ostermontag", year: 2025 },
+      { countryCode: "DE", date: "2025-05-01", name: "Tag der Arbeit", year: 2025 },
+      { countryCode: "DE", date: "2025-05-29", name: "Christi Himmelfahrt", year: 2025 },
+      { countryCode: "DE", date: "2025-06-09", name: "Pfingstmontag", year: 2025 },
+      { countryCode: "DE", date: "2025-10-03", name: "Tag der Deutschen Einheit", year: 2025 },
+      { countryCode: "DE", date: "2025-12-25", name: "Erster Weihnachtstag", year: 2025 },
+      { countryCode: "DE", date: "2025-12-26", name: "Zweiter Weihnachtstag", year: 2025 },
+      // Germany (DE) 2026
+      { countryCode: "DE", date: "2026-01-01", name: "Neujahr", year: 2026 },
+      { countryCode: "DE", date: "2026-04-03", name: "Karfreitag", year: 2026 },
+      { countryCode: "DE", date: "2026-04-06", name: "Ostermontag", year: 2026 },
+      { countryCode: "DE", date: "2026-05-01", name: "Tag der Arbeit", year: 2026 },
+      { countryCode: "DE", date: "2026-05-14", name: "Christi Himmelfahrt", year: 2026 },
+      { countryCode: "DE", date: "2026-05-25", name: "Pfingstmontag", year: 2026 },
+      { countryCode: "DE", date: "2026-10-03", name: "Tag der Deutschen Einheit", year: 2026 },
+      { countryCode: "DE", date: "2026-12-25", name: "Erster Weihnachtstag", year: 2026 },
+      { countryCode: "DE", date: "2026-12-26", name: "Zweiter Weihnachtstag", year: 2026 },
+      // Germany (DE) 2027
+      { countryCode: "DE", date: "2027-01-01", name: "Neujahr", year: 2027 },
+      { countryCode: "DE", date: "2027-03-26", name: "Karfreitag", year: 2027 },
+      { countryCode: "DE", date: "2027-03-29", name: "Ostermontag", year: 2027 },
+      { countryCode: "DE", date: "2027-05-01", name: "Tag der Arbeit", year: 2027 },
+      { countryCode: "DE", date: "2027-05-06", name: "Christi Himmelfahrt", year: 2027 },
+      { countryCode: "DE", date: "2027-05-17", name: "Pfingstmontag", year: 2027 },
+      { countryCode: "DE", date: "2027-10-03", name: "Tag der Deutschen Einheit", year: 2027 },
+      { countryCode: "DE", date: "2027-12-25", name: "Erster Weihnachtstag", year: 2027 },
+      { countryCode: "DE", date: "2027-12-26", name: "Zweiter Weihnachtstag", year: 2027 },
+
+      // France (FR) 2025
+      { countryCode: "FR", date: "2025-01-01", name: "Jour de l'An", year: 2025 },
+      { countryCode: "FR", date: "2025-04-21", name: "Lundi de Pâques", year: 2025 },
+      { countryCode: "FR", date: "2025-05-01", name: "Fête du Travail", year: 2025 },
+      { countryCode: "FR", date: "2025-05-08", name: "Victoire 1945", year: 2025 },
+      { countryCode: "FR", date: "2025-05-29", name: "Ascension", year: 2025 },
+      { countryCode: "FR", date: "2025-06-09", name: "Lundi de Pentecôte", year: 2025 },
+      { countryCode: "FR", date: "2025-07-14", name: "Fête Nationale", year: 2025 },
+      { countryCode: "FR", date: "2025-08-15", name: "Assomption", year: 2025 },
+      { countryCode: "FR", date: "2025-11-01", name: "Toussaint", year: 2025 },
+      { countryCode: "FR", date: "2025-11-11", name: "Armistice", year: 2025 },
+      { countryCode: "FR", date: "2025-12-25", name: "Noël", year: 2025 },
+      // France (FR) 2026
+      { countryCode: "FR", date: "2026-01-01", name: "Jour de l'An", year: 2026 },
+      { countryCode: "FR", date: "2026-04-06", name: "Lundi de Pâques", year: 2026 },
+      { countryCode: "FR", date: "2026-05-01", name: "Fête du Travail", year: 2026 },
+      { countryCode: "FR", date: "2026-05-08", name: "Victoire 1945", year: 2026 },
+      { countryCode: "FR", date: "2026-05-14", name: "Ascension", year: 2026 },
+      { countryCode: "FR", date: "2026-05-25", name: "Lundi de Pentecôte", year: 2026 },
+      { countryCode: "FR", date: "2026-07-14", name: "Fête Nationale", year: 2026 },
+      { countryCode: "FR", date: "2026-08-15", name: "Assomption", year: 2026 },
+      { countryCode: "FR", date: "2026-11-01", name: "Toussaint", year: 2026 },
+      { countryCode: "FR", date: "2026-11-11", name: "Armistice", year: 2026 },
+      { countryCode: "FR", date: "2026-12-25", name: "Noël", year: 2026 },
+      // France (FR) 2027
+      { countryCode: "FR", date: "2027-01-01", name: "Jour de l'An", year: 2027 },
+      { countryCode: "FR", date: "2027-03-29", name: "Lundi de Pâques", year: 2027 },
+      { countryCode: "FR", date: "2027-05-01", name: "Fête du Travail", year: 2027 },
+      { countryCode: "FR", date: "2027-05-08", name: "Victoire 1945", year: 2027 },
+      { countryCode: "FR", date: "2027-05-06", name: "Ascension", year: 2027 },
+      { countryCode: "FR", date: "2027-05-17", name: "Lundi de Pentecôte", year: 2027 },
+      { countryCode: "FR", date: "2027-07-14", name: "Fête Nationale", year: 2027 },
+      { countryCode: "FR", date: "2027-08-15", name: "Assomption", year: 2027 },
+      { countryCode: "FR", date: "2027-11-01", name: "Toussaint", year: 2027 },
+      { countryCode: "FR", date: "2027-11-11", name: "Armistice", year: 2027 },
+      { countryCode: "FR", date: "2027-12-25", name: "Noël", year: 2027 },
+    ];
+
+    for (const holiday of holidays) {
+      await db!.insert(holidayCatalog).values(holiday).onConflictDoNothing();
+    }
+
+    console.log("[DatabaseStorage] Holiday catalog seeded successfully");
+  }
+
+  // Company Holiday Overrides
+  async getCompanyHolidayOverrides(companyId: string, year?: number): Promise<CompanyHolidayOverride[]> {
+    if (year) {
+      const yearStart = `${year}-01-01`;
+      const yearEnd = `${year}-12-31`;
+      return await db!.select().from(companyHolidayOverrides)
+        .where(and(
+          eq(companyHolidayOverrides.companyId, companyId),
+          gte(companyHolidayOverrides.date, yearStart),
+          lte(companyHolidayOverrides.date, yearEnd)
+        ))
+        .orderBy(companyHolidayOverrides.date);
+    }
+    return await db!.select().from(companyHolidayOverrides)
+      .where(eq(companyHolidayOverrides.companyId, companyId))
+      .orderBy(companyHolidayOverrides.date);
+  }
+
+  async createCompanyHolidayOverride(override: InsertCompanyHolidayOverride): Promise<CompanyHolidayOverride> {
+    const [created] = await db!.insert(companyHolidayOverrides).values(override).returning();
+    return created;
+  }
+
+  async deleteCompanyHolidayOverride(id: string): Promise<boolean> {
+    const result = await db!.delete(companyHolidayOverrides).where(eq(companyHolidayOverrides.id, id)).returning();
+    return result.length > 0;
+  }
+
+  // Marketplace Items
+  async getMarketplaceItems(companyId?: string): Promise<MarketplaceItem[]> {
+    if (companyId) {
+      return await db!.select().from(marketplaceItems)
+        .where(or(
+          isNull(marketplaceItems.companyId),
+          eq(marketplaceItems.companyId, companyId)
+        ))
+        .orderBy(marketplaceItems.name);
+    }
+    return await db!.select().from(marketplaceItems)
+      .where(isNull(marketplaceItems.companyId))
+      .orderBy(marketplaceItems.name);
+  }
+
+  async getMarketplaceItemById(id: string): Promise<MarketplaceItem | undefined> {
+    const result = await db!.select().from(marketplaceItems).where(eq(marketplaceItems.id, id));
+    return result[0];
+  }
+
+  async createMarketplaceItem(item: InsertMarketplaceItem): Promise<MarketplaceItem> {
+    const [created] = await db!.insert(marketplaceItems).values(item).returning();
+    return created;
+  }
+
+  async updateMarketplaceItem(id: string, updates: Partial<InsertMarketplaceItem>): Promise<MarketplaceItem | undefined> {
+    const existing = await this.getMarketplaceItemById(id);
+    if (!existing) return undefined;
+    const [updated] = await db!.update(marketplaceItems)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(marketplaceItems.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteMarketplaceItem(id: string): Promise<boolean> {
+    const result = await db!.delete(marketplaceItems).where(eq(marketplaceItems.id, id)).returning();
+    return result.length > 0;
+  }
+
+  async seedDefaultMarketplaceItems(): Promise<void> {
+    const existingItems = await db!.select().from(marketplaceItems).where(isNull(marketplaceItems.companyId)).limit(1);
+    if (existingItems.length > 0) {
+      console.log("[DatabaseStorage] Default marketplace items already seeded, skipping...");
+      return;
+    }
+
+    console.log("[DatabaseStorage] Seeding default marketplace items...");
+
+    const defaultItems: InsertMarketplaceItem[] = [
+      { companyId: null, name: "Monitor", description: "High-quality external monitor", coinCost: 200, category: "electronics", isActive: true },
+      { companyId: null, name: "Keyboard", description: "Mechanical keyboard", coinCost: 80, category: "electronics", isActive: true },
+      { companyId: null, name: "Mouse", description: "Ergonomic wireless mouse", coinCost: 50, category: "electronics", isActive: true },
+      { companyId: null, name: "Microphone", description: "Professional USB microphone", coinCost: 120, category: "electronics", isActive: true },
+      { companyId: null, name: "Studio Speakers", description: "Desktop studio speakers", coinCost: 150, category: "electronics", isActive: true },
+      { companyId: null, name: "Headphones", description: "Noise-cancelling headphones", coinCost: 100, category: "electronics", isActive: true },
+      { companyId: null, name: "Power Bank", description: "Portable power bank", coinCost: 40, category: "accessories", isActive: true },
+    ];
+
+    for (const item of defaultItems) {
+      await db!.insert(marketplaceItems).values(item).onConflictDoNothing();
+    }
+
+    console.log("[DatabaseStorage] Default marketplace items seeded successfully");
+  }
+
+  // Marketplace Orders
+  async getMarketplaceOrders(companyId: string, filters?: { status?: string; userId?: string }): Promise<MarketplaceOrderWithDetails[]> {
+    let conditions = [eq(marketplaceOrders.companyId, companyId)];
+    
+    if (filters?.status) {
+      conditions.push(eq(marketplaceOrders.status, filters.status));
+    }
+    if (filters?.userId) {
+      conditions.push(eq(marketplaceOrders.userId, filters.userId));
+    }
+
+    const orders = await db!.select().from(marketplaceOrders)
+      .where(and(...conditions))
+      .orderBy(desc(marketplaceOrders.submittedAt));
+
+    const ordersWithDetails: MarketplaceOrderWithDetails[] = [];
+    for (const order of orders) {
+      const user = await this.getUser(order.userId);
+      const item = await this.getMarketplaceItemById(order.itemId);
+      ordersWithDetails.push({
+        ...order,
+        userName: user?.displayName,
+        userAvatar: user?.avatar || undefined,
+        userEmail: user?.email,
+        itemImageUrl: item?.imageUrl || undefined,
+      });
+    }
+    return ordersWithDetails;
+  }
+
+  async getMarketplaceOrderById(id: string): Promise<MarketplaceOrder | undefined> {
+    const result = await db!.select().from(marketplaceOrders).where(eq(marketplaceOrders.id, id));
+    return result[0];
+  }
+
+  async getMarketplaceOrdersByUser(userId: string, companyId: string): Promise<MarketplaceOrderWithDetails[]> {
+    return await this.getMarketplaceOrders(companyId, { userId });
+  }
+
+  async getPendingMarketplaceOrders(companyId: string): Promise<MarketplaceOrderWithDetails[]> {
+    return await this.getMarketplaceOrders(companyId, { status: "pending" });
+  }
+
+  async createMarketplaceOrder(order: InsertMarketplaceOrder): Promise<MarketplaceOrder> {
+    await this.deductCoins(
+      order.userId,
+      order.companyId,
+      order.totalCoinCost,
+      "marketplace_purchase",
+      `Purchased ${order.itemNameSnapshot}`,
+      order.itemId
+    );
+
+    const [created] = await db!.insert(marketplaceOrders).values(order).returning();
+    return created;
+  }
+
+  async updateMarketplaceOrder(id: string, updates: Partial<MarketplaceOrder>): Promise<MarketplaceOrder | undefined> {
+    const existing = await this.getMarketplaceOrderById(id);
+    if (!existing) return undefined;
+    const { id: _, ...updateFields } = updates;
+    const [updated] = await db!.update(marketplaceOrders)
+      .set(updateFields)
+      .where(eq(marketplaceOrders.id, id))
+      .returning();
+    return updated;
+  }
+
+  async approveMarketplaceOrder(id: string, reviewedBy: string, notes?: string): Promise<MarketplaceOrder | undefined> {
+    return await this.updateMarketplaceOrder(id, {
+      status: "approved",
+      reviewedBy,
+      reviewedAt: new Date(),
+      reviewerNotes: notes,
+    });
+  }
+
+  async rejectMarketplaceOrder(id: string, reviewedBy: string, notes?: string): Promise<MarketplaceOrder | undefined> {
+    const order = await this.getMarketplaceOrderById(id);
+    if (!order) return undefined;
+
+    await this.addCoins(
+      order.userId,
+      order.companyId,
+      order.totalCoinCost,
+      "marketplace_refund",
+      `Refund for rejected order: ${order.itemNameSnapshot}`,
+      order.id
+    );
+
+    return await this.updateMarketplaceOrder(id, {
+      status: "rejected",
+      reviewedBy,
+      reviewedAt: new Date(),
+      reviewerNotes: notes,
+    });
+  }
+
+  async fulfillMarketplaceOrder(id: string): Promise<MarketplaceOrder | undefined> {
+    return await this.updateMarketplaceOrder(id, {
+      status: "fulfilled",
+      fulfilledAt: new Date(),
+    });
   }
 }
 
@@ -6600,6 +7200,136 @@ export class MemStorage implements IStorage {
 
   async upsertAssessmentAnswer(_answer: InsertAssessmentAnswer): Promise<AssessmentAnswer> {
     throw new Error("Assessment system requires database storage");
+  }
+
+  // ============ COIN REWARDS SYSTEM (Stubs - requires database) ============
+
+  async getOvertimeSession(_id: string): Promise<OvertimeSession | undefined> {
+    throw new Error("Coin rewards system requires database storage");
+  }
+
+  async getOvertimeSessionByShift(_shiftSessionId: string): Promise<OvertimeSession | undefined> {
+    throw new Error("Coin rewards system requires database storage");
+  }
+
+  async getOvertimeSessionsByUser(_userId: string, _companyId: string): Promise<OvertimeSession[]> {
+    throw new Error("Coin rewards system requires database storage");
+  }
+
+  async getActiveOvertimeSession(_userId: string): Promise<OvertimeSession | undefined> {
+    throw new Error("Coin rewards system requires database storage");
+  }
+
+  async createOvertimeSession(_session: InsertOvertimeSession): Promise<OvertimeSession> {
+    throw new Error("Coin rewards system requires database storage");
+  }
+
+  async updateOvertimeSession(_id: string, _updates: Partial<OvertimeSession>): Promise<OvertimeSession | undefined> {
+    throw new Error("Coin rewards system requires database storage");
+  }
+
+  async getCoinTransactions(_userId: string, _companyId: string, _limit?: number): Promise<CoinTransaction[]> {
+    throw new Error("Coin rewards system requires database storage");
+  }
+
+  async getCoinBalance(_userId: string): Promise<number> {
+    throw new Error("Coin rewards system requires database storage");
+  }
+
+  async createCoinTransaction(_transaction: InsertCoinTransaction): Promise<CoinTransaction> {
+    throw new Error("Coin rewards system requires database storage");
+  }
+
+  async addCoins(_userId: string, _companyId: string, _amount: number, _source: string, _description: string, _referenceId?: string): Promise<{ user: User; transaction: CoinTransaction }> {
+    throw new Error("Coin rewards system requires database storage");
+  }
+
+  async deductCoins(_userId: string, _companyId: string, _amount: number, _source: string, _description: string, _referenceId?: string): Promise<{ user: User; transaction: CoinTransaction }> {
+    throw new Error("Coin rewards system requires database storage");
+  }
+
+  async getHolidayCatalog(_countryCode: string, _year: number): Promise<HolidayCatalogEntry[]> {
+    throw new Error("Coin rewards system requires database storage");
+  }
+
+  async isHoliday(_countryCode: string, _date: string): Promise<{ isHoliday: boolean; holidayName?: string }> {
+    throw new Error("Coin rewards system requires database storage");
+  }
+
+  async seedHolidayCatalog(): Promise<void> {
+    throw new Error("Coin rewards system requires database storage");
+  }
+
+  async getCompanyHolidayOverrides(_companyId: string, _year?: number): Promise<CompanyHolidayOverride[]> {
+    throw new Error("Coin rewards system requires database storage");
+  }
+
+  async createCompanyHolidayOverride(_override: InsertCompanyHolidayOverride): Promise<CompanyHolidayOverride> {
+    throw new Error("Coin rewards system requires database storage");
+  }
+
+  async deleteCompanyHolidayOverride(_id: string): Promise<boolean> {
+    throw new Error("Coin rewards system requires database storage");
+  }
+
+  async getMarketplaceItems(_companyId?: string): Promise<MarketplaceItem[]> {
+    throw new Error("Coin rewards system requires database storage");
+  }
+
+  async getMarketplaceItemById(_id: string): Promise<MarketplaceItem | undefined> {
+    throw new Error("Coin rewards system requires database storage");
+  }
+
+  async createMarketplaceItem(_item: InsertMarketplaceItem): Promise<MarketplaceItem> {
+    throw new Error("Coin rewards system requires database storage");
+  }
+
+  async updateMarketplaceItem(_id: string, _updates: Partial<InsertMarketplaceItem>): Promise<MarketplaceItem | undefined> {
+    throw new Error("Coin rewards system requires database storage");
+  }
+
+  async deleteMarketplaceItem(_id: string): Promise<boolean> {
+    throw new Error("Coin rewards system requires database storage");
+  }
+
+  async seedDefaultMarketplaceItems(): Promise<void> {
+    throw new Error("Coin rewards system requires database storage");
+  }
+
+  async getMarketplaceOrders(_companyId: string, _filters?: { userId?: string; status?: string }): Promise<MarketplaceOrderWithDetails[]> {
+    throw new Error("Coin rewards system requires database storage");
+  }
+
+  async getMarketplaceOrderById(_id: string): Promise<MarketplaceOrder | undefined> {
+    throw new Error("Coin rewards system requires database storage");
+  }
+
+  async getMarketplaceOrdersByUser(_userId: string, _companyId: string): Promise<MarketplaceOrderWithDetails[]> {
+    throw new Error("Coin rewards system requires database storage");
+  }
+
+  async getPendingMarketplaceOrders(_companyId: string): Promise<MarketplaceOrderWithDetails[]> {
+    throw new Error("Coin rewards system requires database storage");
+  }
+
+  async createMarketplaceOrder(_order: InsertMarketplaceOrder): Promise<MarketplaceOrder> {
+    throw new Error("Coin rewards system requires database storage");
+  }
+
+  async updateMarketplaceOrder(_id: string, _updates: Partial<MarketplaceOrder>): Promise<MarketplaceOrder | undefined> {
+    throw new Error("Coin rewards system requires database storage");
+  }
+
+  async approveMarketplaceOrder(_id: string, _reviewedBy: string, _notes?: string): Promise<MarketplaceOrder | undefined> {
+    throw new Error("Coin rewards system requires database storage");
+  }
+
+  async rejectMarketplaceOrder(_id: string, _reviewedBy: string, _notes?: string): Promise<MarketplaceOrder | undefined> {
+    throw new Error("Coin rewards system requires database storage");
+  }
+
+  async fulfillMarketplaceOrder(_id: string): Promise<MarketplaceOrder | undefined> {
+    throw new Error("Coin rewards system requires database storage");
   }
 }
 
