@@ -280,6 +280,7 @@ export const departments = pgTable("departments", {
 // Reward requests
 export const rewardRequests = pgTable("reward_requests", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  companyId: varchar("company_id"), // Multi-tenant: links reward request to company
   userId: varchar("user_id").notNull(),
   type: text("type").notNull(), // level_up, rank_up, badge_unlock
   status: text("status").notNull().default("pending"), // pending, approved, denied
@@ -306,6 +307,7 @@ export const xpRules = pgTable("xp_rules", {
 // Point Approvals (for amounts > 100 that need owner approval)
 export const pointApprovals = pgTable("point_approvals", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  companyId: varchar("company_id"), // Multi-tenant: links point approval to company
   userId: varchar("user_id").notNull(),
   managerId: varchar("manager_id").notNull(),
   amount: integer("amount").notNull(),
@@ -859,6 +861,7 @@ export const DEADLINE_WARNING_THRESHOLDS = {
 
 export const levelProgressEvents = pgTable("level_progress_events", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  companyId: varchar("company_id"), // Multi-tenant: links level progress event to company
   userId: varchar("user_id").notNull(),
   rank: text("rank").notNull(),           // e.g., "Entry", "Junior", "Mid"
   level: integer("level").notNull(),       // Current level (1-5)
@@ -922,6 +925,7 @@ export type TimeOffStatus = typeof TIME_OFF_STATUSES[number];
 // Time-off requests table
 export const timeOffRequests = pgTable("time_off_requests", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  companyId: varchar("company_id"), // Multi-tenant: links time-off request to company
   userId: varchar("user_id").notNull(),
   departmentId: varchar("department_id"),
   type: text("type").notNull(), // pto, sick, remote
@@ -1027,6 +1031,7 @@ export type InsertAssessmentCycle = z.infer<typeof insertAssessmentCycleSchema>;
 // Assessment question groups - organize questions by department/career path
 export const assessmentQuestionGroups = pgTable("assessment_question_groups", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  companyId: varchar("company_id"), // Multi-tenant: links question group to company
   cycleId: varchar("cycle_id").notNull(),
   departmentId: varchar("department_id"), // null means all departments
   careerPathId: varchar("career_path_id"), // null means all career paths in department
@@ -1067,6 +1072,7 @@ export type InsertAssessmentQuestion = z.infer<typeof insertAssessmentQuestionSc
 // Assessment assignments - who assesses whom
 export const assessmentAssignments = pgTable("assessment_assignments", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  companyId: varchar("company_id"), // Multi-tenant: links assessment assignment to company
   cycleId: varchar("cycle_id").notNull(),
   questionGroupId: varchar("question_group_id").notNull(),
   assessorId: varchar("assessor_id").notNull(), // person doing the assessment (manager/owner)
