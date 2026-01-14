@@ -117,7 +117,11 @@ export function ShiftControls({ userRole = "employee", viewOnly = false, targetU
 
   // Constants for overtime calculation
   const EXPECTED_WORK_SECONDS = 28800; // 8 hours
-  const COINS_PER_HOUR = 10; // Base coins per overtime hour
+  // Coins per overtime hour: 1 for normal days, 2 for weekends/holidays
+  const today = new Date();
+  const dayOfWeek = today.getDay();
+  const isWeekendDay = dayOfWeek === 0 || dayOfWeek === 6;
+  const COINS_PER_HOUR = isWeekendDay ? 2 : 1;
 
   // Fetch current shift - for own profile or target user if viewing another's profile
   const shiftQueryKey = viewOnly && targetUserId 
