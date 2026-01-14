@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import confetti from "canvas-confetti";
 import {
   ArrowLeft, Play, CheckCircle, XCircle, Plus, Trash2, Save, Pencil,
-  Award, Zap, Layers
+  Award, Zap, Layers, Download, Upload, Clock, AlertCircle, FileArchive
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -14,10 +14,13 @@ import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useAuth } from "@/lib/auth-context";
 import { useToast } from "@/hooks/use-toast";
+import { useUpload } from "@/hooks/use-upload";
+import { ObjectUploader } from "@/components/ObjectUploader";
 import { allDepartmentSkillTrees, type SkillNode } from "@shared/skill-tree-data";
 
 interface QuizQuestion {
@@ -41,8 +44,28 @@ interface TutorialData {
 
 interface CompletionData {
   completed: boolean;
+  passed?: boolean;
   score?: number;
   xpAwarded?: number;
+  status?: string;
+}
+
+interface ProjectAsset {
+  id: number;
+  skillId: string;
+  fileName: string;
+  fileSize: number;
+  objectPath: string;
+}
+
+interface ProjectSubmission {
+  id: number;
+  userId: number;
+  skillId: string;
+  status: "pending" | "approved" | "rejected";
+  feedback?: string;
+  submittedAt: string;
+  reviewedAt?: string;
 }
 
 function getEmbedUrl(url: string): string | null {
@@ -99,6 +122,32 @@ export default function TutorialDetailPage() {
     queryKey: ["/api/skill-tutorials", skillId, "completion", { userId: user?.id }],
     enabled: !!skillId && !!user?.id,
   });
+
+  const quizPassed = completionData?.passed || completionData?.completed || quizResult?.passed;
+  
+  const { data: projectAsset, isLoading: projectAssetLoading } = useQuery<ProjectAsset | null>({
+    queryKey: ["/api/skill-tutorials", skillId, "project-files"],
+    queryFn: async () => {
+      const res = await fetch(`/api/skill-tutorials/${skillId}/project-files`);
+      if (res.status === 404) return null;
+      if (!res.ok) throw new Error("Failed to fetch project files");
+      return res.json();
+    },
+    enabled: !!skillId && quizPassed,
+  });
+  
+  const { data: projectSubmission, isLoading: submissionLoading } = useQuery<ProjectSubmission | null>({
+    queryKey: ["/api/skill-tutorials", skillId, "project-submission", { userId: user?.id }],
+    queryFn: async () => {
+      const res = await fetch(`/api/skill-tutorials/${skillId}/project-submission?userId=${user?.id}`);
+      if (res.status === 404) return null;
+      if (!res.ok) throw new Error("Failed to fetch project submission");
+      return res.json();
+    },
+    enabled: !!skillId && !!user?.id && quizPassed,
+  });
+
+  const { getUploadParameters } = useUpload();
   
   const submitQuizMutation = useMutation({
     mutationFn: async (submitAnswers: Record<string, string>) => {
@@ -165,6 +214,61 @@ export default function TutorialDetailPage() {
       toast({ title: "Error", description: "Failed to update quiz.", variant: "destructive" });
     },
   });
+
+  const submitProjectMutation = useMutation({
+    mutationFn: async (data: { objectKey: string; fileName: string; fileSize: number }) => {
+      return apiRequest("POST", `/api/skill-tutorials/${skillId}/project-submission`, {
+        userId: user?.id,
+        ...data,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/skill-tutorials", skillId, "project-submission"] });
+      toast({
+        title: "Project Submitted",
+        description: "Your project has been submitted for review. You'll be notified when it's approved.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to submit project. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleDownloadProjectFiles = async () => {
+    try {
+      const res = await fetch(`/api/skill-tutorials/${skillId}/project-files/download?userId=${user?.id}`);
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.error || "Failed to get download URL");
+      }
+      const data = await res.json();
+      if (data.downloadUrl) {
+        window.open(data.downloadUrl, "_blank");
+      }
+    } catch (error) {
+      toast({
+        title: "Download Error",
+        description: error instanceof Error ? error.message : "Failed to download project files.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleProjectUploadComplete = (result: any) => {
+    const file = result.successful?.[0];
+    if (file) {
+      const objectPath = new URL(file.uploadURL).pathname;
+      submitProjectMutation.mutate({
+        objectKey: objectPath,
+        fileName: file.name,
+        fileSize: file.size,
+      });
+    }
+  };
   
   const handleSubmitQuiz = () => {
     submitQuizMutation.mutate(answers);
@@ -528,6 +632,141 @@ export default function TutorialDetailPage() {
           </CardContent>
         </Card>
       </motion.div>
+
+      {quizPassed && projectAsset && (
+        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <FileArchive className="h-5 w-5" />
+                Project Files
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <Alert>
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>
+                  This skill requires a practical project submission. Download the project files, complete the work offline, and upload your video submission for manager approval.
+                </AlertDescription>
+              </Alert>
+
+              <div className="flex flex-col sm:flex-row gap-4 items-start">
+                <div className="flex-1 space-y-2">
+                  <h4 className="font-medium text-sm">Step 1: Download Project Files</h4>
+                  <p className="text-sm text-muted-foreground">
+                    {projectAsset.fileName}
+                  </p>
+                  <Button 
+                    onClick={handleDownloadProjectFiles}
+                    variant="outline"
+                    data-testid="button-download-project"
+                  >
+                    <Download className="h-4 w-4 mr-2" />
+                    Download Project Files
+                  </Button>
+                </div>
+              </div>
+
+              <div className="border-t pt-6">
+                <h4 className="font-medium text-sm mb-2">Step 2: Submit Your Work</h4>
+                
+                {projectSubmission ? (
+                  <div className="space-y-4">
+                    <div className="flex items-center gap-3">
+                      {projectSubmission.status === "pending" && (
+                        <>
+                          <Clock className="h-5 w-5 text-amber-500" />
+                          <div>
+                            <p className="font-medium" data-testid="text-submission-status">Submission Pending Review</p>
+                            <p className="text-sm text-muted-foreground">
+                              Your submission is awaiting manager approval.
+                            </p>
+                          </div>
+                        </>
+                      )}
+                      {projectSubmission.status === "approved" && (
+                        <>
+                          <CheckCircle className="h-5 w-5 text-green-500" />
+                          <div>
+                            <p className="font-medium text-green-700 dark:text-green-400" data-testid="text-submission-status">
+                              Submission Approved
+                            </p>
+                            <p className="text-sm text-muted-foreground">
+                              Congratulations! Your project has been approved.
+                            </p>
+                          </div>
+                        </>
+                      )}
+                      {projectSubmission.status === "rejected" && (
+                        <>
+                          <XCircle className="h-5 w-5 text-destructive" />
+                          <div>
+                            <p className="font-medium text-destructive" data-testid="text-submission-status">
+                              Submission Rejected
+                            </p>
+                            {projectSubmission.feedback && (
+                              <p className="text-sm text-muted-foreground mt-1">
+                                Feedback: {projectSubmission.feedback}
+                              </p>
+                            )}
+                          </div>
+                        </>
+                      )}
+                    </div>
+
+                    {projectSubmission.status === "rejected" && (
+                      <div className="pt-2">
+                        <p className="text-sm text-muted-foreground mb-2">
+                          Please review the feedback and submit a new video:
+                        </p>
+                        <ObjectUploader
+                          maxNumberOfFiles={1}
+                          maxFileSize={524288000}
+                          onGetUploadParameters={getUploadParameters}
+                          onComplete={handleProjectUploadComplete}
+                          data-testid="button-submit-project"
+                        >
+                          <Upload className="h-4 w-4 mr-2" />
+                          Resubmit Video
+                        </ObjectUploader>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <p className="text-sm text-muted-foreground">
+                      Upload a video demonstrating your completed project work.
+                    </p>
+                    <ObjectUploader
+                      maxNumberOfFiles={1}
+                      maxFileSize={524288000}
+                      onGetUploadParameters={getUploadParameters}
+                      onComplete={handleProjectUploadComplete}
+                      data-testid="button-submit-project"
+                    >
+                      <Upload className="h-4 w-4 mr-2" />
+                      Upload Video Submission
+                    </ObjectUploader>
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        </motion.div>
+      )}
+
+      {quizPassed && !projectAsset && !projectAssetLoading && completionData?.status === "approved" && (
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+          <Card className="border-green-500/50 bg-green-500/5">
+            <CardContent className="p-4 flex items-center gap-3">
+              <Award className="h-5 w-5 text-green-500" />
+              <span className="font-medium text-green-700 dark:text-green-400">
+                Skill Mastered! You've completed all requirements for this skill.
+              </span>
+            </CardContent>
+          </Card>
+        </motion.div>
+      )}
     </div>
   );
 }
