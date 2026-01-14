@@ -257,7 +257,22 @@ export function SkillEditorDialog({
     enabled: open && !!skillId,
   });
 
-  const { getUploadParameters, isUploading: uploadingProjectFile } = useUpload();
+  const { uploadFile: uploadProjectFile, isUploading: uploadingProjectFile, progress: projectUploadProgress } = useUpload({
+    onSuccess: (response) => {
+      saveProjectFileMutation.mutate({
+        fileName: response.metadata.name || "project-files.zip",
+        fileSize: response.metadata.size || 0,
+        objectPath: response.objectPath,
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: "Upload Failed",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
 
   const saveProjectFileMutation = useMutation({
     mutationFn: async (data: { fileName: string; fileSize: number; objectPath: string }) => {
@@ -298,18 +313,6 @@ export function SkillEditorDialog({
       });
     },
   });
-
-  const handleProjectFileUploadComplete = (result: any) => {
-    const file = result.successful?.[0];
-    if (file) {
-      const objectPath = new URL(file.uploadURL).pathname;
-      saveProjectFileMutation.mutate({
-        fileName: file.name,
-        fileSize: file.size,
-        objectPath,
-      });
-    }
-  };
 
   const handleDeleteProjectFile = () => {
     if (confirm("Are you sure you want to delete this project file?")) {
@@ -748,45 +751,84 @@ export function SkillEditorDialog({
                       </div>
                     </div>
                   </div>
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    onClick={handleDeleteProjectFile}
-                    disabled={deleteProjectFileMutation.isPending}
-                    data-testid="button-delete-project"
-                  >
-                    <Trash2 className="h-4 w-4 mr-1" />
-                    {deleteProjectFileMutation.isPending ? "Deleting..." : "Delete"}
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    <label className="cursor-pointer">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        asChild
+                        disabled={uploadingProjectFile}
+                      >
+                        <span>
+                          <Upload className="h-4 w-4 mr-1" />
+                          {uploadingProjectFile ? "Uploading..." : "Replace"}
+                        </span>
+                      </Button>
+                      <input
+                        type="file"
+                        accept=".zip,application/zip,application/x-zip-compressed"
+                        className="sr-only"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (file) {
+                            await uploadProjectFile(file);
+                            e.target.value = "";
+                          }
+                        }}
+                        disabled={uploadingProjectFile}
+                        data-testid="input-replace-project"
+                      />
+                    </label>
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      onClick={handleDeleteProjectFile}
+                      disabled={deleteProjectFileMutation.isPending}
+                      data-testid="button-delete-project"
+                    >
+                      <Trash2 className="h-4 w-4 mr-1" />
+                      {deleteProjectFileMutation.isPending ? "Deleting..." : "Delete"}
+                    </Button>
+                  </div>
                 </div>
               </Card>
             ) : (
-              <Card className="p-6 border-dashed">
-                <div className="text-center space-y-4">
-                  <div className="mx-auto w-12 h-12 rounded-full bg-muted flex items-center justify-center">
-                    <Upload className="h-6 w-6 text-muted-foreground" />
+              <label className="block cursor-pointer">
+                <Card className="p-6 border-dashed hover:border-primary/50 hover:bg-muted/30 transition-colors">
+                  <div className="text-center space-y-4">
+                    <div className="mx-auto w-12 h-12 rounded-full bg-muted flex items-center justify-center">
+                      {uploadingProjectFile ? (
+                        <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary"></div>
+                      ) : (
+                        <Upload className="h-6 w-6 text-muted-foreground" />
+                      )}
+                    </div>
+                    <div>
+                      <p className="font-medium">
+                        {uploadingProjectFile ? `Uploading... ${projectUploadProgress}%` : "No project file uploaded"}
+                      </p>
+                      <p className="text-sm text-muted-foreground">
+                        {uploadingProjectFile ? "Please wait while your file uploads" : "Click to upload a ZIP file with project materials"}
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <p className="font-medium">No project file uploaded</p>
-                    <p className="text-sm text-muted-foreground">
-                      Upload a ZIP file with project materials for this skill.
-                    </p>
-                  </div>
-                </div>
-              </Card>
+                </Card>
+                <input
+                  type="file"
+                  accept=".zip,application/zip,application/x-zip-compressed"
+                  className="sr-only"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (file) {
+                      await uploadProjectFile(file);
+                      e.target.value = "";
+                    }
+                  }}
+                  disabled={uploadingProjectFile}
+                  data-testid="input-upload-project"
+                />
+              </label>
             )}
-
-            <ObjectUploader
-              maxNumberOfFiles={1}
-              maxFileSize={104857600}
-              onGetUploadParameters={getUploadParameters}
-              onComplete={handleProjectFileUploadComplete}
-              buttonClassName="w-full"
-              data-testid="button-upload-project"
-            >
-              <Upload className="h-4 w-4 mr-2" />
-              {projectAsset ? "Replace Project File" : "Upload ZIP File"}
-            </ObjectUploader>
           </TabsContent>
         </Tabs>
 
