@@ -31,14 +31,25 @@ interface LeaderboardMember {
   totalXpLifetime: number;
 }
 
+interface DashboardStats {
+  leaderboard: LeaderboardMember[];
+}
+
 export default function HousePointsLeaderboardPage() {
   const { user } = useAuth();
   const [timeFilter, setTimeFilter] = useState("all-time");
 
-  const { data: leaderboard = [], isLoading } = useQuery<LeaderboardMember[]>({
-    queryKey: ["/api/manager/leaderboard"],
+  const { data: stats, isLoading } = useQuery<DashboardStats>({
+    queryKey: ['/api/dashboard/stats', 'manager', 'team-1'],
+    queryFn: async () => {
+      const response = await fetch('/api/dashboard/stats?role=manager&teamId=team-1');
+      if (!response.ok) throw new Error('Failed to fetch stats');
+      return response.json();
+    },
     enabled: user?.role === "manager" || user?.role === "owner",
   });
+
+  const leaderboard = stats?.leaderboard || [];
 
   const sortedLeaderboard = [...leaderboard].sort((a, b) => 
     (b.lifetimePoints || 0) - (a.lifetimePoints || 0)
