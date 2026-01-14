@@ -133,20 +133,22 @@ function ItemCard({
               className="w-full h-full object-cover"
             />
           ) : (
-            <Package className="h-12 w-12 text-muted-foreground/30" />
-          )}
-          {item.category && (
-            <Badge variant="secondary" className="absolute top-2 right-2 text-xs">
-              {CATEGORIES.find(c => c.value === item.category)?.label || item.category}
-            </Badge>
+            <>
+              <Package className="h-12 w-12 text-muted-foreground/30" />
+              {item.category && (
+                <Badge variant="secondary" className="absolute top-2 right-2 text-xs">
+                  {CATEGORIES.find(c => c.value === item.category)?.label || item.category}
+                </Badge>
+              )}
+            </>
           )}
         </div>
         <CardContent className="flex-1 flex flex-col p-4">
-          <h3 className="font-semibold line-clamp-2" data-testid={`text-item-name-${item.id}`}>
+          <h3 className="font-semibold" data-testid={`text-item-name-${item.id}`}>
             {item.name}
           </h3>
           {item.description && (
-            <p className="text-sm text-muted-foreground mt-1 line-clamp-3">
+            <p className="text-sm text-muted-foreground mt-1">
               {item.description}
             </p>
           )}
