@@ -6930,6 +6930,8 @@ export async function registerRoutes(
       // Create notification for approvers based on submitter's role
       // Managers/Owners submit requests → notify company owners (excluding themselves)
       // Employees submit requests → notify department managers (excluding themselves)
+      const coinMessage = isCoinBased ? ` (using ${coinCost} coins)` : "";
+      
       if (user.role === "manager" || user.role === "owner") {
         // Manager/Owner submitting - notify all company owners except themselves
         const allUsers = await getUsersForTenant(req);
@@ -6942,19 +6944,55 @@ export async function registerRoutes(
             userId: owner.id,
             type: "approval",
             title: "New Time-Off Request",
-            message: `${user.displayName} (${user.role === "owner" ? "Owner" : "Manager"}) has submitted a ${type.toUpperCase()} request for ${dates.length} day(s).`,
+            message: `${user.displayName} (${user.role === "owner" ? "Owner" : "Manager"}) has submitted a ${type.toUpperCase()} request for ${dates.length} day(s)${coinMessage}.`,
             link: `/#pending-approvals`,
           });
         }
-      } else if (user.managerId) {
-        // Employee submitting - notify their direct manager only
-        await storage.createNotification({
-          userId: user.managerId,
-          type: "approval",
-          title: "New Time-Off Request",
-          message: `${user.displayName} has submitted a ${type.toUpperCase()} request for ${dates.length} day(s).`,
-          link: `/#pending-approvals`,
-        });
+      } else {
+        // Employee submitting - notify their direct manager or department managers
+        const allUsers = await getUsersForTenant(req);
+        
+        if (user.managerId) {
+          // Notify direct manager
+          await storage.createNotification({
+            userId: user.managerId,
+            type: "approval",
+            title: "New Time-Off Request",
+            message: `${user.displayName} has submitted a ${type.toUpperCase()} request for ${dates.length} day(s)${coinMessage}.`,
+            link: `/#pending-approvals`,
+          });
+        } else if (user.departmentId) {
+          // No direct manager - notify all managers in the same department
+          const departmentManagers = allUsers.filter(u => 
+            (u.role === "manager" || u.role === "owner") && 
+            u.departmentId === user.departmentId &&
+            u.id !== user.id
+          );
+          for (const manager of departmentManagers) {
+            await storage.createNotification({
+              userId: manager.id,
+              type: "approval",
+              title: "New Time-Off Request",
+              message: `${user.displayName} has submitted a ${type.toUpperCase()} request for ${dates.length} day(s)${coinMessage}.`,
+              link: `/#pending-approvals`,
+            });
+          }
+        } else {
+          // No department - notify all managers and owners in the company
+          const managersAndOwners = allUsers.filter(u => 
+            (u.role === "manager" || u.role === "owner") && 
+            u.id !== user.id
+          );
+          for (const approver of managersAndOwners) {
+            await storage.createNotification({
+              userId: approver.id,
+              type: "approval",
+              title: "New Time-Off Request",
+              message: `${user.displayName} has submitted a ${type.toUpperCase()} request for ${dates.length} day(s)${coinMessage}.`,
+              link: `/#pending-approvals`,
+            });
+          }
+        }
       }
 
       res.json(request);
