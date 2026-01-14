@@ -634,11 +634,16 @@ export default function TeamMembersPage() {
 
                   <div className="space-y-4">
                     <div className="flex items-center justify-between">
-                      <RankBadge 
-                        rank={member.currentRank as Rank} 
-                        level={member.currentLevel}
-                        size="sm"
-                      />
+                      <div className="space-y-1">
+                        <p className="text-sm font-medium text-primary">
+                          {careerTemplates.find(t => t.id === member.careerPathId)?.name || "Unassigned"}
+                        </p>
+                        <RankBadge 
+                          rank={member.currentRank as Rank} 
+                          level={member.currentLevel}
+                          size="sm"
+                        />
+                      </div>
                       <div className="text-right">
                         <p className="text-lg font-bold">{(member.totalXpLifetime || 0).toLocaleString()}</p>
                         <p className="text-xs text-muted-foreground">Career XP</p>
