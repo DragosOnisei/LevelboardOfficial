@@ -650,7 +650,7 @@ export default function MarketplacePage() {
   const isManager = user?.role === "manager" || user?.role === "owner";
   
   // Determine valid tabs based on role
-  const validManagerTabs = ['shop', 'pending', 'approved'];
+  const validManagerTabs = ['shop', 'pending', 'approved', 'fulfilled'];
   const validEmployeeTabs = ['shop', 'my-orders'];
   const validTabs = isManager ? validManagerTabs : validEmployeeTabs;
   const initialTab = tabFromUrl && validTabs.includes(tabFromUrl) ? tabFromUrl : 'shop';
@@ -835,6 +835,7 @@ export default function MarketplacePage() {
   const activeItems = items.filter(item => item.isActive);
   const pendingOrders = orders.filter(o => o.status === "pending");
   const approvedOrders = orders.filter(o => o.status === "approved");
+  const fulfilledOrders = orders.filter(o => o.status === "fulfilled");
   const myOrders = orders.filter(o => o.userId === user?.id);
   
   const isLoading = balanceLoading || itemsLoading;
@@ -902,6 +903,13 @@ export default function MarketplacePage() {
                 Approved
                 {approvedOrders.length > 0 && (
                   <Badge variant="secondary" className="ml-2">{approvedOrders.length}</Badge>
+                )}
+              </TabsTrigger>
+              <TabsTrigger value="fulfilled" data-testid="tab-fulfilled-orders">
+                <Gift className="h-4 w-4 mr-1" />
+                Fulfilled
+                {fulfilledOrders.length > 0 && (
+                  <Badge variant="secondary" className="ml-2">{fulfilledOrders.length}</Badge>
                 )}
               </TabsTrigger>
             </>
@@ -993,6 +1001,32 @@ export default function MarketplacePage() {
                       <h3 className="text-lg font-semibold mb-2">No Approved Orders</h3>
                       <p className="text-muted-foreground">
                         Approved orders awaiting fulfillment will appear here.
+                      </p>
+                    </CardContent>
+                  </Card>
+                )}
+              </AnimatePresence>
+            </TabsContent>
+            
+            <TabsContent value="fulfilled" className="mt-6 space-y-4">
+              <AnimatePresence mode="popLayout">
+                {fulfilledOrders.length > 0 ? fulfilledOrders.map((order) => (
+                  <OrderCard
+                    key={order.id}
+                    order={order}
+                    isManager={true}
+                    onApprove={() => {}}
+                    onReject={() => {}}
+                    onFulfill={() => {}}
+                    isPending={false}
+                  />
+                )) : (
+                  <Card className="text-center py-12">
+                    <CardContent>
+                      <Gift className="h-12 w-12 mx-auto text-muted-foreground/50 mb-4" />
+                      <h3 className="text-lg font-semibold mb-2">No Fulfilled Orders</h3>
+                      <p className="text-muted-foreground">
+                        Completed orders will appear here.
                       </p>
                     </CardContent>
                   </Card>
