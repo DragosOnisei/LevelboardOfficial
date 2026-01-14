@@ -1957,7 +1957,7 @@ export default function OwnerDashboard() {
             <CardHeader className="flex flex-row items-center justify-between gap-4 flex-wrap">
               <CardTitle className="flex items-center gap-2">
                 <Home className="h-5 w-5 text-purple-500" />
-                House Points
+                Houses
               </CardTitle>
               <Sheet>
                 <SheetTrigger asChild>
