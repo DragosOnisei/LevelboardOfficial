@@ -467,6 +467,9 @@ export const skillCompletions = pgTable("skill_completions", {
   passed: boolean("passed").notNull().default(false),
   xpAwarded: integer("xp_awarded").default(0),
   completedAt: timestamp("completed_at").defaultNow(),
+  status: text("status").notNull().default("approved"), // quiz_passed, approved, failed (default approved for backward compat)
+  approvedAt: timestamp("approved_at"),
+  approvedBy: varchar("approved_by"),
 });
 
 // Tutorial Project Assets - ZIP files uploaded by managers for practical tests

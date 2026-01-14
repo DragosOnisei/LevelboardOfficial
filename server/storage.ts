@@ -302,6 +302,7 @@ export interface IStorage {
   getSkillCompletion(userId: string, skillId: string): Promise<SkillCompletion | undefined>;
   getAllSkillCompletions(userId: string): Promise<SkillCompletion[]>;
   createSkillCompletion(completion: InsertSkillCompletion): Promise<SkillCompletion>;
+  updateSkillCompletion(id: string, updates: Partial<SkillCompletion>): Promise<SkillCompletion | undefined>;
 
   // Tutorial Project Assets (manager-uploaded ZIP files)
   getTutorialProjectAsset(skillId: string, companyId: string): Promise<TutorialProjectAsset | undefined>;
@@ -1929,6 +1930,14 @@ export class DatabaseStorage implements IStorage {
       id: randomUUID(),
       ...completion
     }).returning();
+    return result;
+  }
+
+  async updateSkillCompletion(id: string, updates: Partial<SkillCompletion>): Promise<SkillCompletion | undefined> {
+    const [result] = await db!.update(skillCompletions)
+      .set(updates)
+      .where(eq(skillCompletions.id, id))
+      .returning();
     return result;
   }
 
@@ -6074,9 +6083,20 @@ export class MemStorage implements IStorage {
       passed: completion.passed ?? false,
       xpAwarded: completion.xpAwarded ?? null,
       completedAt: new Date(),
+      status: completion.status || "approved",
+      approvedAt: null,
+      approvedBy: null,
     };
     this.skillCompletionsMap.set(id, newCompletion);
     return newCompletion;
+  }
+
+  async updateSkillCompletion(id: string, updates: Partial<SkillCompletion>): Promise<SkillCompletion | undefined> {
+    const existing = this.skillCompletionsMap.get(id);
+    if (!existing) return undefined;
+    const updated: SkillCompletion = { ...existing, ...updates };
+    this.skillCompletionsMap.set(id, updated);
+    return updated;
   }
 
   // Tutorial Project Assets (MemStorage stub)

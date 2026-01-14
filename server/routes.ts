@@ -3873,6 +3873,393 @@ export async function registerRoutes(
     }
   });
 
+  // ============ PROJECT FILES ROUTES ============
+
+  // Get project asset for a skill (manager view)
+  app.get("/api/skill-tutorials/:skillId/project-files", async (req, res) => {
+    try {
+      const { skillId } = req.params;
+      const { companyId } = await getTenantContext(req);
+      
+      if (!companyId) {
+        return res.status(401).json({ error: "Company context required" });
+      }
+      
+      const asset = await storage.getTutorialProjectAsset(skillId, companyId);
+      res.json(asset || null);
+    } catch (error) {
+      console.error("Get project asset error:", error);
+      res.status(500).json({ error: "Failed to get project asset" });
+    }
+  });
+
+  // Upload project asset (manager creates/updates ZIP file metadata)
+  app.post("/api/skill-tutorials/:skillId/project-files", async (req, res) => {
+    try {
+      const { skillId } = req.params;
+      const { objectKey, fileName, fileSize, uploadedBy } = req.body;
+      const { companyId } = await getTenantContext(req);
+      
+      if (!companyId) {
+        return res.status(401).json({ error: "Company context required" });
+      }
+      
+      if (!objectKey || !fileName || !fileSize) {
+        return res.status(400).json({ error: "objectKey, fileName, and fileSize are required" });
+      }
+      
+      // Check if existing asset for this skill
+      const existingAsset = await storage.getTutorialProjectAsset(skillId, companyId);
+      
+      let asset;
+      if (existingAsset) {
+        // Update existing asset
+        asset = await storage.updateTutorialProjectAsset(existingAsset.id, {
+          objectKey,
+          fileName,
+          fileSize,
+          uploadedBy: uploadedBy || existingAsset.uploadedBy,
+        });
+      } else {
+        // Create new asset
+        asset = await storage.createTutorialProjectAsset({
+          companyId,
+          skillId,
+          objectKey,
+          fileName,
+          fileSize,
+          uploadedBy,
+        });
+      }
+      
+      res.json(asset);
+    } catch (error) {
+      console.error("Upload project asset error:", error);
+      res.status(500).json({ error: "Failed to upload project asset" });
+    }
+  });
+
+  // Delete project asset
+  app.delete("/api/skill-tutorials/:skillId/project-files", async (req, res) => {
+    try {
+      const { skillId } = req.params;
+      const { companyId } = await getTenantContext(req);
+      
+      if (!companyId) {
+        return res.status(401).json({ error: "Company context required" });
+      }
+      
+      const deleted = await storage.deleteTutorialProjectAsset(skillId, companyId);
+      res.json({ success: deleted });
+    } catch (error) {
+      console.error("Delete project asset error:", error);
+      res.status(500).json({ error: "Failed to delete project asset" });
+    }
+  });
+
+  // Get project files download info (only if quiz passed)
+  app.get("/api/skill-tutorials/:skillId/project-files/download", async (req, res) => {
+    try {
+      const { skillId } = req.params;
+      const userId = req.query.userId as string;
+      const { companyId } = await getTenantContext(req);
+      
+      if (!companyId) {
+        return res.status(401).json({ error: "Company context required" });
+      }
+      
+      if (!userId) {
+        return res.status(400).json({ error: "userId query parameter required" });
+      }
+      
+      // Check if user has passed the quiz
+      const skillCompletion = await storage.getSkillCompletion(userId, skillId);
+      if (!skillCompletion || !skillCompletion.passed) {
+        return res.status(403).json({ error: "Quiz must be passed before downloading project files" });
+      }
+      
+      // Get the project asset
+      const asset = await storage.getTutorialProjectAsset(skillId, companyId);
+      if (!asset) {
+        return res.status(404).json({ error: "Project files not found for this skill" });
+      }
+      
+      // Generate signed download URL
+      const objectPath = asset.objectKey;
+      const pathParts = objectPath.startsWith('/') ? objectPath.slice(1).split('/') : objectPath.split('/');
+      const bucketName = pathParts[0];
+      const objectName = pathParts.slice(1).join('/');
+      
+      const request = {
+        bucket_name: bucketName,
+        object_name: objectName,
+        method: "GET",
+        expires_at: new Date(Date.now() + 3600 * 1000).toISOString(), // 1 hour expiry
+      };
+      
+      const response = await fetch(
+        `${REPLIT_SIDECAR_ENDPOINT}/object-storage/signed-object-url`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(request),
+        }
+      );
+      
+      if (!response.ok) {
+        throw new Error(`Failed to sign object URL: ${response.status}`);
+      }
+      
+      const { signed_url } = await response.json();
+      
+      res.json({
+        downloadUrl: signed_url,
+        fileName: asset.fileName,
+        fileSize: asset.fileSize,
+      });
+    } catch (error) {
+      console.error("Get project download URL error:", error);
+      res.status(500).json({ error: "Failed to get download URL" });
+    }
+  });
+
+  // Get user's submission for a skill
+  app.get("/api/skill-tutorials/:skillId/project-submission", async (req, res) => {
+    try {
+      const { skillId } = req.params;
+      const userId = req.query.userId as string;
+      
+      if (!userId) {
+        return res.status(400).json({ error: "userId query parameter required" });
+      }
+      
+      const submission = await storage.getTutorialProjectSubmission(userId, skillId);
+      res.json(submission || null);
+    } catch (error) {
+      console.error("Get project submission error:", error);
+      res.status(500).json({ error: "Failed to get project submission" });
+    }
+  });
+
+  // Submit project deliverable (employee uploads)
+  app.post("/api/skill-tutorials/:skillId/project-submission", async (req, res) => {
+    try {
+      const { skillId } = req.params;
+      const { userId, objectKey, fileName, fileSize } = req.body;
+      const { companyId } = await getTenantContext(req);
+      
+      if (!companyId) {
+        return res.status(401).json({ error: "Company context required" });
+      }
+      
+      if (!userId || !objectKey || !fileName || !fileSize) {
+        return res.status(400).json({ error: "userId, objectKey, fileName, and fileSize are required" });
+      }
+      
+      // Check if quiz passed first
+      const skillCompletion = await storage.getSkillCompletion(userId, skillId);
+      if (!skillCompletion || !skillCompletion.passed) {
+        return res.status(403).json({ error: "Quiz must be passed before submitting project" });
+      }
+      
+      // Create submission with status "pending"
+      const submission = await storage.createTutorialProjectSubmission({
+        companyId,
+        userId,
+        skillId,
+        objectKey,
+        fileName,
+        fileSize,
+        status: "pending",
+      });
+      
+      // Update skill completion status to indicate project submitted
+      if (skillCompletion.status === "quiz_passed" || skillCompletion.status === "approved") {
+        await storage.updateSkillCompletion(skillCompletion.id, {
+          status: "quiz_passed", // Reset to quiz_passed, awaiting manager approval
+        });
+      }
+      
+      // Notify managers about new submission
+      const allUsers = await getUsersForTenant(req);
+      const managers = allUsers.filter(u => u.role === "manager" || u.role === "owner");
+      const submittingUser = await storage.getUser(userId);
+      const userName = submittingUser?.displayName || "An employee";
+      
+      for (const manager of managers) {
+        await storage.createNotification({
+          userId: manager.id,
+          type: "approval_request",
+          title: "New Project Submission",
+          message: `${userName} has submitted a project for review (Skill: ${skillId}).`,
+          link: `/tutorials?tab=submissions`,
+          data: { submissionId: submission.id, skillId, employeeId: userId },
+        });
+        
+        // Send push notification
+        sendPushNotification(manager.id, {
+          title: "New Project Submission",
+          message: `${userName} has submitted a project for review.`,
+          link: `/tutorials?tab=submissions`,
+        }).catch(err => console.error("Push notification error:", err));
+      }
+      
+      res.json(submission);
+    } catch (error) {
+      console.error("Submit project error:", error);
+      res.status(500).json({ error: "Failed to submit project" });
+    }
+  });
+
+  // Get all pending submissions (for managers)
+  app.get("/api/project-submissions/pending", async (req, res) => {
+    try {
+      const { companyId } = await getTenantContext(req);
+      
+      if (!companyId) {
+        return res.status(401).json({ error: "Company context required" });
+      }
+      
+      const submissions = await storage.getPendingProjectSubmissions(companyId);
+      
+      // Join with user info for display
+      const submissionsWithUser = await Promise.all(
+        submissions.map(async (submission) => {
+          const user = await storage.getUser(submission.userId);
+          return {
+            ...submission,
+            user: user ? {
+              id: user.id,
+              displayName: user.displayName,
+              email: user.email,
+              avatar: user.avatar,
+            } : null,
+          };
+        })
+      );
+      
+      res.json(submissionsWithUser);
+    } catch (error) {
+      console.error("Get pending submissions error:", error);
+      res.status(500).json({ error: "Failed to get pending submissions" });
+    }
+  });
+
+  // Approve/reject submission (manager)
+  app.post("/api/project-submissions/:submissionId/review", async (req, res) => {
+    try {
+      const { submissionId } = req.params;
+      const { action, feedback, reviewerId } = req.body;
+      const { companyId } = await getTenantContext(req);
+      
+      if (!companyId) {
+        return res.status(401).json({ error: "Company context required" });
+      }
+      
+      if (!action || !["approve", "reject"].includes(action)) {
+        return res.status(400).json({ error: "action must be 'approve' or 'reject'" });
+      }
+      
+      if (!reviewerId) {
+        return res.status(400).json({ error: "reviewerId is required" });
+      }
+      
+      // Get submission
+      const allSubmissions = await storage.getPendingProjectSubmissions(companyId);
+      const submission = allSubmissions.find(s => s.id === submissionId) ||
+        await storage.getTutorialProjectSubmission("", "").then(() => null); // Fallback lookup pattern
+      
+      // Try to find the submission directly
+      const submissionsForCompany = await storage.getPendingProjectSubmissions(companyId);
+      let targetSubmission = submissionsForCompany.find(s => s.id === submissionId);
+      
+      // If not in pending, it might be already processed or from a different fetch
+      if (!targetSubmission) {
+        // Try fetching by skill and user from the submission ID pattern
+        return res.status(404).json({ error: "Submission not found" });
+      }
+      
+      const user = await storage.getUser(targetSubmission.userId);
+      const reviewer = await storage.getUser(reviewerId);
+      
+      if (action === "approve") {
+        // Update submission status
+        await storage.updateTutorialProjectSubmission(submissionId, {
+          status: "approved",
+          reviewedAt: new Date(),
+          reviewedBy: reviewerId,
+        });
+        
+        // Update skillCompletion status to "approved"
+        const skillCompletion = await storage.getSkillCompletion(targetSubmission.userId, targetSubmission.skillId);
+        if (skillCompletion) {
+          await storage.updateSkillCompletion(skillCompletion.id, {
+            status: "approved",
+            approvedAt: new Date(),
+            approvedBy: reviewerId,
+          });
+        }
+        
+        // Notify employee of approval
+        await storage.createNotification({
+          userId: targetSubmission.userId,
+          type: "system",
+          title: "Project Approved!",
+          message: `Your project submission for skill "${targetSubmission.skillId}" has been approved by ${reviewer?.displayName || "a manager"}.`,
+          link: `/skill-tree`,
+          data: { skillId: targetSubmission.skillId, submissionId },
+        });
+        
+        // Send push notification
+        sendPushNotification(targetSubmission.userId, {
+          title: "Project Approved!",
+          message: `Your project submission has been approved!`,
+          link: `/skill-tree`,
+        }).catch(err => console.error("Push notification error:", err));
+        
+        res.json({ success: true, status: "approved" });
+      } else {
+        // Reject
+        await storage.updateTutorialProjectSubmission(submissionId, {
+          status: "rejected",
+          feedback: feedback || "No feedback provided",
+          reviewedAt: new Date(),
+          reviewedBy: reviewerId,
+        });
+        
+        // Keep skillCompletion status as "quiz_passed" so they can resubmit
+        const skillCompletion = await storage.getSkillCompletion(targetSubmission.userId, targetSubmission.skillId);
+        if (skillCompletion && skillCompletion.status !== "quiz_passed") {
+          await storage.updateSkillCompletion(skillCompletion.id, {
+            status: "quiz_passed",
+          });
+        }
+        
+        // Notify employee of rejection
+        await storage.createNotification({
+          userId: targetSubmission.userId,
+          type: "system",
+          title: "Project Needs Revision",
+          message: `Your project submission for skill "${targetSubmission.skillId}" was not approved. Feedback: ${feedback || "Please review and resubmit."}`,
+          link: `/skill-tree`,
+          data: { skillId: targetSubmission.skillId, submissionId, feedback },
+        });
+        
+        // Send push notification
+        sendPushNotification(targetSubmission.userId, {
+          title: "Project Needs Revision",
+          message: `Your project submission needs revision. Check the feedback.`,
+          link: `/skill-tree`,
+        }).catch(err => console.error("Push notification error:", err));
+        
+        res.json({ success: true, status: "rejected" });
+      }
+    } catch (error) {
+      console.error("Review submission error:", error);
+      res.status(500).json({ error: "Failed to review submission" });
+    }
+  });
+
   // ============ COMPANY ROUTES ============
 
   // Get current user's company info
