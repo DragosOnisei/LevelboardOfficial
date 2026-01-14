@@ -223,8 +223,8 @@ export default function TutorialDetailPage() {
         });
       } else {
         toast({
-          title: "Quiz Failed",
-          description: "Review the material and try again.",
+          title: "Not Quite There Yet",
+          description: "Please watch the tutorial video again and try the quiz once more. You've got this!",
           variant: "destructive",
         });
       }
@@ -666,14 +666,14 @@ export default function TutorialDetailPage() {
                           )}
                           <div>
                             <p className="font-semibold">
-                              Score: {quizResult.score}/{quizResult.total} ({Math.round((quizResult.score / quizResult.total) * 100)}%)
+                              Score: {quizResult.score}/{quizResult.total} ({quizResult.total > 0 ? Math.round((quizResult.score / quizResult.total) * 100) : 0}%)
                             </p>
                             {quizResult.passed && (
                               <p className="text-sm text-green-600">You earned {quizResult.xpAwarded} XP!</p>
                             )}
                           </div>
                         </div>
-                        <Progress value={(quizResult.score / quizResult.total) * 100} className="h-2" />
+                        <Progress value={quizResult.total > 0 ? (quizResult.score / quizResult.total) * 100 : 0} className="h-2" />
                         {!quizResult.passed && (
                           <Button
                             variant="outline"
