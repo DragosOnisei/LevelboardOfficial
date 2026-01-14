@@ -28,6 +28,7 @@ interface ObjectUploaderProps {
   ) => void;
   buttonClassName?: string;
   children: ReactNode;
+  "data-testid"?: string;
 }
 
 /**
@@ -66,6 +67,7 @@ export function ObjectUploader({
   onComplete,
   buttonClassName,
   children,
+  "data-testid": dataTestId,
 }: ObjectUploaderProps) {
   const [showModal, setShowModal] = useState(false);
   const [uppy] = useState(() =>
@@ -87,7 +89,7 @@ export function ObjectUploader({
 
   return (
     <div>
-      <Button onClick={() => setShowModal(true)} className={buttonClassName}>
+      <Button onClick={() => setShowModal(true)} className={buttonClassName} data-testid={dataTestId}>
         {children}
       </Button>
 

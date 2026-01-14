@@ -2,8 +2,12 @@ import { useState, useMemo, useEffect } from "react";
 import { motion } from "framer-motion";
 import { 
   BookOpen, Building2, ExternalLink, Pencil, Check, X, Link2, Plus, Trash2,
-  Video, HelpCircle, Play, Award, CheckCircle, AlertCircle, RotateCcw
+  Video, HelpCircle, Play, Award, CheckCircle, AlertCircle, RotateCcw,
+  FolderArchive, Upload, Download, FileArchive, Calendar
 } from "lucide-react";
+import { ObjectUploader } from "@/components/ObjectUploader";
+import { useUpload } from "@/hooks/use-upload";
+import { format } from "date-fns";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -64,6 +68,24 @@ function extractYouTubeVideoId(url: string): string | null {
     if (match) return match[1];
   }
   return null;
+}
+
+function formatFileSize(bytes: number): string {
+  if (bytes === 0) return "0 Bytes";
+  const k = 1024;
+  const sizes = ["Bytes", "KB", "MB", "GB"];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
+}
+
+interface ProjectAsset {
+  id: number;
+  skillId: string;
+  fileName: string;
+  fileSize: number;
+  objectPath: string;
+  uploadedAt: string;
+  uploadedBy: number;
 }
 
 export interface QuizQuestionWithAnswers extends SkillQuizQuestion {
@@ -184,6 +206,77 @@ export function SkillEditorDialog({
     },
   });
 
+  const { data: projectAsset, isLoading: projectAssetLoading } = useQuery<ProjectAsset | null>({
+    queryKey: ["/api/skill-tutorials", skillId, "project-files"],
+    queryFn: async () => {
+      const res = await fetch(`/api/skill-tutorials/${skillId}/project-files`);
+      if (res.status === 404) return null;
+      if (!res.ok) throw new Error("Failed to fetch project files");
+      return res.json();
+    },
+    enabled: open && !!skillId,
+  });
+
+  const { getUploadParameters, isUploading: uploadingProjectFile } = useUpload();
+
+  const saveProjectFileMutation = useMutation({
+    mutationFn: async (data: { fileName: string; fileSize: number; objectPath: string }) => {
+      return apiRequest("POST", `/api/skill-tutorials/${skillId}/project-files`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/skill-tutorials", skillId, "project-files"] });
+      toast({
+        title: "Project File Uploaded",
+        description: "The project file has been saved successfully.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to save project file metadata.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const deleteProjectFileMutation = useMutation({
+    mutationFn: async () => {
+      return apiRequest("DELETE", `/api/skill-tutorials/${skillId}/project-files`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/skill-tutorials", skillId, "project-files"] });
+      toast({
+        title: "Project File Deleted",
+        description: "The project file has been removed.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to delete project file.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleProjectFileUploadComplete = (result: any) => {
+    const file = result.successful?.[0];
+    if (file) {
+      const objectPath = new URL(file.uploadURL).pathname;
+      saveProjectFileMutation.mutate({
+        fileName: file.name,
+        fileSize: file.size,
+        objectPath,
+      });
+    }
+  };
+
+  const handleDeleteProjectFile = () => {
+    if (confirm("Are you sure you want to delete this project file?")) {
+      deleteProjectFileMutation.mutate();
+    }
+  };
+
   const handleSave = async () => {
     const data = form.getValues();
     
@@ -275,7 +368,7 @@ export function SkillEditorDialog({
         </DialogHeader>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid w-full grid-cols-3">
+          <TabsList className="grid w-full grid-cols-4">
             <TabsTrigger value="basic" data-testid="tab-basic-info">
               Basic Info
             </TabsTrigger>
@@ -286,6 +379,10 @@ export function SkillEditorDialog({
             <TabsTrigger value="quiz" data-testid="tab-quiz">
               <HelpCircle className="h-4 w-4 mr-1" />
               Quiz
+            </TabsTrigger>
+            <TabsTrigger value="project" data-testid="tab-project-files">
+              <FolderArchive className="h-4 w-4 mr-1" />
+              Project Files
             </TabsTrigger>
           </TabsList>
 
@@ -451,6 +548,82 @@ export function SkillEditorDialog({
                 </Card>
               ))}
             </div>
+          </TabsContent>
+
+          <TabsContent value="project" className="space-y-4 mt-4">
+            <div className="space-y-2">
+              <h4 className="font-medium flex items-center gap-2">
+                <FolderArchive className="h-4 w-4" />
+                Project Files
+              </h4>
+              <p className="text-sm text-muted-foreground">
+                Upload a ZIP file containing project materials (raw footage, briefs, etc.).
+                Employees must pass the quiz to access these files.
+                After completing the project work, employees submit their deliverable for manager approval.
+              </p>
+            </div>
+
+            {projectAssetLoading ? (
+              <div className="flex items-center justify-center py-8">
+                <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary"></div>
+              </div>
+            ) : projectAsset ? (
+              <Card className="p-4">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 bg-primary/10 rounded-lg">
+                      <FileArchive className="h-6 w-6 text-primary" />
+                    </div>
+                    <div>
+                      <p className="font-medium">{projectAsset.fileName}</p>
+                      <div className="flex items-center gap-3 text-sm text-muted-foreground">
+                        <span>{formatFileSize(projectAsset.fileSize)}</span>
+                        <span className="flex items-center gap-1">
+                          <Calendar className="h-3 w-3" />
+                          {format(new Date(projectAsset.uploadedAt), "MMM d, yyyy")}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={handleDeleteProjectFile}
+                    disabled={deleteProjectFileMutation.isPending}
+                    data-testid="button-delete-project"
+                  >
+                    <Trash2 className="h-4 w-4 mr-1" />
+                    {deleteProjectFileMutation.isPending ? "Deleting..." : "Delete"}
+                  </Button>
+                </div>
+              </Card>
+            ) : (
+              <Card className="p-6 border-dashed">
+                <div className="text-center space-y-4">
+                  <div className="mx-auto w-12 h-12 rounded-full bg-muted flex items-center justify-center">
+                    <Upload className="h-6 w-6 text-muted-foreground" />
+                  </div>
+                  <div>
+                    <p className="font-medium">No project file uploaded</p>
+                    <p className="text-sm text-muted-foreground">
+                      Upload a ZIP file with project materials for this skill.
+                    </p>
+                  </div>
+                </div>
+              </Card>
+            )}
+
+            <ObjectUploader
+              maxNumberOfFiles={1}
+              maxFileSize={104857600}
+              onGetUploadParameters={getUploadParameters}
+              onComplete={handleProjectFileUploadComplete}
+              buttonClassName="w-full"
+              data-testid="button-upload-project"
+            >
+              <Upload className="h-4 w-4 mr-2" />
+              {projectAsset ? "Replace Project File" : "Upload ZIP File"}
+            </ObjectUploader>
           </TabsContent>
         </Tabs>
 
@@ -1055,7 +1228,7 @@ function AddSkillDialog({ open, onOpenChange, departmentId, pathId, tier, onSave
         </DialogHeader>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid w-full grid-cols-3">
+          <TabsList className="grid w-full grid-cols-4">
             <TabsTrigger value="basic" data-testid="add-tab-basic-info">
               Basic Info
             </TabsTrigger>
@@ -1066,6 +1239,10 @@ function AddSkillDialog({ open, onOpenChange, departmentId, pathId, tier, onSave
             <TabsTrigger value="quiz" data-testid="add-tab-quiz">
               <HelpCircle className="h-4 w-4 mr-1" />
               Quiz
+            </TabsTrigger>
+            <TabsTrigger value="project" data-testid="add-tab-project-files">
+              <FolderArchive className="h-4 w-4 mr-1" />
+              Project Files
             </TabsTrigger>
           </TabsList>
 
@@ -1223,6 +1400,34 @@ function AddSkillDialog({ open, onOpenChange, departmentId, pathId, tier, onSave
                 </Card>
               ))}
             </div>
+          </TabsContent>
+
+          <TabsContent value="project" className="space-y-4 mt-4">
+            <div className="space-y-2">
+              <h4 className="font-medium flex items-center gap-2">
+                <FolderArchive className="h-4 w-4" />
+                Project Files
+              </h4>
+              <p className="text-sm text-muted-foreground">
+                Upload a ZIP file containing project materials (raw footage, briefs, etc.).
+                Employees must pass the quiz to access these files.
+                After completing the project work, employees submit their deliverable for manager approval.
+              </p>
+            </div>
+
+            <Card className="p-6 border-dashed">
+              <div className="text-center space-y-4">
+                <div className="mx-auto w-12 h-12 rounded-full bg-muted flex items-center justify-center">
+                  <Upload className="h-6 w-6 text-muted-foreground" />
+                </div>
+                <div>
+                  <p className="font-medium">Project files can be added after creation</p>
+                  <p className="text-sm text-muted-foreground">
+                    Create the skill first, then edit it to upload project files.
+                  </p>
+                </div>
+              </div>
+            </Card>
           </TabsContent>
         </Tabs>
 
