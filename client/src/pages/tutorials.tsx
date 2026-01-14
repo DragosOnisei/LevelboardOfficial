@@ -133,6 +133,25 @@ export function SkillEditorDialog({
   const { user } = useAuth();
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState("basic");
+  const [videoSourceType, setVideoSourceType] = useState<"youtube" | "upload">("youtube");
+  const [uploadedVideoPath, setUploadedVideoPath] = useState<string>("");
+  
+  const { uploadFile: uploadVideoFile, isUploading: isUploadingVideo, progress: videoUploadProgress } = useUpload({
+    onSuccess: (response) => {
+      setUploadedVideoPath(response.objectPath);
+      toast({
+        title: "Video Uploaded",
+        description: "Your tutorial video has been uploaded successfully.",
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: "Upload Failed",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
   
   const defaultValues: SkillEditorFormData = {
     name: customSkill?.name || skill?.name || "",
@@ -175,6 +194,16 @@ export function SkillEditorDialog({
   useEffect(() => {
     if (open) {
       form.reset(defaultValues);
+      // Determine video source type based on existing tutorial videoUrl
+      const existingVideoUrl = tutorial?.videoUrl || "";
+      if (existingVideoUrl && !extractYouTubeVideoId(existingVideoUrl)) {
+        // If it's not a YouTube URL, it's an uploaded video
+        setVideoSourceType("upload");
+        setUploadedVideoPath(existingVideoUrl);
+      } else {
+        setVideoSourceType("youtube");
+        setUploadedVideoPath("");
+      }
     }
   }, [open, skillId, existingQuestions]);
 
@@ -283,8 +312,14 @@ export function SkillEditorDialog({
     try {
       const promises: Promise<any>[] = [];
       
-      if (data.videoUrl !== (tutorial?.videoUrl || "")) {
-        promises.push(saveVideoMutation.mutateAsync(data.videoUrl));
+      // Use uploaded video path or YouTube URL
+      // Only update video if we have a valid new value (don't erase existing video when switching to upload mode without uploading)
+      const finalVideoUrl = videoSourceType === "upload" ? uploadedVideoPath : data.videoUrl;
+      const hasNewVideo = videoSourceType === "youtube" 
+        ? data.videoUrl.trim() !== (tutorial?.videoUrl || "")
+        : uploadedVideoPath.trim() !== "";
+      if (hasNewVideo && finalVideoUrl !== (tutorial?.videoUrl || "")) {
+        promises.push(saveVideoMutation.mutateAsync(finalVideoUrl));
       }
       
       const hasQuestions = data.questions.some(q => q.questionText.trim());
@@ -440,28 +475,114 @@ export function SkillEditorDialog({
           </TabsContent>
 
           <TabsContent value="tutorial" className="space-y-4 mt-4">
-            <div className="space-y-2">
-              <Label htmlFor="video-url">YouTube Video URL</Label>
-              <Input
-                id="video-url"
-                {...form.register("videoUrl")}
-                placeholder="https://www.youtube.com/watch?v=..."
-                data-testid="input-video-url"
-              />
-              <p className="text-xs text-muted-foreground">
-                Paste a YouTube video URL. Employees will watch this before taking the quiz.
-              </p>
+            <div className="space-y-3">
+              <Label>Video Source</Label>
+              <RadioGroup
+                value={videoSourceType}
+                onValueChange={(value) => setVideoSourceType(value as "youtube" | "upload")}
+                className="flex gap-4"
+                data-testid="radio-edit-video-source"
+              >
+                <div className="flex items-center space-x-2">
+                  <RadioGroupItem value="youtube" id="edit-video-youtube" />
+                  <Label htmlFor="edit-video-youtube" className="cursor-pointer">YouTube URL</Label>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <RadioGroupItem value="upload" id="edit-video-upload" />
+                  <Label htmlFor="edit-video-upload" className="cursor-pointer">Upload Video</Label>
+                </div>
+              </RadioGroup>
             </div>
             
-            {form.watch("videoUrl") && extractYouTubeVideoId(form.watch("videoUrl")) && (
-              <div className="aspect-video rounded-lg overflow-hidden border">
-                <iframe
-                  src={`https://www.youtube.com/embed/${extractYouTubeVideoId(form.watch("videoUrl"))}`}
-                  className="w-full h-full"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                  title="Tutorial Preview"
-                />
+            {videoSourceType === "youtube" ? (
+              <>
+                <div className="space-y-2">
+                  <Label htmlFor="video-url">YouTube Video URL</Label>
+                  <Input
+                    id="video-url"
+                    {...form.register("videoUrl")}
+                    placeholder="https://www.youtube.com/watch?v=..."
+                    data-testid="input-video-url"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Paste a YouTube video URL. Employees will watch this before taking the quiz.
+                  </p>
+                </div>
+                
+                {form.watch("videoUrl") && extractYouTubeVideoId(form.watch("videoUrl")) && (
+                  <div className="aspect-video rounded-lg overflow-hidden border">
+                    <iframe
+                      src={`https://www.youtube.com/embed/${extractYouTubeVideoId(form.watch("videoUrl"))}`}
+                      className="w-full h-full"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                      title="Tutorial Preview"
+                    />
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label>Upload Tutorial Video</Label>
+                  <div className="border-2 border-dashed rounded-lg p-6 text-center">
+                    {uploadedVideoPath ? (
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-center gap-2 text-green-600">
+                          <CheckCircle className="h-5 w-5" />
+                          <span className="font-medium">Video uploaded successfully</span>
+                        </div>
+                        <p className="text-sm text-muted-foreground truncate max-w-md mx-auto">
+                          {uploadedVideoPath.split('/').pop()}
+                        </p>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setUploadedVideoPath("")}
+                        >
+                          Remove & Upload Different Video
+                        </Button>
+                      </div>
+                    ) : isUploadingVideo ? (
+                      <div className="space-y-3">
+                        <Upload className="h-8 w-8 mx-auto text-muted-foreground animate-pulse" />
+                        <p className="text-sm text-muted-foreground">Uploading video...</p>
+                        <Progress value={videoUploadProgress} className="w-48 mx-auto" />
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        <Upload className="h-8 w-8 mx-auto text-muted-foreground" />
+                        <div>
+                          <p className="text-sm font-medium">Click to upload a video</p>
+                          <p className="text-xs text-muted-foreground">MP4, MOV, or WebM up to 500MB</p>
+                        </div>
+                        <Input
+                          type="file"
+                          accept="video/mp4,video/quicktime,video/webm"
+                          className="max-w-xs mx-auto"
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            if (file) {
+                              await uploadVideoFile(file);
+                            }
+                          }}
+                          data-testid="input-edit-upload-video"
+                        />
+                      </div>
+                    )}
+                  </div>
+                </div>
+                
+                {uploadedVideoPath && (
+                  <div className="aspect-video rounded-lg overflow-hidden border bg-black">
+                    <video
+                      src={uploadedVideoPath.startsWith('/') ? uploadedVideoPath : `/objects/${uploadedVideoPath}`}
+                      controls
+                      className="w-full h-full"
+                    />
+                  </div>
+                )}
               </div>
             )}
           </TabsContent>
@@ -1081,6 +1202,25 @@ export function AddSkillDialog({ open, onOpenChange, departmentId, pathId, tier,
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState("basic");
   const [isSaving, setIsSaving] = useState(false);
+  const [videoSourceType, setVideoSourceType] = useState<"youtube" | "upload">("youtube");
+  const [uploadedVideoPath, setUploadedVideoPath] = useState<string>("");
+  
+  const { uploadFile, isUploading: isUploadingVideo, progress: uploadProgress } = useUpload({
+    onSuccess: (response) => {
+      setUploadedVideoPath(response.objectPath);
+      toast({
+        title: "Video Uploaded",
+        description: "Your tutorial video has been uploaded successfully.",
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: "Upload Failed",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
 
   const defaultValues: AddSkillFormData = {
     name: "",
@@ -1112,6 +1252,8 @@ export function AddSkillDialog({ open, onOpenChange, departmentId, pathId, tier,
     if (open) {
       form.reset(defaultValues);
       setActiveTab("basic");
+      setVideoSourceType("youtube");
+      setUploadedVideoPath("");
     }
   }, [open]);
 
@@ -1162,8 +1304,10 @@ export function AddSkillDialog({ open, onOpenChange, departmentId, pathId, tier,
       
       const skillId = `custom-${newSkill.id}`;
       
-      if (data.videoUrl.trim()) {
-        await apiRequest("PUT", `/api/skill-tutorials/${skillId}/video`, { videoUrl: data.videoUrl });
+      // Use uploaded video path or YouTube URL
+      const finalVideoUrl = videoSourceType === "upload" ? uploadedVideoPath : data.videoUrl;
+      if (finalVideoUrl.trim()) {
+        await apiRequest("PUT", `/api/skill-tutorials/${skillId}/video`, { videoUrl: finalVideoUrl });
         queryClient.invalidateQueries({ queryKey: ["/api/skill-tutorials"] });
       }
       
@@ -1300,28 +1444,114 @@ export function AddSkillDialog({ open, onOpenChange, departmentId, pathId, tier,
           </TabsContent>
 
           <TabsContent value="tutorial" className="space-y-4 mt-4">
-            <div className="space-y-2">
-              <Label htmlFor="add-video-url">YouTube Video URL</Label>
-              <Input
-                id="add-video-url"
-                {...form.register("videoUrl")}
-                placeholder="https://www.youtube.com/watch?v=..."
-                data-testid="input-add-video-url"
-              />
-              <p className="text-xs text-muted-foreground">
-                Paste a YouTube video URL. Employees will watch this before taking the quiz.
-              </p>
+            <div className="space-y-3">
+              <Label>Video Source</Label>
+              <RadioGroup
+                value={videoSourceType}
+                onValueChange={(value) => setVideoSourceType(value as "youtube" | "upload")}
+                className="flex gap-4"
+                data-testid="radio-video-source"
+              >
+                <div className="flex items-center space-x-2">
+                  <RadioGroupItem value="youtube" id="video-youtube" />
+                  <Label htmlFor="video-youtube" className="cursor-pointer">YouTube URL</Label>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <RadioGroupItem value="upload" id="video-upload" />
+                  <Label htmlFor="video-upload" className="cursor-pointer">Upload Video</Label>
+                </div>
+              </RadioGroup>
             </div>
             
-            {form.watch("videoUrl") && extractYouTubeVideoId(form.watch("videoUrl")) && (
-              <div className="aspect-video rounded-lg overflow-hidden border">
-                <iframe
-                  src={`https://www.youtube.com/embed/${extractYouTubeVideoId(form.watch("videoUrl"))}`}
-                  className="w-full h-full"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                  title="Tutorial Preview"
-                />
+            {videoSourceType === "youtube" ? (
+              <>
+                <div className="space-y-2">
+                  <Label htmlFor="add-video-url">YouTube Video URL</Label>
+                  <Input
+                    id="add-video-url"
+                    {...form.register("videoUrl")}
+                    placeholder="https://www.youtube.com/watch?v=..."
+                    data-testid="input-add-video-url"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Paste a YouTube video URL. Employees will watch this before taking the quiz.
+                  </p>
+                </div>
+                
+                {form.watch("videoUrl") && extractYouTubeVideoId(form.watch("videoUrl")) && (
+                  <div className="aspect-video rounded-lg overflow-hidden border">
+                    <iframe
+                      src={`https://www.youtube.com/embed/${extractYouTubeVideoId(form.watch("videoUrl"))}`}
+                      className="w-full h-full"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                      title="Tutorial Preview"
+                    />
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label>Upload Tutorial Video</Label>
+                  <div className="border-2 border-dashed rounded-lg p-6 text-center">
+                    {uploadedVideoPath ? (
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-center gap-2 text-green-600">
+                          <CheckCircle className="h-5 w-5" />
+                          <span className="font-medium">Video uploaded successfully</span>
+                        </div>
+                        <p className="text-sm text-muted-foreground truncate max-w-md mx-auto">
+                          {uploadedVideoPath.split('/').pop()}
+                        </p>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setUploadedVideoPath("")}
+                        >
+                          Remove & Upload Different Video
+                        </Button>
+                      </div>
+                    ) : isUploadingVideo ? (
+                      <div className="space-y-3">
+                        <Upload className="h-8 w-8 mx-auto text-muted-foreground animate-pulse" />
+                        <p className="text-sm text-muted-foreground">Uploading video...</p>
+                        <Progress value={uploadProgress} className="w-48 mx-auto" />
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        <Upload className="h-8 w-8 mx-auto text-muted-foreground" />
+                        <div>
+                          <p className="text-sm font-medium">Click to upload a video</p>
+                          <p className="text-xs text-muted-foreground">MP4, MOV, or WebM up to 500MB</p>
+                        </div>
+                        <Input
+                          type="file"
+                          accept="video/mp4,video/quicktime,video/webm"
+                          className="max-w-xs mx-auto"
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            if (file) {
+                              await uploadFile(file);
+                            }
+                          }}
+                          data-testid="input-upload-video"
+                        />
+                      </div>
+                    )}
+                  </div>
+                </div>
+                
+                {uploadedVideoPath && (
+                  <div className="aspect-video rounded-lg overflow-hidden border bg-black">
+                    <video
+                      src={uploadedVideoPath.startsWith('/') ? uploadedVideoPath : `/objects/${uploadedVideoPath}`}
+                      controls
+                      className="w-full h-full"
+                    />
+                  </div>
+                )}
               </div>
             )}
           </TabsContent>
