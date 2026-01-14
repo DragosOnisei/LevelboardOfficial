@@ -540,7 +540,7 @@ export function ShiftControls({ userRole = "employee", viewOnly = false, targetU
                       <div className="flex items-center gap-1.5 text-amber-600 dark:text-amber-400">
                         <Coins className="w-4 h-4" />
                         <span className="font-mono font-semibold" data-testid="text-coin-counter">
-                          ~{Math.floor(((workTime - EXPECTED_WORK_SECONDS) / 3600) * COINS_PER_HOUR)}
+                          {Math.floor(((workTime - EXPECTED_WORK_SECONDS) / 3600) * COINS_PER_HOUR)}
                         </span>
                         <span className="text-xs text-muted-foreground">coins</span>
                       </div>
