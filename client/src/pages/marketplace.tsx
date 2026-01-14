@@ -869,7 +869,7 @@ export default function MarketplacePage() {
         </div>
         <div className="flex items-center gap-3">
           {isOwner && (
-            <Button variant="outline" onClick={() => setShowRewardDialog(true)} data-testid="button-reward-coins">
+            <Button className="bg-accent text-accent-foreground border-accent-border" onClick={() => setShowRewardDialog(true)} data-testid="button-reward-coins">
               <Gift className="h-4 w-4 mr-1" />
               Reward Coins
             </Button>
