@@ -551,16 +551,16 @@ export function SkillEditorDialog({
                         <Progress value={videoUploadProgress} className="w-48 mx-auto" />
                       </div>
                     ) : (
-                      <div className="space-y-3">
+                      <label className="block cursor-pointer space-y-3">
                         <Upload className="h-8 w-8 mx-auto text-muted-foreground" />
                         <div>
                           <p className="text-sm font-medium">Click to upload a video</p>
                           <p className="text-xs text-muted-foreground">MP4, MOV, or WebM up to 500MB</p>
                         </div>
-                        <Input
+                        <input
                           type="file"
                           accept="video/mp4,video/quicktime,video/webm"
-                          className="max-w-xs mx-auto"
+                          className="sr-only"
                           onChange={async (e) => {
                             const file = e.target.files?.[0];
                             if (file) {
@@ -569,7 +569,7 @@ export function SkillEditorDialog({
                           }}
                           data-testid="input-edit-upload-video"
                         />
-                      </div>
+                      </label>
                     )}
                   </div>
                 </div>
@@ -1520,16 +1520,16 @@ export function AddSkillDialog({ open, onOpenChange, departmentId, pathId, tier,
                         <Progress value={uploadProgress} className="w-48 mx-auto" />
                       </div>
                     ) : (
-                      <div className="space-y-3">
+                      <label className="block cursor-pointer space-y-3">
                         <Upload className="h-8 w-8 mx-auto text-muted-foreground" />
                         <div>
                           <p className="text-sm font-medium">Click to upload a video</p>
                           <p className="text-xs text-muted-foreground">MP4, MOV, or WebM up to 500MB</p>
                         </div>
-                        <Input
+                        <input
                           type="file"
                           accept="video/mp4,video/quicktime,video/webm"
-                          className="max-w-xs mx-auto"
+                          className="sr-only"
                           onChange={async (e) => {
                             const file = e.target.files?.[0];
                             if (file) {
@@ -1538,7 +1538,7 @@ export function AddSkillDialog({ open, onOpenChange, departmentId, pathId, tier,
                           }}
                           data-testid="input-upload-video"
                         />
-                      </div>
+                      </label>
                     )}
                   </div>
                 </div>
