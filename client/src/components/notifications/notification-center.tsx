@@ -105,6 +105,10 @@ function getNotificationRoute(notification: Notification): string | null {
       // These are typically time-off approval/denial notifications
       return "/profile?tab=time-off#request-history";
     
+    // Shift/break reminder notifications -> Profile (shift tracker)
+    case "shift_reminder":
+      return "/profile";
+    
     // System notifications - no specific route
     case "system":
     default:
