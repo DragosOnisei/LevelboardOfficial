@@ -412,38 +412,28 @@ export default function SkillTreePage() {
                               </div>
                             )}
                             
-                            {/* Tutorial Link Section */}
+                            {/* Tutorial Link Section - only show if no tutorial exists */}
                             {(() => {
                               const tutorial = getSkillTutorial(node.id);
+                              const hasTutorial = tutorial?.tutorialUrl || tutorial?.videoUrl;
+                              
+                              // Hide the section entirely if tutorial exists and user can't edit
+                              if (hasTutorial && !canEditTutorials) {
+                                return null;
+                              }
+                              
                               return (
                                 <div className="mt-3 pt-3 border-t border-border/50">
                                   <div className="flex items-center justify-between gap-2">
-                                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground min-w-0">
-                                      <BookOpen className="h-3 w-3 flex-shrink-0" />
-                                      {(tutorial?.tutorialUrl || tutorial?.videoUrl) ? (
-                                        <a 
-                                          href={tutorial.tutorialUrl || `/tutorial/${node.id}`}
-                                          target={tutorial.tutorialUrl ? "_blank" : undefined}
-                                          rel={tutorial.tutorialUrl ? "noopener noreferrer" : undefined}
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            if (!tutorial.tutorialUrl && tutorial.videoUrl) {
-                                              e.preventDefault();
-                                              setLocation(`/tutorial/${node.id}`);
-                                            }
-                                          }}
-                                          className="truncate hover:text-primary hover:underline"
-                                          data-testid={`tutorial-link-${node.id}`}
-                                        >
-                                          {tutorial.tutorialTitle || "View Tutorial"}
-                                          {tutorial.tutorialUrl && <ExternalLink className="h-2.5 w-2.5 inline ml-1" />}
-                                        </a>
-                                      ) : (
+                                    {!hasTutorial && (
+                                      <div className="flex items-center gap-1.5 text-xs text-muted-foreground min-w-0">
+                                        <BookOpen className="h-3 w-3 flex-shrink-0" />
                                         <span className="text-muted-foreground/60 italic">
                                           No tutorial added
                                         </span>
-                                      )}
-                                    </div>
+                                      </div>
+                                    )}
+                                    {hasTutorial && canEditTutorials && <div />}
                                     {canEditTutorials && (
                                       <Button
                                         variant="ghost"
