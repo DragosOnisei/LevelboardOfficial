@@ -604,23 +604,30 @@ export function SkillEditorDialog({
           </TabsContent>
 
           <TabsContent value="quiz" className="space-y-4 mt-4">
-            <div className="space-y-2">
-              <Label htmlFor="passing-score">Passing Score</Label>
+            <div className="flex items-center justify-between p-4 rounded-lg bg-muted/50 border">
               <div className="flex items-center gap-3">
+                <div className="flex items-center justify-center h-10 w-10 rounded-full bg-primary/10">
+                  <Award className="h-5 w-5 text-primary" />
+                </div>
+                <div>
+                  <p className="font-medium text-sm">Passing Score</p>
+                  <p className="text-xs text-muted-foreground">
+                    Minimum correct answers to pass
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
                 <Input
                   id="passing-score"
                   type="number"
                   {...form.register("passingScore", { valueAsNumber: true })}
                   min={0}
                   max={100}
-                  className="w-24"
+                  className="w-20 text-center"
                   data-testid="input-passing-score"
                 />
-                <span className="text-sm text-muted-foreground">%</span>
+                <span className="text-sm font-medium text-muted-foreground">%</span>
               </div>
-              <p className="text-xs text-muted-foreground">
-                Minimum percentage of correct answers required to pass the quiz.
-              </p>
             </div>
 
             <div className="flex items-center justify-between">
@@ -1600,23 +1607,30 @@ export function AddSkillDialog({ open, onOpenChange, departmentId, pathId, tier,
           </TabsContent>
 
           <TabsContent value="quiz" className="space-y-4 mt-4">
-            <div className="space-y-2">
-              <Label htmlFor="add-passing-score">Passing Score</Label>
+            <div className="flex items-center justify-between p-4 rounded-lg bg-muted/50 border">
               <div className="flex items-center gap-3">
+                <div className="flex items-center justify-center h-10 w-10 rounded-full bg-primary/10">
+                  <Award className="h-5 w-5 text-primary" />
+                </div>
+                <div>
+                  <p className="font-medium text-sm">Passing Score</p>
+                  <p className="text-xs text-muted-foreground">
+                    Minimum correct answers to pass
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
                 <Input
                   id="add-passing-score"
                   type="number"
                   {...form.register("passingScore", { valueAsNumber: true })}
                   min={0}
                   max={100}
-                  className="w-24"
+                  className="w-20 text-center"
                   data-testid="input-add-passing-score"
                 />
-                <span className="text-sm text-muted-foreground">%</span>
+                <span className="text-sm font-medium text-muted-foreground">%</span>
               </div>
-              <p className="text-xs text-muted-foreground">
-                Minimum percentage of correct answers required to pass the quiz.
-              </p>
             </div>
 
             <div className="flex items-center justify-between">
