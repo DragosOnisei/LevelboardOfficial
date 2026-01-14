@@ -469,6 +469,34 @@ export const skillCompletions = pgTable("skill_completions", {
   completedAt: timestamp("completed_at").defaultNow(),
 });
 
+// Tutorial Project Assets - ZIP files uploaded by managers for practical tests
+export const tutorialProjectAssets = pgTable("tutorial_project_assets", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  companyId: varchar("company_id").notNull(),
+  skillId: text("skill_id").notNull(), // References skillTutorials.skillId
+  objectKey: text("object_key").notNull(), // Object storage key for the ZIP file
+  fileName: text("file_name").notNull(), // Original filename
+  fileSize: integer("file_size").notNull(), // Size in bytes
+  uploadedBy: varchar("uploaded_by").notNull(),
+  uploadedAt: timestamp("uploaded_at").defaultNow(),
+});
+
+// Tutorial Project Submissions - Employee deliverables for practical tests
+export const tutorialProjectSubmissions = pgTable("tutorial_project_submissions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  companyId: varchar("company_id").notNull(),
+  userId: varchar("user_id").notNull(),
+  skillId: text("skill_id").notNull(), // References skillTutorials.skillId
+  objectKey: text("object_key").notNull(), // Object storage key for the uploaded video
+  fileName: text("file_name").notNull(), // Original filename
+  fileSize: integer("file_size").notNull(), // Size in bytes
+  status: text("status").notNull().default("pending"), // pending, approved, rejected
+  feedback: text("feedback"), // Manager feedback on rejection
+  submittedAt: timestamp("submitted_at").defaultNow(),
+  reviewedAt: timestamp("reviewed_at"),
+  reviewedBy: varchar("reviewed_by"),
+});
+
 // Career Path States - stores progress snapshots per user/department
 export const careerPathStates = pgTable("career_path_states", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -662,6 +690,8 @@ export const insertSkillTutorialSchema = createInsertSchema(skillTutorials).omit
 export const insertSkillQuizQuestionSchema = createInsertSchema(skillQuizQuestions).omit({ id: true, createdAt: true });
 export const insertSkillQuizAnswerSchema = createInsertSchema(skillQuizAnswers).omit({ id: true });
 export const insertSkillCompletionSchema = createInsertSchema(skillCompletions).omit({ id: true, completedAt: true });
+export const insertTutorialProjectAssetSchema = createInsertSchema(tutorialProjectAssets).omit({ id: true, uploadedAt: true });
+export const insertTutorialProjectSubmissionSchema = createInsertSchema(tutorialProjectSubmissions).omit({ id: true, submittedAt: true, reviewedAt: true });
 export const insertCareerPathStateSchema = createInsertSchema(careerPathStates).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertCareerPathStateBadgeSchema = createInsertSchema(careerPathStateBadges).omit({ id: true, earnedAt: true });
 export const insertCareerPathStateSkillSchema = createInsertSchema(careerPathStateSkills).omit({ id: true, completedAt: true });
@@ -725,6 +755,10 @@ export type SkillQuizAnswer = typeof skillQuizAnswers.$inferSelect;
 export type InsertSkillQuizAnswer = z.infer<typeof insertSkillQuizAnswerSchema>;
 export type SkillCompletion = typeof skillCompletions.$inferSelect;
 export type InsertSkillCompletion = z.infer<typeof insertSkillCompletionSchema>;
+export type TutorialProjectAsset = typeof tutorialProjectAssets.$inferSelect;
+export type InsertTutorialProjectAsset = z.infer<typeof insertTutorialProjectAssetSchema>;
+export type TutorialProjectSubmission = typeof tutorialProjectSubmissions.$inferSelect;
+export type InsertTutorialProjectSubmission = z.infer<typeof insertTutorialProjectSubmissionSchema>;
 export type CareerPathState = typeof careerPathStates.$inferSelect;
 export type InsertCareerPathState = z.infer<typeof insertCareerPathStateSchema>;
 export type CareerPathStateBadge = typeof careerPathStateBadges.$inferSelect;
