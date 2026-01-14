@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { 
   Plus, Edit2, Trash2, Users, Play, Video, Tv, Music, 
   Palette, Settings, Monitor, Code, Briefcase, Building2, Clapperboard
@@ -72,6 +72,21 @@ export function CreateHouseDialog({
   const [description, setDescription] = useState(editHouse?.description || "");
   const [color, setColor] = useState(editHouse?.color || "blue");
   const [icon, setIcon] = useState(editHouse?.icon || "users");
+
+  // Update form when editHouse changes
+  useEffect(() => {
+    if (editHouse) {
+      setName(editHouse.name || "");
+      setDescription(editHouse.description || "");
+      setColor(editHouse.color || "blue");
+      setIcon(editHouse.icon || "users");
+    } else {
+      setName("");
+      setDescription("");
+      setColor("blue");
+      setIcon("users");
+    }
+  }, [editHouse]);
 
   const createMutation = useMutation({
     mutationFn: async () => {
