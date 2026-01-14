@@ -1483,13 +1483,23 @@ export default function TeamMembersPage() {
                       {shift.overtimeSeconds > 0 && (
                         <div className="flex items-center gap-2 text-sm text-green-600 dark:text-green-400">
                           <Clock className="h-3 w-3" />
-                          <span>+{Math.floor(shift.overtimeSeconds / 60)} min overtime</span>
+                          <span>+{(() => {
+                            const totalMins = Math.floor(shift.overtimeSeconds / 60);
+                            const hours = Math.floor(totalMins / 60);
+                            const mins = totalMins % 60;
+                            return hours > 0 ? `${hours}h ${mins}min` : `${mins}min`;
+                          })()} overtime</span>
                         </div>
                       )}
                       {shift.deficitSeconds > 0 && (
                         <div className="flex items-center gap-2 text-sm text-amber-600 dark:text-amber-400">
                           <Clock className="h-3 w-3" />
-                          <span>-{Math.floor(shift.deficitSeconds / 60)} min deficit</span>
+                          <span>-{(() => {
+                            const totalMins = Math.floor(shift.deficitSeconds / 60);
+                            const hours = Math.floor(totalMins / 60);
+                            const mins = totalMins % 60;
+                            return hours > 0 ? `${hours}h ${mins}min` : `${mins}min`;
+                          })()} deficit</span>
                         </div>
                       )}
                     </div>
