@@ -700,7 +700,7 @@ export default function TeamMembersPage() {
                           data-testid={`button-assign-house-${member.id}`}
                         >
                           <Home className="h-3 w-3" />
-                          Assign to a House
+                          {memberHouses[member.id] ? "Change the House" : "Assign to a House"}
                         </Button>
                         <Button 
                           size="sm" 
