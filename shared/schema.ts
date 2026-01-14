@@ -436,6 +436,7 @@ export const skillTutorials = pgTable("skill_tutorials", {
   tutorialUrl: text("tutorial_url"), // Legacy external URL (optional)
   tutorialTitle: text("tutorial_title"),
   videoUrl: text("video_url"), // YouTube/Vimeo embed URL
+  passingScore: integer("passing_score").notNull().default(100), // percentage required to pass (default 100% = all correct)
   updatedBy: varchar("updated_by"),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

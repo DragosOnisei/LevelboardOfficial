@@ -289,6 +289,7 @@ export interface IStorage {
   getSkillTutorial(skillId: string): Promise<SkillTutorial | undefined>;
   upsertSkillTutorial(data: InsertSkillTutorial): Promise<SkillTutorial>;
   updateSkillTutorialVideo(skillId: string, videoUrl: string): Promise<SkillTutorial | undefined>;
+  updateSkillTutorialPassingScore(skillId: string, passingScore: number): Promise<SkillTutorial | undefined>;
 
   // Skill Quiz Questions
   getSkillQuizQuestions(skillId: string): Promise<(SkillQuizQuestion & { answers: SkillQuizAnswer[] })[]>;
@@ -1844,10 +1845,12 @@ export class DatabaseStorage implements IStorage {
     } else {
       const newTutorial: SkillTutorial = {
         id: randomUUID(),
+        companyId: data.companyId || "",
         skillId: data.skillId,
         tutorialUrl: data.tutorialUrl || null,
         tutorialTitle: data.tutorialTitle || null,
         videoUrl: data.videoUrl || null,
+        passingScore: data.passingScore ?? 100,
         updatedBy: data.updatedBy || null,
         updatedAt: new Date(),
       };
@@ -1859,6 +1862,14 @@ export class DatabaseStorage implements IStorage {
   async updateSkillTutorialVideo(skillId: string, videoUrl: string): Promise<SkillTutorial | undefined> {
     const [result] = await db!.update(skillTutorials)
       .set({ videoUrl, updatedAt: new Date() })
+      .where(eq(skillTutorials.skillId, skillId))
+      .returning();
+    return result;
+  }
+
+  async updateSkillTutorialPassingScore(skillId: string, passingScore: number): Promise<SkillTutorial | undefined> {
+    const [result] = await db!.update(skillTutorials)
+      .set({ passingScore, updatedAt: new Date() })
       .where(eq(skillTutorials.skillId, skillId))
       .returning();
     return result;
@@ -5979,10 +5990,12 @@ export class MemStorage implements IStorage {
       const id = randomUUID();
       const newTutorial: SkillTutorial = {
         id,
+        companyId: data.companyId || "",
         skillId: data.skillId,
         tutorialUrl: data.tutorialUrl || null,
         tutorialTitle: data.tutorialTitle || null,
         videoUrl: data.videoUrl || null,
+        passingScore: data.passingScore ?? 100,
         updatedBy: data.updatedBy || null,
         updatedAt: new Date(),
       };
@@ -5995,6 +6008,14 @@ export class MemStorage implements IStorage {
     const existing = await this.getSkillTutorial(skillId);
     if (!existing) return undefined;
     const updated: SkillTutorial = { ...existing, videoUrl, updatedAt: new Date() };
+    this.skillTutorialsMap.set(existing.id, updated);
+    return updated;
+  }
+
+  async updateSkillTutorialPassingScore(skillId: string, passingScore: number): Promise<SkillTutorial | undefined> {
+    const existing = await this.getSkillTutorial(skillId);
+    if (!existing) return undefined;
+    const updated: SkillTutorial = { ...existing, passingScore, updatedAt: new Date() };
     this.skillTutorialsMap.set(existing.id, updated);
     return updated;
   }

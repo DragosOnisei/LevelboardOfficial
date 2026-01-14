@@ -3474,6 +3474,34 @@ export async function registerRoutes(
     }
   });
 
+  // Update skill tutorial passing score (managers only)
+  app.put("/api/skill-tutorials/:skillId/passing-score", async (req, res) => {
+    try {
+      const { passingScore } = req.body;
+      const skillId = req.params.skillId;
+
+      if (typeof passingScore !== "number" || passingScore < 0 || passingScore > 100) {
+        return res.status(400).json({ error: "passingScore must be a number between 0 and 100" });
+      }
+
+      let tutorial = await storage.updateSkillTutorialPassingScore(skillId, passingScore);
+      if (!tutorial) {
+        // Create a new tutorial entry if one doesn't exist
+        await storage.upsertSkillTutorial({
+          skillId,
+          tutorialUrl: null,
+          tutorialTitle: null,
+          updatedBy: null,
+        });
+        tutorial = await storage.updateSkillTutorialPassingScore(skillId, passingScore);
+      }
+      res.json(tutorial);
+    } catch (error) {
+      console.error("Update skill tutorial passing score error:", error);
+      res.status(500).json({ error: "Failed to update passing score" });
+    }
+  });
+
   // Get quiz questions for a skill
   app.get("/api/skill-tutorials/:skillId/quiz", async (req, res) => {
     try {

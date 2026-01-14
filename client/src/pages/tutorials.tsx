@@ -98,6 +98,7 @@ interface SkillEditorFormData {
   xpReward: number;
   xpRequired: number;
   videoUrl: string;
+  passingScore: number;
   questions: {
     questionText: string;
     answers: {
@@ -159,6 +160,7 @@ export function SkillEditorDialog({
     xpReward: customSkill?.xpReward || skill?.xpReward || 50,
     xpRequired: customSkill?.xpRequired || skill?.xpRequired || 0,
     videoUrl: tutorial?.videoUrl || "",
+    passingScore: tutorial?.passingScore ?? 100,
     questions: existingQuestions.length > 0 
       ? existingQuestions.map(q => ({
           questionText: q.questionText,
@@ -222,6 +224,15 @@ export function SkillEditorDialog({
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/skill-tutorials", skillId, "quiz"] });
+    },
+  });
+
+  const savePassingScoreMutation = useMutation({
+    mutationFn: async (passingScore: number) => {
+      return apiRequest("PUT", `/api/skill-tutorials/${skillId}/passing-score`, { passingScore });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/skill-tutorials"] });
     },
   });
 
@@ -332,6 +343,11 @@ export function SkillEditorDialog({
         if (validQuestions.length > 0) {
           promises.push(saveQuizMutation.mutateAsync(validQuestions));
         }
+      }
+      
+      // Save passing score if changed
+      if (data.passingScore !== (tutorial?.passingScore ?? 100)) {
+        promises.push(savePassingScoreMutation.mutateAsync(data.passingScore));
       }
       
       if (isCustomSkill && customSkill) {
@@ -588,6 +604,25 @@ export function SkillEditorDialog({
           </TabsContent>
 
           <TabsContent value="quiz" className="space-y-4 mt-4">
+            <div className="space-y-2">
+              <Label htmlFor="passing-score">Passing Score</Label>
+              <div className="flex items-center gap-3">
+                <Input
+                  id="passing-score"
+                  type="number"
+                  {...form.register("passingScore", { valueAsNumber: true })}
+                  min={0}
+                  max={100}
+                  className="w-24"
+                  data-testid="input-passing-score"
+                />
+                <span className="text-sm text-muted-foreground">%</span>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Minimum percentage of correct answers required to pass the quiz.
+              </p>
+            </div>
+
             <div className="flex items-center justify-between">
               <div>
                 <h4 className="font-medium">Quiz Questions</h4>
@@ -1179,6 +1214,7 @@ interface AddSkillFormData {
   xpReward: number;
   xpRequired: number;
   videoUrl: string;
+  passingScore: number;
   questions: {
     questionText: string;
     answers: {
@@ -1228,6 +1264,7 @@ export function AddSkillDialog({ open, onOpenChange, departmentId, pathId, tier,
     xpReward: 50,
     xpRequired: 0,
     videoUrl: "",
+    passingScore: 100,
     questions: [{
       questionText: "",
       answers: [
@@ -1322,6 +1359,12 @@ export function AddSkillDialog({ open, onOpenChange, departmentId, pathId, tier,
           await apiRequest("PUT", `/api/skill-tutorials/${skillId}/quiz`, { questions: validQuestions });
           queryClient.invalidateQueries({ queryKey: ["/api/skill-tutorials", skillId, "quiz"] });
         }
+      }
+      
+      // Save passing score
+      if (data.passingScore !== 100) {
+        await apiRequest("PUT", `/api/skill-tutorials/${skillId}/passing-score`, { passingScore: data.passingScore });
+        queryClient.invalidateQueries({ queryKey: ["/api/skill-tutorials"] });
       }
       
       toast({
@@ -1557,6 +1600,25 @@ export function AddSkillDialog({ open, onOpenChange, departmentId, pathId, tier,
           </TabsContent>
 
           <TabsContent value="quiz" className="space-y-4 mt-4">
+            <div className="space-y-2">
+              <Label htmlFor="add-passing-score">Passing Score</Label>
+              <div className="flex items-center gap-3">
+                <Input
+                  id="add-passing-score"
+                  type="number"
+                  {...form.register("passingScore", { valueAsNumber: true })}
+                  min={0}
+                  max={100}
+                  className="w-24"
+                  data-testid="input-add-passing-score"
+                />
+                <span className="text-sm text-muted-foreground">%</span>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Minimum percentage of correct answers required to pass the quiz.
+              </p>
+            </div>
+
             <div className="flex items-center justify-between">
               <div>
                 <h4 className="font-medium">Quiz Questions</h4>
