@@ -23,6 +23,12 @@ import { useUpload } from "@/hooks/use-upload";
 import { ObjectUploader } from "@/components/ObjectUploader";
 import { allDepartmentSkillTrees, type SkillNode } from "@shared/skill-tree-data";
 
+interface QuizQuestionFromAPI {
+  id: string;
+  questionText: string;
+  answers: { id: string; answerText: string }[];
+}
+
 interface QuizQuestion {
   id: string;
   question: string;
@@ -144,9 +150,19 @@ export default function TutorialDetailPage() {
     enabled: !!skillId,
   });
   
-  const { data: quizQuestions = [], isLoading: quizLoading } = useQuery<QuizQuestion[]>({
+  const { data: quizQuestions = [], isLoading: quizLoading } = useQuery<QuizQuestion[], Error, QuizQuestion[], string[]>({
     queryKey: ["/api/skill-tutorials", skillId, "quiz"],
     enabled: !!skillId,
+    select: (data: QuizQuestionFromAPI[]): QuizQuestion[] => {
+      return data.map((q) => ({
+        id: q.id,
+        question: q.questionText,
+        answers: q.answers.map((a) => ({
+          id: a.id,
+          text: a.answerText,
+        })),
+      }));
+    },
   });
   
   const { data: completionData } = useQuery<CompletionData>({
