@@ -90,8 +90,8 @@ function findSkillNode(skillId: string): { node: SkillNode; departmentName: stri
   return null;
 }
 
-export default function TutorialDetailPage() {
-  const [, params] = useRoute("/tutorial/:skillId");
+export default function LessonDetailPage() {
+  const [, params] = useRoute("/lesson/:skillId");
   const [, setLocation] = useLocation();
   const { user } = useAuth();
   const { toast } = useToast();
