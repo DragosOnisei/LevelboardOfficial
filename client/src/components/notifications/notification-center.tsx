@@ -72,6 +72,7 @@ function getNotificationRoute(notification: Notification): string | null {
     case "promotion":
     case "level_up":
     case "rank_up":
+    case "position_update":
       return "/career";
     
     // Points notifications -> Houses page (house competition)
