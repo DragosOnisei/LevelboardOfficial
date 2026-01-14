@@ -54,6 +54,7 @@ interface CompletionData {
   score?: number;
   xpAwarded?: number;
   status?: string;
+  quizDurationSeconds?: number;
 }
 
 interface ProjectAsset {
@@ -72,6 +73,9 @@ interface ProjectSubmission {
   feedback?: string;
   submittedAt: string;
   reviewedAt?: string;
+  quizDurationSeconds?: number;
+  workDurationSeconds?: number;
+  downloadStartedAt?: string;
 }
 
 function getEmbedUrl(url: string): string | null {
@@ -117,6 +121,11 @@ export default function TutorialDetailPage() {
   const [quizElapsedTime, setQuizElapsedTime] = useState(0);
   const [finalQuizTime, setFinalQuizTime] = useState<number | null>(null);
   const timerIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  
+  const [projectDownloadStarted, setProjectDownloadStarted] = useState(false);
+  const [projectWorkElapsedTime, setProjectWorkElapsedTime] = useState(0);
+  const [downloadStartedAt, setDownloadStartedAt] = useState<string | null>(null);
+  const projectTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
     if (quizStarted && !quizResult) {
@@ -130,6 +139,31 @@ export default function TutorialDetailPage() {
       }
     };
   }, [quizStarted, quizResult]);
+
+  useEffect(() => {
+    const storageKey = `project_download_${skillId}_${user?.id}`;
+    const stored = localStorage.getItem(storageKey);
+    if (stored) {
+      const downloadTime = new Date(stored);
+      setDownloadStartedAt(stored);
+      setProjectDownloadStarted(true);
+      const elapsedSeconds = Math.floor((Date.now() - downloadTime.getTime()) / 1000);
+      setProjectWorkElapsedTime(elapsedSeconds);
+    }
+  }, [skillId, user?.id]);
+
+  useEffect(() => {
+    if (projectDownloadStarted && !projectSubmission) {
+      projectTimerRef.current = setInterval(() => {
+        setProjectWorkElapsedTime((prev) => prev + 1);
+      }, 1000);
+    }
+    return () => {
+      if (projectTimerRef.current) {
+        clearInterval(projectTimerRef.current);
+      }
+    };
+  }, [projectDownloadStarted, projectSubmission]);
 
   const formatTime = (seconds: number): string => {
     const mins = Math.floor(seconds / 60);
@@ -269,12 +303,22 @@ export default function TutorialDetailPage() {
 
   const submitProjectMutation = useMutation({
     mutationFn: async (data: { objectKey: string; fileName: string; fileSize: number }) => {
+      if (projectTimerRef.current) {
+        clearInterval(projectTimerRef.current);
+      }
+      
       return apiRequest("POST", `/api/skill-tutorials/${skillId}/project-submission`, {
         userId: user?.id,
         ...data,
+        quizDurationSeconds: finalQuizTime || completionData?.quizDurationSeconds || null,
+        workDurationSeconds: projectDownloadStarted ? projectWorkElapsedTime : null,
+        downloadStartedAt: downloadStartedAt || null,
       });
     },
     onSuccess: () => {
+      const storageKey = `project_download_${skillId}_${user?.id}`;
+      localStorage.removeItem(storageKey);
+      
       queryClient.invalidateQueries({ queryKey: ["/api/skill-tutorials", skillId, "project-submission"] });
       toast({
         title: "Project Submitted",
@@ -300,6 +344,21 @@ export default function TutorialDetailPage() {
       const data = await res.json();
       if (data.downloadUrl) {
         window.open(data.downloadUrl, "_blank");
+        
+        if (!projectDownloadStarted) {
+          const now = new Date().toISOString();
+          const storageKey = `project_download_${skillId}_${user?.id}`;
+          localStorage.setItem(storageKey, now);
+          setDownloadStartedAt(now);
+          setProjectDownloadStarted(true);
+          setProjectWorkElapsedTime(0);
+          
+          await fetch(`/api/skill-tutorials/${skillId}/download-started`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ userId: user?.id }),
+          });
+        }
       }
     } catch (error) {
       toast({
@@ -748,6 +807,19 @@ export default function TutorialDetailPage() {
                     <Download className="h-4 w-4 mr-2" />
                     Download Project Files
                   </Button>
+                  {projectDownloadStarted && !projectSubmission && (
+                    <div className="flex items-center gap-2 mt-3 p-3 bg-muted rounded-md">
+                      <Timer className="h-4 w-4 text-primary animate-pulse" />
+                      <div>
+                        <p className="text-sm font-medium" data-testid="text-project-timer">
+                          Project Work Time: {formatTime(projectWorkElapsedTime)}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          Timer started when you downloaded the files
+                        </p>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -797,6 +869,32 @@ export default function TutorialDetailPage() {
                         </>
                       )}
                     </div>
+                    
+                    {(projectSubmission.quizDurationSeconds || projectSubmission.workDurationSeconds) && (
+                      <div className="p-3 bg-muted rounded-md space-y-2">
+                        <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                          Completion Times
+                        </p>
+                        <div className="flex flex-wrap gap-4">
+                          {projectSubmission.quizDurationSeconds && (
+                            <div className="flex items-center gap-2">
+                              <Timer className="h-4 w-4 text-primary" />
+                              <span className="text-sm" data-testid="text-quiz-duration">
+                                Quiz: {formatTime(projectSubmission.quizDurationSeconds)}
+                              </span>
+                            </div>
+                          )}
+                          {projectSubmission.workDurationSeconds && (
+                            <div className="flex items-center gap-2">
+                              <Clock className="h-4 w-4 text-primary" />
+                              <span className="text-sm" data-testid="text-work-duration">
+                                Project Work: {formatTime(projectSubmission.workDurationSeconds)}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
 
                     {projectSubmission.status === "rejected" && (
                       <div className="pt-2">

@@ -5,7 +5,7 @@ import { format, parseISO } from "date-fns";
 import { 
   Users, TrendingUp, Clock, CheckCircle, ChevronRight,
   BarChart3, Award, Gift, AlertCircle, Plus, Zap,
-  Calendar, AlertTriangle, X, FileVideo, Download, BookOpen
+  Calendar, AlertTriangle, X, FileVideo, Download, BookOpen, Timer
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -300,6 +300,15 @@ interface ProjectSubmission {
   userName?: string;
   userAvatar?: string | null;
   skillName?: string;
+  quizDurationSeconds?: number | null;
+  workDurationSeconds?: number | null;
+  downloadStartedAt?: string | null;
+}
+
+function formatDuration(seconds: number): string {
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
 }
 
 // Project Submission Card Component
@@ -381,6 +390,25 @@ function ProjectSubmissionCard({
         <span className="truncate max-w-xs">{submission.fileName}</span>
         <span className="text-xs">({(submission.fileSize / 1024 / 1024).toFixed(2)} MB)</span>
       </div>
+      
+      {(submission.quizDurationSeconds || submission.workDurationSeconds) && (
+        <div className="mt-3 flex flex-wrap gap-4 p-2 bg-muted rounded-md text-sm">
+          {submission.quizDurationSeconds && (
+            <div className="flex items-center gap-1" data-testid={`text-quiz-time-${submission.id}`}>
+              <Timer className="h-3.5 w-3.5 text-primary" />
+              <span className="text-muted-foreground">Quiz Time:</span>
+              <span className="font-medium">{formatDuration(submission.quizDurationSeconds)}</span>
+            </div>
+          )}
+          {submission.workDurationSeconds && (
+            <div className="flex items-center gap-1" data-testid={`text-work-time-${submission.id}`}>
+              <Clock className="h-3.5 w-3.5 text-primary" />
+              <span className="text-muted-foreground">Project Work:</span>
+              <span className="font-medium">{formatDuration(submission.workDurationSeconds)}</span>
+            </div>
+          )}
+        </div>
+      )}
     </Card>
   );
 }

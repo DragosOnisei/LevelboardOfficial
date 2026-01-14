@@ -28,10 +28,14 @@ Levelboard is built with a modern web stack including **React + TypeScript** for
     *   **Rank:** Progression levels within a career path, each having 5 levels.
 5.  **Career Path Preservation:** Employee progress (XP, points, badges, skills) is preserved when changing career paths or departments, allowing restoration upon return.
 6.  **Interactive Onboarding & Training:** Role-specific interactive tutorials (using `react-joyride`) guide users through their respective dashboards upon role change or initial access.
-7.  **Comprehensive Self-Assessment System:** A bi-annual performance review system with role-based workflows, configurable questions, and multi-phase deadlines (Kickoff, Self-Assessment, Manager Assessment, Discussion). Supports draft saving and push notifications.
-8.  **Notification System:** Animated notification center and toast notifications with celebration effects.
-9.  **Employee Invitation System:** Secure, token-based invitation system for new employees with a 3-step wizard, Google OAuth validation, and pre-configured assignments.
-10. **Coin Rewards System:** A complete overtime-based rewards system:
+7.  **Project Files Workflow with Timing Tracking:** Multi-stage skill tutorial workflow:
+    *   **Quiz Timer:** Tracks how long employees take to complete skill quizzes (starts on "Start Quiz", stops on "Submit Answers").
+    *   **Project Work Timer:** Tracks time from project file download to submission. Persists across page refreshes using localStorage.
+    *   **Manager Visibility:** Both quiz completion time and project work duration are displayed to managers when reviewing submissions.
+8.  **Comprehensive Self-Assessment System:** A bi-annual performance review system with role-based workflows, configurable questions, and multi-phase deadlines (Kickoff, Self-Assessment, Manager Assessment, Discussion). Supports draft saving and push notifications.
+9.  **Notification System:** Animated notification center and toast notifications with celebration effects.
+10. **Employee Invitation System:** Secure, token-based invitation system for new employees with a 3-step wizard, Google OAuth validation, and pre-configured assignments.
+11. **Coin Rewards System:** A complete overtime-based rewards system:
     *   **Overtime Tracking:** Automatically tracks work beyond 8 hours per shift.
     *   **Coin Earning:** 1 coin/hour for regular overtime, 2 coins/hour on weekends or national holidays.
     *   **Holiday Detection:** Built-in national holiday catalog for Romania, US, UK, Germany, France (2025-2027) with company-level override support.

@@ -496,6 +496,9 @@ export const tutorialProjectSubmissions = pgTable("tutorial_project_submissions"
   fileSize: integer("file_size").notNull(), // Size in bytes
   status: text("status").notNull().default("pending"), // pending, approved, rejected
   feedback: text("feedback"), // Manager feedback on rejection
+  quizDurationSeconds: integer("quiz_duration_seconds"), // Time taken to complete the quiz
+  downloadStartedAt: timestamp("download_started_at"), // When project files were downloaded
+  workDurationSeconds: integer("work_duration_seconds"), // Time from download to submission
   submittedAt: timestamp("submitted_at").defaultNow(),
   reviewedAt: timestamp("reviewed_at"),
   reviewedBy: varchar("reviewed_by"),

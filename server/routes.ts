@@ -4107,11 +4107,46 @@ export async function registerRoutes(
     }
   });
 
+  // Record project download start time
+  app.post("/api/skill-tutorials/:skillId/download-started", async (req, res) => {
+    try {
+      const { skillId } = req.params;
+      const { userId } = req.body;
+      const { companyId } = await getTenantContext(req);
+      
+      if (!companyId) {
+        return res.status(401).json({ error: "Company context required" });
+      }
+      
+      if (!userId) {
+        return res.status(400).json({ error: "userId is required" });
+      }
+      
+      // Store download start time in session or create a pending submission record
+      // For now, we'll create a placeholder submission if one doesn't exist
+      const existingSubmission = await storage.getTutorialProjectSubmission(userId, skillId);
+      if (existingSubmission) {
+        // Update existing submission with download start time
+        await storage.updateTutorialProjectSubmission(existingSubmission.id, {
+          downloadStartedAt: new Date(),
+        });
+        res.json({ downloadStartedAt: new Date().toISOString(), submissionId: existingSubmission.id });
+      } else {
+        // Store in memory/session - we'll include it when they submit
+        // For now, return the timestamp for client-side tracking
+        res.json({ downloadStartedAt: new Date().toISOString() });
+      }
+    } catch (error) {
+      console.error("Record download start error:", error);
+      res.status(500).json({ error: "Failed to record download start" });
+    }
+  });
+
   // Submit project deliverable (employee uploads)
   app.post("/api/skill-tutorials/:skillId/project-submission", async (req, res) => {
     try {
       const { skillId } = req.params;
-      const { userId, objectKey, fileName, fileSize } = req.body;
+      const { userId, objectKey, fileName, fileSize, quizDurationSeconds, workDurationSeconds, downloadStartedAt } = req.body;
       const { companyId } = await getTenantContext(req);
       
       if (!companyId) {
@@ -4128,7 +4163,7 @@ export async function registerRoutes(
         return res.status(403).json({ error: "Quiz must be passed before submitting project" });
       }
       
-      // Create submission with status "pending"
+      // Create submission with status "pending" and timing data
       const submission = await storage.createTutorialProjectSubmission({
         companyId,
         userId,
@@ -4137,6 +4172,9 @@ export async function registerRoutes(
         fileName,
         fileSize,
         status: "pending",
+        quizDurationSeconds: quizDurationSeconds || null,
+        workDurationSeconds: workDurationSeconds || null,
+        downloadStartedAt: downloadStartedAt ? new Date(downloadStartedAt) : null,
       });
       
       // Update skill completion status to indicate project submitted
