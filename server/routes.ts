@@ -1092,7 +1092,7 @@ export async function registerRoutes(
           
           if (houseId && houseId !== "" && houseId !== "none") {
             // Assign to a new house (this will also handle removing from old house if needed)
-            await storage.assignUserToHouse(req.params.id, houseId, promotedBy || null);
+            await storage.assignUserToHouse(houseId, req.params.id, promotedBy || null);
           } else if (currentHouse) {
             // Remove from current house if houseId is empty/none
             await storage.removeUserFromHouse(currentHouse.id, req.params.id);
