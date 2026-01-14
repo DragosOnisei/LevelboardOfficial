@@ -1499,21 +1499,18 @@ export default function OwnerDashboard() {
         <StatCard
           title="Departments"
           value={departments.length}
-          subtitle="Across organization"
           icon={Building2}
           color="primary"
         />
         <StatCard
           title="Total Houses"
           value={houses.length}
-          subtitle={`${departments.length} departments`}
           icon={Home}
           color="info"
         />
         <StatCard
           title="Total Employees"
           value={stats?.totalEmployees || 0}
-          subtitle="Active users"
           icon={Users}
           color="success"
         />
