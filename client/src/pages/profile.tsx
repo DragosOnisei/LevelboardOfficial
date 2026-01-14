@@ -2498,6 +2498,7 @@ function TimeOffTab({
       queryClient.invalidateQueries({ queryKey: ["/api/time-off/requests"] });
       queryClient.invalidateQueries({ queryKey: ["/api/time-off/calendar"] });
       queryClient.invalidateQueries({ queryKey: ["/api/coins/balance"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/me"] });
       toast({
         title: "Request Submitted",
         description: variables.isCoinBased 
@@ -2525,6 +2526,8 @@ function TimeOffTab({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/time-off/requests"] });
       queryClient.invalidateQueries({ queryKey: ["/api/time-off/calendar"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/coins/balance"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/me"] });
       toast({
         title: "Request Cancelled",
         description: "Your time off request has been cancelled.",
