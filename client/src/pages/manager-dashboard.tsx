@@ -717,7 +717,7 @@ export default function ManagerDashboard() {
             </CardHeader>
             <CardContent>
               <div className="space-y-3">
-                {leaderboard.length > 0 ? leaderboard.map((member, index) => (
+                {leaderboard.length > 0 ? leaderboard.slice(0, 3).map((member, index) => (
                   <Link
                     key={member.id}
                     href={`/profile/${member.id}`}
@@ -778,7 +778,7 @@ export default function ManagerDashboard() {
             <CardContent>
               <div className="space-y-3">
                 {(() => {
-                  const xpLeaderboard = [...leaderboard].sort((a, b) => (b.totalXpLifetime || 0) - (a.totalXpLifetime || 0));
+                  const xpLeaderboard = [...leaderboard].sort((a, b) => (b.totalXpLifetime || 0) - (a.totalXpLifetime || 0)).slice(0, 3);
                   return xpLeaderboard.length > 0 ? xpLeaderboard.map((member, index) => (
                     <Link
                       key={member.id}
