@@ -1752,7 +1752,7 @@ export async function registerRoutes(
   // ============ TUTORIAL ROUTES ============
 
   // Get all tutorials
-  app.get("/api/tutorials", async (req, res) => {
+  app.get("/api/lessons", async (req, res) => {
     const { companyId } = await getTenantContext(req);
     if (!companyId) {
       return res.status(401).json({ error: "Authentication required" });
@@ -1762,7 +1762,7 @@ export async function registerRoutes(
   });
 
   // Get tutorial by ID
-  app.get("/api/tutorials/:id", async (req, res) => {
+  app.get("/api/lessons/:id", async (req, res) => {
     const tutorial = await storage.getTutorial(req.params.id);
     if (!tutorial) {
       return res.status(404).json({ error: "Tutorial not found" });
@@ -1771,7 +1771,7 @@ export async function registerRoutes(
   });
 
   // Create tutorial
-  app.post("/api/tutorials", async (req, res) => {
+  app.post("/api/lessons", async (req, res) => {
     try {
       const { companyId } = await getTenantContext(req);
       const data = insertTutorialSchema.parse(req.body);
@@ -3403,7 +3403,7 @@ export async function registerRoutes(
   // ============ SKILL TUTORIAL ROUTES ============
 
   // Get all skill tutorials
-  app.get("/api/skill-tutorials", async (req, res) => {
+  app.get("/api/skill-lessons", async (req, res) => {
     try {
       const { companyId } = await getTenantContext(req);
       const tutorials = await storage.getAllSkillTutorials(companyId || undefined);
@@ -3415,7 +3415,7 @@ export async function registerRoutes(
   });
 
   // Get skill tutorial by skill ID
-  app.get("/api/skill-tutorials/:skillId", async (req, res) => {
+  app.get("/api/skill-lessons/:skillId", async (req, res) => {
     try {
       const tutorial = await storage.getSkillTutorial(req.params.skillId);
       res.json(tutorial || null);
@@ -3426,7 +3426,7 @@ export async function registerRoutes(
   });
 
   // Create or update skill tutorial (managers only)
-  app.put("/api/skill-tutorials/:skillId", async (req, res) => {
+  app.put("/api/skill-lessons/:skillId", async (req, res) => {
     try {
       const { tutorialUrl, tutorialTitle, updatedBy } = req.body;
       const skillId = req.params.skillId;
@@ -3450,7 +3450,7 @@ export async function registerRoutes(
   });
 
   // Update skill tutorial video URL (managers only)
-  app.put("/api/skill-tutorials/:skillId/video", async (req, res) => {
+  app.put("/api/skill-lessons/:skillId/video", async (req, res) => {
     try {
       const { videoUrl } = req.body;
       const skillId = req.params.skillId;
@@ -3475,7 +3475,7 @@ export async function registerRoutes(
   });
 
   // Get quiz questions for a skill
-  app.get("/api/skill-tutorials/:skillId/quiz", async (req, res) => {
+  app.get("/api/skill-lessons/:skillId/quiz", async (req, res) => {
     try {
       const questions = await storage.getSkillQuizQuestions(req.params.skillId);
       res.json(questions);
@@ -3486,7 +3486,7 @@ export async function registerRoutes(
   });
 
   // Save quiz questions for a skill (managers only)
-  app.put("/api/skill-tutorials/:skillId/quiz", async (req, res) => {
+  app.put("/api/skill-lessons/:skillId/quiz", async (req, res) => {
     try {
       const { questions } = req.body;
       const skillId = req.params.skillId;
@@ -3534,7 +3534,7 @@ export async function registerRoutes(
   });
 
   // Get skill completion status for a user
-  app.get("/api/skill-tutorials/:skillId/completion", async (req, res) => {
+  app.get("/api/skill-lessons/:skillId/completion", async (req, res) => {
     try {
       const userId = req.query.userId as string;
       if (!userId) {
@@ -3564,7 +3564,7 @@ export async function registerRoutes(
   });
 
   // Submit quiz answers and grade
-  app.post("/api/skill-tutorials/:skillId/submit", async (req, res) => {
+  app.post("/api/skill-lessons/:skillId/submit", async (req, res) => {
     try {
       const { userId, answers } = req.body;
       const skillId = req.params.skillId;
@@ -3885,7 +3885,7 @@ export async function registerRoutes(
   // ============ PROJECT FILES ROUTES ============
 
   // Get project asset for a skill (manager view)
-  app.get("/api/skill-tutorials/:skillId/project-files", async (req, res) => {
+  app.get("/api/skill-lessons/:skillId/project-files", async (req, res) => {
     try {
       const { skillId } = req.params;
       const { companyId } = await getTenantContext(req);
@@ -3903,7 +3903,7 @@ export async function registerRoutes(
   });
 
   // Upload project asset (manager creates/updates ZIP file metadata)
-  app.post("/api/skill-tutorials/:skillId/project-files", async (req, res) => {
+  app.post("/api/skill-lessons/:skillId/project-files", async (req, res) => {
     try {
       const { skillId } = req.params;
       const { objectKey, fileName, fileSize, uploadedBy } = req.body;
@@ -3949,7 +3949,7 @@ export async function registerRoutes(
   });
 
   // Delete project asset
-  app.delete("/api/skill-tutorials/:skillId/project-files", async (req, res) => {
+  app.delete("/api/skill-lessons/:skillId/project-files", async (req, res) => {
     try {
       const { skillId } = req.params;
       const { companyId } = await getTenantContext(req);
@@ -3967,7 +3967,7 @@ export async function registerRoutes(
   });
 
   // Get project files download info (only if quiz passed)
-  app.get("/api/skill-tutorials/:skillId/project-files/download", async (req, res) => {
+  app.get("/api/skill-lessons/:skillId/project-files/download", async (req, res) => {
     try {
       const { skillId } = req.params;
       const userId = req.query.userId as string;
@@ -4033,7 +4033,7 @@ export async function registerRoutes(
   });
 
   // Get user's submission for a skill
-  app.get("/api/skill-tutorials/:skillId/project-submission", async (req, res) => {
+  app.get("/api/skill-lessons/:skillId/project-submission", async (req, res) => {
     try {
       const { skillId } = req.params;
       const userId = req.query.userId as string;
@@ -4051,7 +4051,7 @@ export async function registerRoutes(
   });
 
   // Submit project deliverable (employee uploads)
-  app.post("/api/skill-tutorials/:skillId/project-submission", async (req, res) => {
+  app.post("/api/skill-lessons/:skillId/project-submission", async (req, res) => {
     try {
       const { skillId } = req.params;
       const { userId, objectKey, fileName, fileSize } = req.body;
