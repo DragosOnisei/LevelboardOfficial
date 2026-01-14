@@ -6474,6 +6474,93 @@ export async function registerRoutes(
     }
   });
 
+  // PATCH /api/shifts/:shiftId - Update shift times (managers/owners only)
+  app.patch("/api/shifts/:shiftId", async (req, res) => {
+    try {
+      const authUser = (req as any).user;
+      if (!authUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const currentUser = await storage.getUserByEmail(authUser.email);
+      if (!currentUser) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      // Only managers and owners can update shifts
+      if (currentUser.role !== "manager" && currentUser.role !== "owner") {
+        return res.status(403).json({ error: "Access denied - only managers and owners can modify shifts" });
+      }
+
+      const shiftId = req.params.shiftId;
+      const shift = await storage.getShiftSessionById(shiftId);
+      if (!shift) {
+        return res.status(404).json({ error: "Shift not found" });
+      }
+
+      // Get the shift owner
+      const shiftOwner = await storage.getUser(shift.userId);
+      if (!shiftOwner) {
+        return res.status(404).json({ error: "Shift owner not found" });
+      }
+
+      // Managers can only modify shifts of users in their department
+      if (currentUser.role === "manager" && shiftOwner.departmentId !== currentUser.departmentId) {
+        return res.status(403).json({ error: "Access denied - user is not in your department" });
+      }
+
+      // Validate request body
+      const { shiftStartAt, shiftEndAt } = req.body;
+      
+      if (!shiftStartAt) {
+        return res.status(400).json({ error: "Shift start time is required" });
+      }
+
+      const startTime = new Date(shiftStartAt);
+      const endTime = shiftEndAt ? new Date(shiftEndAt) : null;
+
+      // Validate that both times are valid dates
+      if (isNaN(startTime.getTime())) {
+        return res.status(400).json({ error: "Invalid shift start time" });
+      }
+
+      if (endTime && isNaN(endTime.getTime())) {
+        return res.status(400).json({ error: "Invalid shift end time" });
+      }
+
+      // Validate that end time is after start time
+      if (endTime && endTime <= startTime) {
+        return res.status(400).json({ error: "Shift end time must be after start time" });
+      }
+
+      // Calculate overtime/deficit if shift is completed
+      const updates: any = {
+        shiftStartAt: startTime,
+        shiftEndAt: endTime,
+      };
+
+      if (endTime) {
+        const totalWorkSeconds = Math.floor((endTime.getTime() - startTime.getTime()) / 1000) - (shift.totalBreakSeconds || 0);
+        const expectedSeconds = shift.expectedSeconds || 28800; // 8 hours default
+        
+        if (totalWorkSeconds > expectedSeconds) {
+          updates.overtimeSeconds = totalWorkSeconds - expectedSeconds;
+          updates.deficitSeconds = 0;
+        } else {
+          updates.overtimeSeconds = 0;
+          updates.deficitSeconds = expectedSeconds - totalWorkSeconds;
+        }
+      }
+
+      const updatedShift = await storage.updateShiftSession(shiftId, updates);
+
+      res.json({ shift: updatedShift, message: "Shift updated successfully" });
+    } catch (error) {
+      console.error("Update shift error:", error);
+      res.status(500).json({ error: "Failed to update shift" });
+    }
+  });
+
   // GET /api/shifts/history - Get shift history for authenticated user
   app.get("/api/shifts/history", async (req, res) => {
     try {

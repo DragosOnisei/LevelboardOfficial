@@ -2,8 +2,9 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import { 
   Users, Search, UserPlus, Filter, Calendar, Plus, Minus, Star, AlertCircle, Home, Settings2, Award, Check,
-  Trophy, Medal, Zap, Target, Heart, Flame, Crown, Shield, Sparkles, Gift, Clock, BookOpen
+  Trophy, Medal, Zap, Target, Heart, Flame, Crown, Shield, Sparkles, Gift, Clock, BookOpen, Edit
 } from "lucide-react";
+import { format, subDays } from "date-fns";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -97,6 +98,12 @@ export default function TeamMembersPage() {
   const [inviteLevel, setInviteLevel] = useState(1);
   const [inviteHouseId, setInviteHouseId] = useState<string>("");
 
+  const [manageShiftsDialogOpen, setManageShiftsDialogOpen] = useState(false);
+  const [memberForShifts, setMemberForShifts] = useState<User | null>(null);
+  const [editingShiftId, setEditingShiftId] = useState<string | null>(null);
+  const [editStartTime, setEditStartTime] = useState("");
+  const [editEndTime, setEditEndTime] = useState("");
+
   const { data: users = [], isLoading } = useQuery<User[]>({
     queryKey: ["/api/users"],
   });
@@ -159,6 +166,75 @@ export default function TeamMembersPage() {
   const { data: awardableBadges = [] } = useQuery<BadgeType[]>({
     queryKey: ["/api/badges/awardable"],
     enabled: !!user?.id && (user?.role === "manager" || user?.role === "owner"),
+  });
+
+  interface ShiftSession {
+    id: string;
+    userId: string;
+    sessionDate: string;
+    shiftStartAt: string;
+    shiftEndAt: string | null;
+    totalBreakSeconds: number;
+    overtimeSeconds: number;
+    deficitSeconds: number;
+    status: "active" | "on_break" | "completed";
+  }
+
+  const { data: memberShifts = [], refetch: refetchMemberShifts } = useQuery<ShiftSession[]>({
+    queryKey: ["/api/shifts/user", memberForShifts?.id, "history"],
+    queryFn: async () => {
+      if (!memberForShifts?.id) return [];
+      const res = await fetch(`/api/shifts/user/${memberForShifts.id}/history`);
+      if (!res.ok) return [];
+      const data = await res.json();
+      return data.shifts || [];
+    },
+    enabled: !!memberForShifts?.id && manageShiftsDialogOpen,
+  });
+
+  const sevenDaysAgo = subDays(new Date(), 7);
+  const recentShifts = memberShifts.filter(shift => {
+    const shiftDate = new Date(shift.shiftStartAt);
+    return shiftDate >= sevenDaysAgo;
+  });
+
+  const updateShiftMutation = useMutation({
+    mutationFn: async ({ shiftId, shiftStartAt, shiftEndAt }: { shiftId: string; shiftStartAt: string; shiftEndAt: string | null }) => {
+      const res = await apiRequest("PATCH", `/api/shifts/${shiftId}`, {
+        shiftStartAt,
+        shiftEndAt,
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/shifts/user", memberForShifts?.id, "history"] });
+      refetchMemberShifts();
+      setEditingShiftId(null);
+      setEditStartTime("");
+      setEditEndTime("");
+      toast({
+        title: "Shift Updated",
+        description: `Successfully updated shift times for ${memberForShifts?.displayName}`,
+      });
+    },
+    onError: (error: any) => {
+      let errorMessage = "Failed to update shift. Please try again.";
+      try {
+        if (error?.message) {
+          const parsed = JSON.parse(error.message);
+          errorMessage = parsed.error || errorMessage;
+        }
+      } catch {
+        if (typeof error?.message === 'string') {
+          errorMessage = error.message;
+        }
+      }
+      toast({
+        title: "Error",
+        description: errorMessage,
+        variant: "destructive",
+      });
+    },
   });
 
   const awardPointsMutation = useMutation({
@@ -620,6 +696,19 @@ export default function TeamMembersPage() {
                         >
                           <Home className="h-3 w-3" />
                           Assign to a House
+                        </Button>
+                        <Button 
+                          size="sm" 
+                          variant="outline"
+                          className="w-full gap-1"
+                          onClick={() => {
+                            setMemberForShifts(member);
+                            setManageShiftsDialogOpen(true);
+                          }}
+                          data-testid={`button-manage-shifts-${member.id}`}
+                        >
+                          <Clock className="h-3 w-3" />
+                          Manage Shifts
                         </Button>
                       </div>
                     )}
@@ -1254,6 +1343,165 @@ export default function TeamMembersPage() {
               data-testid="button-send-invite"
             >
               {inviteMemberMutation.isPending ? "Sending..." : "Send Invitation"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={manageShiftsDialogOpen} onOpenChange={(open) => {
+        setManageShiftsDialogOpen(open);
+        if (!open) {
+          setMemberForShifts(null);
+          setEditingShiftId(null);
+          setEditStartTime("");
+          setEditEndTime("");
+        }
+      }}>
+        <DialogContent className="max-w-xl" data-testid="dialog-manage-shifts">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Clock className="h-5 w-5" />
+              Manage Shifts - {memberForShifts?.displayName}
+            </DialogTitle>
+            <DialogDescription>
+              View and edit recent shifts (last 7 days) to correct any mistakes
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 max-h-96 overflow-y-auto">
+            {recentShifts.length === 0 ? (
+              <div className="text-center py-8 text-muted-foreground">
+                <Clock className="h-12 w-12 mx-auto mb-3 opacity-50" />
+                <p>No shifts in the last 7 days</p>
+              </div>
+            ) : (
+              recentShifts.map((shift) => {
+                const isEditing = editingShiftId === shift.id;
+                const shiftStart = new Date(shift.shiftStartAt);
+                const shiftEnd = shift.shiftEndAt ? new Date(shift.shiftEndAt) : null;
+                
+                return (
+                  <Card key={shift.id} className="p-4" data-testid={`shift-card-${shift.id}`}>
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <Calendar className="h-4 w-4 text-muted-foreground" />
+                          <span className="font-medium">
+                            {format(shiftStart, "EEEE, MMM d, yyyy")}
+                          </span>
+                        </div>
+                        <Badge variant={shift.status === "completed" ? "secondary" : shift.status === "active" ? "default" : "outline"}>
+                          {shift.status}
+                        </Badge>
+                      </div>
+
+                      {isEditing ? (
+                        <div className="space-y-3">
+                          <div className="grid grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                              <Label htmlFor={`start-time-${shift.id}`}>Start Time</Label>
+                              <Input
+                                id={`start-time-${shift.id}`}
+                                type="datetime-local"
+                                value={editStartTime}
+                                onChange={(e) => setEditStartTime(e.target.value)}
+                                data-testid={`input-shift-start-${shift.id}`}
+                              />
+                            </div>
+                            <div className="space-y-2">
+                              <Label htmlFor={`end-time-${shift.id}`}>End Time</Label>
+                              <Input
+                                id={`end-time-${shift.id}`}
+                                type="datetime-local"
+                                value={editEndTime}
+                                onChange={(e) => setEditEndTime(e.target.value)}
+                                disabled={!shiftEnd}
+                                data-testid={`input-shift-end-${shift.id}`}
+                              />
+                            </div>
+                          </div>
+                          <div className="flex gap-2 justify-end">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => {
+                                setEditingShiftId(null);
+                                setEditStartTime("");
+                                setEditEndTime("");
+                              }}
+                              data-testid={`button-cancel-edit-${shift.id}`}
+                            >
+                              Cancel
+                            </Button>
+                            <Button
+                              size="sm"
+                              onClick={() => {
+                                if (editStartTime) {
+                                  updateShiftMutation.mutate({
+                                    shiftId: shift.id,
+                                    shiftStartAt: new Date(editStartTime).toISOString(),
+                                    shiftEndAt: editEndTime ? new Date(editEndTime).toISOString() : null,
+                                  });
+                                }
+                              }}
+                              disabled={!editStartTime || updateShiftMutation.isPending}
+                              data-testid={`button-save-shift-${shift.id}`}
+                            >
+                              {updateShiftMutation.isPending ? "Saving..." : "Save Changes"}
+                            </Button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex items-center justify-between">
+                          <div className="grid grid-cols-2 gap-4 flex-1">
+                            <div>
+                              <p className="text-xs text-muted-foreground">Start Time</p>
+                              <p className="text-sm font-medium">{format(shiftStart, "h:mm a")}</p>
+                            </div>
+                            <div>
+                              <p className="text-xs text-muted-foreground">End Time</p>
+                              <p className="text-sm font-medium">
+                                {shiftEnd ? format(shiftEnd, "h:mm a") : "Ongoing"}
+                              </p>
+                            </div>
+                          </div>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => {
+                              setEditingShiftId(shift.id);
+                              setEditStartTime(format(shiftStart, "yyyy-MM-dd'T'HH:mm"));
+                              setEditEndTime(shiftEnd ? format(shiftEnd, "yyyy-MM-dd'T'HH:mm") : "");
+                            }}
+                            data-testid={`button-edit-shift-${shift.id}`}
+                          >
+                            <Edit className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      )}
+
+                      {shift.overtimeSeconds > 0 && (
+                        <div className="flex items-center gap-2 text-sm text-green-600 dark:text-green-400">
+                          <Clock className="h-3 w-3" />
+                          <span>+{Math.floor(shift.overtimeSeconds / 60)} min overtime</span>
+                        </div>
+                      )}
+                      {shift.deficitSeconds > 0 && (
+                        <div className="flex items-center gap-2 text-sm text-amber-600 dark:text-amber-400">
+                          <Clock className="h-3 w-3" />
+                          <span>-{Math.floor(shift.deficitSeconds / 60)} min deficit</span>
+                        </div>
+                      )}
+                    </div>
+                  </Card>
+                );
+              })
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setManageShiftsDialogOpen(false)} data-testid="button-close-shifts-dialog">
+              Close
             </Button>
           </DialogFooter>
         </DialogContent>

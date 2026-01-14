@@ -408,6 +408,7 @@ export interface IStorage {
   deleteDocumentTemplate(id: string): Promise<boolean>;
 
   // Shift/Break Tracking
+  getShiftSessionById(id: string): Promise<ShiftSession | undefined>;
   getCurrentShiftSession(userId: string): Promise<ShiftSession | undefined>;
   getShiftSessionsByDate(userId: string, date: string): Promise<ShiftSession[]>;
   getShiftSessionsByDepartment(departmentId: string): Promise<ShiftSession[]>;
@@ -2815,6 +2816,13 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Shift/Break Tracking Implementation
+  async getShiftSessionById(id: string): Promise<ShiftSession | undefined> {
+    const [result] = await db!.select().from(shiftSessions)
+      .where(eq(shiftSessions.id, id))
+      .limit(1);
+    return result;
+  }
+
   async getCurrentShiftSession(userId: string): Promise<ShiftSession | undefined> {
     const [result] = await db!.select().from(shiftSessions)
       .where(and(
@@ -6869,6 +6877,13 @@ export class MemStorage implements IStorage {
   }
 
   // Shift/Break Tracking Implementation (MemStorage stubs - uses DB)
+  async getShiftSessionById(id: string): Promise<ShiftSession | undefined> {
+    const [result] = await db!.select().from(shiftSessions)
+      .where(eq(shiftSessions.id, id))
+      .limit(1);
+    return result;
+  }
+
   async getCurrentShiftSession(userId: string): Promise<ShiftSession | undefined> {
     const [result] = await db!.select().from(shiftSessions)
       .where(and(
