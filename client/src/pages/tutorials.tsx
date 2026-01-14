@@ -407,7 +407,7 @@ export function SkillEditorDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto top-[15%] translate-y-0 data-[state=open]:slide-in-from-top-[10%]">
+      <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Pencil className="h-5 w-5" />
@@ -940,7 +940,7 @@ function QuizTakingDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto top-[15%] translate-y-0 data-[state=open]:slide-in-from-top-[10%]">
+      <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Play className="h-5 w-5" />
@@ -1419,7 +1419,7 @@ export function AddSkillDialog({ open, onOpenChange, departmentId, pathId, tier,
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto top-[15%] translate-y-0 data-[state=open]:slide-in-from-top-[10%]">
+      <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Plus className="h-5 w-5" />
