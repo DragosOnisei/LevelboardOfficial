@@ -1829,7 +1829,10 @@ export class DatabaseStorage implements IStorage {
   async getAllSkillTutorials(companyId?: string): Promise<SkillTutorial[]> {
     // Security: require companyId for tenant data
     if (!companyId) return [];
-    return await db!.select().from(skillTutorials).where(eq(skillTutorials.companyId, companyId));
+    // Include tutorials with matching companyId OR empty companyId (legacy/global tutorials)
+    return await db!.select().from(skillTutorials).where(
+      or(eq(skillTutorials.companyId, companyId), eq(skillTutorials.companyId, ""))
+    );
   }
 
   async getSkillTutorial(skillId: string): Promise<SkillTutorial | undefined> {
@@ -5983,7 +5986,8 @@ export class MemStorage implements IStorage {
   async getAllSkillTutorials(companyId?: string): Promise<SkillTutorial[]> {
     // Security: require companyId for tenant data
     if (!companyId) return [];
-    return Array.from(this.skillTutorialsMap.values()).filter(t => t.companyId === companyId);
+    // Include tutorials with matching companyId OR empty companyId (legacy/global tutorials)
+    return Array.from(this.skillTutorialsMap.values()).filter(t => t.companyId === companyId || t.companyId === "");
   }
 
   async getSkillTutorial(skillId: string): Promise<SkillTutorial | undefined> {
