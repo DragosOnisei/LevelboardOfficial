@@ -51,6 +51,7 @@ import AssessmentQuestionsPage from "@/pages/assessment-questions";
 import AssessmentFormPage from "@/pages/assessment-form";
 import MarketplacePage from "@/pages/marketplace";
 import CoinActivityPage from "@/pages/coin-activity";
+import TeamLeaderboardPage from "@/pages/team-leaderboard";
 import type { UserRole } from "@shared/schema";
 
 function DashboardRouter() {
@@ -100,6 +101,7 @@ function Router() {
       {/* Manager Routes */}
       <Route path="/team-analytics" component={TeamAnalyticsPage} />
       <Route path="/leaderboard" component={LeaderboardPage} />
+      <Route path="/team-leaderboard" component={TeamLeaderboardPage} />
       <Route path="/xp-rules" component={XpRulesPage} />
       <Route path="/rewards" component={RewardsPage} />
       

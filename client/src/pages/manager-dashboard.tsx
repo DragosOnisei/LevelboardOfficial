@@ -711,9 +711,11 @@ export default function ManagerDashboard() {
                 <Zap className="h-5 w-5 text-amber-500" />
                 House Points Leaderboard
               </CardTitle>
-              <Button variant="ghost" size="sm" className="gap-1">
-                View All <ChevronRight className="h-4 w-4" />
-              </Button>
+              <Link href="/team-leaderboard?sort=points">
+                <Button variant="ghost" size="sm" className="gap-1" data-testid="button-view-all-points">
+                  View All <ChevronRight className="h-4 w-4" />
+                </Button>
+              </Link>
             </CardHeader>
             <CardContent>
               <div className="space-y-3">
@@ -771,9 +773,11 @@ export default function ManagerDashboard() {
                 <TrendingUp className="h-5 w-5 text-green-500" />
                 XP Leaderboard
               </CardTitle>
-              <Button variant="ghost" size="sm" className="gap-1">
-                View All <ChevronRight className="h-4 w-4" />
-              </Button>
+              <Link href="/team-leaderboard?sort=xp">
+                <Button variant="ghost" size="sm" className="gap-1" data-testid="button-view-all-xp">
+                  View All <ChevronRight className="h-4 w-4" />
+                </Button>
+              </Link>
             </CardHeader>
             <CardContent>
               <div className="space-y-3">
