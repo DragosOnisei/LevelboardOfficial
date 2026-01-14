@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import { 
   Workflow, Lock, CheckCircle, Star, Zap,
   ChevronRight, Award, TrendingUp, Info, Building2,
-  ExternalLink, Pencil, BookOpen
+  ExternalLink, Pencil, BookOpen, Plus
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -44,7 +44,7 @@ import {
   type SkillPath, 
   type DepartmentSkillTrees 
 } from "@shared/skill-tree-data";
-import { SkillEditorDialog, type QuizQuestionWithAnswers } from "./tutorials";
+import { SkillEditorDialog, AddSkillDialog, type QuizQuestionWithAnswers } from "./tutorials";
 
 const getNodeStatusColor = (status: SkillNode["status"]) => {
   switch (status) {
@@ -109,6 +109,10 @@ export default function SkillTreePage() {
   const [editingSkillId, setEditingSkillId] = useState<string | null>(null);
   const [editingSkill, setEditingSkill] = useState<SkillNode | null>(null);
   const [editingCustomSkill, setEditingCustomSkill] = useState<CustomSkill | undefined>(undefined);
+  
+  // Add skill dialog state
+  const [addDialogOpen, setAddDialogOpen] = useState(false);
+  const [addDialogTier, setAddDialogTier] = useState(1);
   
   // Check if user is a manager or owner
   const canEditTutorials = user?.role === "manager" || user?.role === "owner";
@@ -254,6 +258,17 @@ export default function SkillTreePage() {
     setSelectedNode(null);
   };
 
+  const handleAddSkill = (tier: number) => {
+    setAddDialogTier(tier);
+    setAddDialogOpen(true);
+  };
+
+  const handleAddSkillComplete = () => {
+    queryClient.invalidateQueries({ queryKey: ["/api/custom-skills", selectedDeptId, selectedPath] });
+    queryClient.invalidateQueries({ queryKey: ["/api/skill-tutorials"] });
+    setAddDialogOpen(false);
+  };
+
   return (
     <div className="p-6 space-y-6 max-w-6xl mx-auto">
       <motion.div
@@ -327,6 +342,17 @@ export default function SkillTreePage() {
                   <div className="flex items-center gap-2 mb-4">
                     <Badge variant="outline">Tier {tier}</Badge>
                     <div className="h-px flex-1 bg-border" />
+                    {canEditTutorials && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleAddSkill(Number(tier))}
+                        data-testid={`button-add-tier${tier}-skill`}
+                      >
+                        <Plus className="h-4 w-4 mr-1" />
+                        Add Skill
+                      </Button>
+                    )}
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     {nodes.map((node, index) => (
@@ -508,6 +534,16 @@ export default function SkillTreePage() {
         isCustomSkill={editingSkillId?.startsWith("custom-") || false}
         customSkill={editingCustomSkill}
         onSaveComplete={handleEditorSaveComplete}
+      />
+
+      {/* Add Skill Dialog */}
+      <AddSkillDialog
+        open={addDialogOpen}
+        onOpenChange={setAddDialogOpen}
+        departmentId={selectedDeptId}
+        pathId={selectedPath}
+        tier={addDialogTier}
+        onSaveComplete={handleAddSkillComplete}
       />
     </div>
   );

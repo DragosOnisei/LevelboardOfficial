@@ -1067,7 +1067,7 @@ interface AddSkillFormData {
   }[];
 }
 
-function AddSkillDialog({ open, onOpenChange, departmentId, pathId, tier, onSaveComplete }: AddSkillDialogProps) {
+export function AddSkillDialog({ open, onOpenChange, departmentId, pathId, tier, onSaveComplete }: AddSkillDialogProps) {
   const { user } = useAuth();
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState("basic");
