@@ -629,19 +629,19 @@ export default function EditAssignmentPage() {
           <FormItem>
             <FormLabel className="flex items-center gap-1">
               <BookOpen className="w-4 h-4" />
-              Link to Tutorial (Optional)
+              Link to Lesson (Optional)
             </FormLabel>
             <FormDescription>
-              Associate this assignment with an existing tutorial for additional context
+              Associate this assignment with an existing lesson for additional context
             </FormDescription>
             <Select onValueChange={field.onChange} value={field.value}>
               <FormControl>
                 <SelectTrigger data-testid="select-tutorial">
-                  <SelectValue placeholder="Select a tutorial (optional)" />
+                  <SelectValue placeholder="Select a lesson (optional)" />
                 </SelectTrigger>
               </FormControl>
               <SelectContent>
-                <SelectItem value="none">No linked tutorial</SelectItem>
+                <SelectItem value="none">No linked lesson</SelectItem>
                 {tutorials.map(tutorial => (
                   <SelectItem key={tutorial.id} value={tutorial.id}>
                     {tutorial.title}
@@ -821,7 +821,7 @@ export default function EditAssignmentPage() {
 
             {linkedTutorial && (
               <div>
-                <span className="text-sm text-muted-foreground">Linked Tutorial</span>
+                <span className="text-sm text-muted-foreground">Linked Lesson</span>
                 <p className="font-medium" data-testid="review-linked-tutorial">{linkedTutorial.title}</p>
               </div>
             )}

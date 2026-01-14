@@ -317,7 +317,7 @@ export function SkillEditorDialog({
       
       toast({
         title: "Saved Successfully",
-        description: "Skill tutorial and quiz have been updated.",
+        description: "Skill lesson and quiz have been updated.",
       });
       
       onSaveComplete();
@@ -363,7 +363,7 @@ export function SkillEditorDialog({
             Edit Skill: {skill?.name || customSkill?.name}
           </DialogTitle>
           <DialogDescription>
-            Configure tutorial video and quiz questions for this skill.
+            Configure lesson video and quiz questions for this skill.
           </DialogDescription>
         </DialogHeader>
 
@@ -374,7 +374,7 @@ export function SkillEditorDialog({
             </TabsTrigger>
             <TabsTrigger value="tutorial" data-testid="tab-tutorial">
               <Video className="h-4 w-4 mr-1" />
-              Tutorial
+              Lesson
             </TabsTrigger>
             <TabsTrigger value="quiz" data-testid="tab-quiz">
               <HelpCircle className="h-4 w-4 mr-1" />
@@ -460,7 +460,7 @@ export function SkillEditorDialog({
                   className="w-full h-full"
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                   allowFullScreen
-                  title="Tutorial Preview"
+                  title="Lesson Preview"
                 />
               </div>
             )}
@@ -1232,7 +1232,7 @@ export function AddSkillDialog({ open, onOpenChange, departmentId, pathId, tier,
             Add New {getTierLabel(tier)} Skill
           </DialogTitle>
           <DialogDescription>
-            Create a new skill with tutorial video and quiz questions.
+            Create a new skill with lesson video and quiz questions.
           </DialogDescription>
         </DialogHeader>
 
@@ -1243,7 +1243,7 @@ export function AddSkillDialog({ open, onOpenChange, departmentId, pathId, tier,
             </TabsTrigger>
             <TabsTrigger value="tutorial" data-testid="add-tab-tutorial">
               <Video className="h-4 w-4 mr-1" />
-              Tutorial
+              Lesson
             </TabsTrigger>
             <TabsTrigger value="quiz" data-testid="add-tab-quiz">
               <HelpCircle className="h-4 w-4 mr-1" />
@@ -1320,7 +1320,7 @@ export function AddSkillDialog({ open, onOpenChange, departmentId, pathId, tier,
                   className="w-full h-full"
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                   allowFullScreen
-                  title="Tutorial Preview"
+                  title="Lesson Preview"
                 />
               </div>
             )}
@@ -1537,14 +1537,14 @@ export default function TutorialsPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/skill-tutorials"] });
       toast({
-        title: "Tutorial Updated",
-        description: "The tutorial link has been saved successfully.",
+        title: "Lesson Updated",
+        description: "The lesson link has been saved successfully.",
       });
     },
     onError: () => {
       toast({
         title: "Error",
-        description: "Failed to update tutorial. Please try again.",
+        description: "Failed to update lesson. Please try again.",
         variant: "destructive",
       });
     },
@@ -1652,12 +1652,12 @@ export default function TutorialsPage() {
         <div>
           <h1 className="text-2xl font-bold flex items-center gap-2">
             <BookOpen className="h-6 w-6 text-primary" />
-            Skill Tutorials
+            Skill Lessons
           </h1>
           <p className="text-muted-foreground">
             {canEdit 
-              ? "Manage tutorials and quizzes for your team's skill development"
-              : "Complete tutorials and quizzes to earn XP and badges"
+              ? "Manage lessons and quizzes for your team's skill development"
+              : "Complete lessons and quizzes to earn XP and badges"
             }
           </p>
         </div>
