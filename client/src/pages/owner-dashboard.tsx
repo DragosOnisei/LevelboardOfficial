@@ -1498,7 +1498,7 @@ export default function OwnerDashboard() {
       >
         <StatCard
           title="Departments"
-          value={stats?.totalDepartments || departments.length}
+          value={departments.length}
           subtitle="Across organization"
           icon={Building2}
           color="primary"
