@@ -173,12 +173,25 @@ export default function SkillTreePage() {
   const getButtonText = (skillId: string): string => {
     const progress = getSkillProgress(skillId);
     if (!progress) return "Start Learning";
-    if (progress.approved) return "Completed";
-    if (progress.submitted) return "Awaiting Review";
+    if (progress.approved) return "Skill Acquired";
+    if (progress.submitted) return "Pending Approval";
     // Check both server and localStorage for download status
     if (progress.downloadStarted || checkLocalStorageDownload(skillId)) return "Upload Project Files";
     if (progress.quizPassed) return "Continue Learning";
     return "Continue Learning";
+  };
+
+  // Get button style based on progress state
+  const getButtonStyle = (skillId: string): string => {
+    const progress = getSkillProgress(skillId);
+    if (!progress) return ""; // Default button style
+    if (progress.approved) return "bg-green-500 hover:bg-green-600 text-white border-green-600";
+    if (progress.submitted) return "bg-purple-500 hover:bg-purple-600 text-white border-purple-600";
+    // In-progress states (quiz passed or downloaded but not submitted)
+    if (progress.downloadStarted || checkLocalStorageDownload(skillId) || progress.quizPassed) {
+      return "bg-orange-500 hover:bg-orange-600 text-white border-orange-600";
+    }
+    return "";
   };
   
   // Fetch quiz questions for editing skill
@@ -436,7 +449,7 @@ export default function SkillTreePage() {
                             {node.status === "available" && (
                                 <Button
                                   size="sm"
-                                  className="w-full mt-3"
+                                  className={`w-full mt-3 ${getButtonStyle(node.id)}`}
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     setLocation(`/tutorial/${node.id}`);
