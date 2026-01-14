@@ -1504,10 +1504,10 @@ export default function OwnerDashboard() {
           color="primary"
         />
         <StatCard
-          title="Total Teams"
-          value={stats?.totalTeams || teams.length}
+          title="Total Houses"
+          value={houses.length}
           subtitle={`${departments.length} departments`}
-          icon={Users}
+          icon={Home}
           color="info"
         />
         <StatCard
