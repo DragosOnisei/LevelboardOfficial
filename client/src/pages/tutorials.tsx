@@ -1698,7 +1698,7 @@ export default function TutorialsPage() {
               <div>
                 <div className="flex items-center justify-between mb-3">
                   <h3 className="text-lg font-semibold flex items-center gap-2">
-                    <Badge variant="secondary">Basic</Badge>
+                    <Badge variant="secondary" className="text-sm px-3 py-1">Basic</Badge>
                     Basic Skills
                   </h3>
                   {canEdit && (
@@ -1752,7 +1752,7 @@ export default function TutorialsPage() {
               <div>
                 <div className="flex items-center justify-between mb-3">
                   <h3 className="text-lg font-semibold flex items-center gap-2">
-                    <Badge variant="secondary">Advanced</Badge>
+                    <Badge variant="secondary" className="text-sm px-3 py-1">Advanced</Badge>
                     Advanced Skills
                   </h3>
                   {canEdit && (
@@ -1806,7 +1806,7 @@ export default function TutorialsPage() {
               <div>
                 <div className="flex items-center justify-between mb-3">
                   <h3 className="text-lg font-semibold flex items-center gap-2">
-                    <Badge variant="secondary">Expert</Badge>
+                    <Badge variant="secondary" className="text-sm px-3 py-1">Expert</Badge>
                     Expert Skills
                   </h3>
                   {canEdit && (

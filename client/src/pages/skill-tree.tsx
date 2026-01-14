@@ -350,7 +350,7 @@ export default function SkillTreePage() {
                   transition={{ delay: Number(tier) * 0.1 }}
                 >
                   <div className="flex items-center gap-2 mb-4">
-                    <Badge variant="outline">{getTierLabel(tier)}</Badge>
+                    <Badge variant="outline" className="text-sm px-3 py-1">{getTierLabel(tier)}</Badge>
                     <div className="h-px flex-1 bg-border" />
                     {canEditTutorials && (
                       <Button
