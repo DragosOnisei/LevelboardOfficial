@@ -5,7 +5,7 @@ import { format, parseISO } from "date-fns";
 import { 
   Users, TrendingUp, Clock, CheckCircle, ChevronRight,
   BarChart3, Award, Gift, AlertCircle, Plus, Zap,
-  Calendar, AlertTriangle, X
+  Calendar, AlertTriangle, X, FileVideo, Download, BookOpen
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -283,6 +283,108 @@ function TimeOffRequestCard({
   );
 }
 
+// Project Submission type with user and skill info
+interface ProjectSubmission {
+  id: string;
+  companyId: string;
+  userId: string;
+  skillId: string;
+  objectKey: string;
+  fileName: string;
+  fileSize: number;
+  status: string;
+  feedback?: string | null;
+  submittedAt: string;
+  reviewedAt?: string | null;
+  reviewedBy?: string | null;
+  userName?: string;
+  userAvatar?: string | null;
+  skillName?: string;
+}
+
+// Project Submission Card Component
+function ProjectSubmissionCard({ 
+  submission, 
+  onApprove, 
+  onReject,
+  onViewFile,
+  isProcessing 
+}: { 
+  submission: ProjectSubmission;
+  onApprove: (submissionId: string) => void;
+  onReject: (submission: ProjectSubmission) => void;
+  onViewFile: (submission: ProjectSubmission) => void;
+  isProcessing: boolean;
+}) {
+  return (
+    <Card
+      className="p-4"
+      data-testid={`card-submission-${submission.id}`}
+    >
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <Avatar className="h-10 w-10">
+            {submission.userAvatar && <AvatarImage src={submission.userAvatar} alt={submission.userName || "Employee"} />}
+            <AvatarFallback>
+              {submission.userName?.split(" ").map(n => n[0]).join("") || "?"}
+            </AvatarFallback>
+          </Avatar>
+          <div>
+            <p className="text-sm font-medium">{submission.userName || "Unknown Employee"}</p>
+            <div className="flex items-center gap-2 flex-wrap">
+              <Badge className="bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400">
+                <BookOpen className="h-3 w-3 mr-1" />
+                {submission.skillName || submission.skillId}
+              </Badge>
+              <span className="text-sm text-muted-foreground flex items-center gap-1">
+                <Calendar className="h-3 w-3" />
+                {format(new Date(submission.submittedAt), "MMM d, yyyy")}
+              </span>
+            </div>
+          </div>
+        </div>
+        
+        <div className="flex gap-2 items-center">
+          <Button 
+            size="sm" 
+            variant="outline"
+            onClick={() => onViewFile(submission)}
+            data-testid={`button-view-submission-${submission.id}`}
+          >
+            <Download className="h-4 w-4 mr-1" />
+            View File
+          </Button>
+          <Button 
+            size="sm" 
+            variant="destructive"
+            onClick={() => onReject(submission)}
+            disabled={isProcessing}
+            data-testid={`button-reject-${submission.id}`}
+          >
+            <X className="h-4 w-4 mr-1" />
+            Reject
+          </Button>
+          <Button 
+            size="sm" 
+            onClick={() => onApprove(submission.id)}
+            disabled={isProcessing}
+            data-testid={`button-approve-${submission.id}`}
+          >
+            <CheckCircle className="h-4 w-4 mr-1" />
+            Approve
+          </Button>
+        </div>
+      </div>
+      
+      <div className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
+        <FileVideo className="h-4 w-4" />
+        <span className="truncate max-w-xs">{submission.fileName}</span>
+        <span className="text-xs">({(submission.fileSize / 1024 / 1024).toFixed(2)} MB)</span>
+      </div>
+    </Card>
+  );
+}
+
 export default function ManagerDashboard() {
   const { user } = useAuth();
   const [timeRange, setTimeRange] = useState("7days");
@@ -294,6 +396,9 @@ export default function ManagerDashboard() {
   const [denyDialogOpen, setDenyDialogOpen] = useState(false);
   const [requestToDeny, setRequestToDeny] = useState<TimeOffRequestWithDays | null>(null);
   const [denyNotes, setDenyNotes] = useState("");
+  const [rejectSubmissionDialogOpen, setRejectSubmissionDialogOpen] = useState(false);
+  const [submissionToReject, setSubmissionToReject] = useState<ProjectSubmission | null>(null);
+  const [rejectionFeedback, setRejectionFeedback] = useState("");
   
   // Scroll to pending approvals section if URL has hash
   useEffect(() => {
@@ -359,6 +464,17 @@ export default function ManagerDashboard() {
       return response.json();
     },
     enabled: !!user?.departmentId,
+  });
+
+  // Fetch pending project submissions for the company
+  const { data: pendingProjectSubmissions = [] } = useQuery<ProjectSubmission[]>({
+    queryKey: ['/api/project-submissions/pending'],
+    queryFn: async () => {
+      const response = await fetch('/api/project-submissions/pending');
+      if (!response.ok) throw new Error('Failed to fetch project submissions');
+      return response.json();
+    },
+    enabled: !!user,
   });
 
   // Mutation to approve time-off request
@@ -434,6 +550,65 @@ export default function ManagerDashboard() {
       requestId: requestToDeny.id,
       managerNotes: denyNotes || undefined,
     });
+  };
+
+  // Mutation to review project submission (approve/reject)
+  const reviewSubmissionMutation = useMutation({
+    mutationFn: async ({ submissionId, action, feedback }: { submissionId: string; action: "approve" | "reject"; feedback?: string }) => {
+      const response = await apiRequest("POST", `/api/project-submissions/${submissionId}/review`, {
+        action,
+        feedback,
+        reviewerId: user?.id,
+      });
+      return response.json();
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['/api/project-submissions/pending'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/dashboard/stats'] });
+      setRejectSubmissionDialogOpen(false);
+      setSubmissionToReject(null);
+      setRejectionFeedback("");
+      toast({
+        title: variables.action === "approve" ? "Submission Approved" : "Submission Rejected",
+        description: variables.action === "approve" 
+          ? "The project submission has been approved and XP awarded." 
+          : "The project submission has been rejected.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to review submission. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleApproveSubmission = (submissionId: string) => {
+    reviewSubmissionMutation.mutate({ submissionId, action: "approve" });
+  };
+
+  const handleOpenRejectDialog = (submission: ProjectSubmission) => {
+    setSubmissionToReject(submission);
+    setRejectionFeedback("");
+    setRejectSubmissionDialogOpen(true);
+  };
+
+  const handleRejectSubmission = () => {
+    if (!submissionToReject) return;
+    reviewSubmissionMutation.mutate({
+      submissionId: submissionToReject.id,
+      action: "reject",
+      feedback: rejectionFeedback || undefined,
+    });
+  };
+
+  const handleViewSubmissionFile = (submission: ProjectSubmission) => {
+    // Object storage serves files directly via /objects/:path
+    const objectUrl = submission.objectKey.startsWith('/') 
+      ? submission.objectKey 
+      : `/objects/${submission.objectKey}`;
+    window.open(objectUrl, '_blank');
   };
 
   const awardPointsMutation = useMutation({
@@ -912,6 +1087,44 @@ export default function ManagerDashboard() {
         </Card>
       </motion.div>
 
+      {/* Project Submissions */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.45 }}
+        data-testid="manager-project-submissions-section"
+      >
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <FileVideo className="h-5 w-5 text-purple-500" />
+              Project Submissions
+              <Badge variant="secondary">{pendingProjectSubmissions.length}</Badge>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3">
+              {pendingProjectSubmissions.map((submission) => (
+                <ProjectSubmissionCard
+                  key={submission.id}
+                  submission={submission}
+                  onApprove={handleApproveSubmission}
+                  onReject={handleOpenRejectDialog}
+                  onViewFile={handleViewSubmissionFile}
+                  isProcessing={reviewSubmissionMutation.isPending}
+                />
+              ))}
+              
+              {pendingProjectSubmissions.length === 0 && (
+                <p className="text-sm text-muted-foreground text-center py-4">
+                  No pending project submissions
+                </p>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      </motion.div>
+
       {/* Shift Overview */}
       <motion.div
         initial={{ opacity: 0, y: 20 }}
@@ -1054,6 +1267,53 @@ export default function ManagerDashboard() {
               data-testid="button-confirm-deny"
             >
               {denyTimeOffMutation.isPending ? "Denying..." : "Deny Request"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Reject Project Submission Dialog */}
+      <Dialog open={rejectSubmissionDialogOpen} onOpenChange={setRejectSubmissionDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <X className="h-5 w-5 text-red-500" />
+              Reject Project Submission
+            </DialogTitle>
+            <DialogDescription>
+              {submissionToReject && (
+                <>
+                  Rejecting submission from{" "}
+                  <span className="font-medium">{submissionToReject.userName}</span> for skill{" "}
+                  <span className="font-medium">{submissionToReject.skillName || submissionToReject.skillId}</span>
+                </>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="rejection-feedback">Feedback (Optional)</Label>
+              <Textarea
+                id="rejection-feedback"
+                placeholder="Provide feedback on why the submission was rejected..."
+                value={rejectionFeedback}
+                onChange={(e) => setRejectionFeedback(e.target.value)}
+                className="min-h-[100px]"
+                data-testid="input-rejection-feedback"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRejectSubmissionDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button 
+              variant="destructive"
+              onClick={handleRejectSubmission}
+              disabled={reviewSubmissionMutation.isPending}
+              data-testid="button-confirm-reject-submission"
+            >
+              {reviewSubmissionMutation.isPending ? "Rejecting..." : "Reject Submission"}
             </Button>
           </DialogFooter>
         </DialogContent>
