@@ -1,10 +1,13 @@
-import { useState } from "react";
+import { useState, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
   ShoppingBag, Coins, Package, Plus, Edit, Trash2, 
   CheckCircle, XCircle, Clock, ShoppingCart, Gift,
-  Image as ImageIcon
+  Image as ImageIcon, Upload, X
 } from "lucide-react";
+import Cropper from "react-easy-crop";
+import type { Area, Point } from "react-easy-crop";
+import { Slider } from "@/components/ui/slider";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -58,6 +61,33 @@ const CATEGORIES = [
   { value: "experience", label: "Experiences" },
   { value: "other", label: "Other" },
 ];
+
+async function getCroppedImg(imageSrc: string, pixelCrop: Area, targetWidth = 400, targetHeight = 300): Promise<string> {
+  const image = new Image();
+  image.src = imageSrc;
+  await new Promise((resolve) => { image.onload = resolve; });
+  
+  const canvas = document.createElement("canvas");
+  canvas.width = targetWidth;
+  canvas.height = targetHeight;
+  const ctx = canvas.getContext("2d");
+  
+  if (!ctx) throw new Error("No 2d context");
+  
+  ctx.drawImage(
+    image,
+    pixelCrop.x,
+    pixelCrop.y,
+    pixelCrop.width,
+    pixelCrop.height,
+    0,
+    0,
+    targetWidth,
+    targetHeight
+  );
+  
+  return canvas.toDataURL("image/jpeg", 0.9);
+}
 
 const itemFormSchema = z.object({
   name: z.string().min(1, "Name is required"),
@@ -321,77 +351,78 @@ function ItemFormDialog({
     },
   });
   
+  const dropzoneRef = useRef<HTMLDivElement>(null);
+  const [imageToCrop, setImageToCrop] = useState<string | null>(null);
+  const [cropDialogOpen, setCropDialogOpen] = useState(false);
+  const [crop, setCrop] = useState<Point>({ x: 0, y: 0 });
+  const [zoom, setZoom] = useState(1);
+  const [croppedAreaPixels, setCroppedAreaPixels] = useState<Area | null>(null);
+  const [previewImage, setPreviewImage] = useState<string | null>(item?.imageUrl || null);
+  
+  const onCropComplete = useCallback((_: Area, croppedAreaPixels: Area) => {
+    setCroppedAreaPixels(croppedAreaPixels);
+  }, []);
+  
+  const handleImageSelect = (file: File) => {
+    if (!file.type.startsWith("image/")) return;
+    const url = URL.createObjectURL(file);
+    setImageToCrop(url);
+    setCropDialogOpen(true);
+    setCrop({ x: 0, y: 0 });
+    setZoom(1);
+  };
+  
+  const handleCropConfirm = async () => {
+    if (!imageToCrop || !croppedAreaPixels) return;
+    try {
+      const croppedImage = await getCroppedImg(imageToCrop, croppedAreaPixels, 400, 300);
+      form.setValue("imageUrl", croppedImage);
+      setPreviewImage(croppedImage);
+      setCropDialogOpen(false);
+      URL.revokeObjectURL(imageToCrop);
+      setImageToCrop(null);
+    } catch (error) {
+      console.error("Failed to crop image:", error);
+    }
+  };
+  
+  const handleCropCancel = () => {
+    setCropDialogOpen(false);
+    if (imageToCrop) {
+      URL.revokeObjectURL(imageToCrop);
+      setImageToCrop(null);
+    }
+  };
+  
+  const removeImage = () => {
+    form.setValue("imageUrl", "");
+    setPreviewImage(null);
+  };
+  
   const handleSubmit = form.handleSubmit((data) => {
     onSubmit(data);
   });
   
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[500px]">
-        <DialogHeader>
-          <DialogTitle>{item ? "Edit Item" : "Add New Item"}</DialogTitle>
-          <DialogDescription>
-            {item ? "Update the marketplace item details." : "Create a new item for the marketplace."}
-          </DialogDescription>
-        </DialogHeader>
-        <Form {...form}>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <FormField
-              control={form.control}
-              name="name"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Name</FormLabel>
-                  <FormControl>
-                    <Input placeholder="Item name" {...field} data-testid="input-item-name" />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            
-            <FormField
-              control={form.control}
-              name="description"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Description</FormLabel>
-                  <FormControl>
-                    <Textarea 
-                      placeholder="Describe the item..." 
-                      className="resize-none" 
-                      {...field} 
-                      data-testid="input-item-description"
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            
-            <FormField
-              control={form.control}
-              name="imageUrl"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Image URL</FormLabel>
-                  <FormControl>
-                    <Input placeholder="https://..." {...field} data-testid="input-item-image" />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            
-            <div className="grid grid-cols-2 gap-4">
+    <>
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{item ? "Edit Item" : "Add New Item"}</DialogTitle>
+            <DialogDescription>
+              {item ? "Update the marketplace item details." : "Create a new item for the marketplace."}
+            </DialogDescription>
+          </DialogHeader>
+          <Form {...form}>
+            <form onSubmit={handleSubmit} className="space-y-4">
               <FormField
                 control={form.control}
-                name="coinCost"
+                name="name"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Price (Coins)</FormLabel>
+                    <FormLabel>Name</FormLabel>
                     <FormControl>
-                      <Input type="number" min={1} {...field} data-testid="input-item-cost" />
+                      <Input placeholder="Item name" {...field} data-testid="input-item-name" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -400,63 +431,210 @@ function ItemFormDialog({
               
               <FormField
                 control={form.control}
-                name="category"
+                name="description"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Category</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                      <FormControl>
-                        <SelectTrigger data-testid="select-item-category">
-                          <SelectValue placeholder="Select category" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {CATEGORIES.map(cat => (
-                          <SelectItem key={cat.value} value={cat.value}>
-                            {cat.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <FormLabel>Description</FormLabel>
+                    <FormControl>
+                      <Textarea 
+                        placeholder="Describe the item..." 
+                        className="resize-none" 
+                        {...field} 
+                        data-testid="input-item-description"
+                      />
+                    </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
               />
-            </div>
-            
-            <FormField
-              control={form.control}
-              name="stockQuantity"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Stock Quantity (leave empty for unlimited)</FormLabel>
-                  <FormControl>
-                    <Input 
-                      type="number" 
-                      min={0} 
-                      placeholder="Unlimited"
-                      value={field.value ?? ""}
-                      onChange={(e) => field.onChange(e.target.value === "" ? null : parseInt(e.target.value))}
-                      data-testid="input-item-stock"
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
+              
+              <FormField
+                control={form.control}
+                name="imageUrl"
+                render={() => (
+                  <FormItem>
+                    <FormLabel>Product Image</FormLabel>
+                    {previewImage ? (
+                      <div className="relative w-full aspect-[4/3] rounded-lg overflow-hidden border bg-muted">
+                        <img 
+                          src={previewImage} 
+                          alt="Product preview" 
+                          className="w-full h-full object-cover"
+                        />
+                        <Button
+                          type="button"
+                          variant="destructive"
+                          size="icon"
+                          className="absolute top-2 right-2 h-8 w-8"
+                          onClick={removeImage}
+                          data-testid="button-remove-image"
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ) : (
+                      <div
+                        ref={dropzoneRef}
+                        className="border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-colors hover-elevate border-muted-foreground/25"
+                        onClick={() => {
+                          const input = document.createElement("input");
+                          input.type = "file";
+                          input.accept = "image/*";
+                          input.onchange = (e) => {
+                            const file = (e.target as HTMLInputElement).files?.[0];
+                            if (file) handleImageSelect(file);
+                          };
+                          input.click();
+                        }}
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          if (dropzoneRef.current) {
+                            dropzoneRef.current.classList.add("border-primary", "bg-primary/5");
+                          }
+                        }}
+                        onDragLeave={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          if (dropzoneRef.current) {
+                            dropzoneRef.current.classList.remove("border-primary", "bg-primary/5");
+                          }
+                        }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          if (dropzoneRef.current) {
+                            dropzoneRef.current.classList.remove("border-primary", "bg-primary/5");
+                          }
+                          const file = e.dataTransfer.files?.[0];
+                          if (file) handleImageSelect(file);
+                        }}
+                        data-testid="dropzone-item-image"
+                      >
+                        <Upload className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
+                        <p className="text-sm font-medium">Drop image here or click to upload</p>
+                        <p className="text-xs text-muted-foreground mt-1">Recommended: 400x300px (4:3 ratio)</p>
+                      </div>
+                    )}
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <div className="grid grid-cols-2 gap-4">
+                <FormField
+                  control={form.control}
+                  name="coinCost"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Price (Coins)</FormLabel>
+                      <FormControl>
+                        <Input type="number" min={1} {...field} data-testid="input-item-cost" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                
+                <FormField
+                  control={form.control}
+                  name="category"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Category</FormLabel>
+                      <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <FormControl>
+                          <SelectTrigger data-testid="select-item-category">
+                            <SelectValue placeholder="Select category" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {CATEGORIES.map(cat => (
+                            <SelectItem key={cat.value} value={cat.value}>
+                              {cat.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+              
+              <FormField
+                control={form.control}
+                name="stockQuantity"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Stock Quantity (leave empty for unlimited)</FormLabel>
+                    <FormControl>
+                      <Input 
+                        type="number" 
+                        min={0} 
+                        placeholder="Unlimited"
+                        value={field.value ?? ""}
+                        onChange={(e) => field.onChange(e.target.value === "" ? null : parseInt(e.target.value))}
+                        data-testid="input-item-stock"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={isSubmitting} data-testid="button-save-item">
+                  {isSubmitting ? "Saving..." : item ? "Update Item" : "Create Item"}
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+      
+      <Dialog open={cropDialogOpen} onOpenChange={setCropDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Crop Product Image</DialogTitle>
+            <DialogDescription>Adjust the crop area to fit the product thumbnail (4:3 ratio).</DialogDescription>
+          </DialogHeader>
+          <div className="relative w-full h-64 bg-muted rounded-lg overflow-hidden">
+            {imageToCrop && (
+              <Cropper
+                image={imageToCrop}
+                crop={crop}
+                zoom={zoom}
+                aspect={4 / 3}
+                onCropChange={setCrop}
+                onCropComplete={onCropComplete}
+                onZoomChange={setZoom}
+              />
+            )}
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="text-sm text-muted-foreground">Zoom</span>
+            <Slider
+              value={[zoom]}
+              min={1}
+              max={3}
+              step={0.1}
+              onValueChange={(value) => setZoom(value[0])}
+              className="flex-1"
             />
-            
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={isSubmitting} data-testid="button-save-item">
-                {isSubmitting ? "Saving..." : item ? "Update Item" : "Create Item"}
-              </Button>
-            </DialogFooter>
-          </form>
-        </Form>
-      </DialogContent>
-    </Dialog>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={handleCropCancel}>Cancel</Button>
+            <Button onClick={handleCropConfirm} data-testid="button-confirm-crop">
+              Apply Crop
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 
