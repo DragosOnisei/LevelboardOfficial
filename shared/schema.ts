@@ -471,6 +471,8 @@ export const skillCompletions = pgTable("skill_completions", {
   status: text("status").notNull().default("approved"), // quiz_passed, approved, failed (default approved for backward compat)
   approvedAt: timestamp("approved_at"),
   approvedBy: varchar("approved_by"),
+  downloadStartedAt: timestamp("download_started_at"), // When user downloaded project files
+  quizDurationSeconds: integer("quiz_duration_seconds"), // How long user took to complete quiz
 });
 
 // Tutorial Project Assets - ZIP files uploaded by managers for practical tests

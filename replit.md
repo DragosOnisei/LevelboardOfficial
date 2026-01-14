@@ -30,8 +30,16 @@ Levelboard is built with a modern web stack including **React + TypeScript** for
 6.  **Interactive Onboarding & Training:** Role-specific interactive tutorials (using `react-joyride`) guide users through their respective dashboards upon role change or initial access.
 7.  **Project Files Workflow with Timing Tracking:** Multi-stage skill tutorial workflow:
     *   **Quiz Timer:** Tracks how long employees take to complete skill quizzes (starts on "Start Quiz", stops on "Submit Answers").
-    *   **Project Work Timer:** Tracks time from project file download to submission. Persists across page refreshes using localStorage.
+    *   **Project Work Timer:** Tracks time from project file download to submission. Persists across page refreshes using localStorage and server-side via `downloadStartedAt` in skill completions.
     *   **Manager Visibility:** Both quiz completion time and project work duration are displayed to managers when reviewing submissions.
+    *   **Auto-Fail Logic:** Project submissions exceeding 23h 59m work time are automatically rejected. Client clears localStorage and prompts re-download.
+    *   **Dynamic Button States:** Skill tree buttons show contextual text based on progress:
+        - "Start Learning" - skill not started
+        - "Continue Learning" - quiz passed, files not downloaded
+        - "Upload Project Files" - files downloaded, not yet submitted
+        - "Awaiting Review" - submission pending approval
+        - "Completed" - fully approved
+    *   **Skill Progress API:** `/api/skill-progress` aggregates completions and submissions to return progress status for all skills.
 8.  **Comprehensive Self-Assessment System:** A bi-annual performance review system with role-based workflows, configurable questions, and multi-phase deadlines (Kickoff, Self-Assessment, Manager Assessment, Discussion). Supports draft saving and push notifications.
 9.  **Notification System:** Animated notification center and toast notifications with celebration effects.
 10. **Employee Invitation System:** Secure, token-based invitation system for new employees with a 3-step wizard, Google OAuth validation, and pre-configured assignments.

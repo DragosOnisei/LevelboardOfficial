@@ -315,6 +315,7 @@ export interface IStorage {
   getTutorialProjectSubmission(userId: string, skillId: string): Promise<TutorialProjectSubmission | undefined>;
   getTutorialProjectSubmissionsBySkill(skillId: string, companyId: string): Promise<TutorialProjectSubmission[]>;
   getPendingProjectSubmissions(companyId: string): Promise<TutorialProjectSubmission[]>;
+  getAllTutorialProjectSubmissions(userId: string): Promise<TutorialProjectSubmission[]>;
   createTutorialProjectSubmission(submission: InsertTutorialProjectSubmission): Promise<TutorialProjectSubmission>;
   updateTutorialProjectSubmission(id: string, updates: Partial<TutorialProjectSubmission>): Promise<TutorialProjectSubmission | undefined>;
 
@@ -2032,6 +2033,11 @@ export class DatabaseStorage implements IStorage {
       .where(eq(tutorialProjectSubmissions.id, id))
       .returning();
     return result;
+  }
+
+  async getAllTutorialProjectSubmissions(userId: string): Promise<TutorialProjectSubmission[]> {
+    return db!.select().from(tutorialProjectSubmissions)
+      .where(eq(tutorialProjectSubmissions.userId, userId));
   }
 
   // Company Deletion Schedule
@@ -6217,6 +6223,11 @@ export class MemStorage implements IStorage {
     const updated: TutorialProjectSubmission = { ...existing, ...updates };
     this.tutorialProjectSubmissionsMap.set(id, updated);
     return updated;
+  }
+
+  async getAllTutorialProjectSubmissions(userId: string): Promise<TutorialProjectSubmission[]> {
+    return Array.from(this.tutorialProjectSubmissionsMap.values())
+      .filter(s => s.userId === userId);
   }
 
   // Company Deletion Schedule (MemStorage stub - not persisted)

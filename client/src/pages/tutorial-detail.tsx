@@ -171,7 +171,7 @@ export default function TutorialDetailPage() {
     enabled: !!skillId,
   });
   
-  const { data: quizQuestions = [], isLoading: quizLoading } = useQuery<QuizQuestion[], Error, QuizQuestion[], string[]>({
+  const { data: quizQuestions = [], isLoading: quizLoading } = useQuery<QuizQuestionFromAPI[], Error, QuizQuestion[], string[]>({
     queryKey: ["/api/skill-tutorials", skillId, "quiz"],
     enabled: !!skillId,
     select: (data: QuizQuestionFromAPI[]): QuizQuestion[] => {
@@ -301,10 +301,17 @@ export default function TutorialDetailPage() {
     },
   });
 
+  const MAX_WORK_DURATION_SECONDS = 86340; // 23 hours 59 minutes
+
   const submitProjectMutation = useMutation({
     mutationFn: async (data: { objectKey: string; fileName: string; fileSize: number }) => {
       if (projectTimerRef.current) {
         clearInterval(projectTimerRef.current);
+      }
+      
+      // Check if work duration exceeds maximum allowed time
+      if (projectDownloadStarted && projectWorkElapsedTime > MAX_WORK_DURATION_SECONDS) {
+        throw new Error("Work duration exceeded maximum allowed time of 23 hours 59 minutes. Submission auto-failed.");
       }
       
       return apiRequest("POST", `/api/skill-tutorials/${skillId}/project-submission`, {
@@ -325,12 +332,33 @@ export default function TutorialDetailPage() {
         description: "Your project has been submitted for review. You'll be notified when it's approved.",
       });
     },
-    onError: () => {
-      toast({
-        title: "Error",
-        description: "Failed to submit project. Please try again.",
-        variant: "destructive",
-      });
+    onError: (error: Error) => {
+      // Check if this is an auto-fail due to time limit
+      const isAutoFail = error.message.includes("auto-failed") || error.message.includes("23 hours 59 minutes");
+      
+      if (isAutoFail) {
+        // Clear localStorage and reset timer state so user can re-download
+        const storageKey = `project_download_${skillId}_${user?.id}`;
+        localStorage.removeItem(storageKey);
+        setProjectDownloadStarted(false);
+        setProjectWorkElapsedTime(0);
+        setDownloadStartedAt(null);
+        if (projectTimerRef.current) {
+          clearInterval(projectTimerRef.current);
+        }
+        
+        toast({
+          title: "Time Limit Exceeded",
+          description: "Your project work time exceeded the 23h 59m limit. Please download the project files again to restart the timer.",
+          variant: "destructive",
+        });
+      } else {
+        toast({
+          title: "Submission Failed",
+          description: error.message || "Failed to submit project. Please try again.",
+          variant: "destructive",
+        });
+      }
     },
   });
 

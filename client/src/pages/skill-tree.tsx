@@ -138,6 +138,48 @@ export default function SkillTreePage() {
     queryFn: () => fetch(`/api/custom-skills?departmentId=${selectedDeptId}&pathId=${selectedPath}`).then(r => r.json()),
     enabled: !!selectedDeptId && !!selectedPath,
   });
+
+  // Fetch user's skill completions to track progress
+  interface SkillProgress {
+    skillId: string;
+    quizPassed: boolean;
+    downloadStarted: boolean;
+    submitted: boolean;
+    approved: boolean;
+  }
+  const { data: skillProgress = [] } = useQuery<SkillProgress[]>({
+    queryKey: ["/api/skill-progress", user?.id],
+    queryFn: async () => {
+      const res = await fetch(`/api/skill-progress?userId=${user?.id}`);
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!user?.id,
+  });
+
+  // Helper to get progress status for a skill
+  const getSkillProgress = (skillId: string): SkillProgress | undefined => {
+    return skillProgress.find(p => p.skillId === skillId);
+  };
+
+  // Check localStorage for download status (since download-started isn't persisted until submission)
+  const checkLocalStorageDownload = (skillId: string): boolean => {
+    if (typeof window === 'undefined') return false;
+    const storageKey = `project_download_${skillId}_${user?.id}`;
+    return !!localStorage.getItem(storageKey);
+  };
+
+  // Get button text based on progress
+  const getButtonText = (skillId: string): string => {
+    const progress = getSkillProgress(skillId);
+    if (!progress) return "Start Learning";
+    if (progress.approved) return "Completed";
+    if (progress.submitted) return "Awaiting Review";
+    // Check both server and localStorage for download status
+    if (progress.downloadStarted || checkLocalStorageDownload(skillId)) return "Upload Project Files";
+    if (progress.quizPassed) return "Continue Learning";
+    return "Continue Learning";
+  };
   
   // Fetch quiz questions for editing skill
   const { data: editingQuizData } = useQuery<{ questions: SkillQuizQuestion[]; answers: SkillQuizAnswer[] }>({
@@ -401,7 +443,7 @@ export default function SkillTreePage() {
                                   }}
                                   data-testid={`button-unlock-${node.id}`}
                                 >
-                                  Start Learning
+                                  {getButtonText(node.id)}
                                   <ChevronRight className="h-4 w-4 ml-1" />
                                 </Button>
                             )}

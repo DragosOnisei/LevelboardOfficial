@@ -3620,6 +3620,62 @@ export async function registerRoutes(
     }
   });
 
+  // Get skill progress for all skills (for button states)
+  app.get("/api/skill-progress", async (req, res) => {
+    try {
+      const userId = req.query.userId as string;
+      if (!userId) {
+        return res.status(400).json({ error: "userId is required" });
+      }
+      
+      const completions = await storage.getAllSkillCompletions(userId);
+      const submissions = await storage.getAllTutorialProjectSubmissions(userId);
+      
+      const progressMap = new Map<string, {
+        skillId: string;
+        quizPassed: boolean;
+        downloadStarted: boolean;
+        submitted: boolean;
+        approved: boolean;
+      }>();
+      
+      // Process completions (quiz passed) - now also checks downloadStartedAt on completion
+      for (const completion of completions) {
+        progressMap.set(completion.skillId, {
+          skillId: completion.skillId,
+          quizPassed: completion.passed,
+          downloadStarted: !!(completion as any).downloadStartedAt, // Check if download started
+          submitted: false,
+          approved: completion.status === "approved",
+        });
+      }
+      
+      // Process submissions (project work) - override download status if submission exists
+      for (const submission of submissions) {
+        const existing = progressMap.get(submission.skillId);
+        if (existing) {
+          existing.downloadStarted = !!submission.downloadStartedAt || existing.downloadStarted;
+          existing.submitted = submission.status === "pending" || submission.status === "approved";
+          existing.approved = submission.status === "approved";
+        } else {
+          // Edge case: submission exists but no completion (shouldn't happen normally)
+          progressMap.set(submission.skillId, {
+            skillId: submission.skillId,
+            quizPassed: true, // Must have passed to submit
+            downloadStarted: !!submission.downloadStartedAt,
+            submitted: submission.status === "pending" || submission.status === "approved",
+            approved: submission.status === "approved",
+          });
+        }
+      }
+      
+      res.json(Array.from(progressMap.values()));
+    } catch (error) {
+      console.error("Get skill progress error:", error);
+      res.status(500).json({ error: "Failed to get skill progress" });
+    }
+  });
+
   // Submit quiz answers and grade
   app.post("/api/skill-tutorials/:skillId/submit", async (req, res) => {
     try {
@@ -4122,20 +4178,30 @@ export async function registerRoutes(
         return res.status(400).json({ error: "userId is required" });
       }
       
-      // Store download start time in session or create a pending submission record
-      // For now, we'll create a placeholder submission if one doesn't exist
+      const downloadTime = new Date();
+      
+      // Update skill completion record with download timestamp
+      // UI enforces quiz-first workflow, so completion should already exist
+      const existingCompletion = await storage.getSkillCompletion(userId, skillId);
+      let persisted = false;
+      
+      if (existingCompletion) {
+        await storage.updateSkillCompletion(existingCompletion.id, {
+          downloadStartedAt: downloadTime,
+        });
+        persisted = true;
+      }
+      
+      // Also update submission if exists
       const existingSubmission = await storage.getTutorialProjectSubmission(userId, skillId);
       if (existingSubmission) {
-        // Update existing submission with download start time
         await storage.updateTutorialProjectSubmission(existingSubmission.id, {
-          downloadStartedAt: new Date(),
+          downloadStartedAt: downloadTime,
         });
-        res.json({ downloadStartedAt: new Date().toISOString(), submissionId: existingSubmission.id });
-      } else {
-        // Store in memory/session - we'll include it when they submit
-        // For now, return the timestamp for client-side tracking
-        res.json({ downloadStartedAt: new Date().toISOString() });
+        persisted = true;
       }
+      
+      res.json({ downloadStartedAt: downloadTime.toISOString(), persisted });
     } catch (error) {
       console.error("Record download start error:", error);
       res.status(500).json({ error: "Failed to record download start" });
@@ -4155,6 +4221,15 @@ export async function registerRoutes(
       
       if (!userId || !objectKey || !fileName || !fileSize) {
         return res.status(400).json({ error: "userId, objectKey, fileName, and fileSize are required" });
+      }
+      
+      // Auto-fail if work duration exceeds 23 hours 59 minutes (86340 seconds)
+      const MAX_WORK_DURATION_SECONDS = 86340;
+      if (workDurationSeconds && workDurationSeconds > MAX_WORK_DURATION_SECONDS) {
+        return res.status(400).json({ 
+          error: "Work duration exceeded maximum allowed time of 23 hours 59 minutes. Submission auto-failed.",
+          autoFailed: true
+        });
       }
       
       // Check if quiz passed first
