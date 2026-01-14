@@ -62,6 +62,16 @@ const getNodeIcon = (status: SkillNode["status"]) => {
   }
 };
 
+const getTierLabel = (tier: number | string): string => {
+  const tierNum = typeof tier === 'string' ? parseInt(tier) : tier;
+  switch (tierNum) {
+    case 1: return "Basic";
+    case 2: return "Advanced";
+    case 3: return "Expert";
+    default: return `Tier ${tier}`;
+  }
+};
+
 const findDepartmentByName = (name: string | undefined): DepartmentSkillTrees => {
   if (!name) return allDepartmentSkillTrees[0];
   const normalizedName = name.toLowerCase();
@@ -340,7 +350,7 @@ export default function SkillTreePage() {
                   transition={{ delay: Number(tier) * 0.1 }}
                 >
                   <div className="flex items-center gap-2 mb-4">
-                    <Badge variant="outline">Tier {tier}</Badge>
+                    <Badge variant="outline">{getTierLabel(tier)}</Badge>
                     <div className="h-px flex-1 bg-border" />
                     {canEditTutorials && (
                       <Button
@@ -504,7 +514,7 @@ export default function SkillTreePage() {
                 </div>
                 <div className="p-4 rounded-lg bg-muted/30 text-center">
                   <TrendingUp className="h-5 w-5 mx-auto mb-2 text-primary" />
-                  <p className="text-lg font-bold">Tier {selectedNode.tier}</p>
+                  <p className="text-lg font-bold">{getTierLabel(selectedNode.tier)}</p>
                   <p className="text-xs text-muted-foreground">Skill Level</p>
                 </div>
                 <div className="p-4 rounded-lg bg-muted/30 text-center">

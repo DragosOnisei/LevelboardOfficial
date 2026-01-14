@@ -1698,8 +1698,8 @@ export default function TutorialsPage() {
               <div>
                 <div className="flex items-center justify-between mb-3">
                   <h3 className="text-lg font-semibold flex items-center gap-2">
-                    <Badge variant="secondary">Tier 1</Badge>
-                    Foundation Skills
+                    <Badge variant="secondary">Basic</Badge>
+                    Basic Skills
                   </h3>
                   {canEdit && (
                     <Button
@@ -1752,8 +1752,8 @@ export default function TutorialsPage() {
               <div>
                 <div className="flex items-center justify-between mb-3">
                   <h3 className="text-lg font-semibold flex items-center gap-2">
-                    <Badge variant="secondary">Tier 2</Badge>
-                    Intermediate Skills
+                    <Badge variant="secondary">Advanced</Badge>
+                    Advanced Skills
                   </h3>
                   {canEdit && (
                     <Button
@@ -1806,8 +1806,8 @@ export default function TutorialsPage() {
               <div>
                 <div className="flex items-center justify-between mb-3">
                   <h3 className="text-lg font-semibold flex items-center gap-2">
-                    <Badge variant="secondary">Tier 3</Badge>
-                    Advanced Skills
+                    <Badge variant="secondary">Expert</Badge>
+                    Expert Skills
                   </h3>
                   {canEdit && (
                     <Button
