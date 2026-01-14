@@ -420,17 +420,23 @@ export default function SkillTreePage() {
                                   <div className="flex items-center justify-between gap-2">
                                     <div className="flex items-center gap-1.5 text-xs text-muted-foreground min-w-0">
                                       <BookOpen className="h-3 w-3 flex-shrink-0" />
-                                      {tutorial?.tutorialUrl ? (
+                                      {(tutorial?.tutorialUrl || tutorial?.videoUrl) ? (
                                         <a 
-                                          href={tutorial.tutorialUrl}
-                                          target="_blank"
-                                          rel="noopener noreferrer"
-                                          onClick={(e) => e.stopPropagation()}
+                                          href={tutorial.tutorialUrl || `/tutorial/${node.id}`}
+                                          target={tutorial.tutorialUrl ? "_blank" : undefined}
+                                          rel={tutorial.tutorialUrl ? "noopener noreferrer" : undefined}
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            if (!tutorial.tutorialUrl && tutorial.videoUrl) {
+                                              e.preventDefault();
+                                              setLocation(`/tutorial/${node.id}`);
+                                            }
+                                          }}
                                           className="truncate hover:text-primary hover:underline"
                                           data-testid={`tutorial-link-${node.id}`}
                                         >
                                           {tutorial.tutorialTitle || "View Tutorial"}
-                                          <ExternalLink className="h-2.5 w-2.5 inline ml-1" />
+                                          {tutorial.tutorialUrl && <ExternalLink className="h-2.5 w-2.5 inline ml-1" />}
                                         </a>
                                       ) : (
                                         <span className="text-muted-foreground/60 italic">
