@@ -514,11 +514,11 @@ export default function TeamMembersPage() {
       >
         <div>
           <h1 className="text-2xl font-bold flex items-center gap-2">
-            <Home className="h-6 w-6 text-primary" />
-            {user?.id && memberHouses[user.id] ? `${memberHouses[user.id].name} Members` : "House Members"}
+            <Users className="h-6 w-6 text-primary" />
+            Team Members
           </h1>
           <p className="text-muted-foreground">
-            {teamMembers.length} members in your house
+            {teamMembers.length} members in your team
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -557,7 +557,7 @@ export default function TeamMembersPage() {
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder="Search house members..."
+            placeholder="Search team members..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="pl-9"
@@ -741,7 +741,7 @@ export default function TeamMembersPage() {
         >
           <Card>
             <CardHeader>
-              <CardTitle className="text-lg">House Statistics</CardTitle>
+              <CardTitle className="text-lg">Team Statistics</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
