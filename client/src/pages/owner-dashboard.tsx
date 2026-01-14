@@ -1497,7 +1497,7 @@ export default function OwnerDashboard() {
         className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
       >
         <StatCard
-          title="Departments"
+          title="Total Departments"
           value={departments.length}
           icon={Building2}
           color="primary"
