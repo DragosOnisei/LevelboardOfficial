@@ -163,7 +163,7 @@ function NotificationItem({ notification, onMarkRead, onDismiss, onClick }: Noti
             {formatTimeAgo(notification.createdAt)}
           </span>
         </div>
-        <p className="text-sm text-muted-foreground mt-0.5 line-clamp-2">
+        <p className="text-sm text-muted-foreground mt-0.5 line-clamp-4">
           {notification.message}
         </p>
       </div>
