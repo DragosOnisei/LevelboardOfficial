@@ -2364,6 +2364,7 @@ export async function registerRoutes(
           holiday_bonus: 'Holiday bonus',
           owner_reward: 'Owner reward',
           time_off_request: 'Time off',
+          time_off_refund: 'Time Off Refund',
           marketplace_purchase: 'Purchase',
           marketplace_refund: 'Refund',
           manual_adjust: 'Adjustment',
