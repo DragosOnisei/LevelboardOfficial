@@ -3617,18 +3617,25 @@ export async function registerRoutes(
         }
       }
 
+      // Check if this skill has a project asset (requires practical test after quiz)
+      const projectAsset = await storage.getTutorialProjectAsset(skillId, quizCompanyId || "");
+      const requiresProjectSubmission = !!projectAsset;
+
       // Create completion record
+      // If project asset exists, set status to "quiz_passed" (XP/badges deferred until project approved)
+      // Otherwise, set status to "approved" (XP/badges awarded immediately)
       const completion = await storage.createSkillCompletion({
         userId,
         skillId,
         quizScore: score,
         passed,
-        xpAwarded: xpToAward,
+        xpAwarded: requiresProjectSubmission ? 0 : xpToAward, // Only set XP if no project required
+        status: requiresProjectSubmission ? "quiz_passed" : "approved",
       });
 
-      // Award XP and badges if passed
+      // Award XP and badges if passed AND no project submission required
       const awardedBadges: string[] = [];
-      if (passed) {
+      if (passed && !requiresProjectSubmission) {
         const user = await storage.getUser(userId);
         if (user) {
           const newTotalXp = (user.totalXpLifetime || 0) + xpToAward;
@@ -3861,11 +3868,13 @@ export async function registerRoutes(
       res.json({
         score,
         passed,
-        xpAwarded: xpToAward,
+        xpAwarded: requiresProjectSubmission ? 0 : xpToAward,
         completion,
         correctCount: correct,
         totalQuestions: questions.length,
         awardedBadges,
+        requiresProjectSubmission,
+        projectAsset: requiresProjectSubmission ? { fileName: projectAsset!.fileName } : null,
       });
     } catch (error) {
       console.error("Submit quiz error:", error);
