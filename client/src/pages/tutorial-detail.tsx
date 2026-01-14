@@ -1,10 +1,10 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { useRoute, useLocation } from "wouter";
 import { motion } from "framer-motion";
 import confetti from "canvas-confetti";
 import {
   ArrowLeft, Play, CheckCircle, XCircle, Plus, Trash2, Save, Pencil,
-  Award, Zap, Layers, Download, Upload, Clock, AlertCircle, FileArchive
+  Award, Zap, Layers, Download, Upload, Clock, AlertCircle, FileArchive, Timer
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -107,6 +107,37 @@ export default function TutorialDetailPage() {
   const [editVideoUrl, setEditVideoUrl] = useState("");
   const [isEditingQuiz, setIsEditingQuiz] = useState(false);
   const [editableQuestions, setEditableQuestions] = useState<QuizQuestion[]>([]);
+  const [quizStarted, setQuizStarted] = useState(false);
+  const [quizElapsedTime, setQuizElapsedTime] = useState(0);
+  const [finalQuizTime, setFinalQuizTime] = useState<number | null>(null);
+  const timerIntervalRef = useRef<NodeJS.Timeout | null>(null);
+
+  useEffect(() => {
+    if (quizStarted && !quizResult) {
+      timerIntervalRef.current = setInterval(() => {
+        setQuizElapsedTime((prev) => prev + 1);
+      }, 1000);
+    }
+    return () => {
+      if (timerIntervalRef.current) {
+        clearInterval(timerIntervalRef.current);
+      }
+    };
+  }, [quizStarted, quizResult]);
+
+  const formatTime = (seconds: number): string => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+  };
+
+  const handleStartQuiz = () => {
+    setQuizStarted(true);
+    setQuizElapsedTime(0);
+    setAnswers({});
+    setQuizResult(null);
+    setFinalQuizTime(null);
+  };
   
   const { data: tutorialData, isLoading: tutorialLoading } = useQuery<TutorialData>({
     queryKey: ["/api/skill-tutorials", skillId],
@@ -151,9 +182,14 @@ export default function TutorialDetailPage() {
   
   const submitQuizMutation = useMutation({
     mutationFn: async (submitAnswers: Record<string, string>) => {
+      setFinalQuizTime(quizElapsedTime);
+      if (timerIntervalRef.current) {
+        clearInterval(timerIntervalRef.current);
+      }
       const res = await apiRequest("POST", `/api/skill-tutorials/${skillId}/submit`, {
         userId: user?.id,
         answers: submitAnswers,
+        timeTaken: quizElapsedTime,
       });
       return res.json();
     },
@@ -167,7 +203,7 @@ export default function TutorialDetailPage() {
         });
         toast({
           title: "Congratulations!",
-          description: `You passed and earned ${result.xpAwarded} XP!`,
+          description: `You passed and earned ${result.xpAwarded} XP! (Completed in ${formatTime(finalQuizTime || quizElapsedTime)})`,
         });
       } else {
         toast({
@@ -556,66 +592,98 @@ export default function TutorialDetailPage() {
               </div>
             ) : quizQuestions.length > 0 ? (
               <div className="space-y-6">
-                {quizQuestions.map((q, index) => (
-                  <div key={q.id} className="space-y-3">
-                    <p className="font-medium">
-                      {index + 1}. {q.question}
-                    </p>
-                    <RadioGroup
-                      value={answers[q.id] || ""}
-                      onValueChange={(value) => setAnswers({ ...answers, [q.id]: value })}
-                      disabled={!!quizResult}
-                      data-testid={`radio-group-${q.id}`}
-                    >
-                      {q.answers.map((a) => (
-                        <div key={a.id} className="flex items-center space-x-2">
-                          <RadioGroupItem value={a.id} id={a.id} data-testid={`radio-${a.id}`} />
-                          <Label htmlFor={a.id} className="cursor-pointer">{a.text}</Label>
-                        </div>
-                      ))}
-                    </RadioGroup>
-                  </div>
-                ))}
-                
-                {quizResult ? (
-                  <div className="pt-4 border-t space-y-4">
-                    <div className="flex items-center gap-4">
-                      {quizResult.passed ? (
-                        <CheckCircle className="h-6 w-6 text-green-500" />
-                      ) : (
-                        <XCircle className="h-6 w-6 text-destructive" />
-                      )}
-                      <div>
-                        <p className="font-semibold">
-                          Score: {quizResult.score}/{quizResult.total} ({Math.round((quizResult.score / quizResult.total) * 100)}%)
-                        </p>
-                        {quizResult.passed && (
-                          <p className="text-sm text-green-600">You earned {quizResult.xpAwarded} XP!</p>
-                        )}
-                      </div>
+                {!quizStarted && !quizResult && !completionData?.completed ? (
+                  <div className="text-center py-8">
+                    <div className="p-4 rounded-full bg-primary/10 w-16 h-16 mx-auto mb-4 flex items-center justify-center">
+                      <Play className="h-8 w-8 text-primary" />
                     </div>
-                    <Progress value={(quizResult.score / quizResult.total) * 100} className="h-2" />
-                    {!quizResult.passed && (
-                      <Button
-                        variant="outline"
-                        onClick={() => {
-                          setQuizResult(null);
-                          setAnswers({});
-                        }}
-                        data-testid="button-retry-quiz"
-                      >
-                        Try Again
-                      </Button>
-                    )}
+                    <h3 className="text-lg font-semibold mb-2">Ready to Test Your Knowledge?</h3>
+                    <p className="text-muted-foreground mb-6">
+                      Complete the quiz to unlock the next step. A timer will start once you begin.
+                    </p>
+                    <Button onClick={handleStartQuiz} size="lg" data-testid="button-start-quiz">
+                      <Play className="h-4 w-4 mr-2" />
+                      Start Quiz
+                    </Button>
                   </div>
                 ) : (
-                  <Button
-                    onClick={handleSubmitQuiz}
-                    disabled={Object.keys(answers).length < quizQuestions.length || submitQuizMutation.isPending}
-                    data-testid="button-submit-quiz"
-                  >
-                    {submitQuizMutation.isPending ? "Submitting..." : "Submit Quiz"}
-                  </Button>
+                  <>
+                    {(quizStarted || quizResult) && (
+                      <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg mb-4">
+                        <div className="flex items-center gap-2">
+                          <Timer className="h-4 w-4 text-primary" />
+                          <span className="text-sm font-medium">Time Elapsed</span>
+                        </div>
+                        <Badge variant="secondary" className="font-mono text-lg">
+                          {formatTime(quizResult ? (finalQuizTime || quizElapsedTime) : quizElapsedTime)}
+                        </Badge>
+                      </div>
+                    )}
+                    {quizQuestions.map((q, index) => (
+                      <div key={q.id} className="space-y-3">
+                        <p className="font-medium">
+                          {index + 1}. {q.question}
+                        </p>
+                        <RadioGroup
+                          value={answers[q.id] || ""}
+                          onValueChange={(value) => setAnswers({ ...answers, [q.id]: value })}
+                          disabled={!!quizResult}
+                          data-testid={`radio-group-${q.id}`}
+                        >
+                          {q.answers.map((a) => (
+                            <div key={a.id} className="flex items-center space-x-2">
+                              <RadioGroupItem value={a.id} id={a.id} data-testid={`radio-${a.id}`} />
+                              <Label htmlFor={a.id} className="cursor-pointer">{a.text}</Label>
+                            </div>
+                          ))}
+                        </RadioGroup>
+                      </div>
+                    ))}
+                
+                    {quizResult ? (
+                      <div className="pt-4 border-t space-y-4">
+                        <div className="flex items-center gap-4">
+                          {quizResult.passed ? (
+                            <CheckCircle className="h-6 w-6 text-green-500" />
+                          ) : (
+                            <XCircle className="h-6 w-6 text-destructive" />
+                          )}
+                          <div>
+                            <p className="font-semibold">
+                              Score: {quizResult.score}/{quizResult.total} ({Math.round((quizResult.score / quizResult.total) * 100)}%)
+                            </p>
+                            {quizResult.passed && (
+                              <p className="text-sm text-green-600">You earned {quizResult.xpAwarded} XP!</p>
+                            )}
+                          </div>
+                        </div>
+                        <Progress value={(quizResult.score / quizResult.total) * 100} className="h-2" />
+                        {!quizResult.passed && (
+                          <Button
+                            variant="outline"
+                            onClick={() => {
+                              setQuizResult(null);
+                              setAnswers({});
+                              setQuizStarted(true);
+                              setQuizElapsedTime(0);
+                              setFinalQuizTime(null);
+                            }}
+                            data-testid="button-retry-quiz"
+                          >
+                            Try Again
+                          </Button>
+                        )}
+                      </div>
+                    ) : (
+                      <Button
+                        onClick={handleSubmitQuiz}
+                        disabled={Object.keys(answers).length < quizQuestions.length || submitQuizMutation.isPending}
+                        data-testid="button-submit-quiz"
+                      >
+                        {submitQuizMutation.isPending ? "Submitting..." : "Submit Answers"}
+                      </Button>
+                    )}
+                  </>
                 )}
               </div>
             ) : (
