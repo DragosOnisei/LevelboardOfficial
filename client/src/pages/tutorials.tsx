@@ -1067,6 +1067,15 @@ interface AddSkillFormData {
   }[];
 }
 
+const getTierLabel = (tier: number): string => {
+  switch (tier) {
+    case 1: return "Basic";
+    case 2: return "Advanced";
+    case 3: return "Expert";
+    default: return `Tier ${tier}`;
+  }
+};
+
 export function AddSkillDialog({ open, onOpenChange, departmentId, pathId, tier, onSaveComplete }: AddSkillDialogProps) {
   const { user } = useAuth();
   const { toast } = useToast();
@@ -1220,7 +1229,7 @@ export function AddSkillDialog({ open, onOpenChange, departmentId, pathId, tier,
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Plus className="h-5 w-5" />
-            Add New Skill to Tier {tier}
+            Add New {getTierLabel(tier)} Skill
           </DialogTitle>
           <DialogDescription>
             Create a new skill with tutorial video and quiz questions.
