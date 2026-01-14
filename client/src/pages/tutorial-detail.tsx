@@ -152,19 +152,6 @@ export default function TutorialDetailPage() {
     }
   }, [skillId, user?.id]);
 
-  useEffect(() => {
-    if (projectDownloadStarted && !projectSubmission) {
-      projectTimerRef.current = setInterval(() => {
-        setProjectWorkElapsedTime((prev) => prev + 1);
-      }, 1000);
-    }
-    return () => {
-      if (projectTimerRef.current) {
-        clearInterval(projectTimerRef.current);
-      }
-    };
-  }, [projectDownloadStarted, projectSubmission]);
-
   const formatTime = (seconds: number): string => {
     const mins = Math.floor(seconds / 60);
     const secs = seconds % 60;
@@ -227,6 +214,19 @@ export default function TutorialDetailPage() {
     },
     enabled: !!skillId && !!user?.id && quizPassed,
   });
+
+  useEffect(() => {
+    if (projectDownloadStarted && !projectSubmission) {
+      projectTimerRef.current = setInterval(() => {
+        setProjectWorkElapsedTime((prev) => prev + 1);
+      }, 1000);
+    }
+    return () => {
+      if (projectTimerRef.current) {
+        clearInterval(projectTimerRef.current);
+      }
+    };
+  }, [projectDownloadStarted, projectSubmission]);
 
   const { getUploadParameters } = useUpload();
   
