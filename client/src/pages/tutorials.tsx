@@ -1307,6 +1307,33 @@ export function AddSkillDialog({ open, onOpenChange, departmentId, pathId, tier,
     },
   });
 
+  const [uploadedProjectFile, setUploadedProjectFile] = useState<{
+    fileName: string;
+    fileSize: number;
+    objectPath: string;
+  } | null>(null);
+
+  const { uploadFile: uploadProjectFile, isUploading: isUploadingProject, progress: projectUploadProgress } = useUpload({
+    onSuccess: (response) => {
+      setUploadedProjectFile({
+        fileName: response.metadata.name,
+        fileSize: response.metadata.size,
+        objectPath: response.objectPath,
+      });
+      toast({
+        title: "Project File Uploaded",
+        description: "Your project file has been uploaded successfully.",
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: "Upload Failed",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
   const defaultValues: AddSkillFormData = {
     name: "",
     description: "",
@@ -1340,6 +1367,7 @@ export function AddSkillDialog({ open, onOpenChange, departmentId, pathId, tier,
       setActiveTab("basic");
       setVideoSourceType("youtube");
       setUploadedVideoPath("");
+      setUploadedProjectFile(null);
     }
   }, [open]);
 
@@ -1414,6 +1442,12 @@ export function AddSkillDialog({ open, onOpenChange, departmentId, pathId, tier,
       if (data.passingScore !== 100) {
         await apiRequest("PUT", `/api/skill-tutorials/${skillId}/passing-score`, { passingScore: data.passingScore });
         queryClient.invalidateQueries({ queryKey: ["/api/skill-tutorials"] });
+      }
+      
+      // Save project file if uploaded
+      if (uploadedProjectFile) {
+        await apiRequest("POST", `/api/skill-tutorials/${skillId}/project-files`, uploadedProjectFile);
+        queryClient.invalidateQueries({ queryKey: ["/api/skill-tutorials", skillId, "project-files"] });
       }
       
       toast({
@@ -1772,19 +1806,97 @@ export function AddSkillDialog({ open, onOpenChange, departmentId, pathId, tier,
               </p>
             </div>
 
-            <Card className="p-6 border-dashed">
-              <div className="text-center space-y-4">
-                <div className="mx-auto w-12 h-12 rounded-full bg-muted flex items-center justify-center">
-                  <Upload className="h-6 w-6 text-muted-foreground" />
+            {uploadedProjectFile ? (
+              <Card className="p-4">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 bg-primary/10 rounded-lg">
+                      <FileArchive className="h-6 w-6 text-primary" />
+                    </div>
+                    <div>
+                      <p className="font-medium">{uploadedProjectFile.fileName}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {formatFileSize(uploadedProjectFile.fileSize)}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <label className="cursor-pointer">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        asChild
+                        disabled={isUploadingProject}
+                      >
+                        <span>
+                          <Upload className="h-4 w-4 mr-1" />
+                          {isUploadingProject ? "Uploading..." : "Replace"}
+                        </span>
+                      </Button>
+                      <input
+                        type="file"
+                        accept=".zip,application/zip,application/x-zip-compressed"
+                        className="sr-only"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (file) {
+                            await uploadProjectFile(file);
+                            e.target.value = "";
+                          }
+                        }}
+                        disabled={isUploadingProject}
+                        data-testid="input-add-replace-project"
+                      />
+                    </label>
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      onClick={() => setUploadedProjectFile(null)}
+                      data-testid="button-add-delete-project"
+                    >
+                      <Trash2 className="h-4 w-4 mr-1" />
+                      Remove
+                    </Button>
+                  </div>
                 </div>
-                <div>
-                  <p className="font-medium">Project files can be added after creation</p>
-                  <p className="text-sm text-muted-foreground">
-                    Create the skill first, then edit it to upload project files.
-                  </p>
-                </div>
-              </div>
-            </Card>
+              </Card>
+            ) : (
+              <label className="block cursor-pointer">
+                <Card className="p-6 border-dashed hover:border-primary/50 hover:bg-muted/30 transition-colors">
+                  <div className="text-center space-y-4">
+                    <div className="mx-auto w-12 h-12 rounded-full bg-muted flex items-center justify-center">
+                      {isUploadingProject ? (
+                        <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary"></div>
+                      ) : (
+                        <Upload className="h-6 w-6 text-muted-foreground" />
+                      )}
+                    </div>
+                    <div>
+                      <p className="font-medium">
+                        {isUploadingProject ? `Uploading... ${projectUploadProgress}%` : "No project file uploaded"}
+                      </p>
+                      <p className="text-sm text-muted-foreground">
+                        {isUploadingProject ? "Please wait while your file uploads" : "Click to upload a ZIP file with project materials"}
+                      </p>
+                    </div>
+                  </div>
+                </Card>
+                <input
+                  type="file"
+                  accept=".zip,application/zip,application/x-zip-compressed"
+                  className="sr-only"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (file) {
+                      await uploadProjectFile(file);
+                      e.target.value = "";
+                    }
+                  }}
+                  disabled={isUploadingProject}
+                  data-testid="input-add-upload-project"
+                />
+              </label>
+            )}
           </TabsContent>
         </Tabs>
 
