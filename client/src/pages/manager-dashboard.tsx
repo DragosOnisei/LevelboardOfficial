@@ -243,6 +243,7 @@ function TimeOffRequestCard({
             variant="outline" 
             onClick={() => onDeny(request)}
             data-testid={`button-deny-timeoff-${request.id}`}
+            className="border-red-500 text-red-500 hover:bg-red-500/10"
           >
             Deny
           </Button>
@@ -887,7 +888,7 @@ export default function ManagerDashboard() {
                        item.type.charAt(0).toUpperCase() + item.type.slice(1).replace(/_/g, ' ')}
                     </Badge>
                     <div className="flex gap-2">
-                      <Button size="sm" variant="outline" data-testid={`button-deny-${item.id}`}>
+                      <Button size="sm" variant="outline" data-testid={`button-deny-${item.id}`} className="border-red-500 text-red-500 hover:bg-red-500/10">
                         Deny
                       </Button>
                       <Button size="sm" data-testid={`button-approve-${item.id}`}>
