@@ -56,7 +56,6 @@ const managerBaseItems: NavItem[] = [
 
 const managerToolsItems: NavItem[] = [
   { title: "Team Analytics", url: "/team-analytics", icon: BarChart3 },
-  { title: "Leaderboard", url: "/leaderboard", icon: Trophy },
   { title: "XP Rules", url: "/xp-rules", icon: Target },
   { title: "Reward Approvals", url: "/rewards", icon: Gift },
   { title: "Profile", url: "/profile", icon: User },
