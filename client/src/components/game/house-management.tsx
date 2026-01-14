@@ -333,32 +333,21 @@ export function AssignHouseDialog({
       <DialogContent className="sm:max-w-[400px]">
         <DialogHeader>
           <DialogTitle data-testid="dialog-title-assign-house">
-            Assign House
+            {user.displayName}'s House
           </DialogTitle>
           <DialogDescription>
-            Assign {user.displayName} to a house.
+            {currentHouse ? `Change ${user.displayName}'s house assignment.` : `Assign ${user.displayName} to a house.`}
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 py-4">
           {currentHouse && (
-            <div className="flex items-center justify-between p-3 rounded-md bg-muted">
-              <div>
-                <p className="text-sm text-muted-foreground">Current House</p>
-                <HouseBadge house={currentHouse} />
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => removeMutation.mutate()}
-                disabled={removeMutation.isPending}
-                data-testid="button-remove-from-house"
-              >
-                Remove
-              </Button>
+            <div className="flex flex-col items-center justify-center p-3 rounded-md bg-muted">
+              <p className="text-sm text-muted-foreground mb-1">Current House</p>
+              <HouseBadge house={currentHouse} />
             </div>
           )}
           <div className="grid gap-2">
-            <Label>Select House</Label>
+            <Label>Title</Label>
             <Select value={selectedHouseId} onValueChange={setSelectedHouseId}>
               <SelectTrigger data-testid="select-assign-house">
                 <SelectValue placeholder="Choose a house..." />
