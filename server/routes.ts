@@ -9016,6 +9016,16 @@ export async function registerRoutes(
       
       const updated = await storage.approveMarketplaceOrder(req.params.id, userId, notes);
       
+      // Notify the employee about the approval
+      const approver = await storage.getUser(userId);
+      await storage.createNotification({
+        userId: order.userId,
+        type: "marketplace_order_approved",
+        title: "Order Approved",
+        message: `Your order for ${order.itemNameSnapshot} has been approved and will be fulfilled soon.`,
+        data: { orderId: order.id, itemName: order.itemNameSnapshot, approvedBy: approver?.displayName },
+      });
+      
       res.json(updated);
     } catch (error) {
       console.error("Approve marketplace order error:", error);
