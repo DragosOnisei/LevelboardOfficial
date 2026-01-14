@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { motion } from "framer-motion";
 import { 
-  Shield, Search, Filter, Mail, Key,
+  Shield, Search, Filter, Mail, Key, Users, Briefcase,
   UserPlus, UserCheck, UserX, UserMinus, RotateCcw,
   ChevronRight, ChevronLeft, Copy, Check, Loader2, Link2
 } from "lucide-react";
@@ -62,7 +62,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/lib/auth-context";
+import { Textarea } from "@/components/ui/textarea";
 import type { User, Department, House, CareerTemplate } from "@shared/schema";
+import { CORPORATE_TITLES, ROLE_TIERS, type RoleTier } from "@shared/schema";
 
 const inviteFormSchema = z.object({
   email: z.string().email("Please enter a valid email address"),
@@ -502,6 +504,21 @@ export default function UserManagementPage() {
   const [userToSuspend, setUserToSuspend] = useState<User | null>(null);
   const [showSuspended, setShowSuspended] = useState(false);
 
+  // Change Employee Position state variables
+  const [promoteDialogOpen, setPromoteDialogOpen] = useState(false);
+  const [selectedEmployeeToPromote, setSelectedEmployeeToPromote] = useState("");
+  const [employeeSearchQuery, setEmployeeSearchQuery] = useState("");
+  const [selectedDepartment, setSelectedDepartment] = useState("");
+  const [selectedTier, setSelectedTier] = useState<"staff" | "management" | "executive" | "governance">("staff");
+  const [selectedTitleKey, setSelectedTitleKey] = useState("junior");
+  const [selectedLevel, setSelectedLevel] = useState(1);
+  const [changeReason, setChangeReason] = useState("");
+  const [selectedCareerPath, setSelectedCareerPath] = useState("");
+  const [selectedHouse, setSelectedHouse] = useState("");
+  const [selectedLeadershipTitle, setSelectedLeadershipTitle] = useState("");
+  const [selectedHeadOfHouseId, setSelectedHeadOfHouseId] = useState("");
+  const [employeeInitialized, setEmployeeInitialized] = useState(false);
+
   const { data: users = [], isLoading } = useQuery<User[]>({
     queryKey: ["/api/users"],
   });
@@ -559,6 +576,50 @@ export default function UserManagementPage() {
     queryKey: ["/api/houses"],
   });
 
+  const { data: departments = [] } = useQuery<Department[]>({
+    queryKey: ["/api/departments"],
+  });
+
+  const { data: careerTemplates = [] } = useQuery<CareerTemplate[]>({
+    queryKey: ["/api/career-templates"],
+  });
+
+  // Filter users by role for the dialog
+  const employees = users.filter(u => u.role === "employee");
+  const managers = users.filter(u => u.role === "manager");
+
+  // Query for employee house memberships
+  const employeeIds = employees.map(e => e.id);
+  const { data: employeeHouses = {} } = useQuery<Record<string, House>>({
+    queryKey: ["/api/houses/batch-users", "employees", employeeIds.join(",")],
+    queryFn: async () => {
+      if (employeeIds.length === 0) return {};
+      const res = await fetch("/api/houses/batch-users", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userIds: employeeIds, roleScope: "employee" }),
+      });
+      return res.json();
+    },
+    enabled: employeeIds.length > 0,
+  });
+
+  // Query for manager house memberships
+  const managerIds = managers.map(m => m.id);
+  const { data: managerHouses = {} } = useQuery<Record<string, House>>({
+    queryKey: ["/api/houses/batch-users", "managers", managerIds.join(",")],
+    queryFn: async () => {
+      if (managerIds.length === 0) return {};
+      const res = await fetch("/api/houses/batch-users", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userIds: managerIds, roleScope: "manager" }),
+      });
+      return res.json();
+    },
+    enabled: managerIds.length > 0,
+  });
+
   // Batch fetch house memberships for all users
   const userIds = users.map(u => u.id);
   const { data: userHouses = {} } = useQuery<Record<string, House>>({
@@ -574,6 +635,150 @@ export default function UserManagementPage() {
     },
     enabled: userIds.length > 0,
   });
+
+  const tierLabels: Record<RoleTier, string> = {
+    governance: "Governance",
+    executive: "Executive",
+    management: "Management",
+    staff: "Staff",
+  };
+
+  // Initialize form fields when an employee is selected for position change
+  useEffect(() => {
+    if (selectedEmployeeToPromote && !employeeInitialized) {
+      const employee = [...employees, ...managers].find(e => e.id === selectedEmployeeToPromote);
+      if (employee) {
+        // Initialize department from employee's current department
+        if (employee.departmentId) {
+          setSelectedDepartment(employee.departmentId);
+        }
+        // Initialize tier from employee's role
+        if (employee.role === "owner") {
+          setSelectedTier(employee.tier || "executive");
+        } else if (employee.role === "manager") {
+          setSelectedTier(employee.tier || "management");
+        } else {
+          setSelectedTier(employee.tier || "staff");
+        }
+        // Initialize title key
+        if (employee.titleKey) {
+          setSelectedTitleKey(employee.titleKey);
+        } else if (employee.currentRank) {
+          setSelectedTitleKey(employee.currentRank);
+        }
+        // Initialize level
+        if (employee.currentLevel) {
+          setSelectedLevel(employee.currentLevel);
+        }
+        // Initialize career path
+        const empCareerPath = careerTemplates.find(t => t.id === employee.careerPathId);
+        if (empCareerPath) {
+          setSelectedCareerPath(empCareerPath.id);
+        } else {
+          setSelectedCareerPath("");
+        }
+        // Initialize house from the employee's house data
+        const empHouse = employeeHouses[employee.id] || managerHouses[employee.id];
+        if (empHouse) {
+          setSelectedHouse(empHouse.id);
+        } else {
+          setSelectedHouse("");
+        }
+        // Initialize leadership title
+        if (employee.titleLabel) {
+          setSelectedLeadershipTitle(employee.titleLabel);
+        } else {
+          setSelectedLeadershipTitle("");
+        }
+        // Mark as initialized
+        setEmployeeInitialized(true);
+      }
+    }
+  }, [selectedEmployeeToPromote, employees, managers, careerTemplates, employeeHouses, managerHouses, employeeInitialized]);
+
+  // Reset initialization flag when employee selection changes
+  useEffect(() => {
+    if (!selectedEmployeeToPromote) {
+      setEmployeeInitialized(false);
+    }
+  }, [selectedEmployeeToPromote]);
+
+  const promoteMutation = useMutation({
+    mutationFn: async ({ 
+      userId, tier, titleKey, level, careerPathId, houseId, departmentId, leadershipTitle, headOfHouseId 
+    }: { 
+      userId: string; tier: RoleTier; titleKey: string; level: number; 
+      careerPathId?: string; houseId?: string; departmentId?: string; leadershipTitle?: string; headOfHouseId?: string;
+    }) => {
+      const titleInfo = CORPORATE_TITLES[tier].find(t => t.key === titleKey);
+      const legacyRole = tier === "governance" || tier === "executive" ? "owner" 
+        : tier === "management" ? "manager" : "employee";
+      const response = await apiRequest("POST", `/api/users/${userId}/promote`, {
+        role: legacyRole,
+        currentRank: tier === "staff" && careerPathId ? titleKey : (titleInfo?.label || titleKey),
+        currentLevel: level,
+        promotedBy: currentUser?.id,
+        tier,
+        titleKey,
+        careerPathId,
+        houseId,
+        departmentId,
+        titleLabel: leadershipTitle || undefined,
+        headOfHouseId: headOfHouseId || undefined,
+      });
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/xp-events"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/houses"] });
+      setPromoteDialogOpen(false);
+      setSelectedEmployeeToPromote("");
+      setEmployeeSearchQuery("");
+      setSelectedTier("staff");
+      setSelectedTitleKey("junior");
+      setSelectedLevel(1);
+      setSelectedLeadershipTitle("");
+      setSelectedHeadOfHouseId("");
+      const titleInfo = CORPORATE_TITLES[selectedTier].find(t => t.key === selectedTitleKey);
+      toast({
+        title: "Position Updated",
+        description: `Employee position has been updated to ${titleInfo?.label || selectedTitleKey}${selectedTier === "staff" ? ` Level ${selectedLevel}` : ""}.`,
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to promote employee",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handlePromote = () => {
+    if (!selectedEmployeeToPromote) {
+      toast({
+        title: "No Employee Selected",
+        description: "Please select an employee to promote",
+        variant: "destructive",
+      });
+      return;
+    }
+    const selectedEmployee = [...employees, ...managers].find(e => e.id === selectedEmployeeToPromote);
+    promoteMutation.mutate({
+      userId: selectedEmployeeToPromote,
+      tier: selectedTier,
+      titleKey: selectedTitleKey,
+      level: selectedLevel,
+      careerPathId: selectedTier === "staff" ? (selectedCareerPath || undefined) : undefined,
+      houseId: selectedTier === "staff" ? (selectedHouse || undefined) : undefined,
+      departmentId: selectedDepartment || selectedEmployee?.departmentId || undefined,
+      leadershipTitle: selectedLeadershipTitle || undefined,
+      headOfHouseId: selectedLeadershipTitle === "Head of House" ? (selectedHeadOfHouseId || undefined) : undefined,
+    });
+  };
 
   const getHouseName = (userId: string) => {
     const house = userHouses[userId];
@@ -637,17 +842,561 @@ export default function UserManagementPage() {
           </h1>
           <p className="text-muted-foreground">Manage employees and their permissions</p>
         </div>
-        <Button 
-          className="gap-2" 
-          onClick={() => setIsInviteOpen(true)}
-          data-testid="button-invite-employee"
-        >
-          <UserPlus className="h-4 w-4" />
-          Invite Employee
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button 
+            className="gap-2" 
+            variant="outline"
+            onClick={() => setPromoteDialogOpen(true)}
+            data-testid="button-change-position"
+          >
+            <Users className="h-4 w-4" />
+            Change Employee's Position
+          </Button>
+          <Button 
+            className="gap-2" 
+            onClick={() => setIsInviteOpen(true)}
+            data-testid="button-invite-employee"
+          >
+            <UserPlus className="h-4 w-4" />
+            Invite Employee
+          </Button>
+        </div>
       </motion.div>
 
       <InviteEmployeeWizard open={isInviteOpen} onOpenChange={setIsInviteOpen} />
+
+      {/* Change Employee Position Dialog */}
+      <Dialog open={promoteDialogOpen} onOpenChange={(open) => {
+        setPromoteDialogOpen(open);
+        if (!open) {
+          setSelectedEmployeeToPromote("");
+          setEmployeeSearchQuery("");
+          setSelectedDepartment("");
+          setSelectedTier("staff");
+          setSelectedTitleKey("junior");
+          setSelectedLevel(1);
+          setChangeReason("");
+          setSelectedCareerPath("");
+          setSelectedHouse("");
+          setSelectedLeadershipTitle("");
+          setEmployeeInitialized(false);
+        }
+      }}>
+        <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Change Employee's Position</DialogTitle>
+            <DialogDescription>
+              Select an employee and update their department, position, rank, and level
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            {/* Show search and list only when no employee is selected */}
+            {!selectedEmployeeToPromote ? (
+              <>
+                <div className="space-y-2">
+                  <Label htmlFor="promote-employee-search">Search Employee</Label>
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      id="promote-employee-search"
+                      placeholder="Type to search..."
+                      value={employeeSearchQuery}
+                      onChange={(e) => {
+                        setEmployeeSearchQuery(e.target.value);
+                      }}
+                      className="pl-9"
+                      data-testid="input-promote-employee-search"
+                    />
+                  </div>
+                </div>
+                <div className="max-h-40 overflow-y-auto border rounded-md">
+                  {[...employees, ...managers]
+                    .filter((emp) => {
+                      if (!employeeSearchQuery) return true;
+                      const query = employeeSearchQuery.toLowerCase();
+                      return (
+                        emp.displayName.toLowerCase().includes(query) ||
+                        emp.email.toLowerCase().includes(query) ||
+                        (emp.currentRank?.toLowerCase().includes(query) ?? false)
+                      );
+                    })
+                    .map((emp) => {
+                      const dept = departments.find(d => d.id === emp.departmentId);
+                      return (
+                        <div
+                          key={emp.id}
+                          onClick={() => setSelectedEmployeeToPromote(emp.id)}
+                          className="p-3 cursor-pointer border-b last:border-b-0 hover-elevate"
+                          data-testid={`employee-option-${emp.id}`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div>
+                              <p className="font-medium">{emp.displayName}</p>
+                              <p className="text-xs text-muted-foreground">{emp.email}</p>
+                            </div>
+                            <div className="text-right">
+                              <Badge variant="outline" className="text-xs">
+                                {emp.currentRank && emp.currentRank !== "Entry" ? `${emp.currentRank} L${emp.currentLevel || 1}` : `Level ${emp.currentLevel || 1}`}
+                              </Badge>
+                              {dept && (
+                                <p className="text-xs text-muted-foreground mt-1">{dept.name}</p>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  {[...employees, ...managers].filter((emp) => {
+                    if (!employeeSearchQuery) return true;
+                    const query = employeeSearchQuery.toLowerCase();
+                    return (
+                      emp.displayName.toLowerCase().includes(query) ||
+                      emp.email.toLowerCase().includes(query) ||
+                      (emp.currentRank?.toLowerCase().includes(query) ?? false)
+                    );
+                  }).length === 0 && (
+                    <div className="p-4 text-center text-muted-foreground text-sm">
+                      No employees found
+                    </div>
+                  )}
+                </div>
+              </>
+            ) : (
+              /* Show selected employee with option to change */
+              (() => {
+                const selectedEmp = [...employees, ...managers].find(e => e.id === selectedEmployeeToPromote);
+                const dept = departments.find(d => d.id === selectedEmp?.departmentId);
+                if (!selectedEmp) return null;
+                return (
+                  <div className="space-y-2">
+                    <Label>Selected Employee</Label>
+                    <div className="flex items-center justify-between gap-2 p-3 border rounded-md bg-primary/5">
+                      <div>
+                        <p className="font-medium">{selectedEmp.displayName}</p>
+                        <p className="text-xs text-muted-foreground">{selectedEmp.email}</p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <div className="text-right">
+                          <Badge variant="outline" className="text-xs">
+                            {selectedEmp.currentRank && selectedEmp.currentRank !== "Entry" ? `${selectedEmp.currentRank} L${selectedEmp.currentLevel || 1}` : `Level ${selectedEmp.currentLevel || 1}`}
+                          </Badge>
+                          {dept && (
+                            <p className="text-xs text-muted-foreground mt-1">{dept.name}</p>
+                          )}
+                        </div>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            setSelectedEmployeeToPromote("");
+                            setEmployeeSearchQuery("");
+                          }}
+                          data-testid="button-change-employee"
+                        >
+                          Change
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()
+            )}
+
+            {selectedEmployeeToPromote && (
+              <>
+                {/* Position Tier Selection */}
+                <div className="space-y-2">
+                  <Label htmlFor="change-tier">Position Type</Label>
+                  <Select 
+                    value={selectedTier} 
+                    onValueChange={(v: RoleTier) => {
+                      setSelectedTier(v);
+                      const firstTitle = CORPORATE_TITLES[v][0];
+                      setSelectedTitleKey(firstTitle?.key || "");
+                      setSelectedLevel(1);
+                      setSelectedCareerPath("");
+                    }}
+                  >
+                    <SelectTrigger id="change-tier" data-testid="select-change-tier">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {ROLE_TIERS.map((tier) => (
+                        <SelectItem key={tier} value={tier}>
+                          {tierLabels[tier]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {/* Staff-specific fields: Department, Career Path, Rank, Level, House */}
+                {selectedTier === "staff" && (
+                  <>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="space-y-2">
+                        <Label htmlFor="change-department">Department</Label>
+                        <Select 
+                          value={selectedDepartment || [...employees, ...managers].find(e => e.id === selectedEmployeeToPromote)?.departmentId || ""} 
+                          onValueChange={(v) => {
+                            setSelectedDepartment(v);
+                            setSelectedCareerPath("");
+                            setSelectedTitleKey("");
+                          }}
+                        >
+                          <SelectTrigger id="change-department" data-testid="select-change-department">
+                            <SelectValue placeholder="Select department" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {departments.map((dept) => (
+                              <SelectItem key={dept.id} value={dept.id}>
+                                {dept.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="change-career-path">Career Path</Label>
+                        <Select 
+                          value={selectedCareerPath} 
+                          onValueChange={(v) => {
+                            setSelectedCareerPath(v);
+                            const template = careerTemplates.find(t => t.id === v);
+                            if (template) {
+                              const ranks = template.ranks as Array<{ name: string }>;
+                              setSelectedTitleKey(ranks[0]?.name || "");
+                            }
+                          }}
+                        >
+                          <SelectTrigger id="change-career-path" data-testid="select-change-career-path">
+                            <SelectValue placeholder="Select career path" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {careerTemplates
+                              .filter(t => t.status === "active" || t.status === "draft")
+                              .map((template) => (
+                                <SelectItem key={template.id} value={template.id}>
+                                  {template.name}
+                                </SelectItem>
+                              ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="space-y-2">
+                        <Label htmlFor="change-title">Rank</Label>
+                        <Select value={selectedTitleKey} onValueChange={setSelectedTitleKey}>
+                          <SelectTrigger id="change-title" data-testid="select-change-title">
+                            <SelectValue placeholder="Select rank" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {selectedCareerPath ? (
+                              (careerTemplates.find(t => t.id === selectedCareerPath)?.ranks as Array<{ name: string }> || [])
+                                .map((rank, idx) => (
+                                  <SelectItem key={idx} value={rank.name}>
+                                    {rank.name}
+                                  </SelectItem>
+                                ))
+                            ) : (
+                              CORPORATE_TITLES.staff.map((title) => (
+                                <SelectItem key={title.key} value={title.label}>
+                                  {title.label}
+                                </SelectItem>
+                              ))
+                            )}
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="change-level">Level</Label>
+                        <Select value={String(selectedLevel)} onValueChange={(v) => setSelectedLevel(Number(v))}>
+                          <SelectTrigger id="change-level" data-testid="select-change-level">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {[1, 2, 3, 4, 5].map((level) => (
+                              <SelectItem key={level} value={String(level)}>
+                                Level {level}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="change-house">House</Label>
+                        <Select 
+                          value={selectedHouse} 
+                          onValueChange={setSelectedHouse}
+                        >
+                          <SelectTrigger id="change-house" data-testid="select-change-house">
+                            <SelectValue placeholder="Select house" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="none">No house</SelectItem>
+                            {houses.map((house) => (
+                              <SelectItem key={house.id} value={house.id}>
+                                {house.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="change-leadership-title">Title (Optional)</Label>
+                      <Select 
+                        value={selectedLeadershipTitle || "none"} 
+                        onValueChange={(v) => {
+                          setSelectedLeadershipTitle(v === "none" ? "" : v);
+                          if (v !== "Head of House") {
+                            setSelectedHeadOfHouseId("");
+                          }
+                        }}
+                      >
+                        <SelectTrigger id="change-leadership-title" data-testid="select-leadership-title">
+                          <SelectValue placeholder="Select title" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">No Title</SelectItem>
+                          <SelectItem value="Minister">Minister</SelectItem>
+                          <SelectItem value="Head Master">Head Master</SelectItem>
+                          <SelectItem value="Head of House">Head of House</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <p className="text-xs text-muted-foreground">
+                        Leadership titles are displayed as special badges
+                      </p>
+                    </div>
+
+                    {selectedLeadershipTitle === "Head of House" && (
+                      <div className="space-y-2">
+                        <Label htmlFor="select-head-of-house">Head of Which House?</Label>
+                        <Select 
+                          value={selectedHeadOfHouseId || "none"} 
+                          onValueChange={(v) => setSelectedHeadOfHouseId(v === "none" ? "" : v)}
+                        >
+                          <SelectTrigger id="select-head-of-house" data-testid="select-head-of-house">
+                            <SelectValue placeholder="Select house" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="none">Select a house</SelectItem>
+                            {houses.map((house) => (
+                              <SelectItem key={house.id} value={house.id}>
+                                {house.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <p className="text-xs text-muted-foreground">
+                          This person will be assigned as the head of the selected house
+                        </p>
+                      </div>
+                    )}
+                  </>
+                )}
+
+                {/* Non-staff fields: Department, Rank, Level */}
+                {selectedTier !== "staff" && (
+                  <>
+                    <div className="space-y-2">
+                      <Label htmlFor="change-department">Department</Label>
+                      <Select 
+                        value={selectedDepartment || [...employees, ...managers].find(e => e.id === selectedEmployeeToPromote)?.departmentId || ""} 
+                        onValueChange={setSelectedDepartment}
+                      >
+                        <SelectTrigger id="change-department" data-testid="select-change-department">
+                          <SelectValue placeholder="Select department" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {departments.map((dept) => (
+                            <SelectItem key={dept.id} value={dept.id}>
+                              {dept.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-2">
+                        <Label htmlFor="change-title">Rank</Label>
+                        <Select value={selectedTitleKey} onValueChange={(v) => {
+                          setSelectedTitleKey(v);
+                          if (v === "owner" || v === "board_member") {
+                            setSelectedLevel(1);
+                          }
+                        }}>
+                          <SelectTrigger id="change-title" data-testid="select-change-title">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {CORPORATE_TITLES[selectedTier].map((title) => (
+                              <SelectItem key={title.key} value={title.key}>
+                                {title.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="change-level">Level</Label>
+                        <Select value={String(selectedLevel)} onValueChange={(v) => setSelectedLevel(Number(v))}>
+                          <SelectTrigger id="change-level" data-testid="select-change-level">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {(selectedTitleKey === "owner" || selectedTitleKey === "board_member" 
+                              ? [1] 
+                              : [1, 2, 3, 4, 5]
+                            ).map((level) => (
+                              <SelectItem key={level} value={String(level)}>
+                                Level {level}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+
+                    {/* Leadership Title for Management tier */}
+                    {selectedTier === "management" && (
+                      <>
+                        <div className="space-y-2">
+                          <Label htmlFor="change-leadership-title-mgmt">Title (Optional)</Label>
+                          <Select 
+                            value={selectedLeadershipTitle || "none"} 
+                            onValueChange={(v) => {
+                              setSelectedLeadershipTitle(v === "none" ? "" : v);
+                              if (v !== "Head of House") {
+                                setSelectedHeadOfHouseId("");
+                              }
+                            }}
+                          >
+                            <SelectTrigger id="change-leadership-title-mgmt" data-testid="select-leadership-title-mgmt">
+                              <SelectValue placeholder="Select title" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="none">No Title</SelectItem>
+                              <SelectItem value="Minister">Minister</SelectItem>
+                              <SelectItem value="Head Master">Head Master</SelectItem>
+                              <SelectItem value="Head of House">Head of House</SelectItem>
+                            </SelectContent>
+                          </Select>
+                          <p className="text-xs text-muted-foreground">
+                            Leadership titles are displayed as special badges
+                          </p>
+                        </div>
+
+                        {selectedLeadershipTitle === "Head of House" && (
+                          <div className="space-y-2">
+                            <Label htmlFor="select-head-of-house-mgmt">Head of Which House?</Label>
+                            <Select 
+                              value={selectedHeadOfHouseId || "none"} 
+                              onValueChange={(v) => setSelectedHeadOfHouseId(v === "none" ? "" : v)}
+                            >
+                              <SelectTrigger id="select-head-of-house-mgmt" data-testid="select-head-of-house-mgmt">
+                                <SelectValue placeholder="Select house" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="none">Select a house</SelectItem>
+                                {houses.map((house) => (
+                                  <SelectItem key={house.id} value={house.id}>
+                                    {house.name}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                            <p className="text-xs text-muted-foreground">
+                              This person will be assigned as the head of the selected house
+                            </p>
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </>
+                )}
+
+                <div className="space-y-2">
+                  <Label htmlFor="change-reason">Reason for Change (optional)</Label>
+                  <Textarea
+                    id="change-reason"
+                    placeholder="Provide a reason for this position change..."
+                    value={changeReason}
+                    onChange={(e) => setChangeReason(e.target.value)}
+                    className="min-h-[80px]"
+                    data-testid="input-change-reason"
+                  />
+                </div>
+
+                <div className="bg-muted/50 rounded-md p-3 text-sm">
+                  <p className="text-muted-foreground">
+                    <span className="font-medium text-foreground">
+                      {[...employees, ...managers].find(e => e.id === selectedEmployeeToPromote)?.displayName}
+                    </span>{" "}
+                    will be moved to{" "}
+                    <span className="font-medium text-foreground">
+                      {selectedTier === "staff" && selectedCareerPath 
+                        ? `${selectedTitleKey} Level ${selectedLevel}`
+                        : `${CORPORATE_TITLES[selectedTier].find(t => t.key === selectedTitleKey)?.label || selectedTitleKey} Level ${selectedLevel}`
+                      }
+                    </span>
+                    {(selectedDepartment || [...employees, ...managers].find(e => e.id === selectedEmployeeToPromote)?.departmentId) && (
+                      <>
+                        {" in "}
+                        <span className="font-medium text-foreground">
+                          {departments.find(d => d.id === (selectedDepartment || [...employees, ...managers].find(e => e.id === selectedEmployeeToPromote)?.departmentId))?.name}
+                        </span>
+                      </>
+                    )}
+                    {selectedTier === "staff" && selectedCareerPath && (
+                      <>
+                        {" on the "}
+                        <span className="font-medium text-foreground">
+                          {careerTemplates.find(t => t.id === selectedCareerPath)?.name}
+                        </span>
+                        {" career path"}
+                      </>
+                    )}
+                    {selectedTier === "staff" && selectedHouse && selectedHouse !== "none" && (
+                      <>
+                        {" in "}
+                        <span className="font-medium text-foreground">
+                          {houses.find(h => h.id === selectedHouse)?.name}
+                        </span>
+                        {" house"}
+                      </>
+                    )}.
+                  </p>
+                </div>
+              </>
+            )}
+
+            <div className="flex justify-end gap-3 pt-2">
+              <Button 
+                variant="outline" 
+                onClick={() => setPromoteDialogOpen(false)}
+                data-testid="button-cancel-change"
+              >
+                Cancel
+              </Button>
+              <Button 
+                onClick={handlePromote}
+                disabled={promoteMutation.isPending || !selectedEmployeeToPromote}
+                data-testid="button-submit-change"
+              >
+                {promoteMutation.isPending ? "Saving..." : "Save Changes"}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <Card>
