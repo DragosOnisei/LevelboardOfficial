@@ -725,11 +725,8 @@ export default function TutorialDetailPage() {
                           )}
                           <div>
                             <p className="font-semibold">
-                              Score: {quizResult.score}/{quizResult.total} ({quizResult.total > 0 ? Math.round((quizResult.score / quizResult.total) * 100) : 0}%)
+                              {quizResult.total > 0 ? Math.round((quizResult.score / quizResult.total) * 100) : 0}%
                             </p>
-                            {quizResult.passed && (
-                              <p className="text-sm text-green-600">You earned {quizResult.xpAwarded} XP!</p>
-                            )}
                           </div>
                         </div>
                         <Progress value={quizResult.total > 0 ? (quizResult.score / quizResult.total) * 100 : 0} className="h-2" />
