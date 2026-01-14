@@ -389,10 +389,6 @@ export default function ManagerDashboard() {
   const { user } = useAuth();
   const [timeRange, setTimeRange] = useState("7days");
   const [selectedTeam, setSelectedTeam] = useState("team-1");
-  const [awardDialogOpen, setAwardDialogOpen] = useState(false);
-  const [selectedEmployee, setSelectedEmployee] = useState<User | null>(null);
-  const [awardAmount, setAwardAmount] = useState("");
-  const [awardReason, setAwardReason] = useState("");
   const [denyDialogOpen, setDenyDialogOpen] = useState(false);
   const [requestToDeny, setRequestToDeny] = useState<TimeOffRequestWithDays | null>(null);
   const [denyNotes, setDenyNotes] = useState("");
@@ -440,19 +436,6 @@ export default function ManagerDashboard() {
       return response.json();
     },
     enabled: !!selectedTeam,
-  });
-
-  // Fetch all employees for the award dialog (excludes owners)
-  const { data: allEmployees = [] } = useQuery<User[]>({
-    queryKey: ['/api/users', 'awardable'],
-    queryFn: async () => {
-      const response = await fetch('/api/users');
-      if (!response.ok) throw new Error('Failed to fetch employees');
-      const users = await response.json();
-      // Filter to only show employees (not owners or the current user)
-      return users.filter((u: User) => u.role !== 'owner' && u.id !== user?.id);
-    },
-    enabled: !!user,
   });
 
   // Fetch pending time-off requests for the manager's department
@@ -611,57 +594,6 @@ export default function ManagerDashboard() {
     window.open(objectUrl, '_blank');
   };
 
-  const awardPointsMutation = useMutation({
-    mutationFn: async ({ userId, amount, reason }: { userId: string; amount: number; reason: string }) => {
-      const response = await apiRequest("POST", `/api/users/${userId}/award-points`, {
-        amount,
-        reason,
-        managerId: user?.id || "mgr-1",
-      });
-      return response.json();
-    },
-    onSuccess: (data: { user: User; leveledUp: boolean }) => {
-      queryClient.invalidateQueries({ queryKey: ['/api/dashboard/stats'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/users'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/houses/leaderboard'] });
-      setAwardDialogOpen(false);
-      setAwardAmount("");
-      setAwardReason("");
-      setSelectedEmployee(null);
-      
-      toast({
-        title: "House Points Awarded",
-        description: `${awardAmount} House Points awarded to ${selectedEmployee?.displayName}`,
-      });
-    },
-    onError: () => {
-      toast({
-        title: "Error",
-        description: "Failed to award House Points. Please try again.",
-        variant: "destructive",
-      });
-    },
-  });
-
-  const handleAwardPoints = () => {
-    if (!selectedEmployee || !awardAmount || !awardReason) return;
-    const amount = parseInt(awardAmount);
-    if (isNaN(amount) || amount <= 0) return;
-    
-    awardPointsMutation.mutate({
-      userId: selectedEmployee.id,
-      amount,
-      reason: awardReason,
-    });
-  };
-
-  const openAwardDialog = (employee: User) => {
-    setSelectedEmployee(employee);
-    setAwardAmount("");
-    setAwardReason("");
-    setAwardDialogOpen(true);
-  };
-
   if (!user) return null;
 
   if (isLoading) {
@@ -704,14 +636,6 @@ export default function ManagerDashboard() {
           <p className="text-muted-foreground">Manage your team's performance and progress</p>
         </div>
         <div className="flex items-center gap-3">
-          <Button 
-            onClick={() => setAwardDialogOpen(true)}
-            className="gap-2"
-            data-testid="manager-award-button"
-          >
-            <Zap className="h-4 w-4" />
-            Award House Points
-          </Button>
           <Select value={timeRange} onValueChange={setTimeRange}>
             <SelectTrigger className="w-36" data-testid="select-date-range">
               <SelectValue placeholder="Date range" />
@@ -1134,96 +1058,6 @@ export default function ManagerDashboard() {
       >
         <ManagerShiftOverview />
       </motion.div>
-
-      {/* Award House Points Dialog */}
-      <Dialog open={awardDialogOpen} onOpenChange={setAwardDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Zap className="h-5 w-5 text-amber-500" />
-              Award House Points
-            </DialogTitle>
-            <DialogDescription>
-              Award House Points to {selectedEmployee?.displayName || "a team member"} for their achievements
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            {/* Employee selector - show when no employee pre-selected */}
-            <div className="space-y-2">
-              <Label htmlFor="employee">Select Employee</Label>
-              <Select 
-                value={selectedEmployee?.id || ""} 
-                onValueChange={(value) => {
-                  const employee = allEmployees.find(m => m.id === value);
-                  if (employee) setSelectedEmployee(employee);
-                }}
-              >
-                <SelectTrigger data-testid="select-award-employee">
-                  <SelectValue placeholder="Choose an employee..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {allEmployees.length === 0 ? (
-                    <div className="px-2 py-4 text-sm text-muted-foreground text-center">
-                      No employees available
-                    </div>
-                  ) : (
-                    allEmployees.map((member) => (
-                      <SelectItem key={member.id} value={member.id}>
-                        {member.displayName} - {member.currentRank} L{member.currentLevel}
-                      </SelectItem>
-                    ))
-                  )}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="amount">House Points Amount</Label>
-              <Input
-                id="amount"
-                type="number"
-                min="1"
-                placeholder="Enter points (e.g., 50)"
-                value={awardAmount}
-                onChange={(e) => setAwardAmount(e.target.value)}
-                data-testid="input-award-amount"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="reason">Reason</Label>
-              <Textarea
-                id="reason"
-                placeholder="What is this award for? (e.g., Completed project ahead of schedule)"
-                value={awardReason}
-                onChange={(e) => setAwardReason(e.target.value)}
-                className="min-h-[100px]"
-                data-testid="input-award-reason"
-              />
-            </div>
-            {selectedEmployee && (
-              <div className="p-3 rounded-lg bg-muted/50 text-sm">
-                <p className="text-muted-foreground">
-                  Current XP: <span className="font-medium text-foreground">{selectedEmployee.totalXpLifetime || 0} XP</span>
-                </p>
-                <p className="text-muted-foreground">
-                  {selectedEmployee.currentRank} Level {selectedEmployee.currentLevel}
-                </p>
-              </div>
-            )}
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setAwardDialogOpen(false)}>
-              Cancel
-            </Button>
-            <Button 
-              onClick={handleAwardPoints}
-              disabled={!selectedEmployee || !awardAmount || !awardReason || awardPointsMutation.isPending}
-              data-testid="button-confirm-award"
-            >
-              {awardPointsMutation.isPending ? "Awarding..." : "Award House Points"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       {/* Deny Time-Off Request Dialog */}
       <Dialog open={denyDialogOpen} onOpenChange={setDenyDialogOpen}>
