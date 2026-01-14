@@ -262,7 +262,7 @@ export function SkillEditorDialog({
       saveProjectFileMutation.mutate({
         fileName: response.metadata.name || "project-files.zip",
         fileSize: response.metadata.size || 0,
-        objectPath: response.objectPath,
+        objectKey: response.objectPath,
       });
     },
     onError: (error) => {
@@ -275,7 +275,7 @@ export function SkillEditorDialog({
   });
 
   const saveProjectFileMutation = useMutation({
-    mutationFn: async (data: { fileName: string; fileSize: number; objectPath: string }) => {
+    mutationFn: async (data: { fileName: string; fileSize: number; objectKey: string }) => {
       return apiRequest("POST", `/api/skill-tutorials/${skillId}/project-files`, data);
     },
     onSuccess: () => {
@@ -1310,7 +1310,7 @@ export function AddSkillDialog({ open, onOpenChange, departmentId, pathId, tier,
   const [uploadedProjectFile, setUploadedProjectFile] = useState<{
     fileName: string;
     fileSize: number;
-    objectPath: string;
+    objectKey: string;
   } | null>(null);
 
   const { uploadFile: uploadProjectFile, isUploading: isUploadingProject, progress: projectUploadProgress } = useUpload({
@@ -1318,7 +1318,7 @@ export function AddSkillDialog({ open, onOpenChange, departmentId, pathId, tier,
       setUploadedProjectFile({
         fileName: response.metadata.name,
         fileSize: response.metadata.size,
-        objectPath: response.objectPath,
+        objectKey: response.objectPath,
       });
       toast({
         title: "Project File Uploaded",
