@@ -125,7 +125,7 @@ function ItemCard({
       animate={{ opacity: 1, y: 0 }}
     >
       <Card className="h-full flex flex-col overflow-hidden">
-        <div className="relative aspect-video bg-muted flex items-center justify-center">
+        <div className="relative aspect-[4/3] bg-muted flex items-center justify-center">
           {item.imageUrl ? (
             <img 
               src={item.imageUrl} 
@@ -142,11 +142,11 @@ function ItemCard({
           )}
         </div>
         <CardContent className="flex-1 flex flex-col p-4">
-          <h3 className="font-semibold line-clamp-1" data-testid={`text-item-name-${item.id}`}>
+          <h3 className="font-semibold line-clamp-2" data-testid={`text-item-name-${item.id}`}>
             {item.name}
           </h3>
           {item.description && (
-            <p className="text-sm text-muted-foreground mt-1 line-clamp-2">
+            <p className="text-sm text-muted-foreground mt-1 line-clamp-3">
               {item.description}
             </p>
           )}
