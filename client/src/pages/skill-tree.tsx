@@ -293,25 +293,19 @@ export default function SkillTreePage() {
           </h1>
           <p className="text-muted-foreground">Unlock skills and level up your expertise</p>
         </div>
-        <div className="flex items-center gap-3 flex-wrap">
-          <Select value={selectedDeptId} onValueChange={handleDepartmentChange}>
-            <SelectTrigger className="w-[180px]" data-testid="select-department">
-              <Building2 className="h-4 w-4 mr-2" />
-              <SelectValue placeholder="Select department" />
-            </SelectTrigger>
-            <SelectContent>
-              {allDepartmentSkillTrees.map(dept => (
-                <SelectItem key={dept.id} value={dept.id} data-testid={`dept-option-${dept.id}`}>
-                  {dept.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Badge variant="secondary" className="gap-1">
-            <Zap className="h-3 w-3" />
-            {user?.totalXpLifetime || 0} XP Earned
-          </Badge>
-        </div>
+        <Select value={selectedDeptId} onValueChange={handleDepartmentChange}>
+          <SelectTrigger className="w-[180px]" data-testid="select-department">
+            <Building2 className="h-4 w-4 mr-2" />
+            <SelectValue placeholder="Select department" />
+          </SelectTrigger>
+          <SelectContent>
+            {allDepartmentSkillTrees.map(dept => (
+              <SelectItem key={dept.id} value={dept.id} data-testid={`dept-option-${dept.id}`}>
+                {dept.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </motion.div>
 
       <Tabs value={selectedPath} onValueChange={setSelectedPath}>
