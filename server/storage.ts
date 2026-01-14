@@ -28,6 +28,8 @@ import {
   type SkillQuizQuestion, type InsertSkillQuizQuestion,
   type SkillQuizAnswer, type InsertSkillQuizAnswer,
   type SkillCompletion, type InsertSkillCompletion,
+  type TutorialProjectAsset, type InsertTutorialProjectAsset,
+  type TutorialProjectSubmission, type InsertTutorialProjectSubmission,
   type CareerPathState, type InsertCareerPathState,
   type CareerPathStateBadge, type InsertCareerPathStateBadge,
   type CareerPathStateSkill, type InsertCareerPathStateSkill,
@@ -68,6 +70,8 @@ import {
   skillQuizQuestions,
   skillQuizAnswers,
   skillCompletions,
+  tutorialProjectAssets,
+  tutorialProjectSubmissions,
   careerPathStates,
   careerPathStateBadges,
   careerPathStateSkills,
@@ -298,6 +302,19 @@ export interface IStorage {
   getSkillCompletion(userId: string, skillId: string): Promise<SkillCompletion | undefined>;
   getAllSkillCompletions(userId: string): Promise<SkillCompletion[]>;
   createSkillCompletion(completion: InsertSkillCompletion): Promise<SkillCompletion>;
+
+  // Tutorial Project Assets (manager-uploaded ZIP files)
+  getTutorialProjectAsset(skillId: string, companyId: string): Promise<TutorialProjectAsset | undefined>;
+  createTutorialProjectAsset(asset: InsertTutorialProjectAsset): Promise<TutorialProjectAsset>;
+  updateTutorialProjectAsset(id: string, updates: Partial<InsertTutorialProjectAsset>): Promise<TutorialProjectAsset | undefined>;
+  deleteTutorialProjectAsset(skillId: string, companyId: string): Promise<boolean>;
+
+  // Tutorial Project Submissions (employee deliverables)
+  getTutorialProjectSubmission(userId: string, skillId: string): Promise<TutorialProjectSubmission | undefined>;
+  getTutorialProjectSubmissionsBySkill(skillId: string, companyId: string): Promise<TutorialProjectSubmission[]>;
+  getPendingProjectSubmissions(companyId: string): Promise<TutorialProjectSubmission[]>;
+  createTutorialProjectSubmission(submission: InsertTutorialProjectSubmission): Promise<TutorialProjectSubmission>;
+  updateTutorialProjectSubmission(id: string, updates: Partial<TutorialProjectSubmission>): Promise<TutorialProjectSubmission | undefined>;
 
   // Career Path States
   getCareerPathStates(userId: string): Promise<CareerPathState[]>;
@@ -1912,6 +1929,83 @@ export class DatabaseStorage implements IStorage {
       id: randomUUID(),
       ...completion
     }).returning();
+    return result;
+  }
+
+  // Tutorial Project Assets
+  async getTutorialProjectAsset(skillId: string, companyId: string): Promise<TutorialProjectAsset | undefined> {
+    const [result] = await db!.select().from(tutorialProjectAssets)
+      .where(and(
+        eq(tutorialProjectAssets.skillId, skillId),
+        eq(tutorialProjectAssets.companyId, companyId)
+      ));
+    return result;
+  }
+
+  async createTutorialProjectAsset(asset: InsertTutorialProjectAsset): Promise<TutorialProjectAsset> {
+    const [result] = await db!.insert(tutorialProjectAssets).values({
+      id: randomUUID(),
+      ...asset
+    }).returning();
+    return result;
+  }
+
+  async updateTutorialProjectAsset(id: string, updates: Partial<InsertTutorialProjectAsset>): Promise<TutorialProjectAsset | undefined> {
+    const [result] = await db!.update(tutorialProjectAssets)
+      .set(updates)
+      .where(eq(tutorialProjectAssets.id, id))
+      .returning();
+    return result;
+  }
+
+  async deleteTutorialProjectAsset(skillId: string, companyId: string): Promise<boolean> {
+    await db!.delete(tutorialProjectAssets)
+      .where(and(
+        eq(tutorialProjectAssets.skillId, skillId),
+        eq(tutorialProjectAssets.companyId, companyId)
+      ));
+    return true;
+  }
+
+  // Tutorial Project Submissions
+  async getTutorialProjectSubmission(userId: string, skillId: string): Promise<TutorialProjectSubmission | undefined> {
+    const [result] = await db!.select().from(tutorialProjectSubmissions)
+      .where(and(
+        eq(tutorialProjectSubmissions.userId, userId),
+        eq(tutorialProjectSubmissions.skillId, skillId)
+      ));
+    return result;
+  }
+
+  async getTutorialProjectSubmissionsBySkill(skillId: string, companyId: string): Promise<TutorialProjectSubmission[]> {
+    return db!.select().from(tutorialProjectSubmissions)
+      .where(and(
+        eq(tutorialProjectSubmissions.skillId, skillId),
+        eq(tutorialProjectSubmissions.companyId, companyId)
+      ));
+  }
+
+  async getPendingProjectSubmissions(companyId: string): Promise<TutorialProjectSubmission[]> {
+    return db!.select().from(tutorialProjectSubmissions)
+      .where(and(
+        eq(tutorialProjectSubmissions.companyId, companyId),
+        eq(tutorialProjectSubmissions.status, "pending")
+      ));
+  }
+
+  async createTutorialProjectSubmission(submission: InsertTutorialProjectSubmission): Promise<TutorialProjectSubmission> {
+    const [result] = await db!.insert(tutorialProjectSubmissions).values({
+      id: randomUUID(),
+      ...submission
+    }).returning();
+    return result;
+  }
+
+  async updateTutorialProjectSubmission(id: string, updates: Partial<TutorialProjectSubmission>): Promise<TutorialProjectSubmission | undefined> {
+    const [result] = await db!.update(tutorialProjectSubmissions)
+      .set(updates)
+      .where(eq(tutorialProjectSubmissions.id, id))
+      .returning();
     return result;
   }
 
@@ -5983,6 +6077,88 @@ export class MemStorage implements IStorage {
     };
     this.skillCompletionsMap.set(id, newCompletion);
     return newCompletion;
+  }
+
+  // Tutorial Project Assets (MemStorage stub)
+  private tutorialProjectAssetsMap: Map<string, TutorialProjectAsset> = new Map();
+  private tutorialProjectSubmissionsMap: Map<string, TutorialProjectSubmission> = new Map();
+
+  async getTutorialProjectAsset(skillId: string, companyId: string): Promise<TutorialProjectAsset | undefined> {
+    return Array.from(this.tutorialProjectAssetsMap.values())
+      .find(a => a.skillId === skillId && a.companyId === companyId);
+  }
+
+  async createTutorialProjectAsset(asset: InsertTutorialProjectAsset): Promise<TutorialProjectAsset> {
+    const id = randomUUID();
+    const newAsset: TutorialProjectAsset = {
+      id,
+      companyId: asset.companyId,
+      skillId: asset.skillId,
+      objectKey: asset.objectKey,
+      fileName: asset.fileName,
+      fileSize: asset.fileSize,
+      uploadedBy: asset.uploadedBy,
+      uploadedAt: new Date(),
+    };
+    this.tutorialProjectAssetsMap.set(id, newAsset);
+    return newAsset;
+  }
+
+  async updateTutorialProjectAsset(id: string, updates: Partial<InsertTutorialProjectAsset>): Promise<TutorialProjectAsset | undefined> {
+    const existing = this.tutorialProjectAssetsMap.get(id);
+    if (!existing) return undefined;
+    const updated: TutorialProjectAsset = { ...existing, ...updates };
+    this.tutorialProjectAssetsMap.set(id, updated);
+    return updated;
+  }
+
+  async deleteTutorialProjectAsset(skillId: string, companyId: string): Promise<boolean> {
+    const asset = await this.getTutorialProjectAsset(skillId, companyId);
+    if (!asset) return false;
+    return this.tutorialProjectAssetsMap.delete(asset.id);
+  }
+
+  async getTutorialProjectSubmission(userId: string, skillId: string): Promise<TutorialProjectSubmission | undefined> {
+    return Array.from(this.tutorialProjectSubmissionsMap.values())
+      .find(s => s.userId === userId && s.skillId === skillId);
+  }
+
+  async getTutorialProjectSubmissionsBySkill(skillId: string, companyId: string): Promise<TutorialProjectSubmission[]> {
+    return Array.from(this.tutorialProjectSubmissionsMap.values())
+      .filter(s => s.skillId === skillId && s.companyId === companyId);
+  }
+
+  async getPendingProjectSubmissions(companyId: string): Promise<TutorialProjectSubmission[]> {
+    return Array.from(this.tutorialProjectSubmissionsMap.values())
+      .filter(s => s.companyId === companyId && s.status === "pending");
+  }
+
+  async createTutorialProjectSubmission(submission: InsertTutorialProjectSubmission): Promise<TutorialProjectSubmission> {
+    const id = randomUUID();
+    const newSubmission: TutorialProjectSubmission = {
+      id,
+      companyId: submission.companyId,
+      userId: submission.userId,
+      skillId: submission.skillId,
+      objectKey: submission.objectKey,
+      fileName: submission.fileName,
+      fileSize: submission.fileSize,
+      status: submission.status || "pending",
+      feedback: submission.feedback || null,
+      submittedAt: new Date(),
+      reviewedAt: null,
+      reviewedBy: submission.reviewedBy || null,
+    };
+    this.tutorialProjectSubmissionsMap.set(id, newSubmission);
+    return newSubmission;
+  }
+
+  async updateTutorialProjectSubmission(id: string, updates: Partial<TutorialProjectSubmission>): Promise<TutorialProjectSubmission | undefined> {
+    const existing = this.tutorialProjectSubmissionsMap.get(id);
+    if (!existing) return undefined;
+    const updated: TutorialProjectSubmission = { ...existing, ...updates };
+    this.tutorialProjectSubmissionsMap.set(id, updated);
+    return updated;
   }
 
   // Company Deletion Schedule (MemStorage stub - not persisted)
