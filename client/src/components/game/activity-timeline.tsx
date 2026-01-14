@@ -1,10 +1,10 @@
 import { motion } from "framer-motion";
-import { TrendingUp, Gift, Star, BookOpen, Award, Coins, Clock, Zap } from "lucide-react";
+import { TrendingUp, Gift, Star, BookOpen, Award, Coins, Clock, Zap, Home } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
 interface ActivityItem {
   id: string;
-  type: "xp_gain" | "level_up" | "badge_unlock" | "tutorial_complete" | "rank_up" | "xp" | "points" | "coins" | "shift";
+  type: "xp_gain" | "level_up" | "badge_unlock" | "tutorial_complete" | "rank_up" | "xp" | "points" | "coins" | "shift" | "house";
   title: string;
   description: string;
   xpAmount?: number;
@@ -38,6 +38,8 @@ function getActivityIcon(type: ActivityItem["type"]) {
       return <Clock className="h-4 w-4 text-green-500" />;
     case "points":
       return <Zap className="h-4 w-4 text-orange-500" />;
+    case "house":
+      return <Home className="h-4 w-4 text-indigo-500" />;
     default:
       return <TrendingUp className="h-4 w-4 text-muted-foreground" />;
   }

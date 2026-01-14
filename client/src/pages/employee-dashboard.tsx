@@ -342,7 +342,7 @@ export default function EmployeeDashboard() {
 
   interface UnifiedActivity {
     id: string;
-    type: 'xp' | 'points' | 'coins' | 'shift';
+    type: 'xp' | 'points' | 'coins' | 'shift' | 'house';
     title: string;
     description: string;
     amount?: number;

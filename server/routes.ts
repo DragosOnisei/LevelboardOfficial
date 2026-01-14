@@ -2327,10 +2327,14 @@ export async function registerRoutes(
       const allShiftSessions = await storage.getShiftHistoryByUser(userId);
       const shiftSessionsData = allShiftSessions.slice(0, 10);
       
+      // Get house assignment notifications for activity feed
+      const notifications = await storage.getNotifications(userId);
+      const houseAssignmentNotifications = notifications.filter(n => n.type === "house_assigned");
+      
       // Combine all activities into a unified format
       interface UnifiedActivity {
         id: string;
-        type: 'xp' | 'points' | 'coins' | 'shift';
+        type: 'xp' | 'points' | 'coins' | 'shift' | 'house';
         title: string;
         description: string;
         amount?: number;
@@ -2340,6 +2344,18 @@ export async function registerRoutes(
       }
       
       const unifiedActivities: UnifiedActivity[] = [];
+      
+      // Add house assignment activities
+      for (const notification of houseAssignmentNotifications) {
+        unifiedActivities.push({
+          id: notification.id,
+          type: 'house',
+          title: notification.title,
+          description: notification.message,
+          positive: true,
+          createdAt: notification.createdAt,
+        });
+      }
       
       // Add XP events
       for (const event of xpEvents) {
