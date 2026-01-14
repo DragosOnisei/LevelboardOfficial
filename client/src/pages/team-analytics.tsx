@@ -263,7 +263,7 @@ export default function TeamAnalyticsPage() {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <Card>
               <CardHeader>
-                <CardTitle>Lessons Completed</CardTitle>
+                <CardTitle>Tutorials Completed</CardTitle>
               </CardHeader>
               <CardContent>
                 <div className="h-[200px]">
@@ -273,7 +273,7 @@ export default function TeamAnalyticsPage() {
                       <XAxis dataKey="week" className="text-xs" />
                       <YAxis className="text-xs" />
                       <Tooltip />
-                      <Bar dataKey="tutorials" fill="#22c55e" radius={[4, 4, 0, 0]} name="Lessons" />
+                      <Bar dataKey="tutorials" fill="#22c55e" radius={[4, 4, 0, 0]} name="Tutorials" />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -323,7 +323,7 @@ export default function TeamAnalyticsPage() {
                       <div>
                         <p className="font-medium">{member.name}</p>
                         <p className="text-sm text-muted-foreground">
-                          {member.tutorials} lessons, {member.assignments} assignments
+                          {member.tutorials} tutorials, {member.assignments} assignments
                         </p>
                       </div>
                     </div>

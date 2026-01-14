@@ -118,7 +118,7 @@ export default function LandingPage() {
             </CardHeader>
             <CardContent>
               <CardDescription>
-                Earn experience points for completing tasks, lessons, and achieving goals. Watch your level grow.
+                Earn experience points for completing tasks, tutorials, and achieving goals. Watch your level grow.
               </CardDescription>
             </CardContent>
           </Card>

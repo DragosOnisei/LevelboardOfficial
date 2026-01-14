@@ -468,12 +468,12 @@ export default function EmployeeDashboard() {
         <StatCard
           title="Lifetime XP"
           value={dashboardUser?.totalXpLifetime || user.totalXpLifetime || 0}
-          subtitle="From lessons/skills"
+          subtitle="From tutorials/skills"
           icon={Sparkles}
           color="warning"
         />
         <StatCard
-          title="Lessons Completed"
+          title="Tutorials Completed"
           value={stats?.tutorialsCompleted || 0}
           subtitle={`${stats?.tutorialsAvailable || 0} total available`}
           icon={BookOpen}
@@ -553,7 +553,7 @@ export default function EmployeeDashboard() {
                     <div>
                       <h4 className="font-semibold text-lg">Start Your Journey</h4>
                       <p className="text-sm text-muted-foreground mt-1">
-                        Complete lessons and unlock skills to earn XP and level up
+                        Complete tutorials and unlock skills to earn XP and level up
                       </p>
                     </div>
                     <Badge variant="default" className="flex-shrink-0">
@@ -563,7 +563,7 @@ export default function EmployeeDashboard() {
                   <div className="space-y-2">
                     <div className="flex items-center justify-between text-sm">
                       <span>Progress</span>
-                      <span className="font-medium">{stats?.tutorialsCompleted || 0}/{stats?.tutorialsAvailable || 0} lessons</span>
+                      <span className="font-medium">{stats?.tutorialsCompleted || 0}/{stats?.tutorialsAvailable || 0} tutorials</span>
                     </div>
                     <Progress value={stats?.tutorialsAvailable ? ((stats?.tutorialsCompleted || 0) / stats.tutorialsAvailable) * 100 : 0} className="h-2" />
                   </div>
@@ -607,7 +607,7 @@ export default function EmployeeDashboard() {
                 </>
               ) : (
                 <p className="text-sm text-muted-foreground text-center py-4">
-                  No badges earned yet. Complete lessons and quests to earn badges!
+                  No badges earned yet. Complete tutorials and quests to earn badges!
                 </p>
               )}
             </CardContent>

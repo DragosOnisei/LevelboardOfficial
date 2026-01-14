@@ -44,7 +44,7 @@ import {
   type SkillPath, 
   type DepartmentSkillTrees 
 } from "@shared/skill-tree-data";
-import { SkillEditorDialog, AddSkillDialog, type QuizQuestionWithAnswers } from "./lessons";
+import { SkillEditorDialog, AddSkillDialog, type QuizQuestionWithAnswers } from "./tutorials";
 
 const getNodeStatusColor = (status: SkillNode["status"]) => {
   switch (status) {
@@ -245,7 +245,7 @@ export default function SkillTreePage() {
       title: "Skill Unlocked!",
       description: `You've started learning "${node.name}". Complete the tutorial to earn ${node.xpReward} XP!`,
     });
-    setLocation("/lessons");
+    setLocation("/tutorials");
   };
 
   const groupedNodes = allNodes.reduce((acc, node) => {
@@ -403,7 +403,7 @@ export default function SkillTreePage() {
                                   className="w-full mt-3"
                                   onClick={(e) => {
                                     e.stopPropagation();
-                                    setLocation(`/lesson/${node.id}`);
+                                    setLocation(`/tutorial/${node.id}`);
                                   }}
                                   data-testid={`button-unlock-${node.id}`}
                                 >

@@ -19,7 +19,7 @@ import LandingPage from "@/pages/landing";
 import EmployeeDashboard from "@/pages/employee-dashboard";
 import ManagerDashboard from "@/pages/manager-dashboard";
 import OwnerDashboard from "@/pages/owner-dashboard";
-import LessonsPage from "@/pages/lessons";
+import TutorialsPage from "@/pages/tutorials";
 import XpRulesPage from "@/pages/xp-rules";
 import RewardsPage from "@/pages/rewards";
 import DepartmentsPage from "@/pages/departments";
@@ -41,7 +41,7 @@ import CreateAssignmentPage from "@/pages/create-assignment";
 import TakeAssignmentPage from "@/pages/take-assignment";
 import AssignmentDetailsPage from "@/pages/assignment-details";
 import EditAssignmentPage from "@/pages/edit-assignment";
-import LessonDetailPage from "@/pages/lesson-detail";
+import TutorialDetailPage from "@/pages/tutorial-detail";
 import PlaceholderPage from "@/pages/placeholder-page";
 import OnboardingPage from "@/pages/onboarding";
 import InvitePage from "@/pages/invite";
@@ -80,8 +80,8 @@ function Router() {
       {/* Employee Routes */}
       <Route path="/career" component={CareerOverviewPage} />
       <Route path="/skill-tree" component={SkillTreePage} />
-      <Route path="/lesson/:skillId" component={LessonDetailPage} />
-      <Route path="/lessons" component={LessonsPage} />
+      <Route path="/tutorial/:skillId" component={TutorialDetailPage} />
+      <Route path="/tutorials" component={TutorialsPage} />
       <Route path="/assignments/create" component={CreateAssignmentPage} />
       <Route path="/assignments/:id/edit" component={EditAssignmentPage} />
       <Route path="/assignments/:id/take" component={TakeAssignmentPage} />
