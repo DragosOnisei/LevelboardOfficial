@@ -110,8 +110,13 @@ function getNotificationRoute(notification: Notification): string | null {
     case "shift_reminder":
       return "/profile";
     
-    // System notifications - no specific route
+    // System notifications - check if it's a position update by title
     case "system":
+      // Position update notifications should go to career page
+      if (notification.title === "Position Update") {
+        return "/career";
+      }
+      return null;
     default:
       return null;
   }

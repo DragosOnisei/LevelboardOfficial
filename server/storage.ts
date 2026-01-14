@@ -837,6 +837,7 @@ export class DatabaseStorage implements IStorage {
       title: notification.title,
       message: notification.message,
       data: notification.data ?? null,
+      link: notification.link ?? null,
       read: notification.read ?? false,
       createdAt: new Date(),
     };
@@ -4946,6 +4947,7 @@ export class MemStorage implements IStorage {
       title: notification.title,
       message: notification.message,
       data: notification.data ?? null,
+      link: notification.link ?? null,
       read: notification.read ?? false,
       createdAt: new Date(),
     };
