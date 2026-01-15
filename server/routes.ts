@@ -4108,23 +4108,37 @@ export async function registerRoutes(
       
       // Generate signed download URL
       const objectPath = asset.objectKey;
-      // Use the DEFAULT_OBJECT_STORAGE_BUCKET_ID from environment
-      const bucketId = process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID;
-      if (!bucketId) {
+      
+      // The objectPath is in format /objects/uploads/<uuid>
+      // We need to convert it to the actual storage path: PRIVATE_OBJECT_DIR/uploads/<uuid>
+      const privateObjectDir = process.env.PRIVATE_OBJECT_DIR;
+      if (!privateObjectDir) {
         return res.status(500).json({ error: "Object storage not configured" });
       }
-      // Extract object name from path (remove leading /objects/ prefix if present)
-      let objectName = objectPath;
+      
+      // Extract entity ID from /objects/... path
+      let entityId = objectPath;
       if (objectPath.startsWith('/objects/')) {
-        objectName = objectPath.slice('/objects/'.length);
+        entityId = objectPath.slice('/objects/'.length);
       } else if (objectPath.startsWith('objects/')) {
-        objectName = objectPath.slice('objects/'.length);
-      } else if (objectPath.startsWith('/')) {
-        objectName = objectPath.slice(1);
+        entityId = objectPath.slice('objects/'.length);
       }
       
+      // Construct full storage path
+      let fullPath = privateObjectDir;
+      if (!fullPath.endsWith('/')) {
+        fullPath = `${fullPath}/`;
+      }
+      fullPath = `${fullPath}${entityId}`;
+      
+      // Parse into bucket name and object name
+      // fullPath format: /<bucket_name>/<object_name>
+      const pathParts = fullPath.startsWith('/') ? fullPath.slice(1).split('/') : fullPath.split('/');
+      const bucketName = pathParts[0];
+      const objectName = pathParts.slice(1).join('/');
+      
       const request = {
-        bucket_name: bucketId,
+        bucket_name: bucketName,
         object_name: objectName,
         method: "GET",
         expires_at: new Date(Date.now() + 3600 * 1000).toISOString(), // 1 hour expiry
