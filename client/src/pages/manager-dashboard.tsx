@@ -360,12 +360,12 @@ function ProjectSubmissionCard({
         <div className="flex gap-2 items-center">
           <Button 
             size="sm" 
-            variant="outline"
+            className="bg-green-600 hover:bg-green-700 text-white"
             onClick={() => onViewFile(submission)}
             data-testid={`button-view-submission-${submission.id}`}
           >
             <Download className="h-4 w-4 mr-1" />
-            View File
+            Download Project
           </Button>
           <Button 
             size="sm" 
