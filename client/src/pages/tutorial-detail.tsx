@@ -36,10 +36,12 @@ interface QuizQuestion {
 }
 
 interface QuizSubmitResult {
-  score: number;
-  total: number;
+  score: number; // percentage (0-100)
+  correctCount: number;
+  totalQuestions: number;
   passed: boolean;
   xpAwarded: number;
+  requiresProjectSubmission?: boolean;
 }
 
 interface TutorialData {
@@ -253,7 +255,9 @@ export default function TutorialDetailPage() {
         });
         toast({
           title: "Congratulations!",
-          description: `You passed and earned ${result.xpAwarded} XP! (Completed in ${formatTime(finalQuizTime || quizElapsedTime)})`,
+          description: result.requiresProjectSubmission 
+            ? `You have passed the Knowledge Check! (Completed in ${formatTime(finalQuizTime || quizElapsedTime)})`
+            : `You passed and earned ${result.xpAwarded} XP! (Completed in ${formatTime(finalQuizTime || quizElapsedTime)})`,
         });
       } else {
         toast({
@@ -753,11 +757,11 @@ export default function TutorialDetailPage() {
                           )}
                           <div>
                             <p className="font-semibold">
-                              {quizResult.total > 0 ? Math.round((quizResult.score / quizResult.total) * 100) : 0}%
+                              {quizResult.score}%
                             </p>
                           </div>
                         </div>
-                        <Progress value={quizResult.total > 0 ? (quizResult.score / quizResult.total) * 100 : 0} className="h-2" />
+                        <Progress value={quizResult.score} className="h-2" />
                         {!quizResult.passed && (
                           <Button
                             variant="outline"
