@@ -325,3 +325,154 @@ input[type="number"] {
   -moz-appearance: textfield;
   appearance: textfield;
 }
+
+/* Uppy Dashboard Dark Theme Styling */
+.uppy-Dashboard-inner {
+  background-color: hsl(var(--card)) !important;
+  border-color: hsl(var(--border)) !important;
+  border-radius: var(--radius) !important;
+}
+
+.uppy-Dashboard-innerWrap {
+  background-color: hsl(var(--card)) !important;
+}
+
+.uppy-Dashboard-AddFiles {
+  background-color: hsl(var(--card)) !important;
+  border-color: hsl(var(--border)) !important;
+}
+
+.uppy-Dashboard-AddFiles-title {
+  color: hsl(var(--foreground)) !important;
+}
+
+.uppy-Dashboard-browse {
+  color: hsl(var(--primary)) !important;
+}
+
+.uppy-Dashboard-browse:hover {
+  color: hsl(var(--primary)) !important;
+  text-decoration: underline !important;
+}
+
+.uppy-Dashboard-dropFilesHereHint {
+  color: hsl(var(--muted-foreground)) !important;
+  border-color: hsl(var(--primary)) !important;
+}
+
+.uppy-DashboardTab-btn {
+  color: hsl(var(--foreground)) !important;
+}
+
+.uppy-DashboardTab-btn:hover {
+  background-color: hsl(var(--accent)) !important;
+}
+
+.uppy-Dashboard-Item {
+  background-color: hsl(var(--accent)) !important;
+  border-color: hsl(var(--border)) !important;
+}
+
+.uppy-Dashboard-Item-name {
+  color: hsl(var(--foreground)) !important;
+}
+
+.uppy-Dashboard-Item-status {
+  color: hsl(var(--muted-foreground)) !important;
+}
+
+.uppy-Dashboard-Item-action--remove {
+  color: hsl(var(--muted-foreground)) !important;
+}
+
+.uppy-Dashboard-Item-action--remove:hover {
+  color: hsl(var(--destructive)) !important;
+}
+
+.uppy-StatusBar {
+  background-color: hsl(var(--card)) !important;
+  border-color: hsl(var(--border)) !important;
+}
+
+.uppy-StatusBar-content {
+  color: hsl(var(--foreground)) !important;
+}
+
+.uppy-StatusBar-actionBtn--upload {
+  background-color: hsl(var(--primary)) !important;
+  color: hsl(var(--primary-foreground)) !important;
+  border-radius: var(--radius) !important;
+}
+
+.uppy-StatusBar-actionBtn--upload:hover {
+  background-color: hsl(262 83% 65%) !important;
+}
+
+.uppy-StatusBar-progress {
+  background-color: hsl(var(--primary)) !important;
+}
+
+.uppy-DashboardContent-bar {
+  background-color: hsl(var(--card)) !important;
+  border-color: hsl(var(--border)) !important;
+}
+
+.uppy-DashboardContent-title {
+  color: hsl(var(--foreground)) !important;
+}
+
+.uppy-DashboardContent-back {
+  color: hsl(var(--primary)) !important;
+}
+
+.uppy-Dashboard-close {
+  background-color: hsl(var(--background)) !important;
+  color: hsl(var(--foreground)) !important;
+}
+
+.uppy-Dashboard-close:hover {
+  background-color: hsl(var(--accent)) !important;
+}
+
+/* Uppy Modal Overlay */
+.uppy-Dashboard--modal .uppy-Dashboard-overlay {
+  background-color: rgba(0, 0, 0, 0.75) !important;
+}
+
+/* Progress bar styling */
+.uppy-StatusBar.is-uploading .uppy-StatusBar-progress {
+  background-color: hsl(var(--primary)) !important;
+}
+
+.uppy-StatusBar.is-complete .uppy-StatusBar-progress {
+  background-color: hsl(142 76% 36%) !important;
+}
+
+/* File preview styling */
+.uppy-Dashboard-Item-previewInnerWrap {
+  background-color: hsl(var(--accent)) !important;
+}
+
+/* Note and info text */
+.uppy-Dashboard-note {
+  color: hsl(var(--muted-foreground)) !important;
+}
+
+/* Retry and cancel buttons */
+.uppy-StatusBar-actionBtn--retry,
+.uppy-StatusBar-actionBtn--cancel {
+  color: hsl(var(--foreground)) !important;
+}
+
+/* File size and progress text */
+.uppy-StatusBar-statusPrimary,
+.uppy-StatusBar-statusSecondary {
+  color: hsl(var(--muted-foreground)) !important;
+}
+
+/* Done button */
+.uppy-StatusBar-actionBtn--done {
+  background-color: hsl(142 76% 36%) !important;
+  color: white !important;
+  border-radius: var(--radius) !important;
+}
