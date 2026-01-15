@@ -4,7 +4,8 @@ import { motion } from "framer-motion";
 import confetti from "canvas-confetti";
 import {
   ArrowLeft, Play, CheckCircle, XCircle, Plus, Trash2, Save, Pencil,
-  Award, Zap, Layers, Download, Upload, Clock, AlertCircle, FileArchive, Timer
+  Award, Zap, Layers, Download, Upload, Clock, AlertCircle, FileArchive, Timer,
+  CloudUpload, FileVideo, X
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -15,12 +16,17 @@ import { Progress } from "@/components/ui/progress";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useAuth } from "@/lib/auth-context";
 import { useToast } from "@/hooks/use-toast";
-import { useUpload } from "@/hooks/use-upload";
-import { ObjectUploader } from "@/components/ObjectUploader";
 import { allDepartmentSkillTrees, type SkillNode } from "@shared/skill-tree-data";
 
 interface QuizQuestionFromAPI {
@@ -128,6 +134,12 @@ export default function TutorialDetailPage() {
   const [projectWorkElapsedTime, setProjectWorkElapsedTime] = useState(0);
   const [downloadStartedAt, setDownloadStartedAt] = useState<string | null>(null);
   const projectTimerRef = useRef<NodeJS.Timeout | null>(null);
+  
+  const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const uploadDropzoneRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (quizStarted && !quizResult) {
@@ -235,7 +247,87 @@ export default function TutorialDetailPage() {
     };
   }, [projectDownloadStarted, projectSubmission]);
 
-  const { getUploadParameters } = useUpload();
+  const handleFileSelect = (file: File) => {
+    const maxSize = 500 * 1024 * 1024; // 500MB
+    if (file.size > maxSize) {
+      toast({
+        title: "File too large",
+        description: "Maximum file size is 500MB",
+        variant: "destructive",
+      });
+      return;
+    }
+    setSelectedFile(file);
+  };
+
+  const handleUploadSubmit = async () => {
+    if (!selectedFile || !user?.id) return;
+
+    setIsUploading(true);
+    setUploadProgress(0);
+
+    try {
+      const res = await fetch("/api/uploads/request-url", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: selectedFile.name,
+          size: selectedFile.size,
+          contentType: selectedFile.type,
+        }),
+      });
+
+      if (!res.ok) throw new Error("Failed to get upload URL");
+
+      const { uploadURL } = await res.json();
+
+      const xhr = new XMLHttpRequest();
+      xhr.open("PUT", uploadURL, true);
+      xhr.setRequestHeader("Content-Type", selectedFile.type);
+
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable) {
+          const percent = Math.round((e.loaded / e.total) * 100);
+          setUploadProgress(percent);
+        }
+      };
+
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          const objectPath = new URL(uploadURL).pathname;
+          submitProjectMutation.mutate({
+            objectKey: objectPath,
+            fileName: selectedFile.name,
+            fileSize: selectedFile.size,
+          });
+          setUploadDialogOpen(false);
+          setSelectedFile(null);
+          setUploadProgress(0);
+        } else {
+          throw new Error("Upload failed");
+        }
+        setIsUploading(false);
+      };
+
+      xhr.onerror = () => {
+        setIsUploading(false);
+        toast({
+          title: "Upload failed",
+          description: "Please try again",
+          variant: "destructive",
+        });
+      };
+
+      xhr.send(selectedFile);
+    } catch (error) {
+      setIsUploading(false);
+      toast({
+        title: "Upload failed",
+        description: "Please try again",
+        variant: "destructive",
+      });
+    }
+  };
   
   const submitQuizMutation = useMutation({
     mutationFn: async (submitAnswers: Record<string, string>) => {
@@ -436,17 +528,6 @@ export default function TutorialDetailPage() {
     }
   };
 
-  const handleProjectUploadComplete = (result: any) => {
-    const file = result.successful?.[0];
-    if (file) {
-      const objectPath = new URL(file.uploadURL).pathname;
-      submitProjectMutation.mutate({
-        objectKey: objectPath,
-        fileName: file.name,
-        fileSize: file.size,
-      });
-    }
-  };
   
   const handleSubmitQuiz = () => {
     submitQuizMutation.mutate(answers);
@@ -986,16 +1067,13 @@ export default function TutorialDetailPage() {
                         <p className="text-sm text-muted-foreground mb-2">
                           Please review the feedback and submit a new video:
                         </p>
-                        <ObjectUploader
-                          maxNumberOfFiles={1}
-                          maxFileSize={524288000}
-                          onGetUploadParameters={getUploadParameters}
-                          onComplete={handleProjectUploadComplete}
+                        <Button
+                          onClick={() => setUploadDialogOpen(true)}
                           data-testid="button-submit-project"
                         >
                           <Upload className="h-4 w-4 mr-2" />
                           Resubmit Video
-                        </ObjectUploader>
+                        </Button>
                       </div>
                     )}
                   </div>
@@ -1004,16 +1082,13 @@ export default function TutorialDetailPage() {
                     <p className="text-sm text-muted-foreground">
                       Upload a video demonstrating your completed project work.
                     </p>
-                    <ObjectUploader
-                      maxNumberOfFiles={1}
-                      maxFileSize={524288000}
-                      onGetUploadParameters={getUploadParameters}
-                      onComplete={handleProjectUploadComplete}
+                    <Button
+                      onClick={() => setUploadDialogOpen(true)}
                       data-testid="button-submit-project"
                     >
                       <Upload className="h-4 w-4 mr-2" />
                       Upload Video Submission
-                    </ObjectUploader>
+                    </Button>
                   </div>
                 )}
               </div>
@@ -1034,6 +1109,114 @@ export default function TutorialDetailPage() {
           </Card>
         </motion.div>
       )}
+
+      <Dialog open={uploadDialogOpen} onOpenChange={(open) => {
+        if (!isUploading) {
+          setUploadDialogOpen(open);
+          if (!open) {
+            setSelectedFile(null);
+            setUploadProgress(0);
+          }
+        }
+      }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Upload Video Submission</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Video File</Label>
+              <div
+                ref={uploadDropzoneRef}
+                className={`border-2 border-dashed rounded-lg p-8 text-center cursor-pointer transition-colors ${
+                  isUploading ? "opacity-50 cursor-not-allowed" : "hover-elevate"
+                } ${selectedFile ? "border-green-500 bg-green-50 dark:bg-green-900/20" : "border-muted-foreground/25"}`}
+                onClick={() => {
+                  if (!isUploading) {
+                    const input = document.createElement("input");
+                    input.type = "file";
+                    input.accept = "video/*,.mp4,.mov,.avi,.mkv,.webm";
+                    input.onchange = (e) => {
+                      const file = (e.target as HTMLInputElement).files?.[0];
+                      if (file) handleFileSelect(file);
+                    };
+                    input.click();
+                  }
+                }}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (uploadDropzoneRef.current && !isUploading) {
+                    uploadDropzoneRef.current.classList.add("border-primary", "bg-primary/5");
+                  }
+                }}
+                onDragLeave={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (uploadDropzoneRef.current) {
+                    uploadDropzoneRef.current.classList.remove("border-primary", "bg-primary/5");
+                  }
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (uploadDropzoneRef.current) {
+                    uploadDropzoneRef.current.classList.remove("border-primary", "bg-primary/5");
+                  }
+                  const file = e.dataTransfer.files?.[0];
+                  if (file && !isUploading) {
+                    handleFileSelect(file);
+                  }
+                }}
+                data-testid="dropzone-video-file"
+              >
+                {isUploading ? (
+                  <div className="flex flex-col items-center gap-3">
+                    <div className="animate-spin h-8 w-8 border-2 border-primary border-t-transparent rounded-full" />
+                    <p className="text-sm text-muted-foreground">Uploading... {uploadProgress}%</p>
+                    <Progress value={uploadProgress} className="w-48" />
+                  </div>
+                ) : selectedFile ? (
+                  <div className="flex flex-col items-center gap-2">
+                    <FileVideo className="h-10 w-10 text-green-600 dark:text-green-400" />
+                    <p className="font-medium">{selectedFile.name}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB
+                    </p>
+                    <p className="text-xs text-muted-foreground">Click to replace</p>
+                  </div>
+                ) : (
+                  <div className="flex flex-col items-center gap-2">
+                    <CloudUpload className="h-10 w-10 text-muted-foreground" />
+                    <p className="font-medium">Drop file here or click to upload</p>
+                    <p className="text-sm text-muted-foreground">MP4, MOV, AVI, MKV, WebM (max 500MB)</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setUploadDialogOpen(false);
+                setSelectedFile(null);
+              }}
+              disabled={isUploading}
+              data-testid="button-cancel-upload"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleUploadSubmit}
+              disabled={!selectedFile || isUploading}
+              data-testid="button-confirm-upload"
+            >
+              {isUploading ? "Uploading..." : "Upload"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
