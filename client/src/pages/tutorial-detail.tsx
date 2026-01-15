@@ -243,27 +243,57 @@ export default function TutorialDetailPage() {
       if (timerIntervalRef.current) {
         clearInterval(timerIntervalRef.current);
       }
-      const res = await apiRequest("POST", `/api/skill-tutorials/${skillId}/submit`, {
-        userId: user?.id,
-        answers: submitAnswers,
-        timeTaken: quizElapsedTime,
+      const res = await fetch(`/api/skill-tutorials/${skillId}/submit`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userId: user?.id,
+          answers: submitAnswers,
+          timeTaken: quizElapsedTime,
+        }),
+        credentials: "include",
       });
-      return res.json();
+      const data = await res.json();
+      
+      // Handle "Already completed" as a success case
+      if (res.status === 400 && data.error === "Already completed" && data.completion) {
+        return {
+          passed: data.completion.passed,
+          score: data.completion.quizScore,
+          xpAwarded: data.completion.xpAwarded || 0,
+          completion: data.completion,
+          alreadyCompleted: true,
+          requiresProjectSubmission: !!projectAsset,
+        };
+      }
+      
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to submit quiz");
+      }
+      return data;
     },
-    onSuccess: (result: QuizSubmitResult) => {
+    onSuccess: (result: QuizSubmitResult & { alreadyCompleted?: boolean }) => {
       setQuizResult(result);
       if (result.passed) {
-        confetti({
-          particleCount: 100,
-          spread: 70,
-          origin: { y: 0.6 },
-        });
-        toast({
-          title: "Congratulations!",
-          description: result.requiresProjectSubmission 
-            ? `You have passed the Knowledge Check! (Completed in ${formatTime(finalQuizTime || quizElapsedTime)})`
-            : `You passed and earned ${result.xpAwarded} XP! (Completed in ${formatTime(finalQuizTime || quizElapsedTime)})`,
-        });
+        if (result.alreadyCompleted) {
+          // Already passed before - just refresh the data and inform user
+          toast({
+            title: "Quiz Already Passed",
+            description: "You've already passed this quiz. You can proceed to download the project files.",
+          });
+        } else {
+          confetti({
+            particleCount: 100,
+            spread: 70,
+            origin: { y: 0.6 },
+          });
+          toast({
+            title: "Congratulations!",
+            description: result.requiresProjectSubmission 
+              ? `You have passed the Knowledge Check! (Completed in ${formatTime(finalQuizTime || quizElapsedTime)})`
+              : `You passed and earned ${result.xpAwarded} XP! (Completed in ${formatTime(finalQuizTime || quizElapsedTime)})`,
+          });
+        }
       } else {
         toast({
           title: "Not Quite There Yet",
