@@ -189,7 +189,12 @@ export default function TutorialDetailPage() {
   });
   
   const { data: completionData } = useQuery<CompletionData>({
-    queryKey: ["/api/skill-tutorials", skillId, "completion", { userId: user?.id }],
+    queryKey: ["/api/skill-tutorials", skillId, "completion", user?.id],
+    queryFn: async () => {
+      const res = await fetch(`/api/skill-tutorials/${skillId}/completion/${user?.id}`);
+      if (!res.ok) return null;
+      return res.json();
+    },
     enabled: !!skillId && !!user?.id,
   });
 
