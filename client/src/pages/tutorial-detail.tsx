@@ -5,7 +5,7 @@ import confetti from "canvas-confetti";
 import {
   ArrowLeft, Play, CheckCircle, XCircle, Plus, Trash2, Save, Pencil,
   Award, Zap, Layers, Download, Upload, Clock, AlertCircle, FileArchive, Timer,
-  CloudUpload, FileVideo, X
+  CloudUpload
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -248,11 +248,11 @@ export default function TutorialDetailPage() {
   }, [projectDownloadStarted, projectSubmission]);
 
   const handleFileSelect = (file: File) => {
-    const maxSize = 500 * 1024 * 1024; // 500MB
+    const maxSize = 1024 * 1024 * 1024; // 1GB
     if (file.size > maxSize) {
       toast({
         title: "File too large",
-        description: "Maximum file size is 500MB",
+        description: "Maximum file size is 1GB",
         variant: "destructive",
       });
       return;
@@ -1065,14 +1065,14 @@ export default function TutorialDetailPage() {
                     {projectSubmission.status === "rejected" && (
                       <div className="pt-2">
                         <p className="text-sm text-muted-foreground mb-2">
-                          Please review the feedback and submit a new video:
+                          Please review the feedback and submit new project files:
                         </p>
                         <Button
                           onClick={() => setUploadDialogOpen(true)}
                           data-testid="button-submit-project"
                         >
                           <Upload className="h-4 w-4 mr-2" />
-                          Resubmit Video
+                          Resubmit Project
                         </Button>
                       </div>
                     )}
@@ -1080,14 +1080,14 @@ export default function TutorialDetailPage() {
                 ) : (
                   <div className="space-y-3">
                     <p className="text-sm text-muted-foreground">
-                      Upload a video demonstrating your completed project work.
+                      Upload your completed project files as a ZIP archive.
                     </p>
                     <Button
                       onClick={() => setUploadDialogOpen(true)}
                       data-testid="button-submit-project"
                     >
                       <Upload className="h-4 w-4 mr-2" />
-                      Upload Video Submission
+                      Upload Project Submission
                     </Button>
                   </div>
                 )}
@@ -1121,11 +1121,11 @@ export default function TutorialDetailPage() {
       }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Upload Video Submission</DialogTitle>
+            <DialogTitle>Upload Project Submission</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label>Video File</Label>
+              <Label>Project Files (ZIP)</Label>
               <div
                 ref={uploadDropzoneRef}
                 className={`border-2 border-dashed rounded-lg p-8 text-center cursor-pointer transition-colors ${
@@ -1135,7 +1135,7 @@ export default function TutorialDetailPage() {
                   if (!isUploading) {
                     const input = document.createElement("input");
                     input.type = "file";
-                    input.accept = "video/*,.mp4,.mov,.avi,.mkv,.webm";
+                    input.accept = ".zip,application/zip,application/x-zip-compressed";
                     input.onchange = (e) => {
                       const file = (e.target as HTMLInputElement).files?.[0];
                       if (file) handleFileSelect(file);
@@ -1178,7 +1178,7 @@ export default function TutorialDetailPage() {
                   </div>
                 ) : selectedFile ? (
                   <div className="flex flex-col items-center gap-2">
-                    <FileVideo className="h-10 w-10 text-green-600 dark:text-green-400" />
+                    <FileArchive className="h-10 w-10 text-green-600 dark:text-green-400" />
                     <p className="font-medium">{selectedFile.name}</p>
                     <p className="text-sm text-muted-foreground">
                       {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB
@@ -1189,7 +1189,7 @@ export default function TutorialDetailPage() {
                   <div className="flex flex-col items-center gap-2">
                     <CloudUpload className="h-10 w-10 text-muted-foreground" />
                     <p className="font-medium">Drop file here or click to upload</p>
-                    <p className="text-sm text-muted-foreground">MP4, MOV, AVI, MKV, WebM (max 500MB)</p>
+                    <p className="text-sm text-muted-foreground">ZIP files only (max 1GB)</p>
                   </div>
                 )}
               </div>
