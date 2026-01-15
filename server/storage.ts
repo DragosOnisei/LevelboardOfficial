@@ -1933,7 +1933,9 @@ export class DatabaseStorage implements IStorage {
       .where(and(
         eq(skillCompletions.userId, userId),
         eq(skillCompletions.skillId, skillId)
-      ));
+      ))
+      .orderBy(desc(skillCompletions.completedAt))
+      .limit(1);
     return result;
   }
 
