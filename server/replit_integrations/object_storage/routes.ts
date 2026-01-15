@@ -45,7 +45,8 @@ export function registerObjectStorageRoutes(app: Express): void {
         });
       }
 
-      const uploadURL = await objectStorageService.getObjectEntityUploadURL();
+      // Pass the original filename to preserve it in the storage path
+      const uploadURL = await objectStorageService.getObjectEntityUploadURL(name);
 
       // Extract object path from the presigned URL for later reference
       const objectPath = objectStorageService.normalizeObjectEntityPath(uploadURL);

@@ -131,7 +131,7 @@ export class ObjectStorageService {
   }
 
   // Gets the upload URL for an object entity.
-  async getObjectEntityUploadURL(): Promise<string> {
+  async getObjectEntityUploadURL(originalFilename?: string): Promise<string> {
     const privateObjectDir = this.getPrivateObjectDir();
     if (!privateObjectDir) {
       throw new Error(
@@ -141,7 +141,14 @@ export class ObjectStorageService {
     }
 
     const objectId = randomUUID();
-    const fullPath = `${privateObjectDir}/uploads/${objectId}`;
+    // Include original filename if provided, otherwise just use UUID
+    let filename = objectId;
+    if (originalFilename) {
+      // Sanitize filename to remove problematic characters
+      const sanitized = originalFilename.replace(/[^a-zA-Z0-9._-]/g, '_');
+      filename = `${objectId}-${sanitized}`;
+    }
+    const fullPath = `${privateObjectDir}/uploads/${filename}`;
 
     const { bucketName, objectName } = parseObjectPath(fullPath);
 
