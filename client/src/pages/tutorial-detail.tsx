@@ -734,7 +734,28 @@ export default function TutorialDetailPage() {
               </div>
             ) : quizQuestions.length > 0 ? (
               <div className="space-y-6">
-                {!quizStarted && !quizResult && !completionData?.completed ? (
+                {/* Quiz already passed from previous session - show completed state */}
+                {quizPassed && !quizStarted && !quizResult ? (
+                  <div className="text-center py-8">
+                    <div className="p-4 rounded-full bg-green-500/10 w-16 h-16 mx-auto mb-4 flex items-center justify-center">
+                      <CheckCircle className="h-8 w-8 text-green-500" />
+                    </div>
+                    <h3 className="text-lg font-semibold mb-2 text-green-600 dark:text-green-400">Knowledge Check Completed</h3>
+                    <p className="text-muted-foreground mb-2">
+                      You have already passed this quiz with a score of {completionData?.quizScore || 100}%.
+                    </p>
+                    {completionData?.quizDurationSeconds && (
+                      <p className="text-sm text-muted-foreground">
+                        Completed in {formatTime(completionData.quizDurationSeconds)}
+                      </p>
+                    )}
+                    {projectAsset && (
+                      <p className="text-sm text-primary mt-4">
+                        Scroll down to download your project files and complete the next step.
+                      </p>
+                    )}
+                  </div>
+                ) : !quizStarted && !quizResult ? (
                   <div className="text-center py-8">
                     <div className="p-4 rounded-full bg-primary/10 w-16 h-16 mx-auto mb-4 flex items-center justify-center">
                       <Play className="h-8 w-8 text-primary" />
