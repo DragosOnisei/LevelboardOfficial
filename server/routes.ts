@@ -4108,12 +4108,23 @@ export async function registerRoutes(
       
       // Generate signed download URL
       const objectPath = asset.objectKey;
-      const pathParts = objectPath.startsWith('/') ? objectPath.slice(1).split('/') : objectPath.split('/');
-      const bucketName = pathParts[0];
-      const objectName = pathParts.slice(1).join('/');
+      // Use the DEFAULT_OBJECT_STORAGE_BUCKET_ID from environment
+      const bucketId = process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID;
+      if (!bucketId) {
+        return res.status(500).json({ error: "Object storage not configured" });
+      }
+      // Extract object name from path (remove leading /objects/ prefix if present)
+      let objectName = objectPath;
+      if (objectPath.startsWith('/objects/')) {
+        objectName = objectPath.slice('/objects/'.length);
+      } else if (objectPath.startsWith('objects/')) {
+        objectName = objectPath.slice('objects/'.length);
+      } else if (objectPath.startsWith('/')) {
+        objectName = objectPath.slice(1);
+      }
       
       const request = {
-        bucket_name: bucketName,
+        bucket_name: bucketId,
         object_name: objectName,
         method: "GET",
         expires_at: new Date(Date.now() + 3600 * 1000).toISOString(), // 1 hour expiry
