@@ -4437,9 +4437,9 @@ export async function registerRoutes(
         return res.status(500).json({ error: "Failed to generate download URL" });
       }
       
-      const { url } = await response.json();
+      const { signed_url } = await response.json();
       res.json({ 
-        downloadUrl: url, 
+        downloadUrl: signed_url, 
         fileName: submission.fileName,
         fileSize: submission.fileSize 
       });
