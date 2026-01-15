@@ -4362,6 +4362,93 @@ export async function registerRoutes(
     }
   });
 
+  // Download project submission file (for managers)
+  app.get("/api/project-submissions/:submissionId/download", async (req, res) => {
+    try {
+      const { submissionId } = req.params;
+      const { companyId } = await getTenantContext(req);
+      
+      if (!companyId) {
+        return res.status(401).json({ error: "Company context required" });
+      }
+      
+      // Get the submission
+      const allSubmissions = await storage.getPendingProjectSubmissions(companyId);
+      const submission = allSubmissions.find(s => s.id === submissionId);
+      
+      if (!submission) {
+        return res.status(404).json({ error: "Submission not found" });
+      }
+      
+      const privateObjectDir = process.env.PRIVATE_OBJECT_DIR;
+      if (!privateObjectDir) {
+        return res.status(500).json({ error: "Object storage not configured" });
+      }
+      
+      let objectPath = submission.objectKey;
+      
+      // Normalize the path - handle both old and new formats
+      // Old format: /bucket-name/.private/uploads/uuid (full GCS path)
+      // New format: /objects/uploads/uuid (our API path format)
+      
+      let entityId: string;
+      if (objectPath.includes('.private/uploads/')) {
+        // Extract the UUID from the old format
+        const match = objectPath.match(/\.private\/uploads\/([^\/]+)/);
+        entityId = match ? `uploads/${match[1]}` : objectPath;
+      } else if (objectPath.startsWith('/objects/')) {
+        entityId = objectPath.slice('/objects/'.length);
+      } else if (objectPath.startsWith('objects/')) {
+        entityId = objectPath.slice('objects/'.length);
+      } else {
+        entityId = objectPath;
+      }
+      
+      // Construct full storage path
+      let fullPath = privateObjectDir;
+      if (!fullPath.endsWith('/')) {
+        fullPath = `${fullPath}/`;
+      }
+      fullPath = `${fullPath}${entityId}`;
+      
+      // Parse into bucket name and object name
+      const pathParts = fullPath.startsWith('/') ? fullPath.slice(1).split('/') : fullPath.split('/');
+      const bucketName = pathParts[0];
+      const objectName = pathParts.slice(1).join('/');
+      
+      const request = {
+        bucket_name: bucketName,
+        object_name: objectName,
+        method: "GET",
+        expires_at: new Date(Date.now() + 3600 * 1000).toISOString(), // 1 hour expiry
+      };
+      
+      const response = await fetch(
+        `${REPLIT_SIDECAR_ENDPOINT}/object-storage/signed-object-url`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(request),
+        }
+      );
+      
+      if (!response.ok) {
+        console.error("Failed to generate signed URL:", await response.text());
+        return res.status(500).json({ error: "Failed to generate download URL" });
+      }
+      
+      const { url } = await response.json();
+      res.json({ 
+        downloadUrl: url, 
+        fileName: submission.fileName,
+        fileSize: submission.fileSize 
+      });
+    } catch (error) {
+      console.error("Download submission error:", error);
+      res.status(500).json({ error: "Failed to generate download link" });
+    }
+  });
+
   // Approve/reject submission (manager)
   app.post("/api/project-submissions/:submissionId/review", async (req, res) => {
     try {

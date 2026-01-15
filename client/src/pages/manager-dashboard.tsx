@@ -618,12 +618,22 @@ export default function ManagerDashboard() {
     });
   };
 
-  const handleViewSubmissionFile = (submission: ProjectSubmission) => {
-    // Object storage serves files directly via /objects/:path
-    const objectUrl = submission.objectKey.startsWith('/') 
-      ? submission.objectKey 
-      : `/objects/${submission.objectKey}`;
-    window.open(objectUrl, '_blank');
+  const handleViewSubmissionFile = async (submission: ProjectSubmission) => {
+    try {
+      const response = await fetch(`/api/project-submissions/${submission.id}/download`);
+      if (!response.ok) {
+        throw new Error('Failed to get download link');
+      }
+      const { downloadUrl } = await response.json();
+      window.open(downloadUrl, '_blank');
+    } catch (error) {
+      console.error('Download error:', error);
+      toast({
+        title: "Download Failed",
+        description: "Unable to download the file. Please try again.",
+        variant: "destructive",
+      });
+    }
   };
 
   if (!user) return null;

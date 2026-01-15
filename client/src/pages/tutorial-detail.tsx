@@ -283,7 +283,7 @@ export default function TutorialDetailPage() {
 
       if (!res.ok) throw new Error("Failed to get upload URL");
 
-      const { uploadURL } = await res.json();
+      const { uploadURL, objectPath } = await res.json();
 
       const xhr = new XMLHttpRequest();
       xhr.open("PUT", uploadURL, true);
@@ -298,7 +298,6 @@ export default function TutorialDetailPage() {
 
       xhr.onload = () => {
         if (xhr.status >= 200 && xhr.status < 300) {
-          const objectPath = new URL(uploadURL).pathname;
           submitProjectMutation.mutate({
             objectKey: objectPath,
             fileName: selectedFile.name,
