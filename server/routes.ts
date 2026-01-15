@@ -7079,13 +7079,20 @@ export async function registerRoutes(
                 });
               }
               
+              // Format overtime as hours and minutes
+              const overtimeHours = Math.floor(overtimeMinutes / 60);
+              const overtimeMins = overtimeMinutes % 60;
+              const overtimeFormatted = overtimeHours > 0 
+                ? `${overtimeHours}h ${overtimeMins}m` 
+                : `${overtimeMins}m`;
+              
               // Award coins
               await storage.addCoins(
                 userRecord.id,
                 companyId,
                 coinsAwarded,
                 "overtime",
-                `Earned ${coinsAwarded} coins for ${overtimeMinutes} minutes of overtime${isHolidayDay ? ` (${holidayName || 'Holiday'})` : isWeekendDay ? ' (Weekend)' : ''}`,
+                `Earned ${coinsAwarded} coins for ${overtimeFormatted} of overtime${isHolidayDay ? ` (${holidayName || 'Holiday'})` : isWeekendDay ? ' (Weekend)' : ''}`,
                 overtimeSession.id
               );
               
@@ -7102,7 +7109,7 @@ export async function registerRoutes(
                 userId: userRecord.id,
                 type: "coins_earned" as const,
                 title: "Coins Earned!",
-                message: `You earned ${coinsAwarded} coin${coinsAwarded > 1 ? 's' : ''} for ${overtimeMinutes} minutes of overtime!${isWeekendDay ? ' (2x Weekend Bonus)' : ''}${isHolidayDay ? ` (2x Holiday Bonus - ${holidayName || 'Holiday'})` : ''}`,
+                message: `You earned ${coinsAwarded} coin${coinsAwarded > 1 ? 's' : ''} for ${overtimeFormatted} of overtime!${isWeekendDay ? ' (2x Weekend Bonus)' : ''}${isHolidayDay ? ` (2x Holiday Bonus - ${holidayName || 'Holiday'})` : ''}`,
                 link: "/rewards",
                 data: { 
                   amount: coinsAwarded, 
