@@ -4326,23 +4326,36 @@ export async function registerRoutes(
       
       const submissions = await storage.getPendingProjectSubmissions(companyId);
       
-      // Join with user info for display
-      const submissionsWithUser = await Promise.all(
+      // Import skill tree data to get skill names
+      const { allDepartmentSkillTrees } = await import("@shared/skill-tree-data");
+      
+      // Helper function to find skill name
+      const getSkillName = (skillId: string): string => {
+        for (const dept of allDepartmentSkillTrees) {
+          for (const path of dept.paths) {
+            const node = path.nodes.find(n => n.id === skillId);
+            if (node) {
+              return node.name;
+            }
+          }
+        }
+        return skillId; // Fallback to ID if not found
+      };
+      
+      // Join with user info and skill name for display
+      const submissionsWithDetails = await Promise.all(
         submissions.map(async (submission) => {
           const user = await storage.getUser(submission.userId);
           return {
             ...submission,
-            user: user ? {
-              id: user.id,
-              displayName: user.displayName,
-              email: user.email,
-              avatar: user.avatar,
-            } : null,
+            userName: user?.displayName || null,
+            userAvatar: user?.avatar || null,
+            skillName: getSkillName(submission.skillId),
           };
         })
       );
       
-      res.json(submissionsWithUser);
+      res.json(submissionsWithDetails);
     } catch (error) {
       console.error("Get pending submissions error:", error);
       res.status(500).json({ error: "Failed to get pending submissions" });
