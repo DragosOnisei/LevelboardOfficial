@@ -325,6 +325,7 @@ export function ShiftControls({ userRole = "employee", viewOnly = false, targetU
       queryClient.invalidateQueries({ queryKey: ["/api/shifts/department-history"] });
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
       queryClient.invalidateQueries({ queryKey: ["/api/coins/balance"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/me"] });
       const summary = data.summary;
       const workHours = Math.floor(summary.actualWorkSeconds / 3600);
       const workMinutes = Math.floor((summary.actualWorkSeconds % 3600) / 60);
