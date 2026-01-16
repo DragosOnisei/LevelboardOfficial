@@ -2346,10 +2346,14 @@ export async function registerRoutes(
       const notifications = await storage.getNotifications(userId);
       const houseAssignmentNotifications = notifications.filter(n => n.type === "house_assigned");
       
+      // Get skill learning activities
+      const skillCompletions = await storage.getAllSkillCompletions(userId);
+      const projectSubmissions = await storage.getAllTutorialProjectSubmissions(userId);
+      
       // Combine all activities into a unified format
       interface UnifiedActivity {
         id: string;
-        type: 'xp' | 'points' | 'coins' | 'shift' | 'house';
+        type: 'xp' | 'points' | 'coins' | 'shift' | 'house' | 'skill';
         title: string;
         description: string;
         amount?: number;
@@ -2439,6 +2443,88 @@ export async function registerRoutes(
             unit: 'hours',
             positive: true,
             createdAt: shift.shiftEndAt,
+          });
+        }
+      }
+      
+      // Add skill learning activities
+      for (const completion of skillCompletions) {
+        const skillName = getSkillNameById(completion.skillId);
+        
+        // Activity for starting learning (when completion record was created)
+        unifiedActivities.push({
+          id: `${completion.id}-started`,
+          type: 'skill',
+          title: `Started learning: ${skillName}`,
+          description: 'Skill tutorial started',
+          positive: true,
+          createdAt: completion.createdAt || completion.completedAt,
+        });
+        
+        // Activity for passing the quiz
+        if (completion.passed && completion.completedAt) {
+          unifiedActivities.push({
+            id: `${completion.id}-quiz`,
+            type: 'skill',
+            title: `Knowledge check passed: ${skillName}`,
+            description: `Score: ${completion.quizScore || 0}%`,
+            positive: true,
+            createdAt: completion.completedAt,
+          });
+        }
+        
+        // Activity for skill completion/approval (if approved)
+        if (completion.status === 'approved' && completion.approvedAt) {
+          unifiedActivities.push({
+            id: `${completion.id}-approved`,
+            type: 'skill',
+            title: `Skill acquired: ${skillName}`,
+            description: `+${completion.xpAwarded || 0} XP earned`,
+            amount: completion.xpAwarded || 0,
+            unit: 'XP',
+            positive: true,
+            createdAt: completion.approvedAt,
+          });
+        }
+      }
+      
+      // Add project submission activities
+      for (const submission of projectSubmissions) {
+        const skillName = getSkillNameById(submission.skillId);
+        
+        // Activity for submitting project
+        if (submission.submittedAt) {
+          unifiedActivities.push({
+            id: `${submission.id}-submitted`,
+            type: 'skill',
+            title: `Project submitted: ${skillName}`,
+            description: 'Awaiting manager review',
+            positive: true,
+            createdAt: submission.submittedAt,
+          });
+        }
+        
+        // Activity for project approval
+        if (submission.status === 'approved' && submission.reviewedAt) {
+          unifiedActivities.push({
+            id: `${submission.id}-approved`,
+            type: 'skill',
+            title: `Project approved: ${skillName}`,
+            description: 'Project work completed successfully',
+            positive: true,
+            createdAt: submission.reviewedAt,
+          });
+        }
+        
+        // Activity for project rejection (needs revision)
+        if (submission.status === 'rejected' && submission.reviewedAt) {
+          unifiedActivities.push({
+            id: `${submission.id}-rejected`,
+            type: 'skill',
+            title: `Project needs revision: ${skillName}`,
+            description: submission.feedback || 'Please review and resubmit',
+            positive: false,
+            createdAt: submission.reviewedAt,
           });
         }
       }
