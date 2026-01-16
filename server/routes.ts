@@ -4509,18 +4509,127 @@ export async function registerRoutes(
           reviewedBy: reviewerId,
         });
         
-        // Update skillCompletion status to "approved"
+        // Get skill info to determine XP reward
+        const skillId = targetSubmission.skillId;
+        const skillName = getSkillNameById(skillId);
+        
+        // Determine XP to award - check custom skills first, then static skills
+        let xpToAward = 0;
+        const allCustomSkills = await storage.getAllCustomSkills(companyId || undefined);
+        const customSkill = allCustomSkills.find(s => `custom-${s.id}` === skillId);
+        
+        if (customSkill) {
+          xpToAward = customSkill.xpReward;
+        } else {
+          // Look up XP reward from static skill tree data
+          for (const dept of allDepartmentSkillTrees) {
+            for (const path of dept.paths) {
+              const node = path.nodes.find(n => n.id === skillId);
+              if (node) {
+                xpToAward = node.xpReward;
+                break;
+              }
+            }
+            if (xpToAward > 0) break;
+          }
+          // Default if not found
+          if (xpToAward === 0) xpToAward = 50;
+        }
+        
+        // Update skillCompletion status to "approved" and set XP awarded
         const skillCompletion = await storage.getSkillCompletion(targetSubmission.userId, targetSubmission.skillId);
         if (skillCompletion) {
           await storage.updateSkillCompletion(skillCompletion.id, {
             status: "approved",
             approvedAt: new Date(),
             approvedBy: reviewerId,
+            xpAwarded: xpToAward,
+          });
+        }
+        
+        // Award XP to the user
+        if (user && xpToAward > 0) {
+          const newTotalXp = (user.totalXpLifetime || 0) + xpToAward;
+          const progressionUpdates = getProgressionUpdates(
+            newTotalXp,
+            user.role || "employee",
+            user.currentRank || "Entry",
+            user.currentLevel || 1
+          );
+          
+          await storage.updateUser(targetSubmission.userId, {
+            currentPoints: (user.currentPoints || 0) + xpToAward,
+            totalXpLifetime: newTotalXp,
+            currentRank: progressionUpdates.currentRank,
+            currentLevel: progressionUpdates.currentLevel,
+          });
+          
+          // Create XP event
+          await storage.createXpEvent({
+            userId: targetSubmission.userId,
+            source: "skill_completed",
+            amount: xpToAward,
+            reason: `Completed skill tutorial: ${skillName}`,
+          });
+          
+          // Create level up notification if applicable
+          if (progressionUpdates.leveledUp) {
+            await storage.createNotification({
+              userId: targetSubmission.userId,
+              type: "level_up",
+              title: progressionUpdates.rankedUp ? "Rank Up!" : "Level Up!",
+              message: progressionUpdates.rankedUp 
+                ? `Congratulations! You've advanced to ${progressionUpdates.currentRank} Level ${progressionUpdates.currentLevel}!`
+                : `You've reached Level ${progressionUpdates.currentLevel}!`,
+              data: { currentRank: progressionUpdates.currentRank, currentLevel: progressionUpdates.currentLevel, totalXp: newTotalXp },
+            });
+          }
+          
+          // Award skill badge
+          const allBadges = await storage.getBadges();
+          let skillBadge = allBadges.find(b => b.name === skillName && b.rarity === "normal");
+          if (!skillBadge) {
+            skillBadge = await storage.createBadge({
+              name: skillName,
+              description: `Completed ${skillName} skill tutorial`,
+              icon: "Star",
+              category: "achievement",
+              rarity: "normal",
+              isSystemBadge: true,
+            });
+          }
+          
+          // Award badge to user if they don't already have it
+          const userBadges = await storage.getUserBadges(targetSubmission.userId);
+          const alreadyHasBadge = userBadges.some(ub => ub.badgeId === skillBadge!.id);
+          if (!alreadyHasBadge) {
+            await storage.awardBadge({
+              userId: targetSubmission.userId,
+              badgeId: skillBadge.id,
+              reason: `Completed ${skillName} skill with approved project`,
+            });
+            
+            // Create notification for badge
+            await storage.createNotification({
+              userId: targetSubmission.userId,
+              type: "badge_unlock",
+              title: "Badge Earned!",
+              message: `You earned the "${skillName}" badge!`,
+              data: { badgeId: skillBadge.id, badgeName: skillName, rarity: "normal" },
+            });
+          }
+          
+          // Create XP notification
+          await storage.createNotification({
+            userId: targetSubmission.userId,
+            type: "xp_gain",
+            title: `+${xpToAward} XP Earned!`,
+            message: `You earned ${xpToAward} XP for completing the ${skillName} skill!`,
+            data: { xpAmount: xpToAward, skillId, skillName },
           });
         }
         
         // Notify employee of approval
-        const skillName = getSkillNameById(targetSubmission.skillId);
         await storage.createNotification({
           userId: targetSubmission.userId,
           type: "system",
@@ -4533,11 +4642,11 @@ export async function registerRoutes(
         // Send push notification
         sendPushNotification(targetSubmission.userId, {
           title: "Project Approved!",
-          message: `Your project submission has been approved!`,
+          message: `Your project submission has been approved! +${xpToAward} XP`,
           link: `/skill-tree`,
         }).catch(err => console.error("Push notification error:", err));
         
-        res.json({ success: true, status: "approved" });
+        res.json({ success: true, status: "approved", xpAwarded: xpToAward });
       } else {
         // Reject
         await storage.updateTutorialProjectSubmission(submissionId, {
