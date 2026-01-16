@@ -10,6 +10,21 @@ import { authStorage } from "./replit_integrations/auth/storage";
 import { format } from "date-fns";
 import { sendPushNotification, getVapidPublicKey } from './pushService';
 import { calculateProgression, synchronizeUserProgression, getProgressionUpdates } from './xp-progression-service';
+import { allDepartmentSkillTrees } from "@shared/skill-tree-data";
+
+// Helper to get skill name by ID from skill tree data
+function getSkillNameById(skillId: string): string {
+  for (const dept of allDepartmentSkillTrees) {
+    for (const path of dept.paths) {
+      for (const node of path.nodes) {
+        if (node.id === skillId) {
+          return node.name;
+        }
+      }
+    }
+  }
+  return skillId; // fallback to ID if not found
+}
 
 const REPLIT_SIDECAR_ENDPOINT = "http://127.0.0.1:1106";
 
@@ -4505,11 +4520,12 @@ export async function registerRoutes(
         }
         
         // Notify employee of approval
+        const skillName = getSkillNameById(targetSubmission.skillId);
         await storage.createNotification({
           userId: targetSubmission.userId,
           type: "system",
           title: "Project Approved!",
-          message: `Your project submission for skill "${targetSubmission.skillId}" has been approved by ${reviewer?.displayName || "a manager"}.`,
+          message: `Your project submission for skill "${skillName}" has been approved by ${reviewer?.displayName || "a manager"}.`,
           link: `/skill-tree`,
           data: { skillId: targetSubmission.skillId, submissionId },
         });
@@ -4540,11 +4556,12 @@ export async function registerRoutes(
         }
         
         // Notify employee of rejection
+        const rejectedSkillName = getSkillNameById(targetSubmission.skillId);
         await storage.createNotification({
           userId: targetSubmission.userId,
           type: "system",
           title: "Project Needs Revision",
-          message: `Your project submission for skill "${targetSubmission.skillId}" was not approved. Feedback: ${feedback || "Please review and resubmit."}`,
+          message: `Your project submission for skill "${rejectedSkillName}" was not approved. Feedback: ${feedback || "Please review and resubmit."}`,
           link: `/skill-tree`,
           data: { skillId: targetSubmission.skillId, submissionId, feedback },
         });
