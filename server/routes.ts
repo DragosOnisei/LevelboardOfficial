@@ -4299,18 +4299,35 @@ export async function registerRoutes(
         });
       }
       
-      // Notify managers about new submission
+      // Notify only managers (not owners) about new submission
       const allUsers = await getUsersForTenant(req);
-      const managers = allUsers.filter(u => u.role === "manager" || u.role === "owner");
       const submittingUser = await storage.getUser(userId);
       const userName = submittingUser?.displayName || "An employee";
+      const skillName = getSkillNameById(skillId);
       
-      for (const manager of managers) {
+      // Try to find the employee's direct manager via their team
+      let managersToNotify: any[] = [];
+      if (submittingUser?.teamId) {
+        const team = await storage.getTeamById(submittingUser.teamId);
+        if (team?.managerId) {
+          const directManager = await storage.getUser(team.managerId);
+          if (directManager && directManager.role === "manager") {
+            managersToNotify = [directManager];
+          }
+        }
+      }
+      
+      // Fallback: notify all managers in company if no direct manager found
+      if (managersToNotify.length === 0) {
+        managersToNotify = allUsers.filter(u => u.role === "manager");
+      }
+      
+      for (const manager of managersToNotify) {
         await storage.createNotification({
           userId: manager.id,
           type: "approval_request",
           title: "New Project Submission",
-          message: `${userName} has submitted a project for review (Skill: ${skillId}).`,
+          message: `${userName} has submitted a project for review (Skill: ${skillName}).`,
           link: `/tutorials?tab=submissions`,
           data: { submissionId: submission.id, skillId, employeeId: userId },
         });
@@ -4318,7 +4335,7 @@ export async function registerRoutes(
         // Send push notification
         sendPushNotification(manager.id, {
           title: "New Project Submission",
-          message: `${userName} has submitted a project for review.`,
+          message: `${userName} has submitted a project for review (${skillName}).`,
           link: `/tutorials?tab=submissions`,
         }).catch(err => console.error("Push notification error:", err));
       }
