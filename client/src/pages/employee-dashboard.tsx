@@ -461,28 +461,24 @@ export default function EmployeeDashboard() {
         <StatCard
           title="Lifetime Points"
           value={dashboardUser?.lifetimePoints || user.lifetimePoints || 0}
-          subtitle="From manager awards"
           icon={Zap}
           color="primary"
         />
         <StatCard
           title="Lifetime XP"
           value={dashboardUser?.totalXpLifetime || user.totalXpLifetime || 0}
-          subtitle="From tutorials/skills"
           icon={Sparkles}
           color="warning"
         />
         <StatCard
           title="Tutorials Completed"
           value={stats?.tutorialsCompleted || 0}
-          subtitle={`${stats?.tutorialsAvailable || 0} total available`}
           icon={BookOpen}
           color="info"
         />
         <StatCard
           title="Total House Points"
           value={dashboardUser?.lifetimePoints || user.lifetimePoints || 0}
-          subtitle="House competition score"
           icon={Target}
           color="success"
         />
