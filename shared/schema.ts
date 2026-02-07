@@ -1361,5 +1361,83 @@ export interface MarketplaceOrderWithDetails extends MarketplaceOrder {
   itemImageUrl?: string;
 }
 
+// ============ NOTION INTEGRATION ============
+
+// Notion integrations - Stores the Notion connection config per company
+export const notionIntegrations = pgTable("notion_integrations", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  companyId: integer("company_id").notNull(),
+  apiToken: text("api_token").notNull(),
+  selectedDatabaseIds: jsonb("selected_database_ids").notNull().default([]),
+  selectedDatabaseNames: jsonb("selected_database_names").notNull().default([]),
+  statusProperty: text("status_property").notNull().default("Status"),
+  editorProperty: text("editor_property").notNull().default("EDITOR"),
+  xpProperty: text("xp_property").notNull().default("XP"),
+  completedStatus: text("completed_status").notNull().default("APPROVED"),
+  reEditStatus: text("re_edit_status").notNull().default("RE-EDIT"),
+  categoryProperty: text("category_property").default(""),
+  enabled: boolean("enabled").notNull().default(true),
+  lastSyncAt: timestamp("last_sync_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertNotionIntegrationSchema = createInsertSchema(notionIntegrations).omit({
+  id: true as never,
+  createdAt: true as never,
+  updatedAt: true as never,
+  lastSyncAt: true as never,
+});
+export type NotionIntegration = typeof notionIntegrations.$inferSelect;
+export type InsertNotionIntegration = z.infer<typeof insertNotionIntegrationSchema>;
+
+// Notion projects - Tracks each Notion card/page
+export const notionProjects = pgTable("notion_projects", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  companyId: integer("company_id").notNull(),
+  notionPageId: text("notion_page_id").notNull(),
+  databaseId: text("database_id").notNull(),
+  title: text("title").notNull().default("Untitled"),
+  currentStatus: text("current_status"),
+  editorName: text("editor_name"),
+  editorUserId: integer("editor_user_id"),
+  xpValue: integer("xp_value").default(0),
+  category: text("category"),
+  reEditCount: integer("re_edit_count").notNull().default(0),
+  xpAwarded: boolean("xp_awarded").notNull().default(false),
+  xpAwardedAt: timestamp("xp_awarded_at"),
+  lastSyncAt: timestamp("last_sync_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertNotionProjectSchema = createInsertSchema(notionProjects).omit({
+  id: true as never,
+  createdAt: true as never,
+  lastSyncAt: true as never,
+  xpAwardedAt: true as never,
+});
+export type NotionProject = typeof notionProjects.$inferSelect;
+export type InsertNotionProject = z.infer<typeof insertNotionProjectSchema>;
+
+// Notion status history - Tracks each status transition with timestamps
+export const notionStatusHistory = pgTable("notion_status_history", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+  companyId: integer("company_id").notNull(),
+  notionPageId: text("notion_page_id").notNull(),
+  status: text("status").notNull(),
+  enteredAt: timestamp("entered_at").notNull().defaultNow(),
+  leftAt: timestamp("left_at"),
+  durationSeconds: integer("duration_seconds"),
+});
+
+export const insertNotionStatusHistorySchema = createInsertSchema(notionStatusHistory).omit({
+  id: true as never,
+  enteredAt: true as never,
+  leftAt: true as never,
+  durationSeconds: true as never,
+});
+export type NotionStatusHistory = typeof notionStatusHistory.$inferSelect;
+export type InsertNotionStatusHistory = z.infer<typeof insertNotionStatusHistorySchema>;
+
 // Export auth models
 export * from "./models/auth";
