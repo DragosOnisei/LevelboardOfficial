@@ -1138,7 +1138,7 @@ interface NotionStatusEntry {
 }
 
 function formatDuration(seconds: number | null): string {
-  if (!seconds || seconds <= 0) return "In progress";
+  if (!seconds || seconds <= 0) return "";
   if (seconds < 60) return `${seconds}s`;
   if (seconds < 3600) return `${Math.floor(seconds / 60)}m`;
   const hours = Math.floor(seconds / 3600);
@@ -1146,6 +1146,31 @@ function formatDuration(seconds: number | null): string {
   if (hours < 24) return `${hours}h ${mins}m`;
   const days = Math.floor(hours / 24);
   return `${days}d ${hours % 24}h`;
+}
+
+function formatElapsed(totalSeconds: number): string {
+  const h = Math.floor(totalSeconds / 3600);
+  const m = Math.floor((totalSeconds % 3600) / 60);
+  const s = totalSeconds % 60;
+  const pad = (n: number) => n.toString().padStart(2, "0");
+  if (h > 0) return `${h}:${pad(m)}:${pad(s)}`;
+  return `${m}:${pad(s)}`;
+}
+
+function LiveTimer({ enteredAt }: { enteredAt: string }) {
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => {
+    const start = new Date(enteredAt).getTime();
+    const tick = () => setElapsed(Math.floor((Date.now() - start) / 1000));
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, [enteredAt]);
+  return (
+    <span className="font-mono text-xs font-medium text-green-400" data-testid="live-timer">
+      {formatElapsed(elapsed)}
+    </span>
+  );
 }
 
 function getStatusColor(status: string): string {
@@ -1332,7 +1357,7 @@ function NotionProjectsTracker({ syncing }: { syncing: boolean }) {
                       {new Date(entry.enteredAt).toLocaleString()}
                     </span>
                     <span className="font-medium text-xs">
-                      {formatDuration(entry.durationSeconds)}
+                      {entry.leftAt ? formatDuration(entry.durationSeconds) : <LiveTimer enteredAt={entry.enteredAt} />}
                     </span>
                   </div>
                 ))}
