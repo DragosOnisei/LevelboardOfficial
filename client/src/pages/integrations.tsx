@@ -172,6 +172,7 @@ export default function IntegrationsPage() {
       const response = await fetch("/api/notion/databases", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({ apiToken: notionConfig.apiToken }),
       });
 

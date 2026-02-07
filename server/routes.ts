@@ -2340,16 +2340,19 @@ export async function registerRoutes(
         .filter((r: any) => r.object === "database")
         .map((db: any) => ({
           id: db.id,
-          name: db.title?.[0]?.plain_text || "Untitled Database",
+          name: db.title?.[0]?.plain_text || db.description?.[0]?.plain_text || "Untitled Database",
         }));
 
       res.json({ databases });
     } catch (error: any) {
+      console.error("Notion API error:", error?.message || error);
       if (error?.code === "unauthorized" || error?.status === 401) {
         return res.status(401).json({ error: "Invalid API token. Please check your Notion integration settings." });
       }
-      console.error("Notion API error:", error);
-      res.status(500).json({ error: "Failed to fetch databases from Notion. Make sure you've shared your databases with the integration." });
+      if (error?.code === "restricted_resource") {
+        return res.status(403).json({ error: "The integration doesn't have access to search. Make sure your databases are shared with the integration in Notion." });
+      }
+      res.status(500).json({ error: error?.message || "Failed to fetch databases from Notion." });
     }
   });
 
