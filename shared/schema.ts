@@ -8,7 +8,7 @@ export const ROLE_TIERS = ["governance", "executive", "management", "staff"] as 
 export type RoleTier = typeof ROLE_TIERS[number];
 
 // Legacy role types for backward compatibility
-export type UserRole = "employee" | "manager" | "owner";
+export type UserRole = "employee" | "manager" | "hr" | "owner";
 
 // Corporate titles organized by tier
 export const CORPORATE_TITLES = {
@@ -60,6 +60,7 @@ export function getTierFromTitle(titleKey: string): RoleTier | null {
 export function legacyRoleToTier(role: string): RoleTier {
   switch (role) {
     case "owner": return "governance";
+    case "hr": return "management";
     case "manager": return "management";
     default: return "staff";
   }

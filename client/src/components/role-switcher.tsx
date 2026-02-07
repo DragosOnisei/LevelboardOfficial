@@ -1,4 +1,4 @@
-import { User, Users, Crown } from "lucide-react";
+import { User, Users, Crown, Briefcase } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -14,12 +14,14 @@ import type { UserRole } from "@shared/schema";
 const roleIcons: Record<UserRole, typeof User> = {
   employee: User,
   manager: Users,
+  hr: Briefcase,
   owner: Crown,
 };
 
 const roleLabels: Record<UserRole, string> = {
   employee: "Employee View",
   manager: "Manager View",
+  hr: "HR View",
   owner: "Owner View",
 };
 

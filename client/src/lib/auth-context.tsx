@@ -13,6 +13,7 @@ interface AuthContextType {
   updateUser: (updates: Partial<User>) => void;
   refreshUser: () => Promise<void>;
   refreshAuthUser: () => Promise<void>;
+  switchRole: (role: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -138,6 +139,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     queryClient.setQueryData(["/api/auth/user"], freshData);
   };
 
+  const switchRole = async (role: string) => {
+    try {
+      const response = await fetch("/api/users/switch-role", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ role }),
+      });
+      if (response.ok) {
+        const userData = await response.json();
+        setUser(userData);
+      }
+    } catch (error) {
+      console.error("Failed to switch role:", error);
+    }
+  };
+
   const isLoading = isLoadingAuth || isLoadingUser;
 
   return (
@@ -150,7 +168,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       logout,
       updateUser,
       refreshUser,
-      refreshAuthUser
+      refreshAuthUser,
+      switchRole
     }}>
       {children}
     </AuthContext.Provider>

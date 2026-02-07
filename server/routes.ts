@@ -95,7 +95,7 @@ async function handleXpUpdateWithRankGating(
 
       if (companyId) {
         const allUsers = await storage.getUsersByCompany(companyId);
-        const managers = allUsers.filter(u => u.role === "manager" || u.role === "owner");
+        const managers = allUsers.filter(u => u.role === "manager" || u.role === "hr" || u.role === "owner");
         const employeeName = user?.displayName || "An employee";
 
         for (const manager of managers) {
@@ -285,7 +285,7 @@ async function generateAssignmentsForCycle(cycleId: string): Promise<{ createdCo
     });
     
     // Get managers for assigning manager assessments
-    const managers = allUsers.filter(u => u.role === "manager" || u.role === "owner");
+    const managers = allUsers.filter(u => u.role === "manager" || u.role === "hr" || u.role === "owner");
     
     for (const employee of matchingEmployees) {
       // Check if assignment already exists to avoid duplicates
@@ -323,7 +323,7 @@ async function generateAssignmentsForCycle(cycleId: string): Promise<{ createdCo
       
       // Find the appropriate manager for this employee
       const departmentManagers = managers.filter(m => 
-        (m.role === "manager" && m.departmentId === employee.departmentId) || m.role === "owner"
+        (m.role === "manager" && m.departmentId === employee.departmentId) || m.role === "hr" || m.role === "owner"
       );
       
       const hasExistingManagerAssessment = existingAssignments.some(
@@ -567,12 +567,51 @@ export async function registerRoutes(
   // Get current user (demo - returns based on role param or default)
   app.get("/api/users/me", async (req, res) => {
     const role = req.query.role as string || "employee";
-    const userId = role === "owner" ? "own-1" : role === "manager" ? "mgr-1" : "emp-1";
+    const userId = role === "owner" ? "own-1" : (role === "manager" || role === "hr") ? "mgr-1" : "emp-1";
     const user = await storage.getUser(userId);
     if (!user) {
       return res.status(404).json({ error: "User not found" });
     }
     res.json(user);
+  });
+
+  // Switch role (demo functionality)
+  app.post("/api/users/switch-role", async (req, res) => {
+    const { role } = req.body;
+    if (!role || !["employee", "manager", "hr", "owner"].includes(role)) {
+      return res.status(400).json({ error: "Invalid role" });
+    }
+    
+    const authUser = req.user as any;
+    if (!authUser?.email && !authUser?.id) {
+      return res.status(401).json({ error: "Not authenticated" });
+    }
+    
+    let currentUser;
+    if (authUser?.email) {
+      currentUser = await storage.getUserByEmail(authUser.email);
+    }
+    if (!currentUser && authUser?.id) {
+      currentUser = await storage.getUser(authUser.id);
+    }
+    
+    if (!currentUser) {
+      return res.status(404).json({ error: "User not found" });
+    }
+    
+    const companyId = currentUser.companyId;
+    if (!companyId) {
+      return res.status(400).json({ error: "No company context" });
+    }
+    
+    const allUsers = await storage.getUsersByCompany(companyId);
+    const targetUser = allUsers.find(u => u.role === role);
+    
+    if (!targetUser) {
+      return res.status(404).json({ error: `No user with role '${role}' found in company` });
+    }
+    
+    res.json(targetUser);
   });
 
   // Get user by ID
@@ -659,7 +698,7 @@ export async function registerRoutes(
               data: { currentRank: user.currentRank, requestedRank: syncResult.currentRank },
             });
             const allUsers = await storage.getUsersByCompany(user.companyId);
-            const managers = allUsers.filter(u => u.role === "manager" || u.role === "owner");
+            const managers = allUsers.filter(u => u.role === "manager" || u.role === "hr" || u.role === "owner");
             for (const manager of managers) {
               await storage.createNotification({
                 userId: manager.id,
@@ -1605,7 +1644,7 @@ export async function registerRoutes(
       const allUsers = await getUsersForTenant(req);
       const authUser = (req as any).user;
       const currentUser = allUsers.find(u => u.email?.toLowerCase() === authUser?.email?.toLowerCase());
-      if (!currentUser || (currentUser.role !== "manager" && currentUser.role !== "owner")) {
+      if (!currentUser || (currentUser.role !== "manager" && currentUser.role !== "hr" && currentUser.role !== "owner")) {
         return res.status(403).json({ error: "Only managers and owners can view rank promotions" });
       }
 
@@ -1628,7 +1667,7 @@ export async function registerRoutes(
       const allUsers = await getUsersForTenant(req);
       const authUser = (req as any).user;
       const currentUser = allUsers.find(u => u.email?.toLowerCase() === authUser?.email?.toLowerCase());
-      if (!currentUser || (currentUser.role !== "manager" && currentUser.role !== "owner")) {
+      if (!currentUser || (currentUser.role !== "manager" && currentUser.role !== "hr" && currentUser.role !== "owner")) {
         return res.status(403).json({ error: "Only managers and owners can approve rank promotions" });
       }
 
@@ -1694,7 +1733,7 @@ export async function registerRoutes(
       const allUsers = await getUsersForTenant(req);
       const authUser = (req as any).user;
       const currentUser = allUsers.find(u => u.email?.toLowerCase() === authUser?.email?.toLowerCase());
-      if (!currentUser || (currentUser.role !== "manager" && currentUser.role !== "owner")) {
+      if (!currentUser || (currentUser.role !== "manager" && currentUser.role !== "hr" && currentUser.role !== "owner")) {
         return res.status(403).json({ error: "Only managers and owners can reject rank promotions" });
       }
 
@@ -2620,7 +2659,7 @@ export async function registerRoutes(
     
     if (!user) {
       // Final fallback for demo/testing
-      const userId = role === "owner" ? "own-1" : role === "manager" ? "mgr-1" : "emp-1";
+      const userId = role === "owner" ? "own-1" : (role === "manager" || role === "hr") ? "mgr-1" : "emp-1";
       user = await storage.getUser(userId);
     }
     
@@ -6854,7 +6893,7 @@ export async function registerRoutes(
       }
 
       // Only managers and owners can create templates
-      if (userRecord.role !== "manager" && userRecord.role !== "owner") {
+      if (userRecord.role !== "manager" && userRecord.role !== "hr" && userRecord.role !== "owner") {
         return res.status(403).json({ error: "Only managers and owners can create document templates" });
       }
 
@@ -6900,7 +6939,7 @@ export async function registerRoutes(
       }
 
       // Only managers and owners can update templates
-      if (userRecord.role !== "manager" && userRecord.role !== "owner") {
+      if (userRecord.role !== "manager" && userRecord.role !== "hr" && userRecord.role !== "owner") {
         return res.status(403).json({ error: "Only managers and owners can update document templates" });
       }
 
@@ -6944,7 +6983,7 @@ export async function registerRoutes(
       }
 
       // Only managers and owners can delete templates
-      if (userRecord.role !== "manager" && userRecord.role !== "owner") {
+      if (userRecord.role !== "manager" && userRecord.role !== "hr" && userRecord.role !== "owner") {
         return res.status(403).json({ error: "Only managers and owners can delete document templates" });
       }
 
@@ -7147,7 +7186,7 @@ export async function registerRoutes(
       }
 
       // Only managers and owners can view other users' shifts
-      if (currentUser.role !== "manager" && currentUser.role !== "owner") {
+      if (currentUser.role !== "manager" && currentUser.role !== "hr" && currentUser.role !== "owner") {
         return res.status(403).json({ error: "Access denied" });
       }
 
@@ -7195,7 +7234,7 @@ export async function registerRoutes(
       }
 
       // Only managers and owners can view other users' shifts
-      if (currentUser.role !== "manager" && currentUser.role !== "owner") {
+      if (currentUser.role !== "manager" && currentUser.role !== "hr" && currentUser.role !== "owner") {
         return res.status(403).json({ error: "Access denied" });
       }
 
@@ -7239,7 +7278,7 @@ export async function registerRoutes(
       }
 
       // Only managers and owners can update shifts
-      if (currentUser.role !== "manager" && currentUser.role !== "owner") {
+      if (currentUser.role !== "manager" && currentUser.role !== "hr" && currentUser.role !== "owner") {
         return res.status(403).json({ error: "Access denied - only managers and owners can modify shifts" });
       }
 
@@ -7354,7 +7393,7 @@ export async function registerRoutes(
       }
 
       // Only managers and owners can access this
-      if (userRecord.role !== "manager" && userRecord.role !== "owner") {
+      if (userRecord.role !== "manager" && userRecord.role !== "hr" && userRecord.role !== "owner") {
         return res.status(403).json({ error: "Access denied" });
       }
 
@@ -7876,7 +7915,7 @@ export async function registerRoutes(
         return res.status(404).json({ error: "User not found" });
       }
 
-      if (userRecord.role !== "manager" && userRecord.role !== "owner") {
+      if (userRecord.role !== "manager" && userRecord.role !== "hr" && userRecord.role !== "owner") {
         return res.status(403).json({ error: "Only managers and owners can view shift overview" });
       }
 
@@ -8185,8 +8224,8 @@ export async function registerRoutes(
       // Employees submit requests → notify department managers (excluding themselves)
       const coinMessage = isCoinBased ? ` (using ${coinCost} coins)` : "";
       
-      if (user.role === "manager" || user.role === "owner") {
-        // Manager/Owner submitting - notify all company owners except themselves
+      if (user.role === "manager" || user.role === "hr" || user.role === "owner") {
+        // Manager/Owner/HR submitting - notify all company owners except themselves
         const allUsers = await getUsersForTenant(req);
         const companyOwners = allUsers.filter(u => 
           u.role === "owner" && 
@@ -8217,7 +8256,7 @@ export async function registerRoutes(
         } else if (user.departmentId) {
           // No direct manager - notify all managers in the same department
           const departmentManagers = allUsers.filter(u => 
-            (u.role === "manager" || u.role === "owner") && 
+            (u.role === "manager" || u.role === "hr" || u.role === "owner") && 
             u.departmentId === user.departmentId &&
             u.id !== user.id
           );
@@ -8233,7 +8272,7 @@ export async function registerRoutes(
         } else {
           // No department - notify all managers and owners in the company
           const managersAndOwners = allUsers.filter(u => 
-            (u.role === "manager" || u.role === "owner") && 
+            (u.role === "manager" || u.role === "hr" || u.role === "owner") && 
             u.id !== user.id
           );
           for (const approver of managersAndOwners) {
@@ -8265,8 +8304,8 @@ export async function registerRoutes(
 
       // Verify user is an owner
       const user = await storage.getUser(authUser.id);
-      if (!user || user.role !== "owner") {
-        return res.status(403).json({ error: "Only owners can access all pending requests" });
+      if (!user || (user.role !== "owner" && user.role !== "hr" && user.role !== "manager")) {
+        return res.status(403).json({ error: "Only managers, HR, and owners can access all pending requests" });
       }
 
       const { companyId } = await getTenantContext(req);
@@ -8905,7 +8944,7 @@ export async function registerRoutes(
             console.log(`[Assessment] Group ${group.id} (dept: ${group.departmentId || 'all'}, path: ${group.careerPathId || 'all'}, role: ${group.targetRole}) matches ${matchingEmployees.length} employees`);
             
             // Get managers for assigning manager assessments
-            const managers = allUsers.filter(u => u.role === "manager" || u.role === "owner");
+            const managers = allUsers.filter(u => u.role === "manager" || u.role === "hr" || u.role === "owner");
             
             for (const employee of matchingEmployees) {
               // Check if assignment already exists to avoid duplicates
@@ -9538,7 +9577,7 @@ export async function registerRoutes(
       // Get all employees and managers
       const allUsers = await getUsersForTenant(req);
       const employees = allUsers.filter(u => u.role === "employee" || u.role === "manager");
-      const managers = allUsers.filter(u => u.role === "manager" || u.role === "owner");
+      const managers = allUsers.filter(u => u.role === "manager" || u.role === "hr" || u.role === "owner");
       
       const createdAssignments = [];
       const notificationsToSend: Array<{ userId: string; notification: any }> = [];
@@ -10263,7 +10302,7 @@ export async function registerRoutes(
       // Notify managers and owners about the new order
       const orderingUser = await storage.getUser(userId);
       const companyUsers = await storage.getUsersByCompany(companyId);
-      const managersAndOwners = companyUsers.filter(u => u.role === "manager" || u.role === "owner");
+      const managersAndOwners = companyUsers.filter(u => u.role === "manager" || u.role === "hr" || u.role === "owner");
       
       for (const recipient of managersAndOwners) {
         await storage.createNotification({
