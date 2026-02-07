@@ -1164,7 +1164,7 @@ function NotionProjectsTracker({ syncing }: { syncing: boolean }) {
   const [projectHistory, setProjectHistory] = useState<Record<string, NotionStatusEntry[]>>({});
   const [historyLoading, setHistoryLoading] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const [activeStatusTab, setActiveStatusTab] = useState<string>("all");
+  const [activeStatusTab, setActiveStatusTab] = useState<string>("QUEUE");
   const [activeDbTab, setActiveDbTab] = useState<string>("all");
 
   const todoStatuses = ["VIDEOS", "QUEUE"];
@@ -1400,13 +1400,10 @@ function NotionProjectsTracker({ syncing }: { syncing: boolean }) {
         </Tabs>
       )}
 
-      <Tabs value={activeStatusTab} onValueChange={setActiveStatusTab}>
-        <TabsList className="w-full h-auto flex-wrap gap-1 justify-start">
-          <TabsTrigger value="all" data-testid="tab-status-all" className="px-3 py-2 text-xs sm:text-sm">
-            All <span className="ml-1 text-muted-foreground">{filtered.length}</span>
-          </TabsTrigger>
+      <Tabs value={activeStatusTab} onValueChange={setActiveStatusTab} defaultValue={statusOrder[0]}>
+        <TabsList className="grid w-full h-auto gap-1" style={{ gridTemplateColumns: `repeat(${allStatuses.length}, 1fr)` }}>
           {allStatuses.map(status => (
-            <TabsTrigger key={status} value={status} data-testid={`tab-status-${status}`} className="px-3 py-2 text-xs sm:text-sm">
+            <TabsTrigger key={status} value={status} data-testid={`tab-status-${status}`} className="px-2 py-2 text-xs sm:text-sm">
               {status} <span className="ml-1 text-muted-foreground">{statusCounts[status] || 0}</span>
             </TabsTrigger>
           ))}
