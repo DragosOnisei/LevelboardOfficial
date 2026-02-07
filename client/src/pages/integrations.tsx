@@ -1263,11 +1263,8 @@ function NotionProjectsTracker({ syncing }: { syncing: boolean }) {
 
   const totalProjects = filtered.length;
   const completedCount = filtered.filter(p => completedStatuses.includes(p.currentStatus || "")).length;
-  const inProgressCount = filtered.filter(p => {
-    const group = getStatusGroup(p.currentStatus);
-    return group === "In Progress";
-  }).length;
-  const totalXpAwarded = filtered.filter(p => p.xpAwarded).reduce((sum, p) => sum + (p.xpValue || 0), 0);
+  const todoCount = filtered.filter(p => getStatusGroup(p.currentStatus) === "To-do").length;
+  const inProgressCount = filtered.filter(p => getStatusGroup(p.currentStatus) === "In Progress").length;
 
   const groupOrder = ["In Progress", "To-do", "Complete", "Unknown"];
   const grouped: Record<string, NotionProjectData[]> = {};
@@ -1433,16 +1430,10 @@ function NotionProjectsTracker({ syncing }: { syncing: boolean }) {
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Card data-testid="card-stat-total-projects">
+        <Card data-testid="card-stat-todo">
           <CardContent className="pt-4 pb-3 px-4">
-            <p className="text-2xl font-bold" data-testid="text-total-projects">{totalProjects}</p>
-            <p className="text-xs text-muted-foreground">Total Projects</p>
-          </CardContent>
-        </Card>
-        <Card data-testid="card-stat-completed">
-          <CardContent className="pt-4 pb-3 px-4">
-            <p className="text-2xl font-bold text-green-500" data-testid="text-completed-count">{completedCount}</p>
-            <p className="text-xs text-muted-foreground">Completed</p>
+            <p className="text-2xl font-bold text-yellow-500" data-testid="text-todo-count">{todoCount}</p>
+            <p className="text-xs text-muted-foreground">To-Do</p>
           </CardContent>
         </Card>
         <Card data-testid="card-stat-in-progress">
@@ -1451,10 +1442,16 @@ function NotionProjectsTracker({ syncing }: { syncing: boolean }) {
             <p className="text-xs text-muted-foreground">In Progress</p>
           </CardContent>
         </Card>
-        <Card data-testid="card-stat-xp-awarded">
+        <Card data-testid="card-stat-completed">
           <CardContent className="pt-4 pb-3 px-4">
-            <p className="text-2xl font-bold text-primary" data-testid="text-xp-awarded">{totalXpAwarded}</p>
-            <p className="text-xs text-muted-foreground">XP Awarded</p>
+            <p className="text-2xl font-bold text-green-500" data-testid="text-completed-count">{completedCount}</p>
+            <p className="text-xs text-muted-foreground">Completed</p>
+          </CardContent>
+        </Card>
+        <Card data-testid="card-stat-total-projects">
+          <CardContent className="pt-4 pb-3 px-4">
+            <p className="text-2xl font-bold" data-testid="text-total-projects">{totalProjects}</p>
+            <p className="text-xs text-muted-foreground">Total Projects</p>
           </CardContent>
         </Card>
       </div>
