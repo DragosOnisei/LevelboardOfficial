@@ -1173,6 +1173,42 @@ function LiveTimer({ enteredAt }: { enteredAt: string }) {
   );
 }
 
+function StatusSummary({ entries }: { entries: NotionStatusEntry[] }) {
+  const summary: Record<string, { count: number; totalSeconds: number; hasActive: boolean; activeEnteredAt: string | null }> = {};
+  for (const e of entries) {
+    if (!summary[e.status]) summary[e.status] = { count: 0, totalSeconds: 0, hasActive: false, activeEnteredAt: null };
+    summary[e.status].count++;
+    if (e.durationSeconds) summary[e.status].totalSeconds += e.durationSeconds;
+    if (!e.leftAt) {
+      summary[e.status].hasActive = true;
+      summary[e.status].activeEnteredAt = e.enteredAt;
+    }
+  }
+  const statuses = Object.keys(summary);
+  if (statuses.length === 0) return null;
+  return (
+    <div className="mt-3 pt-3 border-t border-border/50">
+      <p className="text-xs font-medium text-muted-foreground mb-2">Summary</p>
+      <div className="flex flex-wrap gap-x-4 gap-y-1">
+        {statuses.map(status => {
+          const s = summary[status];
+          return (
+            <div key={status} className="flex items-center gap-1.5 text-xs">
+              <Badge variant="outline" className={`text-xs px-1.5 py-0 ${getStatusColor(status)}`}>{status}</Badge>
+              <span className="text-muted-foreground">{s.count}x</span>
+              <span className="font-medium">
+                {s.hasActive && s.activeEnteredAt
+                  ? <><span>{s.totalSeconds > 0 ? formatDuration(s.totalSeconds) + " + " : ""}</span><LiveTimer enteredAt={s.activeEnteredAt} /></>
+                  : formatDuration(s.totalSeconds)}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function getStatusColor(status: string): string {
   const s = status.toUpperCase();
   if (s === "EDITING") return "bg-purple-500/20 text-purple-400 border-purple-500/30";
@@ -1362,6 +1398,7 @@ function NotionProjectsTracker({ syncing }: { syncing: boolean }) {
                     </span>
                   </div>
                 ))}
+                <StatusSummary entries={projectHistory[project.notionPageId] || []} />
               </div>
             )}
           </motion.div>
