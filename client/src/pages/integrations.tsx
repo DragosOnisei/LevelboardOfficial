@@ -3,7 +3,7 @@ import { motion } from "framer-motion";
 import { 
   Link2, Plus, CheckCircle, AlertTriangle, RefreshCw,
   Settings, Trash2, Clock, Zap, Database, FileText, Eye, Loader2,
-  ChevronDown, ChevronRight, Search
+  Search
 } from "lucide-react";
 import { SiNotion, SiGoogle, SiTableau } from "react-icons/si";
 import { Card, CardContent } from "@/components/ui/card";
@@ -1164,11 +1164,7 @@ function NotionProjectsTracker({ syncing }: { syncing: boolean }) {
   const [projectHistory, setProjectHistory] = useState<Record<string, NotionStatusEntry[]>>({});
   const [historyLoading, setHistoryLoading] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({
-    "To-do": true,
-    "Complete": true,
-  });
-  const [collapsedStatuses, setCollapsedStatuses] = useState<Record<string, boolean>>({});
+  const [activeStatusTab, setActiveStatusTab] = useState<string>("all");
   const [activeDbTab, setActiveDbTab] = useState<string>("all");
 
   const todoStatuses = ["VIDEOS", "QUEUE"];
@@ -1223,14 +1219,6 @@ function NotionProjectsTracker({ syncing }: { syncing: boolean }) {
     setHistoryLoading(null);
   };
 
-  const toggleGroup = (groupName: string) => {
-    setCollapsedGroups(prev => ({ ...prev, [groupName]: !prev[groupName] }));
-  };
-
-  const toggleStatus = (statusKey: string) => {
-    setCollapsedStatuses(prev => ({ ...prev, [statusKey]: !prev[statusKey] }));
-  };
-
   if (loading) {
     return (
       <Card className="mt-6" data-testid="card-loading-projects">
@@ -1266,13 +1254,17 @@ function NotionProjectsTracker({ syncing }: { syncing: boolean }) {
   const todoCount = filtered.filter(p => getStatusGroup(p.currentStatus) === "To-do").length;
   const inProgressCount = filtered.filter(p => getStatusGroup(p.currentStatus) === "In Progress").length;
 
-  const groupOrder = ["In Progress", "To-do", "Complete", "Unknown"];
-  const grouped: Record<string, NotionProjectData[]> = {};
+  const statusOrder = ["VIDEOS", "QUEUE", "EDITING", "CHECK", "IN REVIEW", "D-CHECK", "RE-EDIT", "APPROVED", "M-CHECK"];
+  const statusCounts: Record<string, number> = {};
+  const statusProjectsMap: Record<string, NotionProjectData[]> = {};
   for (const p of filtered) {
-    const group = getStatusGroup(p.currentStatus);
-    if (!grouped[group]) grouped[group] = [];
-    grouped[group].push(p);
+    const s = p.currentStatus || "Unknown";
+    statusCounts[s] = (statusCounts[s] || 0) + 1;
+    if (!statusProjectsMap[s]) statusProjectsMap[s] = [];
+    statusProjectsMap[s].push(p);
   }
+  const allStatuses = Array.from(new Set([...statusOrder, ...Object.keys(statusCounts)])).filter(s => statusCounts[s]);
+  const activeProjects = activeStatusTab === "all" ? filtered : (statusProjectsMap[activeStatusTab] || []);
 
   const renderProjectRow = (project: NotionProjectData) => {
     const isExpanded = expandedProject === project.notionPageId;
@@ -1344,78 +1336,6 @@ function NotionProjectsTracker({ syncing }: { syncing: boolean }) {
     );
   };
 
-  const renderGroupedContent = (projectList: NotionProjectData[]) => {
-    const localGrouped: Record<string, NotionProjectData[]> = {};
-    for (const p of projectList) {
-      const group = getStatusGroup(p.currentStatus);
-      if (!localGrouped[group]) localGrouped[group] = [];
-      localGrouped[group].push(p);
-    }
-
-    return (
-      <div className="space-y-3">
-        {groupOrder.map(groupName => {
-          const groupProjects = localGrouped[groupName];
-          if (!groupProjects || groupProjects.length === 0) return null;
-
-          const isCollapsed = collapsedGroups[groupName] ?? false;
-
-          const statusMap: Record<string, NotionProjectData[]> = {};
-          for (const p of groupProjects) {
-            const s = p.currentStatus || "Unknown";
-            if (!statusMap[s]) statusMap[s] = [];
-            statusMap[s].push(p);
-          }
-          const statusKeys = Object.keys(statusMap).sort((a, b) => statusMap[b].length - statusMap[a].length);
-
-          return (
-            <div key={groupName}>
-              <div
-                className="flex items-center gap-2 px-3 py-2 bg-muted/50 rounded-md cursor-pointer select-none"
-                onClick={() => toggleGroup(groupName)}
-                data-testid={`button-toggle-group-${groupName}`}
-              >
-                {isCollapsed ? <ChevronRight className="h-4 w-4 text-muted-foreground" /> : <ChevronDown className="h-4 w-4 text-muted-foreground" />}
-                <span className="font-semibold text-sm" data-testid={`text-group-name-${groupName}`}>{groupName}</span>
-                <Badge variant="secondary" className="text-xs" data-testid={`badge-group-count-${groupName}`}>{groupProjects.length}</Badge>
-              </div>
-              {!isCollapsed && (
-                <div className="mt-1">
-                  {statusKeys.map(statusName => {
-                    const statusProjects = statusMap[statusName];
-                    const statusKey = `${groupName}-${statusName}`;
-                    const isStatusCollapsed = collapsedStatuses[statusKey] ?? false;
-
-                    return (
-                      <div key={statusName} className="ml-2">
-                        <div
-                          className="flex items-center gap-2 px-2 py-1.5 cursor-pointer select-none"
-                          onClick={() => toggleStatus(statusKey)}
-                          data-testid={`button-toggle-status-${statusName}`}
-                        >
-                          {isStatusCollapsed ? <ChevronRight className="h-3 w-3 text-muted-foreground" /> : <ChevronDown className="h-3 w-3 text-muted-foreground" />}
-                          <Badge variant="outline" className={`text-xs ${getStatusColor(statusName)}`} data-testid={`badge-status-${statusName}`}>
-                            {statusName}
-                          </Badge>
-                          <span className="text-xs text-muted-foreground" data-testid={`text-status-count-${statusName}`}>{statusProjects.length}</span>
-                        </div>
-                        {!isStatusCollapsed && (
-                          <div className="ml-4 border-l">
-                            {statusProjects.map(renderProjectRow)}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
-    );
-  };
-
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
@@ -1467,7 +1387,7 @@ function NotionProjectsTracker({ syncing }: { syncing: boolean }) {
         />
       </div>
 
-      {databases.length > 1 ? (
+      {databases.length > 1 && (
         <Tabs value={activeDbTab} onValueChange={setActiveDbTab}>
           <TabsList className="flex-wrap">
             <TabsTrigger value="all" data-testid="tab-all-databases">All</TabsTrigger>
@@ -1477,13 +1397,34 @@ function NotionProjectsTracker({ syncing }: { syncing: boolean }) {
               </TabsTrigger>
             ))}
           </TabsList>
-          <TabsContent value={activeDbTab} className="mt-3">
-            {renderGroupedContent(filtered)}
-          </TabsContent>
         </Tabs>
-      ) : (
-        renderGroupedContent(filtered)
       )}
+
+      <Tabs value={activeStatusTab} onValueChange={setActiveStatusTab}>
+        <TabsList className="w-full h-auto flex-wrap gap-1 justify-start">
+          <TabsTrigger value="all" data-testid="tab-status-all" className="px-3 py-2 text-xs sm:text-sm">
+            All <span className="ml-1 text-muted-foreground">{filtered.length}</span>
+          </TabsTrigger>
+          {allStatuses.map(status => (
+            <TabsTrigger key={status} value={status} data-testid={`tab-status-${status}`} className="px-3 py-2 text-xs sm:text-sm">
+              {status} <span className="ml-1 text-muted-foreground">{statusCounts[status] || 0}</span>
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        <TabsContent value={activeStatusTab} className="mt-3">
+          <Card>
+            <div className="divide-y">
+              {activeProjects.length === 0 ? (
+                <div className="py-6 text-center text-sm text-muted-foreground" data-testid="text-no-projects-status">
+                  No projects in this status
+                </div>
+              ) : (
+                activeProjects.map(renderProjectRow)
+              )}
+            </div>
+          </Card>
+        </TabsContent>
+      </Tabs>
     </motion.div>
   );
 }
