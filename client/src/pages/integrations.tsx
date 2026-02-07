@@ -164,30 +164,61 @@ export default function IntegrationsPage() {
     }
 
     setNotionConnecting(true);
-    await new Promise(resolve => setTimeout(resolve, 1500));
     
-    if (notionConfig.apiToken.startsWith("ntn_") || notionConfig.apiToken.startsWith("secret_")) {
+    try {
       setNotionStep(2);
       setNotionFetching(true);
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      setNotionConfig(prev => ({
-        ...prev,
-        databases: [
-          { id: "db1", name: "Tasks", selected: true },
-          { id: "db2", name: "Projects", selected: false },
-          { id: "db3", name: "Sprint Backlog", selected: false },
-          { id: "db4", name: "Goals Tracker", selected: false },
-        ],
+
+      const response = await fetch("/api/notion/databases", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ apiToken: notionConfig.apiToken }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        setNotionStep(1);
+        setNotionFetching(false);
+        toast({
+          title: "Connection Failed",
+          description: data.error || "Could not connect to Notion. Please check your API token.",
+          variant: "destructive",
+        });
+        setNotionConnecting(false);
+        return;
+      }
+
+      const databases = (data.databases || []).map((db: { id: string; name: string }) => ({
+        id: db.id,
+        name: db.name,
+        selected: false,
       }));
+
+      if (databases.length === 0) {
+        setNotionStep(1);
+        setNotionFetching(false);
+        toast({
+          title: "No Databases Found",
+          description: "No databases were found. Make sure you've shared your databases with this integration in Notion.",
+          variant: "destructive",
+        });
+        setNotionConnecting(false);
+        return;
+      }
+
+      setNotionConfig(prev => ({ ...prev, databases }));
       setNotionFetching(false);
       toast({
         title: "Connection Successful",
-        description: "Found 4 databases in your Notion workspace.",
+        description: `Found ${databases.length} database(s) in your Notion workspace.`,
       });
-    } else {
+    } catch (error) {
+      setNotionStep(1);
+      setNotionFetching(false);
       toast({
-        title: "Invalid API Token",
-        description: "The token should start with 'ntn_' or 'secret_'. Please check your Notion integration settings.",
+        title: "Connection Error",
+        description: "Something went wrong connecting to Notion. Please try again.",
         variant: "destructive",
       });
     }

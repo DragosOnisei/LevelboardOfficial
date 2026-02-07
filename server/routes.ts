@@ -2308,6 +2308,51 @@ export async function registerRoutes(
 
   // ============ XP RULES ROUTES ============
 
+  // Notion integration - fetch databases from workspace
+  app.post("/api/notion/databases", async (req, res) => {
+    try {
+      const { companyId } = await getTenantContext(req);
+      if (!companyId) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+
+      const allUsers = await getUsersForTenant(req);
+      const authUser = (req as any).user;
+      const currentUser = allUsers.find(u => u.email?.toLowerCase() === authUser?.email?.toLowerCase());
+      if (!currentUser || currentUser.role !== "owner") {
+        return res.status(403).json({ error: "Only owners can configure integrations" });
+      }
+
+      const { apiToken } = req.body;
+      if (!apiToken || typeof apiToken !== "string") {
+        return res.status(400).json({ error: "API token is required" });
+      }
+
+      const { Client } = await import("@notionhq/client");
+      const notion = new Client({ auth: apiToken });
+
+      const response = await notion.search({
+        filter: { property: "object", value: "database" },
+        page_size: 50,
+      });
+
+      const databases = response.results
+        .filter((r: any) => r.object === "database")
+        .map((db: any) => ({
+          id: db.id,
+          name: db.title?.[0]?.plain_text || "Untitled Database",
+        }));
+
+      res.json({ databases });
+    } catch (error: any) {
+      if (error?.code === "unauthorized" || error?.status === 401) {
+        return res.status(401).json({ error: "Invalid API token. Please check your Notion integration settings." });
+      }
+      console.error("Notion API error:", error);
+      res.status(500).json({ error: "Failed to fetch databases from Notion. Make sure you've shared your databases with the integration." });
+    }
+  });
+
   // Get all XP rules
   app.get("/api/xp-rules", async (req, res) => {
     const { companyId } = await getTenantContext(req);
