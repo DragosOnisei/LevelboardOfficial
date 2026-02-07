@@ -2,7 +2,8 @@ import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { 
   Link2, Plus, CheckCircle, AlertTriangle, RefreshCw,
-  Settings, Trash2, Clock, Zap, Database, FileText, Eye, Loader2
+  Settings, Trash2, Clock, Zap, Database, FileText, Eye, Loader2,
+  ChevronDown, ChevronRight, Search
 } from "lucide-react";
 import { SiNotion, SiGoogle, SiTableau } from "react-icons/si";
 import { Card, CardContent } from "@/components/ui/card";
@@ -44,6 +45,7 @@ interface NotionConfig {
   editorProperty: string;
   xpProperty: string;
   completedStatus: string;
+  completedStatuses: string[];
   reEditStatus: string;
   categoryProperty: string;
 }
@@ -52,6 +54,7 @@ interface NotionProperty {
   name: string;
   type: string;
   options?: { name: string; color: string }[];
+  groupedOptions?: Record<string, string[]>;
 }
 
 interface TableauConfig {
@@ -117,6 +120,7 @@ export default function IntegrationsPage() {
     editorProperty: "Editor(s)",
     xpProperty: "+XP (AUTO)",
     completedStatus: "APPROVED",
+    completedStatuses: [],
     reEditStatus: "RE-EDIT",
     categoryProperty: "Platform",
   });
@@ -164,6 +168,7 @@ export default function IntegrationsPage() {
         editorProperty: "Editor(s)",
         xpProperty: "+XP (AUTO)",
         completedStatus: "APPROVED",
+        completedStatuses: [],
         reEditStatus: "RE-EDIT",
         categoryProperty: "Platform",
       });
@@ -296,6 +301,11 @@ export default function IntegrationsPage() {
           if (reEditOpt) reEditStatus = reEditOpt.name;
         }
         
+        let completedStatuses: string[] = [];
+        if (statusProp?.groupedOptions?.["Complete"]) {
+          completedStatuses = statusProp.groupedOptions["Complete"];
+        }
+        
         setNotionConfig(prev => ({
           ...prev,
           statusProperty: statusProp?.name || prev.statusProperty,
@@ -303,6 +313,7 @@ export default function IntegrationsPage() {
           xpProperty: xpProp?.name || prev.xpProperty,
           categoryProperty: categoryProp?.name || prev.categoryProperty,
           completedStatus,
+          completedStatuses,
           reEditStatus,
         }));
       }
@@ -334,6 +345,7 @@ export default function IntegrationsPage() {
           editorProperty: notionConfig.editorProperty,
           xpProperty: notionConfig.xpProperty,
           completedStatus: notionConfig.completedStatus,
+          completedStatuses: notionConfig.completedStatuses,
           reEditStatus: notionConfig.reEditStatus,
           categoryProperty: notionConfig.categoryProperty === "none" ? "" : notionConfig.categoryProperty,
         }),
@@ -1073,6 +1085,7 @@ export default function IntegrationsPage() {
 interface NotionProjectData {
   id: number;
   notionPageId: string;
+  databaseId: string;
   title: string;
   currentStatus: string | null;
   editorName: string | null;
@@ -1119,18 +1132,46 @@ function getStatusColor(status: string): string {
 
 function NotionProjectsTracker({ syncing }: { syncing: boolean }) {
   const [projects, setProjects] = useState<NotionProjectData[]>([]);
+  const [completedStatuses, setCompletedStatuses] = useState<string[]>([]);
+  const [databases, setDatabases] = useState<{ id: string; name: string }[]>([]);
   const [loading, setLoading] = useState(true);
   const [expandedProject, setExpandedProject] = useState<string | null>(null);
   const [projectHistory, setProjectHistory] = useState<Record<string, NotionStatusEntry[]>>({});
   const [historyLoading, setHistoryLoading] = useState<string | null>(null);
-  const [filterStatus, setFilterStatus] = useState<string>("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({
+    "To-do": true,
+    "Complete": true,
+  });
+  const [collapsedStatuses, setCollapsedStatuses] = useState<Record<string, boolean>>({});
+  const [activeDbTab, setActiveDbTab] = useState<string>("all");
+
+  const todoStatuses = ["VIDEOS", "QUEUE"];
+
+  const getStatusGroup = (status: string | null) => {
+    if (!status) return "Unknown";
+    if (completedStatuses.includes(status)) return "Complete";
+    if (todoStatuses.includes(status)) return "To-do";
+    return "In Progress";
+  };
 
   const fetchProjects = async () => {
     try {
       const res = await fetch("/api/notion/projects", { credentials: "include" });
       if (res.ok) {
         const data = await res.json();
-        setProjects(data);
+        if (Array.isArray(data)) {
+          setProjects(data);
+        } else {
+          setProjects(data.projects || []);
+          const statuses = data.completedStatuses || [];
+          if (statuses.length === 0 && data.completedStatus) {
+            setCompletedStatuses([data.completedStatus]);
+          } else {
+            setCompletedStatuses(statuses);
+          }
+          setDatabases(data.databases || []);
+        }
       }
     } catch (e) {}
     setLoading(false);
@@ -1157,15 +1198,20 @@ function NotionProjectsTracker({ syncing }: { syncing: boolean }) {
     setHistoryLoading(null);
   };
 
-  const statuses = ["all", ...Array.from(new Set(projects.map(p => p.currentStatus).filter(Boolean) as string[]))];
-  const filtered = filterStatus === "all" ? projects : projects.filter(p => p.currentStatus === filterStatus);
+  const toggleGroup = (groupName: string) => {
+    setCollapsedGroups(prev => ({ ...prev, [groupName]: !prev[groupName] }));
+  };
+
+  const toggleStatus = (statusKey: string) => {
+    setCollapsedStatuses(prev => ({ ...prev, [statusKey]: !prev[statusKey] }));
+  };
 
   if (loading) {
     return (
-      <Card className="mt-6">
-        <CardContent className="py-8 flex items-center justify-center">
+      <Card className="mt-6" data-testid="card-loading-projects">
+        <CardContent className="py-8 flex items-center justify-center gap-2">
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-          <span className="ml-2 text-muted-foreground">Loading Notion projects...</span>
+          <span className="text-muted-foreground" data-testid="text-loading-projects">Loading Notion projects...</span>
         </CardContent>
       </Card>
     );
@@ -1173,19 +1219,180 @@ function NotionProjectsTracker({ syncing }: { syncing: boolean }) {
 
   if (projects.length === 0) {
     return (
-      <Card className="mt-6">
+      <Card className="mt-6" data-testid="card-empty-projects">
         <CardContent className="py-8 text-center">
           <Database className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
-          <p className="text-muted-foreground">No projects synced yet. Click "Sync Now" to fetch projects from Notion.</p>
+          <p className="text-muted-foreground" data-testid="text-empty-projects">No projects synced yet. Click "Sync Now" to fetch projects from Notion.</p>
         </CardContent>
       </Card>
     );
   }
 
-  const totalProjects = projects.length;
-  const approvedCount = projects.filter(p => p.currentStatus === "APPROVED").length;
-  const inProgressCount = projects.filter(p => p.currentStatus && p.currentStatus !== "APPROVED" && p.currentStatus !== "QUEUE" && p.currentStatus !== "VIDEOS").length;
-  const totalXpAwarded = projects.filter(p => p.xpAwarded).reduce((sum, p) => sum + (p.xpValue || 0), 0);
+  const dbFilteredProjects = activeDbTab === "all"
+    ? projects
+    : projects.filter(p => p.databaseId === activeDbTab);
+
+  const filtered = dbFilteredProjects.filter(p =>
+    searchQuery === "" || p.title.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
+  const totalProjects = filtered.length;
+  const completedCount = filtered.filter(p => completedStatuses.includes(p.currentStatus || "")).length;
+  const inProgressCount = filtered.filter(p => {
+    const group = getStatusGroup(p.currentStatus);
+    return group === "In Progress";
+  }).length;
+  const totalXpAwarded = filtered.filter(p => p.xpAwarded).reduce((sum, p) => sum + (p.xpValue || 0), 0);
+
+  const groupOrder = ["In Progress", "To-do", "Complete", "Unknown"];
+  const grouped: Record<string, NotionProjectData[]> = {};
+  for (const p of filtered) {
+    const group = getStatusGroup(p.currentStatus);
+    if (!grouped[group]) grouped[group] = [];
+    grouped[group].push(p);
+  }
+
+  const renderProjectRow = (project: NotionProjectData) => {
+    const isExpanded = expandedProject === project.notionPageId;
+    return (
+      <div key={project.notionPageId}>
+        <div
+          className="flex items-center gap-3 px-3 py-2 border-b cursor-pointer hover-elevate"
+          onClick={() => fetchHistory(project.notionPageId)}
+          data-testid={`project-row-${project.notionPageId}`}
+        >
+          <div className="flex-1 min-w-0 flex items-center gap-2 flex-wrap">
+            <span className="text-sm font-medium truncate" data-testid={`text-project-title-${project.notionPageId}`}>{project.title}</span>
+            {project.category && (
+              <Badge variant="secondary" className="text-xs" data-testid={`badge-category-${project.notionPageId}`}>{project.category}</Badge>
+            )}
+            {project.reEditCount > 0 && (
+              <Badge variant="outline" className="text-xs text-red-400 border-red-500/30" data-testid={`badge-reedit-${project.notionPageId}`}>
+                {project.reEditCount}x
+              </Badge>
+            )}
+          </div>
+          <div className="flex items-center gap-2 flex-shrink-0">
+            {project.editorName && (
+              <span className="text-xs text-muted-foreground hidden sm:inline" data-testid={`text-editor-${project.notionPageId}`}>{project.editorName}</span>
+            )}
+            {project.xpAwarded && (
+              <Badge variant="secondary" className="text-xs gap-1" data-testid={`badge-xp-${project.notionPageId}`}>
+                <Zap className="h-3 w-3" />
+                {project.xpValue}
+              </Badge>
+            )}
+          </div>
+        </div>
+        {isExpanded && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            className="px-4 py-3 border-b bg-muted/30"
+          >
+            {historyLoading === project.notionPageId ? (
+              <div className="flex items-center gap-2 py-1">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span className="text-sm text-muted-foreground">Loading history...</span>
+              </div>
+            ) : (projectHistory[project.notionPageId]?.length || 0) === 0 ? (
+              <p className="text-sm text-muted-foreground py-1">No status history recorded yet.</p>
+            ) : (
+              <div className="space-y-1.5">
+                <p className="text-xs font-medium text-muted-foreground mb-2">Status Timeline</p>
+                {projectHistory[project.notionPageId]?.map((entry) => (
+                  <div key={entry.id} className="flex items-center gap-3 text-sm">
+                    <div className="w-2 h-2 rounded-full bg-primary flex-shrink-0" />
+                    <Badge variant="outline" className={`text-xs min-w-[80px] justify-center ${getStatusColor(entry.status)}`} data-testid={`badge-status-${entry.status}-${entry.id}`}>
+                      {entry.status}
+                    </Badge>
+                    <span className="text-muted-foreground text-xs">
+                      {new Date(entry.enteredAt).toLocaleString()}
+                    </span>
+                    <span className="font-medium text-xs">
+                      {formatDuration(entry.durationSeconds)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </motion.div>
+        )}
+      </div>
+    );
+  };
+
+  const renderGroupedContent = (projectList: NotionProjectData[]) => {
+    const localGrouped: Record<string, NotionProjectData[]> = {};
+    for (const p of projectList) {
+      const group = getStatusGroup(p.currentStatus);
+      if (!localGrouped[group]) localGrouped[group] = [];
+      localGrouped[group].push(p);
+    }
+
+    return (
+      <div className="space-y-3">
+        {groupOrder.map(groupName => {
+          const groupProjects = localGrouped[groupName];
+          if (!groupProjects || groupProjects.length === 0) return null;
+
+          const isCollapsed = collapsedGroups[groupName] ?? false;
+
+          const statusMap: Record<string, NotionProjectData[]> = {};
+          for (const p of groupProjects) {
+            const s = p.currentStatus || "Unknown";
+            if (!statusMap[s]) statusMap[s] = [];
+            statusMap[s].push(p);
+          }
+          const statusKeys = Object.keys(statusMap).sort((a, b) => statusMap[b].length - statusMap[a].length);
+
+          return (
+            <div key={groupName}>
+              <div
+                className="flex items-center gap-2 px-3 py-2 bg-muted/50 rounded-md cursor-pointer select-none"
+                onClick={() => toggleGroup(groupName)}
+                data-testid={`button-toggle-group-${groupName}`}
+              >
+                {isCollapsed ? <ChevronRight className="h-4 w-4 text-muted-foreground" /> : <ChevronDown className="h-4 w-4 text-muted-foreground" />}
+                <span className="font-semibold text-sm" data-testid={`text-group-name-${groupName}`}>{groupName}</span>
+                <Badge variant="secondary" className="text-xs" data-testid={`badge-group-count-${groupName}`}>{groupProjects.length}</Badge>
+              </div>
+              {!isCollapsed && (
+                <div className="mt-1">
+                  {statusKeys.map(statusName => {
+                    const statusProjects = statusMap[statusName];
+                    const statusKey = `${groupName}-${statusName}`;
+                    const isStatusCollapsed = collapsedStatuses[statusKey] ?? false;
+
+                    return (
+                      <div key={statusName} className="ml-2">
+                        <div
+                          className="flex items-center gap-2 px-2 py-1.5 cursor-pointer select-none"
+                          onClick={() => toggleStatus(statusKey)}
+                          data-testid={`button-toggle-status-${statusName}`}
+                        >
+                          {isStatusCollapsed ? <ChevronRight className="h-3 w-3 text-muted-foreground" /> : <ChevronDown className="h-3 w-3 text-muted-foreground" />}
+                          <Badge variant="outline" className={`text-xs ${getStatusColor(statusName)}`} data-testid={`badge-status-${statusName}`}>
+                            {statusName}
+                          </Badge>
+                          <span className="text-xs text-muted-foreground" data-testid={`text-status-count-${statusName}`}>{statusProjects.length}</span>
+                        </div>
+                        {!isStatusCollapsed && (
+                          <div className="ml-4 border-l">
+                            {statusProjects.map(renderProjectRow)}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
 
   return (
     <motion.div
@@ -1198,142 +1405,63 @@ function NotionProjectsTracker({ syncing }: { syncing: boolean }) {
           <SiNotion className="h-5 w-5" />
           Project Tracking
         </h2>
-        <div className="flex items-center gap-2 flex-wrap">
-          <select
-            value={filterStatus}
-            onChange={(e) => setFilterStatus(e.target.value)}
-            className="text-sm border rounded-md px-2 py-1.5 bg-background"
-            data-testid="select-filter-status"
-          >
-            {statuses.map(s => (
-              <option key={s} value={s}>{s === "all" ? "All Statuses" : s}</option>
-            ))}
-          </select>
-        </div>
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Card>
+        <Card data-testid="card-stat-total-projects">
           <CardContent className="pt-4 pb-3 px-4">
-            <p className="text-2xl font-bold">{totalProjects}</p>
+            <p className="text-2xl font-bold" data-testid="text-total-projects">{totalProjects}</p>
             <p className="text-xs text-muted-foreground">Total Projects</p>
           </CardContent>
         </Card>
-        <Card>
+        <Card data-testid="card-stat-completed">
           <CardContent className="pt-4 pb-3 px-4">
-            <p className="text-2xl font-bold text-green-500">{approvedCount}</p>
-            <p className="text-xs text-muted-foreground">Approved</p>
+            <p className="text-2xl font-bold text-green-500" data-testid="text-completed-count">{completedCount}</p>
+            <p className="text-xs text-muted-foreground">Completed</p>
           </CardContent>
         </Card>
-        <Card>
+        <Card data-testid="card-stat-in-progress">
           <CardContent className="pt-4 pb-3 px-4">
-            <p className="text-2xl font-bold text-blue-500">{inProgressCount}</p>
+            <p className="text-2xl font-bold text-blue-500" data-testid="text-in-progress-count">{inProgressCount}</p>
             <p className="text-xs text-muted-foreground">In Progress</p>
           </CardContent>
         </Card>
-        <Card>
+        <Card data-testid="card-stat-xp-awarded">
           <CardContent className="pt-4 pb-3 px-4">
-            <p className="text-2xl font-bold text-primary">{totalXpAwarded}</p>
+            <p className="text-2xl font-bold text-primary" data-testid="text-xp-awarded">{totalXpAwarded}</p>
             <p className="text-xs text-muted-foreground">XP Awarded</p>
           </CardContent>
         </Card>
       </div>
 
-      <div className="space-y-2">
-        {filtered.map(project => (
-          <Card key={project.notionPageId} className="overflow-visible">
-            <CardContent className="p-4">
-              <div
-                className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 cursor-pointer"
-                onClick={() => fetchHistory(project.notionPageId)}
-                data-testid={`project-row-${project.notionPageId}`}
-              >
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <p className="font-medium truncate">{project.title}</p>
-                    {project.currentStatus && (
-                      <Badge variant="outline" className={`text-xs ${getStatusColor(project.currentStatus)}`}>
-                        {project.currentStatus}
-                      </Badge>
-                    )}
-                    {project.xpAwarded && (
-                      <Badge variant="secondary" className="text-xs gap-1">
-                        <Zap className="h-3 w-3" />
-                        {project.xpValue} XP
-                      </Badge>
-                    )}
-                    {project.reEditCount > 0 && (
-                      <Badge variant="outline" className="text-xs text-red-400 border-red-500/30">
-                        {project.reEditCount}x Re-Edit
-                      </Badge>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-3 mt-1 text-xs text-muted-foreground flex-wrap">
-                    {project.editorName && (
-                      <span className="flex items-center gap-1">
-                        <Eye className="h-3 w-3" />
-                        {project.editorName}
-                        {project.editorUserId && <span className="text-green-500">(matched)</span>}
-                      </span>
-                    )}
-                    {project.category && (
-                      <span>{project.category}</span>
-                    )}
-                    {!project.xpAwarded && (project.xpValue || 0) > 0 && (
-                      <span className="text-muted-foreground">Pending: {project.xpValue} XP</span>
-                    )}
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={(e) => { e.stopPropagation(); fetchHistory(project.notionPageId); }}
-                    data-testid={`button-expand-${project.notionPageId}`}
-                  >
-                    <Clock className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-
-              {expandedProject === project.notionPageId && (
-                <motion.div
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: "auto" }}
-                  className="mt-3 pt-3 border-t"
-                >
-                  {historyLoading === project.notionPageId ? (
-                    <div className="flex items-center gap-2 py-2">
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      <span className="text-sm text-muted-foreground">Loading history...</span>
-                    </div>
-                  ) : (projectHistory[project.notionPageId]?.length || 0) === 0 ? (
-                    <p className="text-sm text-muted-foreground py-2">No status history recorded yet. History begins tracking after the first sync.</p>
-                  ) : (
-                    <div className="space-y-1.5">
-                      <p className="text-xs font-medium text-muted-foreground mb-2">Status Timeline</p>
-                      {projectHistory[project.notionPageId]?.map((entry, idx) => (
-                        <div key={entry.id} className="flex items-center gap-3 text-sm">
-                          <div className="w-2 h-2 rounded-full bg-primary flex-shrink-0" />
-                          <Badge variant="outline" className={`text-xs min-w-[80px] justify-center ${getStatusColor(entry.status)}`}>
-                            {entry.status}
-                          </Badge>
-                          <span className="text-muted-foreground text-xs">
-                            {new Date(entry.enteredAt).toLocaleString()}
-                          </span>
-                          <span className="font-medium text-xs">
-                            {formatDuration(entry.durationSeconds)}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </motion.div>
-              )}
-            </CardContent>
-          </Card>
-        ))}
+      <div className="relative">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <Input
+          placeholder="Search projects by title..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          className="pl-9"
+          data-testid="input-search-projects"
+        />
       </div>
+
+      {databases.length > 1 ? (
+        <Tabs value={activeDbTab} onValueChange={setActiveDbTab}>
+          <TabsList className="flex-wrap">
+            <TabsTrigger value="all" data-testid="tab-all-databases">All</TabsTrigger>
+            {databases.map(db => (
+              <TabsTrigger key={db.id} value={db.id} data-testid={`tab-database-${db.id}`}>
+                {db.name}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          <TabsContent value={activeDbTab} className="mt-3">
+            {renderGroupedContent(filtered)}
+          </TabsContent>
+        </Tabs>
+      ) : (
+        renderGroupedContent(filtered)
+      )}
     </motion.div>
   );
 }

@@ -1374,6 +1374,7 @@ export const notionIntegrations = pgTable("notion_integrations", {
   editorProperty: text("editor_property").notNull().default("EDITOR"),
   xpProperty: text("xp_property").notNull().default("XP"),
   completedStatus: text("completed_status").notNull().default("APPROVED"),
+  completedStatuses: jsonb("completed_statuses").notNull().default([]),
   reEditStatus: text("re_edit_status").notNull().default("RE-EDIT"),
   categoryProperty: text("category_property").default(""),
   enabled: boolean("enabled").notNull().default(true),

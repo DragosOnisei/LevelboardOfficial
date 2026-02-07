@@ -2462,19 +2462,38 @@ export async function registerRoutes(
       const { Client } = await import("@notionhq/client");
       const notion = new Client({ auth: apiToken });
 
-      const dbInfo = await notion.databases.retrieve({ database_id: databaseId });
+      const dbInfo = await (notion as any).dataSources.retrieve({ data_source_id: databaseId });
       const properties: any[] = [];
       
       for (const [name, prop] of Object.entries((dbInfo as any).properties || {})) {
         const p = prop as any;
-        properties.push({
+        const propData: any = {
           name,
           type: p.type,
           options: p.type === "status" ? (p.status?.options || []).map((o: any) => ({ name: o.name, color: o.color })) : 
                    p.type === "select" ? (p.select?.options || []).map((o: any) => ({ name: o.name, color: o.color })) :
                    p.type === "multi_select" ? (p.multi_select?.options || []).map((o: any) => ({ name: o.name, color: o.color })) :
                    undefined,
-        });
+        };
+        if (p.type === "status" && p.status?.groups) {
+          propData.groups = p.status.groups.map((g: any) => ({
+            name: g.name,
+            id: g.id,
+            color: g.color,
+            option_ids: g.option_ids || [],
+          }));
+          const optionIdToName: Record<string, string> = {};
+          for (const opt of (p.status?.options || [])) {
+            optionIdToName[opt.id] = opt.name;
+          }
+          propData.groupedOptions = {};
+          for (const g of p.status.groups) {
+            propData.groupedOptions[g.name] = (g.option_ids || [])
+              .map((oid: string) => optionIdToName[oid])
+              .filter(Boolean);
+          }
+        }
+        properties.push(propData);
       }
 
       res.json({ properties });
@@ -2503,6 +2522,39 @@ export async function registerRoutes(
 
       const { Client } = await import("@notionhq/client");
       const notion = new Client({ auth: config.apiToken });
+
+      let configCompletedStatuses = (config.completedStatuses as string[]) || [];
+      if (configCompletedStatuses.length === 0) {
+        const dbIds = config.selectedDatabaseIds as string[];
+        if (dbIds.length > 0) {
+          try {
+            const dbInfo = await (notion as any).dataSources.retrieve({ data_source_id: dbIds[0] });
+            const statusPropEntry = Object.entries((dbInfo as any).properties || {})
+              .find(([name]) => name === config.statusProperty);
+            if (statusPropEntry) {
+              const sp = statusPropEntry[1] as any;
+              if (sp.type === "status" && sp.status?.groups) {
+                const completeGroup = sp.status.groups.find((g: any) => g.name === "Complete");
+                if (completeGroup) {
+                  const optionIdToName: Record<string, string> = {};
+                  for (const opt of (sp.status.options || [])) {
+                    optionIdToName[opt.id] = opt.name;
+                  }
+                  configCompletedStatuses = (completeGroup.option_ids || [])
+                    .map((oid: string) => optionIdToName[oid])
+                    .filter(Boolean);
+                  await storage.upsertNotionIntegration({
+                    ...config,
+                    completedStatuses: configCompletedStatuses,
+                  } as any);
+                }
+              }
+            }
+          } catch (e) {
+            console.log("Could not auto-detect completed statuses:", (e as any)?.message);
+          }
+        }
+      }
 
       const dbIds = config.selectedDatabaseIds as string[];
       let totalSynced = 0;
@@ -2604,7 +2656,12 @@ export async function registerRoutes(
               });
             }
 
-            if (currentStatus === config.completedStatus && !project.xpAwarded && xpValue > 0 && editorUserId) {
+            const allCompletedStatuses = Array.from(new Set([
+              config.completedStatus,
+              ...configCompletedStatuses,
+            ].filter(Boolean)));
+            const isCompleted = allCompletedStatuses.includes(currentStatus || "");
+            if (isCompleted && !project.xpAwarded && xpValue > 0 && editorUserId) {
               await storage.createXpEvent({
                 userId: String(editorUserId),
                 amount: xpValue,
@@ -2654,7 +2711,6 @@ export async function registerRoutes(
     }
   });
 
-  // Notion integration - get synced projects
   app.get("/api/notion/projects", async (req, res) => {
     try {
       const { companyId } = await getTenantContext(req);
@@ -2662,7 +2718,21 @@ export async function registerRoutes(
 
       const numericCompanyId = parseInt(String(companyId));
       const projects = await storage.getNotionProjects(numericCompanyId);
-      res.json(projects);
+      const config = await storage.getNotionIntegration(numericCompanyId);
+      
+      const completedStatuses = config ? Array.from(new Set([
+        config.completedStatus,
+        ...((config.completedStatuses as string[]) || []),
+      ].filter(Boolean))) : [];
+      
+      const databaseNames = (config?.selectedDatabaseNames as string[]) || [];
+      const databaseIds = (config?.selectedDatabaseIds as string[]) || [];
+      
+      res.json({
+        projects,
+        completedStatuses,
+        databases: databaseIds.map((id, i) => ({ id, name: databaseNames[i] || id })),
+      });
     } catch (error: any) {
       res.status(500).json({ error: "Failed to fetch projects" });
     }

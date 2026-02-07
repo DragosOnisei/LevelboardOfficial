@@ -4201,13 +4201,15 @@ export class DatabaseStorage implements IStorage {
   async upsertNotionIntegration(config: InsertNotionIntegration): Promise<NotionIntegration> {
     const existing = await this.getNotionIntegration(config.companyId);
     if (existing) {
+      const { companyId, id, createdAt, updatedAt, lastSyncAt, ...updateFields } = config as any;
       const [updated] = await db!.update(notionIntegrations)
-        .set({ ...config, updatedAt: new Date() })
+        .set({ ...updateFields, updatedAt: new Date() })
         .where(eq(notionIntegrations.companyId, config.companyId))
         .returning();
       return updated;
     }
-    const [created] = await db!.insert(notionIntegrations).values(config).returning();
+    const { id, createdAt, updatedAt, lastSyncAt, ...insertFields } = config as any;
+    const [created] = await db!.insert(notionIntegrations).values(insertFields).returning();
     return created;
   }
 
@@ -4232,8 +4234,9 @@ export class DatabaseStorage implements IStorage {
   async upsertNotionProject(project: InsertNotionProject): Promise<NotionProject> {
     const existing = await this.getNotionProjectByPageId(project.companyId, project.notionPageId);
     if (existing) {
+      const { id, companyId, notionPageId, createdAt, updatedAt, lastSyncAt, ...updateFields } = project as any;
       const [updated] = await db!.update(notionProjects)
-        .set({ ...project, lastSyncAt: new Date() })
+        .set({ ...updateFields, lastSyncAt: new Date() })
         .where(eq(notionProjects.id, existing.id))
         .returning();
       return updated;
