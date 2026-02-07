@@ -5,7 +5,7 @@ import { format, parseISO } from "date-fns";
 import { 
   Users, TrendingUp, Clock, CheckCircle, ChevronRight,
   BarChart3, Award, Gift, AlertCircle, Plus, Zap,
-  Calendar, AlertTriangle, X, FileVideo, Download, BookOpen, Timer
+  Calendar, AlertTriangle, X, FileVideo, Download, BookOpen, Timer, Shield
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -481,6 +481,16 @@ export default function ManagerDashboard() {
     enabled: !!user?.departmentId,
   });
 
+  const { data: pendingRankPromotions = [] } = useQuery<any[]>({
+    queryKey: ["/api/rank-promotions", { status: "pending" }],
+    queryFn: async () => {
+      const res = await fetch("/api/rank-promotions?status=pending");
+      if (!res.ok) return [];
+      return res.json();
+    },
+    enabled: !!user && (user.role === "manager" || user.role === "owner"),
+  });
+
   // Fetch pending project submissions for the company
   const { data: pendingProjectSubmissions = [] } = useQuery<ProjectSubmission[]>({
     queryKey: ['/api/project-submissions/pending'],
@@ -636,6 +646,35 @@ export default function ManagerDashboard() {
     }
   };
 
+  const approveRankPromotionMutation = useMutation({
+    mutationFn: async (promotionId: string) => {
+      const res = await apiRequest("POST", `/api/rank-promotions/${promotionId}/approve`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/rank-promotions"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+      toast({ title: "Promotion Approved", description: "The employee has been promoted to the new rank." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to approve promotion.", variant: "destructive" });
+    },
+  });
+
+  const rejectRankPromotionMutation = useMutation({
+    mutationFn: async ({ id, reason }: { id: string; reason?: string }) => {
+      const res = await apiRequest("POST", `/api/rank-promotions/${id}/reject`, { reason });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/rank-promotions"] });
+      toast({ title: "Promotion Declined", description: "The rank promotion has been declined." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to decline promotion.", variant: "destructive" });
+    },
+  });
+
   if (!user) return null;
 
   if (isLoading) {
@@ -663,7 +702,7 @@ export default function ManagerDashboard() {
 
   const leaderboard = stats?.leaderboard || [];
   const pendingRewardApprovals = rewardRequests.filter(r => r.status === "pending");
-  const totalPendingCount = pendingRewardApprovals.length + pendingTimeOffRequests.length;
+  const totalPendingCount = pendingRewardApprovals.length + pendingTimeOffRequests.length + pendingRankPromotions.length;
 
   return (
     <div className="p-6 space-y-6 max-w-7xl mx-auto">
@@ -1038,6 +1077,52 @@ export default function ManagerDashboard() {
                         Deny
                       </Button>
                       <Button size="sm" data-testid={`button-approve-${item.id}`}>
+                        <CheckCircle className="h-4 w-4 mr-1" />
+                        Approve
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+
+              {pendingRankPromotions.map((promotion: any) => (
+                <div
+                  key={promotion.id}
+                  className="flex items-center justify-between gap-4 p-4 rounded-lg border"
+                  data-testid={`rank-promotion-item-${promotion.id}`}
+                >
+                  <div className="flex items-center gap-4">
+                    <div className="p-2 rounded-lg bg-amber-100 dark:bg-amber-900/30">
+                      <Shield className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium">
+                        {teamMembers.find(m => m.id === promotion.userId)?.displayName || promotion.userId}
+                      </p>
+                      <p className="text-sm text-muted-foreground">
+                        Eligible for rank promotion: {promotion.currentRank} &rarr; {promotion.requestedRank}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <Badge variant="outline">Rank Promotion</Badge>
+                    <div className="flex gap-2">
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        onClick={() => rejectRankPromotionMutation.mutate({ id: promotion.id })}
+                        disabled={rejectRankPromotionMutation.isPending}
+                        data-testid={`button-deny-rank-promotion-${promotion.id}`}
+                      >
+                        <X className="h-4 w-4 mr-1" />
+                        Deny
+                      </Button>
+                      <Button
+                        size="sm"
+                        onClick={() => approveRankPromotionMutation.mutate(promotion.id)}
+                        disabled={approveRankPromotionMutation.isPending}
+                        data-testid={`button-approve-rank-promotion-${promotion.id}`}
+                      >
                         <CheckCircle className="h-4 w-4 mr-1" />
                         Approve
                       </Button>

@@ -116,7 +116,9 @@ import {
   holidayCatalog,
   companyHolidayOverrides,
   marketplaceItems,
-  marketplaceOrders
+  marketplaceOrders,
+  type RankPromotion, type InsertRankPromotion,
+  rankPromotions
 } from "@shared/schema";
 import { authUsers } from "@shared/models/auth";
 import { randomUUID } from "crypto";
@@ -526,6 +528,14 @@ export interface IStorage {
   approveMarketplaceOrder(id: string, reviewedBy: string, notes?: string): Promise<MarketplaceOrder | undefined>;
   rejectMarketplaceOrder(id: string, reviewedBy: string, notes?: string): Promise<MarketplaceOrder | undefined>;
   fulfillMarketplaceOrder(id: string): Promise<MarketplaceOrder | undefined>;
+
+  // Rank Promotions
+  createRankPromotion(promotion: InsertRankPromotion): Promise<RankPromotion>;
+  getPendingRankPromotion(userId: string): Promise<RankPromotion | undefined>;
+  getRankPromotionsByCompany(companyId: string, status?: string): Promise<RankPromotion[]>;
+  getRankPromotion(id: string): Promise<RankPromotion | undefined>;
+  approveRankPromotion(id: string, reviewedBy: string): Promise<RankPromotion | undefined>;
+  rejectRankPromotion(id: string, reviewedBy: string, reason?: string): Promise<RankPromotion | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -4109,6 +4119,49 @@ export class DatabaseStorage implements IStorage {
       fulfilledAt: new Date(),
     });
   }
+
+  async createRankPromotion(promotion: InsertRankPromotion): Promise<RankPromotion> {
+    const [result] = await db!.insert(rankPromotions).values(promotion).returning();
+    return result;
+  }
+
+  async getPendingRankPromotion(userId: string): Promise<RankPromotion | undefined> {
+    const [result] = await db!.select().from(rankPromotions)
+      .where(and(eq(rankPromotions.userId, userId), eq(rankPromotions.status, "pending")))
+      .limit(1);
+    return result;
+  }
+
+  async getRankPromotionsByCompany(companyId: string, status?: string): Promise<RankPromotion[]> {
+    const conditions = [eq(rankPromotions.companyId, companyId)];
+    if (status) {
+      conditions.push(eq(rankPromotions.status, status));
+    }
+    return await db!.select().from(rankPromotions)
+      .where(and(...conditions))
+      .orderBy(desc(rankPromotions.createdAt));
+  }
+
+  async getRankPromotion(id: string): Promise<RankPromotion | undefined> {
+    const [result] = await db!.select().from(rankPromotions).where(eq(rankPromotions.id, id));
+    return result;
+  }
+
+  async approveRankPromotion(id: string, reviewedBy: string): Promise<RankPromotion | undefined> {
+    const [result] = await db!.update(rankPromotions)
+      .set({ status: "approved", reviewedBy, reviewedAt: new Date() })
+      .where(eq(rankPromotions.id, id))
+      .returning();
+    return result;
+  }
+
+  async rejectRankPromotion(id: string, reviewedBy: string, reason?: string): Promise<RankPromotion | undefined> {
+    const [result] = await db!.update(rankPromotions)
+      .set({ status: "rejected", reviewedBy, reviewedAt: new Date(), rejectionReason: reason || null })
+      .where(eq(rankPromotions.id, id))
+      .returning();
+    return result;
+  }
 }
 
 export class MemStorage implements IStorage {
@@ -7585,6 +7638,25 @@ export class MemStorage implements IStorage {
 
   async fulfillMarketplaceOrder(_id: string): Promise<MarketplaceOrder | undefined> {
     throw new Error("Coin rewards system requires database storage");
+  }
+
+  async createRankPromotion(_promotion: InsertRankPromotion): Promise<RankPromotion> {
+    throw new Error("Rank promotions require database storage");
+  }
+  async getPendingRankPromotion(_userId: string): Promise<RankPromotion | undefined> {
+    return undefined;
+  }
+  async getRankPromotionsByCompany(_companyId: string, _status?: string): Promise<RankPromotion[]> {
+    return [];
+  }
+  async getRankPromotion(_id: string): Promise<RankPromotion | undefined> {
+    return undefined;
+  }
+  async approveRankPromotion(_id: string, _reviewedBy: string): Promise<RankPromotion | undefined> {
+    throw new Error("Rank promotions require database storage");
+  }
+  async rejectRankPromotion(_id: string, _reviewedBy: string, _reason?: string): Promise<RankPromotion | undefined> {
+    throw new Error("Rank promotions require database storage");
   }
 }
 

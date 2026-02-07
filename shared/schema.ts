@@ -668,6 +668,23 @@ export const breakSessions = pgTable("break_sessions", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Rank Promotions - require manager approval for career rank changes
+export const rankPromotions = pgTable("rank_promotions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  companyId: varchar("company_id").notNull(),
+  userId: varchar("user_id").notNull(),
+  currentRank: text("current_rank").notNull(),
+  requestedRank: text("requested_rank").notNull(),
+  currentLevel: integer("current_level").notNull(),
+  requestedLevel: integer("requested_level").notNull(),
+  totalXpAtRequest: integer("total_xp_at_request").notNull(),
+  status: text("status").notNull().default("pending"), // pending, approved, rejected
+  reviewedBy: varchar("reviewed_by"),
+  reviewedAt: timestamp("reviewed_at"),
+  rejectionReason: text("rejection_reason"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // Insert schemas
 export const insertUserSchema = createInsertSchema(users).omit({ id: true, createdAt: true });
 export const insertShiftSessionSchema = createInsertSchema(shiftSessions).omit({ id: true, createdAt: true });
@@ -708,6 +725,7 @@ export const insertCareerPathTransitionSchema = createInsertSchema(careerPathTra
 export const insertHouseCupSettingsSchema = createInsertSchema(houseCupSettings).omit({ id: true, updatedAt: true });
 export const insertEmployeeDocumentSchema = createInsertSchema(employeeDocuments).omit({ id: true, createdAt: true });
 export const insertDocumentTemplateSchema = createInsertSchema(documentTemplates).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertRankPromotionSchema = createInsertSchema(rankPromotions).omit({ id: true, createdAt: true, reviewedAt: true });
 
 // Types
 export type InsertUser = z.infer<typeof insertUserSchema>;
@@ -786,6 +804,8 @@ export type ShiftSession = typeof shiftSessions.$inferSelect;
 export type InsertShiftSession = z.infer<typeof insertShiftSessionSchema>;
 export type BreakSession = typeof breakSessions.$inferSelect;
 export type InsertBreakSession = z.infer<typeof insertBreakSessionSchema>;
+export type RankPromotion = typeof rankPromotions.$inferSelect;
+export type InsertRankPromotion = z.infer<typeof insertRankPromotionSchema>;
 
 // Employee Rank configuration
 export const RANKS = ["Entry", "Junior", "Mid", "Senior", "Lead", "Supervisor", "Owner"] as const;

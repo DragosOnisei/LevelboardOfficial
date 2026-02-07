@@ -1,7 +1,7 @@
 import type { Express, Request } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertNotificationSchema, insertXpEventSchema, insertUserSettingsSchema, insertTutorialSchema, insertXpRuleSchema, insertPointEventSchema, insertTutorialRequirementSchema, insertAssignmentSchema, insertAssignmentQuestionSchema, insertDepartmentSchema, insertEmployeeDocumentSchema, InsertEmployeeDocument, RANK_THRESHOLDS, RANKS, RANK_XP_THRESHOLDS, getMaxLevelForRank, getTierForRank, calculateLevelDeadline, insertAssessmentCycleSchema, insertAssessmentQuestionGroupSchema, insertAssessmentQuestionSchema, insertAssessmentAssignmentSchema, insertAssessmentAnswerSchema, type AssessmentCycleWithStats, insertManagerCareerTrackSchema, insertCustomSkillSchema } from "@shared/schema";
+import { insertNotificationSchema, insertXpEventSchema, insertUserSettingsSchema, insertTutorialSchema, insertXpRuleSchema, insertPointEventSchema, insertTutorialRequirementSchema, insertAssignmentSchema, insertAssignmentQuestionSchema, insertDepartmentSchema, insertEmployeeDocumentSchema, InsertEmployeeDocument, RANK_THRESHOLDS, RANKS, RANK_XP_THRESHOLDS, getMaxLevelForRank, getTierForRank, calculateLevelDeadline, insertAssessmentCycleSchema, insertAssessmentQuestionGroupSchema, insertAssessmentQuestionSchema, insertAssessmentAssignmentSchema, insertAssessmentAnswerSchema, type AssessmentCycleWithStats, insertManagerCareerTrackSchema, insertCustomSkillSchema, type InsertRankPromotion } from "@shared/schema";
 import { z } from "zod";
 import { setupGoogleAuth } from "./auth/googleAuth";
 import { randomUUID } from "crypto";
@@ -24,6 +24,125 @@ function getSkillNameById(skillId: string): string {
     }
   }
   return skillId; // fallback to ID if not found
+}
+
+async function handleXpUpdateWithRankGating(
+  userId: string,
+  newTotalXp: number,
+  oldRank: string,
+  oldLevel: number,
+  role: string,
+  companyId: string | null
+): Promise<{ leveledUp: boolean; rankPromotionRequested: boolean }> {
+  if (role === "owner") {
+    await storage.updateUser(userId, { totalXpLifetime: newTotalXp });
+    return { leveledUp: false, rankPromotionRequested: false };
+  }
+
+  const progressionUpdates = getProgressionUpdates(newTotalXp, role, oldRank, oldLevel);
+
+  if (progressionUpdates.rankedUp) {
+    const existingPromotion = await storage.getPendingRankPromotion(userId);
+    let rankPromotionRequested = false;
+
+    if (!existingPromotion) {
+      const user = await storage.getUser(userId);
+      let oldRankDisplay = oldRank;
+      let newRankDisplay = progressionUpdates.currentRank;
+
+      if (user?.careerPathId) {
+        try {
+          const template = await storage.getCareerTemplate(user.careerPathId);
+          if (template && template.ranks && Array.isArray(template.ranks)) {
+            const genericRanks = RANKS.filter(r => r !== "Owner");
+            const oldIdx = genericRanks.indexOf(oldRank as any);
+            const newIdx = genericRanks.indexOf(progressionUpdates.currentRank as any);
+            if (oldIdx >= 0 && oldIdx < (template.ranks as any[]).length) {
+              oldRankDisplay = (template.ranks as any[])[oldIdx].name || oldRank;
+            }
+            if (newIdx >= 0 && newIdx < (template.ranks as any[]).length) {
+              newRankDisplay = (template.ranks as any[])[newIdx].name || progressionUpdates.currentRank;
+            }
+          }
+        } catch (e) {}
+      }
+
+      if (companyId) {
+        await storage.createRankPromotion({
+          companyId,
+          userId,
+          currentRank: oldRank,
+          requestedRank: progressionUpdates.currentRank,
+          currentLevel: oldLevel,
+          requestedLevel: progressionUpdates.currentLevel,
+          totalXpAtRequest: newTotalXp,
+          status: "pending",
+        });
+        rankPromotionRequested = true;
+      }
+
+      await storage.createNotification({
+        userId,
+        type: "rank_promotion_pending",
+        title: "Rank Promotion Eligible!",
+        message: `You're eligible for promotion to ${newRankDisplay}. Your manager has been notified for approval.`,
+        data: { currentRank: oldRank, requestedRank: progressionUpdates.currentRank },
+      });
+
+      try {
+        await sendPushNotification(userId, "Rank Promotion Eligible!", `You're eligible for promotion to ${newRankDisplay}.`);
+      } catch (e) {}
+
+      if (companyId) {
+        const allUsers = await storage.getUsersByCompany(companyId);
+        const managers = allUsers.filter(u => u.role === "manager" || u.role === "owner");
+        const employeeName = user?.displayName || "An employee";
+
+        for (const manager of managers) {
+          await storage.createNotification({
+            userId: manager.id,
+            type: "rank_promotion_request",
+            title: "Rank Promotion Request",
+            message: `${employeeName} is eligible for promotion from ${oldRankDisplay} to ${newRankDisplay}`,
+            link: "/#pending-approvals",
+            data: { employeeId: userId, currentRank: oldRank, requestedRank: progressionUpdates.currentRank },
+          });
+
+          try {
+            await sendPushNotification(manager.id, "Rank Promotion Request", `${employeeName} is eligible for promotion from ${oldRankDisplay} to ${newRankDisplay}`);
+          } catch (e) {}
+        }
+      }
+    }
+
+    await storage.updateUser(userId, {
+      totalXpLifetime: newTotalXp,
+      currentLevel: 5,
+    });
+
+    return { leveledUp: true, rankPromotionRequested };
+  }
+
+  if (progressionUpdates.leveledUp) {
+    await storage.updateUser(userId, {
+      totalXpLifetime: newTotalXp,
+      currentLevel: progressionUpdates.currentLevel,
+    });
+
+    await storage.createNotification({
+      userId,
+      type: "level_up",
+      title: "Level Up!",
+      message: `You've reached Level ${progressionUpdates.currentLevel}!`,
+      data: { currentRank: progressionUpdates.currentRank, currentLevel: progressionUpdates.currentLevel, totalXp: newTotalXp },
+      read: false,
+    });
+
+    return { leveledUp: true, rankPromotionRequested: false };
+  }
+
+  await storage.updateUser(userId, { totalXpLifetime: newTotalXp });
+  return { leveledUp: false, rankPromotionRequested: false };
 }
 
 const REPLIT_SIDECAR_ENDPOINT = "http://127.0.0.1:1106";
@@ -491,7 +610,7 @@ export async function registerRoutes(
       }
     }
     
-    // Synchronize progression based on XP (if not owner)
+    // Synchronize progression based on XP (if not owner) - with rank gating
     if (user && user.role !== "owner") {
       const syncResult = synchronizeUserProgression({
         totalXpLifetime: user.totalXpLifetime || 0,
@@ -501,11 +620,67 @@ export async function registerRoutes(
       });
       
       if (syncResult.needsUpdate) {
-        console.log(`[XP Sync] User ${user.id}: Updating from ${user.currentRank} L${user.currentLevel} to ${syncResult.currentRank} L${syncResult.currentLevel} (XP: ${user.totalXpLifetime})`);
-        user = await storage.updateUser(user.id, {
-          currentRank: syncResult.currentRank,
-          currentLevel: syncResult.currentLevel
-        });
+        if (syncResult.currentRank !== user.currentRank) {
+          const existingPromotion = await storage.getPendingRankPromotion(user.id);
+          if (!existingPromotion && user.companyId) {
+            let oldRankDisplay = user.currentRank || "";
+            let newRankDisplay = syncResult.currentRank;
+            if (user.careerPathId) {
+              try {
+                const template = await storage.getCareerTemplate(user.careerPathId);
+                if (template && template.ranks && Array.isArray(template.ranks)) {
+                  const genericRanks = RANKS.filter(r => r !== "Owner");
+                  const oldIdx = genericRanks.indexOf(user.currentRank as any);
+                  const newIdx = genericRanks.indexOf(syncResult.currentRank as any);
+                  if (oldIdx >= 0 && oldIdx < (template.ranks as any[]).length) {
+                    oldRankDisplay = (template.ranks as any[])[oldIdx].name || user.currentRank;
+                  }
+                  if (newIdx >= 0 && newIdx < (template.ranks as any[]).length) {
+                    newRankDisplay = (template.ranks as any[])[newIdx].name || syncResult.currentRank;
+                  }
+                }
+              } catch (e) {}
+            }
+            await storage.createRankPromotion({
+              companyId: user.companyId,
+              userId: user.id,
+              currentRank: user.currentRank || "",
+              requestedRank: syncResult.currentRank,
+              currentLevel: user.currentLevel || 1,
+              requestedLevel: syncResult.currentLevel,
+              totalXpAtRequest: user.totalXpLifetime || 0,
+              status: "pending",
+            });
+            await storage.createNotification({
+              userId: user.id,
+              type: "rank_promotion_pending",
+              title: "Rank Promotion Eligible!",
+              message: `You're eligible for promotion to ${newRankDisplay}. Your manager has been notified for approval.`,
+              data: { currentRank: user.currentRank, requestedRank: syncResult.currentRank },
+            });
+            const allUsers = await storage.getUsersByCompany(user.companyId);
+            const managers = allUsers.filter(u => u.role === "manager" || u.role === "owner");
+            for (const manager of managers) {
+              await storage.createNotification({
+                userId: manager.id,
+                type: "rank_promotion_request",
+                title: "Rank Promotion Request",
+                message: `${user.displayName} is eligible for promotion from ${oldRankDisplay} to ${newRankDisplay}`,
+                link: "/#pending-approvals",
+                data: { employeeId: user.id, currentRank: user.currentRank, requestedRank: syncResult.currentRank },
+              });
+            }
+          }
+          console.log(`[XP Sync] User ${user.id}: Rank change detected (${user.currentRank} -> ${syncResult.currentRank}), capping level at 5 pending approval`);
+          user = await storage.updateUser(user.id, {
+            currentLevel: 5
+          });
+        } else {
+          console.log(`[XP Sync] User ${user.id}: Updating level from L${user.currentLevel} to L${syncResult.currentLevel} (XP: ${user.totalXpLifetime})`);
+          user = await storage.updateUser(user.id, {
+            currentLevel: syncResult.currentLevel
+          });
+        }
       }
     }
     
@@ -1418,6 +1593,159 @@ export async function registerRoutes(
     }
   });
 
+  // ============ RANK PROMOTION ROUTES ============
+
+  app.get("/api/rank-promotions", async (req, res) => {
+    try {
+      const { companyId } = await getTenantContext(req);
+      if (!companyId) {
+        return res.status(400).json({ error: "Company context required" });
+      }
+
+      const allUsers = await getUsersForTenant(req);
+      const authUser = (req as any).user;
+      const currentUser = allUsers.find(u => u.email?.toLowerCase() === authUser?.email?.toLowerCase());
+      if (!currentUser || (currentUser.role !== "manager" && currentUser.role !== "owner")) {
+        return res.status(403).json({ error: "Only managers and owners can view rank promotions" });
+      }
+
+      const status = req.query.status as string | undefined;
+      const promotions = await storage.getRankPromotionsByCompany(companyId, status);
+      res.json(promotions);
+    } catch (error) {
+      console.error("Error fetching rank promotions:", error);
+      res.status(500).json({ error: "Failed to fetch rank promotions" });
+    }
+  });
+
+  app.post("/api/rank-promotions/:id/approve", async (req, res) => {
+    try {
+      const { companyId } = await getTenantContext(req);
+      if (!companyId) {
+        return res.status(400).json({ error: "Company context required" });
+      }
+
+      const allUsers = await getUsersForTenant(req);
+      const authUser = (req as any).user;
+      const currentUser = allUsers.find(u => u.email?.toLowerCase() === authUser?.email?.toLowerCase());
+      if (!currentUser || (currentUser.role !== "manager" && currentUser.role !== "owner")) {
+        return res.status(403).json({ error: "Only managers and owners can approve rank promotions" });
+      }
+
+      const promotion = await storage.getRankPromotion(req.params.id);
+      if (!promotion) {
+        return res.status(404).json({ error: "Rank promotion not found" });
+      }
+      if (promotion.companyId !== companyId) {
+        return res.status(403).json({ error: "Promotion does not belong to your company" });
+      }
+      if (promotion.status !== "pending") {
+        return res.status(400).json({ error: "Promotion is not pending" });
+      }
+
+      const updatedPromotion = await storage.approveRankPromotion(promotion.id, currentUser.id);
+
+      await storage.updateUser(promotion.userId, {
+        currentRank: promotion.requestedRank,
+        currentLevel: promotion.requestedLevel,
+      });
+
+      let rankDisplay = promotion.requestedRank;
+      const targetUser = await storage.getUser(promotion.userId);
+      if (targetUser?.careerPathId) {
+        try {
+          const template = await storage.getCareerTemplate(targetUser.careerPathId);
+          if (template && template.ranks && Array.isArray(template.ranks)) {
+            const genericRanks = RANKS.filter(r => r !== "Owner");
+            const newIdx = genericRanks.indexOf(promotion.requestedRank as any);
+            if (newIdx >= 0 && newIdx < (template.ranks as any[]).length) {
+              rankDisplay = (template.ranks as any[])[newIdx].name || promotion.requestedRank;
+            }
+          }
+        } catch (e) {}
+      }
+
+      await storage.createNotification({
+        userId: promotion.userId,
+        type: "rank_promotion_approved",
+        title: "Rank Promotion Approved!",
+        message: `Congratulations! You've been promoted to ${rankDisplay}!`,
+        data: { currentRank: promotion.requestedRank, currentLevel: promotion.requestedLevel },
+      });
+
+      try {
+        await sendPushNotification(promotion.userId, "Rank Promotion Approved!", `Congratulations! You've been promoted to ${rankDisplay}!`);
+      } catch (e) {}
+
+      res.json(updatedPromotion);
+    } catch (error) {
+      console.error("Error approving rank promotion:", error);
+      res.status(500).json({ error: "Failed to approve rank promotion" });
+    }
+  });
+
+  app.post("/api/rank-promotions/:id/reject", async (req, res) => {
+    try {
+      const { companyId } = await getTenantContext(req);
+      if (!companyId) {
+        return res.status(400).json({ error: "Company context required" });
+      }
+
+      const allUsers = await getUsersForTenant(req);
+      const authUser = (req as any).user;
+      const currentUser = allUsers.find(u => u.email?.toLowerCase() === authUser?.email?.toLowerCase());
+      if (!currentUser || (currentUser.role !== "manager" && currentUser.role !== "owner")) {
+        return res.status(403).json({ error: "Only managers and owners can reject rank promotions" });
+      }
+
+      const promotion = await storage.getRankPromotion(req.params.id);
+      if (!promotion) {
+        return res.status(404).json({ error: "Rank promotion not found" });
+      }
+      if (promotion.companyId !== companyId) {
+        return res.status(403).json({ error: "Promotion does not belong to your company" });
+      }
+      if (promotion.status !== "pending") {
+        return res.status(400).json({ error: "Promotion is not pending" });
+      }
+
+      const reason = req.body?.reason || "No reason provided";
+      const updatedPromotion = await storage.rejectRankPromotion(promotion.id, currentUser.id, reason);
+
+      let rankDisplay = promotion.requestedRank;
+      const targetUser = await storage.getUser(promotion.userId);
+      if (targetUser?.careerPathId) {
+        try {
+          const template = await storage.getCareerTemplate(targetUser.careerPathId);
+          if (template && template.ranks && Array.isArray(template.ranks)) {
+            const genericRanks = RANKS.filter(r => r !== "Owner");
+            const newIdx = genericRanks.indexOf(promotion.requestedRank as any);
+            if (newIdx >= 0 && newIdx < (template.ranks as any[]).length) {
+              rankDisplay = (template.ranks as any[])[newIdx].name || promotion.requestedRank;
+            }
+          }
+        } catch (e) {}
+      }
+
+      await storage.createNotification({
+        userId: promotion.userId,
+        type: "rank_promotion_rejected",
+        title: "Rank Promotion Update",
+        message: `Your promotion to ${rankDisplay} was not approved at this time. Reason: ${reason}`,
+        data: { requestedRank: promotion.requestedRank, reason },
+      });
+
+      try {
+        await sendPushNotification(promotion.userId, "Rank Promotion Update", `Your promotion to ${rankDisplay} was not approved at this time.`);
+      } catch (e) {}
+
+      res.json(updatedPromotion);
+    } catch (error) {
+      console.error("Error rejecting rank promotion:", error);
+      res.status(500).json({ error: "Failed to reject rank promotion" });
+    }
+  });
+
   // ============ BADGE ROUTES ============
 
   // Get all badges
@@ -1526,46 +1854,18 @@ export async function registerRoutes(
       const data = insertXpEventSchema.parse(req.body);
       const event = await storage.createXpEvent(data);
       
-      // Update user's lifetime XP and check for level up
+      // Update user's lifetime XP and check for level up (with rank gating)
       const user = await storage.getUser(data.userId);
-      if (user && user.role !== "owner") {
-        const oldTotalXp = user.totalXpLifetime || 0;
-        const newTotalXp = oldTotalXp + data.amount;
-        const oldLevel = user.currentLevel || 1;
-        const oldRank = user.currentRank || "Entry";
-        
-        // Calculate new rank and level using unified progression service
-        const progression = calculateProgression(newTotalXp, user.role || "employee");
-        const newRank = progression.currentRank;
-        const newLevel = progression.currentLevel;
-        
-        const leveledUp = newLevel !== oldLevel || newRank !== oldRank;
-        const rankedUp = newRank !== oldRank;
-        
-        // Update user with new XP and potentially new level/rank
-        const updates: any = { totalXpLifetime: newTotalXp };
-        if (leveledUp) {
-          updates.currentLevel = newLevel;
-          updates.currentRank = newRank;
-          
-          // Create level up notification
-          await storage.createNotification({
-            userId: data.userId,
-            type: "level_up",
-            title: rankedUp ? "Rank Up!" : "Level Up!",
-            message: rankedUp 
-              ? `Congratulations! You've advanced to ${newRank} Level ${newLevel}!`
-              : `You've reached Level ${newLevel}!`,
-            data: { currentRank: newRank, currentLevel: newLevel, totalXp: newTotalXp },
-            read: false,
-          });
-        }
-        
-        await storage.updateUser(data.userId, updates);
-      } else if (user) {
-        // For owners, just update XP without changing rank/level
+      if (user) {
         const newTotalXp = (user.totalXpLifetime || 0) + data.amount;
-        await storage.updateUser(data.userId, { totalXpLifetime: newTotalXp });
+        await handleXpUpdateWithRankGating(
+          data.userId,
+          newTotalXp,
+          user.currentRank || "Entry",
+          user.currentLevel || 1,
+          user.role || "employee",
+          user.companyId || null
+        );
       }
       
       res.status(201).json(event);
@@ -2888,35 +3188,18 @@ export async function registerRoutes(
           reason: `Completed assignment: ${assignment.title}`,
         });
         
-        // Update user's lifetime XP and sync progression
+        // Update user's lifetime XP and sync progression (with rank gating)
         const user = await storage.getUser(req.params.userId);
         if (user) {
           const newTotalXp = (user.totalXpLifetime || 0) + assignment.xpReward;
-          const progressionUpdates = getProgressionUpdates(
+          await handleXpUpdateWithRankGating(
+            req.params.userId,
             newTotalXp,
-            user.role || "employee",
             user.currentRank || "Entry",
-            user.currentLevel || 1
+            user.currentLevel || 1,
+            user.role || "employee",
+            user.companyId || null
           );
-          
-          await storage.updateUser(req.params.userId, {
-            totalXpLifetime: newTotalXp,
-            currentRank: progressionUpdates.currentRank,
-            currentLevel: progressionUpdates.currentLevel,
-          });
-          
-          // Create level up notification if applicable
-          if (progressionUpdates.leveledUp) {
-            await storage.createNotification({
-              userId: req.params.userId,
-              type: "level_up",
-              title: progressionUpdates.rankedUp ? "Rank Up!" : "Level Up!",
-              message: progressionUpdates.rankedUp 
-                ? `Congratulations! You've advanced to ${progressionUpdates.currentRank} Level ${progressionUpdates.currentLevel}!`
-                : `You've reached Level ${progressionUpdates.currentLevel}!`,
-              data: { currentRank: progressionUpdates.currentRank, currentLevel: progressionUpdates.currentLevel, totalXp: newTotalXp },
-            });
-          }
         }
         
         // Create notification for XP gain
@@ -3853,32 +4136,18 @@ export async function registerRoutes(
         const user = await storage.getUser(userId);
         if (user) {
           const newTotalXp = (user.totalXpLifetime || 0) + xpToAward;
-          const progressionUpdates = getProgressionUpdates(
+          await handleXpUpdateWithRankGating(
+            userId,
             newTotalXp,
-            user.role || "employee",
             user.currentRank || "Entry",
-            user.currentLevel || 1
+            user.currentLevel || 1,
+            user.role || "employee",
+            user.companyId || null
           );
-          
+
           await storage.updateUser(userId, {
             currentPoints: user.currentPoints + xpToAward,
-            totalXpLifetime: newTotalXp,
-            currentRank: progressionUpdates.currentRank,
-            currentLevel: progressionUpdates.currentLevel,
           });
-          
-          // Create level up notification if applicable
-          if (progressionUpdates.leveledUp) {
-            await storage.createNotification({
-              userId,
-              type: "level_up",
-              title: progressionUpdates.rankedUp ? "Rank Up!" : "Level Up!",
-              message: progressionUpdates.rankedUp 
-                ? `Congratulations! You've advanced to ${progressionUpdates.currentRank} Level ${progressionUpdates.currentLevel}!`
-                : `You've reached Level ${progressionUpdates.currentLevel}!`,
-              data: { currentRank: progressionUpdates.currentRank, currentLevel: progressionUpdates.currentLevel, totalXp: newTotalXp },
-            });
-          }
 
           // Create XP event
           await storage.createXpEvent({
@@ -4650,21 +4919,20 @@ export async function registerRoutes(
           });
         }
         
-        // Award XP to the user
+        // Award XP to the user (with rank gating)
         if (user && xpToAward > 0) {
           const newTotalXp = (user.totalXpLifetime || 0) + xpToAward;
-          const progressionUpdates = getProgressionUpdates(
+          await handleXpUpdateWithRankGating(
+            targetSubmission.userId,
             newTotalXp,
-            user.role || "employee",
             user.currentRank || "Entry",
-            user.currentLevel || 1
+            user.currentLevel || 1,
+            user.role || "employee",
+            user.companyId || null
           );
-          
+
           await storage.updateUser(targetSubmission.userId, {
             currentPoints: (user.currentPoints || 0) + xpToAward,
-            totalXpLifetime: newTotalXp,
-            currentRank: progressionUpdates.currentRank,
-            currentLevel: progressionUpdates.currentLevel,
           });
           
           // Create XP event
@@ -4674,19 +4942,6 @@ export async function registerRoutes(
             amount: xpToAward,
             reason: `Completed skill tutorial: ${skillName}`,
           });
-          
-          // Create level up notification if applicable
-          if (progressionUpdates.leveledUp) {
-            await storage.createNotification({
-              userId: targetSubmission.userId,
-              type: "level_up",
-              title: progressionUpdates.rankedUp ? "Rank Up!" : "Level Up!",
-              message: progressionUpdates.rankedUp 
-                ? `Congratulations! You've advanced to ${progressionUpdates.currentRank} Level ${progressionUpdates.currentLevel}!`
-                : `You've reached Level ${progressionUpdates.currentLevel}!`,
-              data: { currentRank: progressionUpdates.currentRank, currentLevel: progressionUpdates.currentLevel, totalXp: newTotalXp },
-            });
-          }
           
           // Award skill badge
           const allBadges = await storage.getBadges();
@@ -7282,33 +7537,16 @@ export async function registerRoutes(
       if (userRecord.role === "employee" && actualWorkSeconds >= FULL_DAY_THRESHOLD_SECONDS) {
         xpAwarded = 1;
         
-        // Update user's totalXpLifetime and sync progression
+        // Update user's totalXpLifetime and sync progression (with rank gating)
         const newTotalXp = (userRecord.totalXpLifetime || 0) + xpAwarded;
-        const progressionUpdates = getProgressionUpdates(
+        await handleXpUpdateWithRankGating(
+          userRecord.id,
           newTotalXp,
-          userRecord.role || "employee",
           userRecord.currentRank || "Entry",
-          userRecord.currentLevel || 1
+          userRecord.currentLevel || 1,
+          userRecord.role || "employee",
+          userRecord.companyId || null
         );
-        
-        await storage.updateUser(userRecord.id, {
-          totalXpLifetime: newTotalXp,
-          currentRank: progressionUpdates.currentRank,
-          currentLevel: progressionUpdates.currentLevel,
-        });
-        
-        // Create level up notification if applicable
-        if (progressionUpdates.leveledUp) {
-          await storage.createNotification({
-            userId: userRecord.id,
-            type: "level_up",
-            title: progressionUpdates.rankedUp ? "Rank Up!" : "Level Up!",
-            message: progressionUpdates.rankedUp 
-              ? `Congratulations! You've advanced to ${progressionUpdates.currentRank} Level ${progressionUpdates.currentLevel}!`
-              : `You've reached Level ${progressionUpdates.currentLevel}!`,
-            data: { currentRank: progressionUpdates.currentRank, currentLevel: progressionUpdates.currentLevel, totalXp: newTotalXp },
-          });
-        }
         
         // Create XP event for tracking
         await storage.createXpEvent({

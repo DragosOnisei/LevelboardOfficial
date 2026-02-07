@@ -41,6 +41,14 @@ function getNotificationIcon(type: string) {
     case "document_rejected":
     case "document_reminder":
       return <FileText className="h-4 w-4 text-blue-500" />;
+    case "rank_promotion_pending":
+      return <Star className="h-4 w-4 text-amber-500" />;
+    case "rank_promotion_request":
+      return <AlertCircle className="h-4 w-4 text-amber-500" />;
+    case "rank_promotion_approved":
+      return <TrendingUp className="h-4 w-4 text-green-500" />;
+    case "rank_promotion_rejected":
+      return <AlertCircle className="h-4 w-4 text-red-500" />;
     default:
       return <Bell className="h-4 w-4 text-muted-foreground" />;
   }
@@ -109,6 +117,16 @@ function getNotificationRoute(notification: Notification): string | null {
     // Shift/break reminder notifications -> Profile (shift tracker)
     case "shift_reminder":
       return "/profile";
+    
+    // Rank promotion notifications
+    case "rank_promotion_pending":
+      return "/career";
+    case "rank_promotion_request":
+      return "/#pending-approvals";
+    case "rank_promotion_approved":
+      return "/career";
+    case "rank_promotion_rejected":
+      return "/career";
     
     // System notifications - check if it's a position update by title
     case "system":

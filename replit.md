@@ -26,6 +26,7 @@ Levelboard is built with a modern web stack including **React + TypeScript** for
     *   **Department:** Top-level organizational division.
     *   **Career Path:** Job role within a department, with custom ranks.
     *   **Rank:** Progression levels within a career path, each having 5 levels.
+    *   **Manager-Approved Rank Promotions (HR Compliance):** Career rank promotions require manager approval instead of auto-promoting. When an employee's XP crosses a rank threshold, the system creates a pending promotion request, notifies the employee and all managers/owners, and the rank stays unchanged until a manager approves. Level-ups within the same rank remain automatic. XP continues accumulating regardless. Uses `rank_promotions` table and `handleXpUpdateWithRankGating()` helper in routes.ts. API: GET `/api/rank-promotions`, POST `/api/rank-promotions/:id/approve`, POST `/api/rank-promotions/:id/reject`.
 5.  **Career Path Preservation:** Employee progress (XP, points, badges, skills) is preserved when changing career paths or departments, allowing restoration upon return.
 6.  **Interactive Onboarding & Training:** Role-specific interactive tutorials (using `react-joyride`) guide users through their respective dashboards upon role change or initial access.
 7.  **Project Files Workflow with Timing Tracking:** Multi-stage skill tutorial workflow:
