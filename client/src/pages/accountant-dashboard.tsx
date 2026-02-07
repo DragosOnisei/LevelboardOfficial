@@ -462,15 +462,10 @@ export default function AccountantDashboard() {
                           {emp.role ? emp.role.charAt(0).toUpperCase() + emp.role.slice(1) : "Employee"}
                         </p>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <Badge variant="secondary">
-                          <Coins className="h-3 w-3 mr-1" />
-                          {emp.currentPoints || 0}
-                        </Badge>
-                        <Badge variant="secondary" data-testid={`badge-role-${emp.id}`}>
-                          {emp.role || "employee"}
-                        </Badge>
-                      </div>
+                      <Badge variant="secondary">
+                        <Coins className="h-3 w-3 mr-1" />
+                        {emp.currentPoints || 0}
+                      </Badge>
                     </div>
                   </Link>
                 ))}
