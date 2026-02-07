@@ -2337,7 +2337,7 @@ export async function registerRoutes(
       });
 
       const databases = response.results
-        .filter((r: any) => r.object === "database" || r.object === "data_source")
+        .filter((r: any) => (r.object === "database" || r.object === "data_source") && !r.is_inline)
         .map((db: any) => ({
           id: db.id,
           name: db.title?.[0]?.plain_text || db.description?.[0]?.plain_text || "Untitled Database",
