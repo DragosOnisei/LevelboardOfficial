@@ -118,7 +118,13 @@ import {
   marketplaceItems,
   marketplaceOrders,
   type RankPromotion, type InsertRankPromotion,
-  rankPromotions
+  rankPromotions,
+  type NotionIntegration, type InsertNotionIntegration,
+  type NotionProject, type InsertNotionProject,
+  type NotionStatusHistory, type InsertNotionStatusHistory,
+  notionIntegrations,
+  notionProjects,
+  notionStatusHistory,
 } from "@shared/schema";
 import { authUsers } from "@shared/models/auth";
 import { randomUUID } from "crypto";
@@ -537,6 +543,23 @@ export interface IStorage {
   getRankPromotion(id: string): Promise<RankPromotion | undefined>;
   approveRankPromotion(id: string, reviewedBy: string): Promise<RankPromotion | undefined>;
   rejectRankPromotion(id: string, reviewedBy: string, reason?: string): Promise<RankPromotion | undefined>;
+
+  // Notion Integration
+  getNotionIntegration(companyId: number): Promise<NotionIntegration | undefined>;
+  upsertNotionIntegration(config: InsertNotionIntegration): Promise<NotionIntegration>;
+  deleteNotionIntegration(companyId: number): Promise<boolean>;
+  
+  // Notion Projects
+  getNotionProjects(companyId: number): Promise<NotionProject[]>;
+  getNotionProjectByPageId(companyId: number, notionPageId: string): Promise<NotionProject | undefined>;
+  upsertNotionProject(project: InsertNotionProject): Promise<NotionProject>;
+  updateNotionProject(id: number, updates: Partial<NotionProject>): Promise<NotionProject | undefined>;
+  
+  // Notion Status History
+  getNotionStatusHistory(companyId: number, notionPageId: string): Promise<NotionStatusHistory[]>;
+  getActiveStatusEntry(companyId: number, notionPageId: string): Promise<NotionStatusHistory | undefined>;
+  createNotionStatusEntry(entry: { companyId: number; notionPageId: string; status: string; enteredAt: Date }): Promise<NotionStatusHistory>;
+  closeStatusEntry(id: number, leftAt: Date): Promise<NotionStatusHistory | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -4168,6 +4191,104 @@ export class DatabaseStorage implements IStorage {
       .returning();
     return result;
   }
+
+  // Notion Integration
+  async getNotionIntegration(companyId: number): Promise<NotionIntegration | undefined> {
+    const [result] = await db!.select().from(notionIntegrations).where(eq(notionIntegrations.companyId, companyId));
+    return result;
+  }
+
+  async upsertNotionIntegration(config: InsertNotionIntegration): Promise<NotionIntegration> {
+    const existing = await this.getNotionIntegration(config.companyId);
+    if (existing) {
+      const [updated] = await db!.update(notionIntegrations)
+        .set({ ...config, updatedAt: new Date() })
+        .where(eq(notionIntegrations.companyId, config.companyId))
+        .returning();
+      return updated;
+    }
+    const [created] = await db!.insert(notionIntegrations).values(config).returning();
+    return created;
+  }
+
+  async deleteNotionIntegration(companyId: number): Promise<boolean> {
+    const result = await db!.delete(notionIntegrations).where(eq(notionIntegrations.companyId, companyId));
+    return true;
+  }
+
+  // Notion Projects
+  async getNotionProjects(companyId: number): Promise<NotionProject[]> {
+    return await db!.select().from(notionProjects)
+      .where(eq(notionProjects.companyId, companyId))
+      .orderBy(desc(notionProjects.lastSyncAt));
+  }
+
+  async getNotionProjectByPageId(companyId: number, notionPageId: string): Promise<NotionProject | undefined> {
+    const [result] = await db!.select().from(notionProjects)
+      .where(and(eq(notionProjects.companyId, companyId), eq(notionProjects.notionPageId, notionPageId)));
+    return result;
+  }
+
+  async upsertNotionProject(project: InsertNotionProject): Promise<NotionProject> {
+    const existing = await this.getNotionProjectByPageId(project.companyId, project.notionPageId);
+    if (existing) {
+      const [updated] = await db!.update(notionProjects)
+        .set({ ...project, lastSyncAt: new Date() })
+        .where(eq(notionProjects.id, existing.id))
+        .returning();
+      return updated;
+    }
+    const [created] = await db!.insert(notionProjects).values({ ...project, lastSyncAt: new Date() }).returning();
+    return created;
+  }
+
+  async updateNotionProject(id: number, updates: Partial<NotionProject>): Promise<NotionProject | undefined> {
+    const [updated] = await db!.update(notionProjects)
+      .set(updates)
+      .where(eq(notionProjects.id, id))
+      .returning();
+    return updated;
+  }
+
+  // Notion Status History
+  async getNotionStatusHistory(companyId: number, notionPageId: string): Promise<NotionStatusHistory[]> {
+    return await db!.select().from(notionStatusHistory)
+      .where(and(eq(notionStatusHistory.companyId, companyId), eq(notionStatusHistory.notionPageId, notionPageId)))
+      .orderBy(desc(notionStatusHistory.enteredAt));
+  }
+
+  async getActiveStatusEntry(companyId: number, notionPageId: string): Promise<NotionStatusHistory | undefined> {
+    const [result] = await db!.select().from(notionStatusHistory)
+      .where(and(
+        eq(notionStatusHistory.companyId, companyId),
+        eq(notionStatusHistory.notionPageId, notionPageId),
+        isNull(notionStatusHistory.leftAt)
+      ))
+      .orderBy(desc(notionStatusHistory.enteredAt))
+      .limit(1);
+    return result;
+  }
+
+  async createNotionStatusEntry(entry: { companyId: number; notionPageId: string; status: string; enteredAt: Date }): Promise<NotionStatusHistory> {
+    const [created] = await db!.insert(notionStatusHistory).values({
+      companyId: entry.companyId,
+      notionPageId: entry.notionPageId,
+      status: entry.status,
+      enteredAt: entry.enteredAt,
+    }).returning();
+    return created;
+  }
+
+  async closeStatusEntry(id: number, leftAt: Date): Promise<NotionStatusHistory | undefined> {
+    const [entry] = await db!.select().from(notionStatusHistory).where(eq(notionStatusHistory.id, id));
+    if (!entry) return undefined;
+    const durationSeconds = Math.floor((leftAt.getTime() - entry.enteredAt.getTime()) / 1000);
+    const [updated] = await db!.update(notionStatusHistory)
+      .set({ leftAt, durationSeconds })
+      .where(eq(notionStatusHistory.id, id))
+      .returning();
+    return updated;
+  }
 }
 
 export class MemStorage implements IStorage {
@@ -7668,6 +7789,41 @@ export class MemStorage implements IStorage {
   }
   async rejectRankPromotion(_id: string, _reviewedBy: string, _reason?: string): Promise<RankPromotion | undefined> {
     throw new Error("Rank promotions require database storage");
+  }
+
+  // Notion Integration
+  async getNotionIntegration(_companyId: number): Promise<NotionIntegration | undefined> {
+    throw new Error("Notion integration requires database storage");
+  }
+  async upsertNotionIntegration(_config: InsertNotionIntegration): Promise<NotionIntegration> {
+    throw new Error("Notion integration requires database storage");
+  }
+  async deleteNotionIntegration(_companyId: number): Promise<boolean> {
+    throw new Error("Notion integration requires database storage");
+  }
+  async getNotionProjects(_companyId: number): Promise<NotionProject[]> {
+    throw new Error("Notion integration requires database storage");
+  }
+  async getNotionProjectByPageId(_companyId: number, _notionPageId: string): Promise<NotionProject | undefined> {
+    throw new Error("Notion integration requires database storage");
+  }
+  async upsertNotionProject(_project: InsertNotionProject): Promise<NotionProject> {
+    throw new Error("Notion integration requires database storage");
+  }
+  async updateNotionProject(_id: number, _updates: Partial<NotionProject>): Promise<NotionProject | undefined> {
+    throw new Error("Notion integration requires database storage");
+  }
+  async getNotionStatusHistory(_companyId: number, _notionPageId: string): Promise<NotionStatusHistory[]> {
+    throw new Error("Notion integration requires database storage");
+  }
+  async getActiveStatusEntry(_companyId: number, _notionPageId: string): Promise<NotionStatusHistory | undefined> {
+    throw new Error("Notion integration requires database storage");
+  }
+  async createNotionStatusEntry(_entry: { companyId: number; notionPageId: string; status: string; enteredAt: Date }): Promise<NotionStatusHistory> {
+    throw new Error("Notion integration requires database storage");
+  }
+  async closeStatusEntry(_id: number, _leftAt: Date): Promise<NotionStatusHistory | undefined> {
+    throw new Error("Notion integration requires database storage");
   }
 }
 

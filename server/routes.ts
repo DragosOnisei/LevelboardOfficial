@@ -2356,6 +2356,332 @@ export async function registerRoutes(
     }
   });
 
+  // Notion integration - save/update configuration
+  app.post("/api/notion/config", async (req, res) => {
+    try {
+      const { companyId } = await getTenantContext(req);
+      if (!companyId) return res.status(401).json({ error: "Authentication required" });
+
+      const allUsers = await getUsersForTenant(req);
+      const authUser = (req as any).user;
+      const currentUser = allUsers.find((u: any) => u.email?.toLowerCase() === authUser?.email?.toLowerCase());
+      if (!currentUser || currentUser.role !== "owner") {
+        return res.status(403).json({ error: "Only owners can configure integrations" });
+      }
+
+      const { apiToken, selectedDatabaseIds, selectedDatabaseNames, statusProperty, editorProperty, xpProperty, completedStatus, reEditStatus, categoryProperty } = req.body;
+      
+      if (!apiToken) return res.status(400).json({ error: "API token is required" });
+      if (!selectedDatabaseIds?.length) return res.status(400).json({ error: "At least one database must be selected" });
+
+      const config = await storage.upsertNotionIntegration({
+        companyId: parseInt(String(companyId)),
+        apiToken,
+        selectedDatabaseIds: selectedDatabaseIds || [],
+        selectedDatabaseNames: selectedDatabaseNames || [],
+        statusProperty: statusProperty || "Video Status",
+        editorProperty: editorProperty || "Editor(s)",
+        xpProperty: xpProperty || "+XP (AUTO)",
+        completedStatus: completedStatus || "APPROVED",
+        reEditStatus: reEditStatus || "RE-EDIT",
+        categoryProperty: categoryProperty || "Platform",
+        enabled: true,
+      });
+
+      res.json({ success: true, config });
+    } catch (error: any) {
+      console.error("Notion config save error:", error?.message || error);
+      res.status(500).json({ error: "Failed to save Notion configuration" });
+    }
+  });
+
+  // Notion integration - get saved configuration
+  app.get("/api/notion/config", async (req, res) => {
+    try {
+      const { companyId } = await getTenantContext(req);
+      if (!companyId) return res.status(401).json({ error: "Authentication required" });
+
+      const allUsers = await getUsersForTenant(req);
+      const authUser = (req as any).user;
+      const currentUser = allUsers.find((u: any) => u.email?.toLowerCase() === authUser?.email?.toLowerCase());
+      if (!currentUser || (currentUser.role !== "owner" && currentUser.role !== "manager" && currentUser.role !== "hr")) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+
+      const config = await storage.getNotionIntegration(parseInt(String(companyId)));
+      if (!config) return res.json({ connected: false });
+
+      res.json({ 
+        connected: true, 
+        config: {
+          ...config,
+          apiToken: "••••••••" + (config.apiToken?.slice(-4) || ""),
+        }
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: "Failed to get Notion configuration" });
+    }
+  });
+
+  // Notion integration - disconnect
+  app.delete("/api/notion/config", async (req, res) => {
+    try {
+      const { companyId } = await getTenantContext(req);
+      if (!companyId) return res.status(401).json({ error: "Authentication required" });
+
+      const allUsers = await getUsersForTenant(req);
+      const authUser = (req as any).user;
+      const currentUser = allUsers.find((u: any) => u.email?.toLowerCase() === authUser?.email?.toLowerCase());
+      if (!currentUser || currentUser.role !== "owner") {
+        return res.status(403).json({ error: "Only owners can configure integrations" });
+      }
+
+      await storage.deleteNotionIntegration(parseInt(String(companyId)));
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: "Failed to disconnect Notion" });
+    }
+  });
+
+  // Notion integration - fetch database properties (for auto-detection)
+  app.post("/api/notion/database-properties", async (req, res) => {
+    try {
+      const { companyId } = await getTenantContext(req);
+      if (!companyId) return res.status(401).json({ error: "Authentication required" });
+
+      const allUsers = await getUsersForTenant(req);
+      const authUser = (req as any).user;
+      const currentUser = allUsers.find((u: any) => u.email?.toLowerCase() === authUser?.email?.toLowerCase());
+      if (!currentUser || currentUser.role !== "owner") {
+        return res.status(403).json({ error: "Only owners can configure integrations" });
+      }
+
+      const { apiToken, databaseId } = req.body;
+      if (!apiToken || !databaseId) return res.status(400).json({ error: "API token and database ID required" });
+
+      const { Client } = await import("@notionhq/client");
+      const notion = new Client({ auth: apiToken });
+
+      const dbInfo = await notion.databases.retrieve({ database_id: databaseId });
+      const properties: any[] = [];
+      
+      for (const [name, prop] of Object.entries((dbInfo as any).properties || {})) {
+        const p = prop as any;
+        properties.push({
+          name,
+          type: p.type,
+          options: p.type === "status" ? (p.status?.options || []).map((o: any) => ({ name: o.name, color: o.color })) : 
+                   p.type === "select" ? (p.select?.options || []).map((o: any) => ({ name: o.name, color: o.color })) :
+                   p.type === "multi_select" ? (p.multi_select?.options || []).map((o: any) => ({ name: o.name, color: o.color })) :
+                   undefined,
+        });
+      }
+
+      res.json({ properties });
+    } catch (error: any) {
+      console.error("Notion database properties error:", error?.message || error);
+      res.status(500).json({ error: error?.message || "Failed to fetch database properties" });
+    }
+  });
+
+  // Notion integration - sync projects from Notion
+  app.post("/api/notion/sync", async (req, res) => {
+    try {
+      const { companyId } = await getTenantContext(req);
+      if (!companyId) return res.status(401).json({ error: "Authentication required" });
+
+      const allUsers = await getUsersForTenant(req);
+      const authUser = (req as any).user;
+      const currentUser = allUsers.find((u: any) => u.email?.toLowerCase() === authUser?.email?.toLowerCase());
+      if (!currentUser || (currentUser.role !== "owner" && currentUser.role !== "manager")) {
+        return res.status(403).json({ error: "Only owners and managers can sync Notion" });
+      }
+
+      const numericCompanyId = parseInt(String(companyId));
+      const config = await storage.getNotionIntegration(numericCompanyId);
+      if (!config) return res.status(404).json({ error: "Notion integration not configured" });
+
+      const { Client } = await import("@notionhq/client");
+      const notion = new Client({ auth: config.apiToken });
+
+      const dbIds = config.selectedDatabaseIds as string[];
+      let totalSynced = 0;
+      let xpAwarded = 0;
+
+      for (const dbId of dbIds) {
+        let hasMore = true;
+        let startCursor: string | undefined = undefined;
+
+        while (hasMore) {
+          const queryParams: any = { data_source_id: dbId, page_size: 100 };
+          if (startCursor) queryParams.start_cursor = startCursor;
+          
+          const response = await (notion as any).dataSources.query(queryParams);
+
+          for (const page of response.results) {
+            const props = page.properties || {};
+            
+            const titleProp = Object.values(props).find((p: any) => p.type === "title") as any;
+            const title = titleProp?.title?.[0]?.plain_text || "Untitled";
+
+            const statusProp = props[config.statusProperty] as any;
+            const currentStatus = statusProp?.status?.name || statusProp?.select?.name || null;
+
+            const editorProp = props[config.editorProperty] as any;
+            let editorName: string | null = null;
+            let editorUserId: string | null = null;
+            
+            if (editorProp?.type === "people" && editorProp.people?.length > 0) {
+              editorName = editorProp.people[0].name || null;
+              if (editorName) {
+                const matchedUser = allUsers.find((u: any) => {
+                  const displayName = u.displayName?.toLowerCase() || "";
+                  const editorLower = editorName!.toLowerCase();
+                  return displayName === editorLower || 
+                         displayName.includes(editorLower) || 
+                         editorLower.includes(displayName);
+                });
+                if (matchedUser) {
+                  editorUserId = matchedUser.id;
+                }
+              }
+            }
+
+            const xpProp = props[config.xpProperty] as any;
+            let xpValue = 0;
+            if (xpProp?.type === "formula") {
+              xpValue = xpProp.formula?.number || 0;
+            } else if (xpProp?.type === "number") {
+              xpValue = xpProp.number || 0;
+            }
+
+            const categoryProp = config.categoryProperty ? props[config.categoryProperty] as any : null;
+            let category: string | null = null;
+            if (categoryProp?.type === "multi_select" && categoryProp.multi_select?.length > 0) {
+              category = categoryProp.multi_select.map((s: any) => s.name).join(", ");
+            } else if (categoryProp?.type === "select" && categoryProp.select) {
+              category = categoryProp.select.name;
+            }
+
+            const existingProject = await storage.getNotionProjectByPageId(numericCompanyId, page.id);
+            const previousStatus = existingProject?.currentStatus;
+
+            let reEditCount = existingProject?.reEditCount || 0;
+            const reEditCheckboxes = ["Re-Edit (1)", "Re-Edit (2)", "Re-Edit (3)", "Re-Edit (4)", "Re-Edit (5)", "Re-Edit (6)"];
+            let checkboxReEditCount = 0;
+            for (const reKey of reEditCheckboxes) {
+              if (props[reKey]?.checkbox === true) checkboxReEditCount++;
+            }
+            if (checkboxReEditCount > 0) reEditCount = checkboxReEditCount;
+            if (currentStatus === config.reEditStatus && previousStatus !== config.reEditStatus) {
+              reEditCount = Math.max(reEditCount, (existingProject?.reEditCount || 0) + 1);
+            }
+
+            const project = await storage.upsertNotionProject({
+              companyId: numericCompanyId,
+              notionPageId: page.id,
+              databaseId: dbId,
+              title,
+              currentStatus,
+              editorName,
+              editorUserId,
+              xpValue,
+              category,
+              reEditCount,
+              xpAwarded: existingProject?.xpAwarded || false,
+            });
+
+            if (currentStatus && currentStatus !== previousStatus) {
+              const activeEntry = await storage.getActiveStatusEntry(numericCompanyId, page.id);
+              if (activeEntry) {
+                await storage.closeStatusEntry(activeEntry.id, new Date());
+              }
+              await storage.createNotionStatusEntry({
+                companyId: numericCompanyId,
+                notionPageId: page.id,
+                status: currentStatus,
+                enteredAt: new Date(),
+              });
+            }
+
+            if (currentStatus === config.completedStatus && !project.xpAwarded && xpValue > 0 && editorUserId) {
+              await storage.createXpEvent({
+                userId: String(editorUserId),
+                amount: xpValue,
+                source: "notion_sync",
+                description: `Notion project completed: ${title}`,
+                companyId: String(numericCompanyId),
+              });
+
+              const editor = allUsers.find((u: any) => u.id === editorUserId);
+              if (editor) {
+                const newTotalXp = (editor.totalXpLifetime || 0) + xpValue;
+                await storage.updateUser(editor.id, {
+                  totalXpLifetime: newTotalXp,
+                });
+              }
+
+              await storage.updateNotionProject(project.id, {
+                xpAwarded: true,
+                xpAwardedAt: new Date(),
+              });
+
+              xpAwarded += xpValue;
+            }
+
+            totalSynced++;
+          }
+
+          hasMore = response.has_more;
+          startCursor = response.next_cursor || undefined;
+        }
+      }
+
+      await storage.upsertNotionIntegration({
+        ...config,
+        lastSyncAt: new Date(),
+      } as any);
+
+      res.json({ 
+        success: true, 
+        totalSynced, 
+        xpAwarded,
+        message: `Synced ${totalSynced} projects${xpAwarded > 0 ? `, awarded ${xpAwarded} XP` : ""}`
+      });
+    } catch (error: any) {
+      console.error("Notion sync error:", error?.message || error);
+      res.status(500).json({ error: error?.message || "Failed to sync with Notion" });
+    }
+  });
+
+  // Notion integration - get synced projects
+  app.get("/api/notion/projects", async (req, res) => {
+    try {
+      const { companyId } = await getTenantContext(req);
+      if (!companyId) return res.status(401).json({ error: "Authentication required" });
+
+      const numericCompanyId = parseInt(String(companyId));
+      const projects = await storage.getNotionProjects(numericCompanyId);
+      res.json(projects);
+    } catch (error: any) {
+      res.status(500).json({ error: "Failed to fetch projects" });
+    }
+  });
+
+  // Notion integration - get project status history
+  app.get("/api/notion/projects/:pageId/history", async (req, res) => {
+    try {
+      const { companyId } = await getTenantContext(req);
+      if (!companyId) return res.status(401).json({ error: "Authentication required" });
+
+      const numericCompanyId = parseInt(String(companyId));
+      const history = await storage.getNotionStatusHistory(numericCompanyId, req.params.pageId);
+      res.json(history);
+    } catch (error: any) {
+      res.status(500).json({ error: "Failed to fetch project history" });
+    }
+  });
+
   // Get all XP rules
   app.get("/api/xp-rules", async (req, res) => {
     const { companyId } = await getTenantContext(req);

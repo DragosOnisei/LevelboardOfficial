@@ -1400,7 +1400,7 @@ export const notionProjects = pgTable("notion_projects", {
   title: text("title").notNull().default("Untitled"),
   currentStatus: text("current_status"),
   editorName: text("editor_name"),
-  editorUserId: integer("editor_user_id"),
+  editorUserId: text("editor_user_id"),
   xpValue: integer("xp_value").default(0),
   category: text("category"),
   reEditCount: integer("re_edit_count").notNull().default(0),

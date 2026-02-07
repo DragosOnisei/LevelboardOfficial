@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { 
   Link2, Plus, CheckCircle, AlertTriangle, RefreshCw,
@@ -40,11 +40,18 @@ interface NotionDatabase {
 interface NotionConfig {
   apiToken: string;
   databases: NotionDatabase[];
-  syncCompleted: boolean;
-  syncInProgress: boolean;
-  xpPerTask: number;
   statusProperty: string;
+  editorProperty: string;
+  xpProperty: string;
   completedStatus: string;
+  reEditStatus: string;
+  categoryProperty: string;
+}
+
+interface NotionProperty {
+  name: string;
+  type: string;
+  options?: { name: string; color: string }[];
 }
 
 interface TableauConfig {
@@ -106,14 +113,18 @@ export default function IntegrationsPage() {
   const [notionConfig, setNotionConfig] = useState<NotionConfig>({
     apiToken: "",
     databases: [],
-    syncCompleted: true,
-    syncInProgress: true,
-    xpPerTask: 50,
-    statusProperty: "Status",
-    completedStatus: "Done",
+    statusProperty: "Video Status",
+    editorProperty: "Editor(s)",
+    xpProperty: "+XP (AUTO)",
+    completedStatus: "APPROVED",
+    reEditStatus: "RE-EDIT",
+    categoryProperty: "Platform",
   });
   const [notionConnecting, setNotionConnecting] = useState(false);
   const [notionFetching, setNotionFetching] = useState(false);
+  const [notionProperties, setNotionProperties] = useState<NotionProperty[]>([]);
+  const [notionPropertiesLoading, setNotionPropertiesLoading] = useState(false);
+  const [notionSaving, setNotionSaving] = useState(false);
   
   const [tableauDialogOpen, setTableauDialogOpen] = useState(false);
   const [tableauConfig, setTableauConfig] = useState<TableauConfig>({
@@ -128,17 +139,33 @@ export default function IntegrationsPage() {
   const [configOpen, setConfigOpen] = useState(false);
   const [selectedIntegration, setSelectedIntegration] = useState<Integration | null>(null);
 
+  useEffect(() => {
+    fetch("/api/notion/config", { credentials: "include" })
+      .then(res => res.json())
+      .then(data => {
+        if (data.connected && data.config) {
+          setIntegrations(prev => prev.map(i => 
+            i.id === "notion" 
+              ? { ...i, status: "connected", lastSync: data.config.lastSyncAt ? new Date(data.config.lastSyncAt).toLocaleString() : "Never", autoSync: data.config.enabled }
+              : i
+          ));
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   const handleConnectClick = (integration: Integration) => {
     if (integration.id === "notion") {
       setNotionStep(1);
       setNotionConfig({
         apiToken: "",
         databases: [],
-        syncCompleted: true,
-        syncInProgress: true,
-        xpPerTask: 50,
-        statusProperty: "Status",
-        completedStatus: "Done",
+        statusProperty: "Video Status",
+        editorProperty: "Editor(s)",
+        xpProperty: "+XP (AUTO)",
+        completedStatus: "APPROVED",
+        reEditStatus: "RE-EDIT",
+        categoryProperty: "Platform",
       });
       setNotionDialogOpen(true);
     } else if (integration.id === "tableau") {
@@ -235,33 +262,102 @@ export default function IntegrationsPage() {
     }));
   };
 
-  const handleNotionComplete = () => {
+  const handleNotionFetchProperties = async () => {
+    const selectedDb = notionConfig.databases.find(d => d.selected);
+    if (!selectedDb) return;
+    
+    setNotionPropertiesLoading(true);
+    try {
+      const response = await fetch("/api/notion/database-properties", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ apiToken: notionConfig.apiToken, databaseId: selectedDb.id }),
+      });
+      const data = await response.json();
+      if (data.properties) {
+        setNotionProperties(data.properties);
+        
+        const statusProp = data.properties.find((p: NotionProperty) => p.type === "status") || 
+                            data.properties.find((p: NotionProperty) => p.name.toLowerCase().includes("status"));
+        const editorProp = data.properties.find((p: NotionProperty) => p.type === "people" && p.name.toLowerCase().includes("editor")) ||
+                            data.properties.find((p: NotionProperty) => p.type === "people");
+        const xpProp = data.properties.find((p: NotionProperty) => p.name.toLowerCase().includes("xp")) ||
+                        data.properties.find((p: NotionProperty) => p.type === "number" || p.type === "formula");
+        const categoryProp = data.properties.find((p: NotionProperty) => p.name.toLowerCase() === "platform") ||
+                             data.properties.find((p: NotionProperty) => p.type === "multi_select");
+        
+        let completedStatus = "APPROVED";
+        let reEditStatus = "RE-EDIT";
+        if (statusProp?.options) {
+          const approvedOpt = statusProp.options.find((o: any) => o.name.toUpperCase().includes("APPROVED"));
+          if (approvedOpt) completedStatus = approvedOpt.name;
+          const reEditOpt = statusProp.options.find((o: any) => o.name.toUpperCase().includes("RE-EDIT"));
+          if (reEditOpt) reEditStatus = reEditOpt.name;
+        }
+        
+        setNotionConfig(prev => ({
+          ...prev,
+          statusProperty: statusProp?.name || prev.statusProperty,
+          editorProperty: editorProp?.name || prev.editorProperty,
+          xpProperty: xpProp?.name || prev.xpProperty,
+          categoryProperty: categoryProp?.name || prev.categoryProperty,
+          completedStatus,
+          reEditStatus,
+        }));
+      }
+      setNotionStep(3);
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to fetch database properties", variant: "destructive" });
+    }
+    setNotionPropertiesLoading(false);
+  };
+
+  const handleNotionComplete = async () => {
     const selectedDbs = notionConfig.databases.filter(db => db.selected);
     if (selectedDbs.length === 0) {
-      toast({
-        title: "No Databases Selected",
-        description: "Please select at least one database to sync.",
-        variant: "destructive",
-      });
+      toast({ title: "No Databases Selected", description: "Please select at least one database to sync.", variant: "destructive" });
       return;
     }
 
-    setIntegrations(integrations.map(i => 
-      i.id === "notion" 
-        ? { 
-            ...i, 
-            status: "connected", 
-            lastSync: "Just now", 
-            autoSync: true,
-            config: notionConfig,
-          }
-        : i
-    ));
-    setNotionDialogOpen(false);
-    toast({
-      title: "Notion Connected",
-      description: `Syncing ${selectedDbs.length} database(s): ${selectedDbs.map(db => db.name).join(", ")}`,
-    });
+    setNotionSaving(true);
+    try {
+      const response = await fetch("/api/notion/config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          apiToken: notionConfig.apiToken,
+          selectedDatabaseIds: selectedDbs.map(db => db.id),
+          selectedDatabaseNames: selectedDbs.map(db => db.name),
+          statusProperty: notionConfig.statusProperty,
+          editorProperty: notionConfig.editorProperty,
+          xpProperty: notionConfig.xpProperty,
+          completedStatus: notionConfig.completedStatus,
+          reEditStatus: notionConfig.reEditStatus,
+          categoryProperty: notionConfig.categoryProperty === "none" ? "" : notionConfig.categoryProperty,
+        }),
+      });
+
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.error || "Failed to save configuration");
+      }
+
+      setIntegrations(integrations.map(i => 
+        i.id === "notion" 
+          ? { ...i, status: "connected", lastSync: "Just now", autoSync: true }
+          : i
+      ));
+      setNotionDialogOpen(false);
+      toast({
+        title: "Notion Connected",
+        description: `Configuration saved. Syncing ${selectedDbs.length} database(s): ${selectedDbs.map(db => db.name).join(", ")}`,
+      });
+    } catch (error: any) {
+      toast({ title: "Error", description: error.message || "Failed to save Notion configuration", variant: "destructive" });
+    }
+    setNotionSaving(false);
   };
 
   const handleTableauConnect = async () => {
@@ -296,7 +392,12 @@ export default function IntegrationsPage() {
     });
   };
 
-  const handleDisconnect = (integration: Integration) => {
+  const handleDisconnect = async (integration: Integration) => {
+    if (integration.id === "notion") {
+      try {
+        await fetch("/api/notion/config", { method: "DELETE", credentials: "include" });
+      } catch (e) {}
+    }
     setIntegrations(integrations.map(i => 
       i.id === integration.id 
         ? { ...i, status: "disconnected", lastSync: undefined, eventsProcessed: undefined, config: undefined }
@@ -310,17 +411,30 @@ export default function IntegrationsPage() {
 
   const handleSync = async (integration: Integration) => {
     setSyncing(integration.id);
-    await new Promise(resolve => setTimeout(resolve, 2000));
-    setIntegrations(integrations.map(i => 
-      i.id === integration.id 
-        ? { ...i, lastSync: "Just now", eventsProcessed: (i.eventsProcessed || 0) + Math.floor(Math.random() * 10) + 1 }
-        : i
-    ));
+    try {
+      const response = await fetch("/api/notion/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+      });
+      const data = await response.json();
+      if (response.ok) {
+        setIntegrations(integrations.map(i => 
+          i.id === integration.id 
+            ? { ...i, lastSync: "Just now", eventsProcessed: data.totalSynced }
+            : i
+        ));
+        toast({
+          title: "Sync Complete",
+          description: data.message || `Synced ${data.totalSynced} projects.`,
+        });
+      } else {
+        throw new Error(data.error);
+      }
+    } catch (error: any) {
+      toast({ title: "Sync Failed", description: error.message || "Failed to sync with Notion", variant: "destructive" });
+    }
     setSyncing(null);
-    toast({
-      title: "Sync Complete",
-      description: `${integration.name} data has been synchronized.`,
-    });
   };
 
   const handleToggleAutoSync = (integrationId: string, enabled: boolean) => {
@@ -518,6 +632,10 @@ export default function IntegrationsPage() {
         })}
       </div>
 
+      {integrations.find(i => i.id === "notion")?.status === "connected" && (
+        <NotionProjectsTracker syncing={syncing === "notion"} />
+      )}
+
       <Dialog open={notionDialogOpen} onOpenChange={setNotionDialogOpen}>
         <DialogContent className="max-w-lg" aria-describedby="notion-dialog-description">
           <DialogHeader>
@@ -618,67 +736,121 @@ export default function IntegrationsPage() {
           )}
 
           {notionStep === 3 && (
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="status-property">Status Property Name</Label>
-                <Input
-                  id="status-property"
-                  placeholder="Status"
-                  value={notionConfig.statusProperty}
-                  onChange={(e) => setNotionConfig(prev => ({ ...prev, statusProperty: e.target.value }))}
-                  data-testid="input-status-property"
-                />
-                <p className="text-xs text-muted-foreground">
-                  The name of the property that tracks task status
+            <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-1">
+              <div className="p-3 rounded-lg bg-green-500/10 border border-green-500/20">
+                <p className="text-sm text-green-400 font-medium flex items-center gap-2">
+                  <CheckCircle className="h-4 w-4" />
+                  Properties auto-detected from your database
                 </p>
               </div>
+
               <div className="space-y-2">
-                <Label htmlFor="completed-status">Completed Status Value</Label>
-                <Input
-                  id="completed-status"
-                  placeholder="Done"
-                  value={notionConfig.completedStatus}
-                  onChange={(e) => setNotionConfig(prev => ({ ...prev, completedStatus: e.target.value }))}
-                  data-testid="input-completed-status"
-                />
-                <p className="text-xs text-muted-foreground">
-                  The value that indicates a task is completed
-                </p>
+                <Label>Status Property</Label>
+                <Select 
+                  value={notionConfig.statusProperty} 
+                  onValueChange={(v) => setNotionConfig(prev => ({ ...prev, statusProperty: v }))}
+                >
+                  <SelectTrigger data-testid="select-status-property">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {notionProperties.filter(p => p.type === "status" || p.type === "select").map(p => (
+                      <SelectItem key={p.name} value={p.name}>{p.name} ({p.type})</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground">Tracks project workflow stages (EDITING, CHECK, etc.)</p>
               </div>
+
               <div className="space-y-2">
-                <Label htmlFor="xp-per-task">XP Per Completed Task</Label>
-                <Input
-                  id="xp-per-task"
-                  type="number"
-                  min={1}
-                  max={1000}
-                  value={notionConfig.xpPerTask}
-                  onChange={(e) => setNotionConfig(prev => ({ ...prev, xpPerTask: parseInt(e.target.value) || 50 }))}
-                  data-testid="input-xp-per-task"
-                />
+                <Label>Completed Status Value</Label>
+                <Select 
+                  value={notionConfig.completedStatus} 
+                  onValueChange={(v) => setNotionConfig(prev => ({ ...prev, completedStatus: v }))}
+                >
+                  <SelectTrigger data-testid="select-completed-status">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(notionProperties.find(p => p.name === notionConfig.statusProperty)?.options || []).map(o => (
+                      <SelectItem key={o.name} value={o.name}>{o.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground">When a project reaches this status, XP is awarded</p>
               </div>
-              <div className="space-y-3">
-                <Label>Sync Options</Label>
-                <div className="flex items-center gap-2">
-                  <Checkbox
-                    id="sync-completed"
-                    checked={notionConfig.syncCompleted}
-                    onCheckedChange={(checked) => setNotionConfig(prev => ({ ...prev, syncCompleted: !!checked }))}
-                  />
-                  <Label htmlFor="sync-completed" className="text-sm font-normal">
-                    Award XP when tasks are marked complete
-                  </Label>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Checkbox
-                    id="sync-in-progress"
-                    checked={notionConfig.syncInProgress}
-                    onCheckedChange={(checked) => setNotionConfig(prev => ({ ...prev, syncInProgress: !!checked }))}
-                  />
-                  <Label htmlFor="sync-in-progress" className="text-sm font-normal">
-                    Track in-progress tasks for activity feed
-                  </Label>
-                </div>
+
+              <div className="space-y-2">
+                <Label>Re-Edit Status Value</Label>
+                <Select 
+                  value={notionConfig.reEditStatus} 
+                  onValueChange={(v) => setNotionConfig(prev => ({ ...prev, reEditStatus: v }))}
+                >
+                  <SelectTrigger data-testid="select-reedit-status">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(notionProperties.find(p => p.name === notionConfig.statusProperty)?.options || []).map(o => (
+                      <SelectItem key={o.name} value={o.name}>{o.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground">Tracks how many times a project goes through re-editing</p>
+              </div>
+
+              <div className="space-y-2">
+                <Label>Editor Property</Label>
+                <Select 
+                  value={notionConfig.editorProperty} 
+                  onValueChange={(v) => setNotionConfig(prev => ({ ...prev, editorProperty: v }))}
+                >
+                  <SelectTrigger data-testid="select-editor-property">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {notionProperties.filter(p => p.type === "people").map(p => (
+                      <SelectItem key={p.name} value={p.name}>{p.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground">Maps Notion editors to employees for XP awards</p>
+              </div>
+
+              <div className="space-y-2">
+                <Label>XP Property</Label>
+                <Select 
+                  value={notionConfig.xpProperty} 
+                  onValueChange={(v) => setNotionConfig(prev => ({ ...prev, xpProperty: v }))}
+                >
+                  <SelectTrigger data-testid="select-xp-property">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {notionProperties.filter(p => p.type === "number" || p.type === "formula").map(p => (
+                      <SelectItem key={p.name} value={p.name}>{p.name} ({p.type})</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground">The XP value awarded to the editor when project is completed</p>
+              </div>
+
+              <div className="space-y-2">
+                <Label>Category Property (Optional)</Label>
+                <Select 
+                  value={notionConfig.categoryProperty} 
+                  onValueChange={(v) => setNotionConfig(prev => ({ ...prev, categoryProperty: v }))}
+                >
+                  <SelectTrigger data-testid="select-category-property">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">None</SelectItem>
+                    {notionProperties.filter(p => p.type === "select" || p.type === "multi_select").map(p => (
+                      <SelectItem key={p.name} value={p.name}>{p.name} ({p.type})</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground">Group projects by category (e.g., META, YOUTUBE)</p>
               </div>
             </div>
           )}
@@ -702,13 +874,23 @@ export default function IntegrationsPage() {
               </Button>
             )}
             {notionStep === 2 && (
-              <Button onClick={() => setNotionStep(3)} disabled={notionConfig.databases.filter(d => d.selected).length === 0}>
-                Continue
+              <Button onClick={handleNotionFetchProperties} disabled={notionConfig.databases.filter(d => d.selected).length === 0 || notionPropertiesLoading}>
+                {notionPropertiesLoading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Detecting Properties...
+                  </>
+                ) : "Continue"}
               </Button>
             )}
             {notionStep === 3 && (
-              <Button onClick={handleNotionComplete}>
-                Complete Setup
+              <Button onClick={handleNotionComplete} disabled={notionSaving}>
+                {notionSaving ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Saving...
+                  </>
+                ) : "Complete Setup"}
               </Button>
             )}
           </DialogFooter>
@@ -829,28 +1011,13 @@ export default function IntegrationsPage() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
-            {selectedIntegration?.id === "notion" && selectedIntegration.config && (
-              <>
-                <div className="space-y-2">
-                  <Label>Connected Databases</Label>
-                  <div className="space-y-1">
-                    {(selectedIntegration.config as NotionConfig).databases
-                      .filter(d => d.selected)
-                      .map(db => (
-                        <div key={db.id} className="flex items-center gap-2 text-sm">
-                          <Database className="h-4 w-4 text-muted-foreground" />
-                          {db.name}
-                        </div>
-                      ))}
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <Label>XP Per Task</Label>
-                  <p className="text-sm text-muted-foreground">
-                    {(selectedIntegration.config as NotionConfig).xpPerTask} XP
-                  </p>
-                </div>
-              </>
+            {selectedIntegration?.id === "notion" && (
+              <div className="space-y-2">
+                <Label>Notion Integration Status</Label>
+                <p className="text-sm text-muted-foreground">
+                  Notion integration is active and syncing databases.
+                </p>
+              </div>
             )}
             {selectedIntegration?.id === "tableau" && selectedIntegration.config && (
               <>
@@ -900,5 +1067,273 @@ export default function IntegrationsPage() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+interface NotionProjectData {
+  id: number;
+  notionPageId: string;
+  title: string;
+  currentStatus: string | null;
+  editorName: string | null;
+  editorUserId: number | null;
+  xpValue: number | null;
+  category: string | null;
+  reEditCount: number;
+  xpAwarded: boolean;
+  xpAwardedAt: string | null;
+  lastSyncAt: string | null;
+}
+
+interface NotionStatusEntry {
+  id: number;
+  status: string;
+  enteredAt: string;
+  leftAt: string | null;
+  durationSeconds: number | null;
+}
+
+function formatDuration(seconds: number | null): string {
+  if (!seconds || seconds <= 0) return "In progress";
+  if (seconds < 60) return `${seconds}s`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m`;
+  const hours = Math.floor(seconds / 3600);
+  const mins = Math.floor((seconds % 3600) / 60);
+  if (hours < 24) return `${hours}h ${mins}m`;
+  const days = Math.floor(hours / 24);
+  return `${days}d ${hours % 24}h`;
+}
+
+function getStatusColor(status: string): string {
+  const s = status.toUpperCase();
+  if (s === "EDITING") return "bg-purple-500/20 text-purple-400 border-purple-500/30";
+  if (s === "CHECK") return "bg-orange-500/20 text-orange-400 border-orange-500/30";
+  if (s === "IN REVIEW") return "bg-blue-500/20 text-blue-400 border-blue-500/30";
+  if (s === "D-CHECK") return "bg-yellow-500/20 text-yellow-400 border-yellow-500/30";
+  if (s === "RE-EDIT") return "bg-red-500/20 text-red-400 border-red-500/30";
+  if (s === "APPROVED") return "bg-green-500/20 text-green-400 border-green-500/30";
+  if (s === "M-CHECK") return "bg-cyan-500/20 text-cyan-400 border-cyan-500/30";
+  if (s === "QUEUE") return "bg-gray-500/20 text-gray-400 border-gray-500/30";
+  return "bg-muted text-muted-foreground";
+}
+
+function NotionProjectsTracker({ syncing }: { syncing: boolean }) {
+  const [projects, setProjects] = useState<NotionProjectData[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [expandedProject, setExpandedProject] = useState<string | null>(null);
+  const [projectHistory, setProjectHistory] = useState<Record<string, NotionStatusEntry[]>>({});
+  const [historyLoading, setHistoryLoading] = useState<string | null>(null);
+  const [filterStatus, setFilterStatus] = useState<string>("all");
+
+  const fetchProjects = async () => {
+    try {
+      const res = await fetch("/api/notion/projects", { credentials: "include" });
+      if (res.ok) {
+        const data = await res.json();
+        setProjects(data);
+      }
+    } catch (e) {}
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    fetchProjects();
+  }, [syncing]);
+
+  const fetchHistory = async (pageId: string) => {
+    if (projectHistory[pageId]) {
+      setExpandedProject(expandedProject === pageId ? null : pageId);
+      return;
+    }
+    setHistoryLoading(pageId);
+    setExpandedProject(pageId);
+    try {
+      const res = await fetch(`/api/notion/projects/${pageId}/history`, { credentials: "include" });
+      if (res.ok) {
+        const data = await res.json();
+        setProjectHistory(prev => ({ ...prev, [pageId]: data }));
+      }
+    } catch (e) {}
+    setHistoryLoading(null);
+  };
+
+  const statuses = ["all", ...Array.from(new Set(projects.map(p => p.currentStatus).filter(Boolean) as string[]))];
+  const filtered = filterStatus === "all" ? projects : projects.filter(p => p.currentStatus === filterStatus);
+
+  if (loading) {
+    return (
+      <Card className="mt-6">
+        <CardContent className="py-8 flex items-center justify-center">
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+          <span className="ml-2 text-muted-foreground">Loading Notion projects...</span>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (projects.length === 0) {
+    return (
+      <Card className="mt-6">
+        <CardContent className="py-8 text-center">
+          <Database className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
+          <p className="text-muted-foreground">No projects synced yet. Click "Sync Now" to fetch projects from Notion.</p>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  const totalProjects = projects.length;
+  const approvedCount = projects.filter(p => p.currentStatus === "APPROVED").length;
+  const inProgressCount = projects.filter(p => p.currentStatus && p.currentStatus !== "APPROVED" && p.currentStatus !== "QUEUE" && p.currentStatus !== "VIDEOS").length;
+  const totalXpAwarded = projects.filter(p => p.xpAwarded).reduce((sum, p) => sum + (p.xpValue || 0), 0);
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="mt-6 space-y-4"
+    >
+      <div className="flex items-center justify-between flex-wrap gap-2">
+        <h2 className="text-lg font-semibold flex items-center gap-2">
+          <SiNotion className="h-5 w-5" />
+          Project Tracking
+        </h2>
+        <div className="flex items-center gap-2 flex-wrap">
+          <select
+            value={filterStatus}
+            onChange={(e) => setFilterStatus(e.target.value)}
+            className="text-sm border rounded-md px-2 py-1.5 bg-background"
+            data-testid="select-filter-status"
+          >
+            {statuses.map(s => (
+              <option key={s} value={s}>{s === "all" ? "All Statuses" : s}</option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <Card>
+          <CardContent className="pt-4 pb-3 px-4">
+            <p className="text-2xl font-bold">{totalProjects}</p>
+            <p className="text-xs text-muted-foreground">Total Projects</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="pt-4 pb-3 px-4">
+            <p className="text-2xl font-bold text-green-500">{approvedCount}</p>
+            <p className="text-xs text-muted-foreground">Approved</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="pt-4 pb-3 px-4">
+            <p className="text-2xl font-bold text-blue-500">{inProgressCount}</p>
+            <p className="text-xs text-muted-foreground">In Progress</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="pt-4 pb-3 px-4">
+            <p className="text-2xl font-bold text-primary">{totalXpAwarded}</p>
+            <p className="text-xs text-muted-foreground">XP Awarded</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="space-y-2">
+        {filtered.map(project => (
+          <Card key={project.notionPageId} className="overflow-visible">
+            <CardContent className="p-4">
+              <div
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 cursor-pointer"
+                onClick={() => fetchHistory(project.notionPageId)}
+                data-testid={`project-row-${project.notionPageId}`}
+              >
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <p className="font-medium truncate">{project.title}</p>
+                    {project.currentStatus && (
+                      <Badge variant="outline" className={`text-xs ${getStatusColor(project.currentStatus)}`}>
+                        {project.currentStatus}
+                      </Badge>
+                    )}
+                    {project.xpAwarded && (
+                      <Badge variant="secondary" className="text-xs gap-1">
+                        <Zap className="h-3 w-3" />
+                        {project.xpValue} XP
+                      </Badge>
+                    )}
+                    {project.reEditCount > 0 && (
+                      <Badge variant="outline" className="text-xs text-red-400 border-red-500/30">
+                        {project.reEditCount}x Re-Edit
+                      </Badge>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-3 mt-1 text-xs text-muted-foreground flex-wrap">
+                    {project.editorName && (
+                      <span className="flex items-center gap-1">
+                        <Eye className="h-3 w-3" />
+                        {project.editorName}
+                        {project.editorUserId && <span className="text-green-500">(matched)</span>}
+                      </span>
+                    )}
+                    {project.category && (
+                      <span>{project.category}</span>
+                    )}
+                    {!project.xpAwarded && (project.xpValue || 0) > 0 && (
+                      <span className="text-muted-foreground">Pending: {project.xpValue} XP</span>
+                    )}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={(e) => { e.stopPropagation(); fetchHistory(project.notionPageId); }}
+                    data-testid={`button-expand-${project.notionPageId}`}
+                  >
+                    <Clock className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+
+              {expandedProject === project.notionPageId && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  className="mt-3 pt-3 border-t"
+                >
+                  {historyLoading === project.notionPageId ? (
+                    <div className="flex items-center gap-2 py-2">
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      <span className="text-sm text-muted-foreground">Loading history...</span>
+                    </div>
+                  ) : (projectHistory[project.notionPageId]?.length || 0) === 0 ? (
+                    <p className="text-sm text-muted-foreground py-2">No status history recorded yet. History begins tracking after the first sync.</p>
+                  ) : (
+                    <div className="space-y-1.5">
+                      <p className="text-xs font-medium text-muted-foreground mb-2">Status Timeline</p>
+                      {projectHistory[project.notionPageId]?.map((entry, idx) => (
+                        <div key={entry.id} className="flex items-center gap-3 text-sm">
+                          <div className="w-2 h-2 rounded-full bg-primary flex-shrink-0" />
+                          <Badge variant="outline" className={`text-xs min-w-[80px] justify-center ${getStatusColor(entry.status)}`}>
+                            {entry.status}
+                          </Badge>
+                          <span className="text-muted-foreground text-xs">
+                            {new Date(entry.enteredAt).toLocaleString()}
+                          </span>
+                          <span className="font-medium text-xs">
+                            {formatDuration(entry.durationSeconds)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </motion.div>
+              )}
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+    </motion.div>
   );
 }
