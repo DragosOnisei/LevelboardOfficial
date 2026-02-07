@@ -9,6 +9,9 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
@@ -74,6 +77,9 @@ export default function AccountantDashboard() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
+  const [denyDialogOpen, setDenyDialogOpen] = useState(false);
+  const [selectedRequestToDeny, setSelectedRequestToDeny] = useState<TimeOffRequestWithDays | null>(null);
+  const [denyReason, setDenyReason] = useState("");
 
   const { data: ownerStats, isLoading: statsLoading } = useQuery<OwnerDashboardStats>({
     queryKey: ["/api/dashboard/stats?role=owner"],
@@ -127,10 +133,11 @@ export default function AccountantDashboard() {
   });
 
   const denyTimeOffMutation = useMutation({
-    mutationFn: async (requestId: string) => {
+    mutationFn: async ({ requestId, managerNotes }: { requestId: string; managerNotes: string }) => {
       const response = await apiRequest("PATCH", `/api/time-off/requests/${requestId}`, {
         status: "denied",
         reviewedBy: user?.id,
+        managerNotes,
       });
       return response.json();
     },
@@ -139,6 +146,9 @@ export default function AccountantDashboard() {
       queryClient.invalidateQueries({ queryKey: ["/api/time-off/requests"] });
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
       toast({ title: "Request Denied", description: "The time-off request has been denied." });
+      setDenyDialogOpen(false);
+      setSelectedRequestToDeny(null);
+      setDenyReason("");
     },
     onError: () => {
       toast({ title: "Error", description: "Failed to deny request.", variant: "destructive" });
@@ -374,7 +384,7 @@ export default function AccountantDashboard() {
                           <Button
                             size="sm"
                             variant="destructive"
-                            onClick={() => denyTimeOffMutation.mutate(request.id)}
+                            onClick={() => { setSelectedRequestToDeny(request); setDenyReason(""); setDenyDialogOpen(true); }}
                             disabled={denyTimeOffMutation.isPending}
                             data-testid={`button-deny-timeoff-${request.id}`}
                           >
@@ -533,6 +543,57 @@ export default function AccountantDashboard() {
           </CardContent>
         </Card>
       </motion.div>
+
+      {/* Deny Time-Off Dialog */}
+      <Dialog open={denyDialogOpen} onOpenChange={(open) => { setDenyDialogOpen(open); if (!open) { setSelectedRequestToDeny(null); setDenyReason(""); } }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Deny Time-Off Request</DialogTitle>
+            <DialogDescription>
+              {selectedRequestToDeny && (
+                <>
+                  Denying {selectedRequestToDeny.type.toUpperCase()} request from{" "}
+                  <span className="font-medium">{selectedRequestToDeny.userName}</span> for{" "}
+                  {formatDateRange(selectedRequestToDeny.days || [])}
+                </>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label htmlFor="accountant-deny-reason">Reason for Denial *</Label>
+              <Textarea
+                id="accountant-deny-reason"
+                placeholder="Provide a reason for denying this request..."
+                value={denyReason}
+                onChange={(e) => setDenyReason(e.target.value)}
+                rows={3}
+                data-testid="input-deny-reason"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDenyDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                if (selectedRequestToDeny && denyReason.trim()) {
+                  denyTimeOffMutation.mutate({
+                    requestId: selectedRequestToDeny.id,
+                    managerNotes: denyReason.trim(),
+                  });
+                }
+              }}
+              disabled={denyTimeOffMutation.isPending || !denyReason.trim()}
+              data-testid="button-confirm-deny"
+            >
+              {denyTimeOffMutation.isPending ? "Denying..." : "Deny Request"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -1748,7 +1748,10 @@ export async function registerRoutes(
         return res.status(400).json({ error: "Promotion is not pending" });
       }
 
-      const reason = req.body?.reason || "No reason provided";
+      if (!req.body?.reason || !req.body.reason.trim()) {
+        return res.status(400).json({ error: "A reason is required when rejecting a promotion" });
+      }
+      const reason = req.body.reason;
       const updatedPromotion = await storage.rejectRankPromotion(promotion.id, currentUser.id, reason);
 
       let rankDisplay = promotion.requestedRank;
@@ -2040,13 +2043,16 @@ export async function registerRoutes(
   // Approve or deny point approval (owner action)
   app.patch("/api/point-approvals/:id", async (req, res) => {
     try {
-      const { status, approvedBy } = req.body;
+      const { status, approvedBy, denialReason } = req.body;
       
       if (!status || !["approved", "denied"].includes(status)) {
         return res.status(400).json({ error: "status must be 'approved' or 'denied'" });
       }
       if (!approvedBy) {
         return res.status(400).json({ error: "approvedBy is required" });
+      }
+      if (status === "denied" && (!denialReason || !denialReason.trim())) {
+        return res.status(400).json({ error: "A reason is required when denying a request" });
       }
 
       const approval = await storage.updatePointApproval(req.params.id, {
@@ -2091,7 +2097,7 @@ export async function registerRoutes(
           userId: approval.managerId,
           type: "system",
           title: "Point Request Denied",
-          message: `Your request to ${approval.amount > 0 ? 'award' : 'deduct'} ${Math.abs(approval.amount)} House Points was denied.`,
+          message: `Your request to ${approval.amount > 0 ? 'award' : 'deduct'} ${Math.abs(approval.amount)} House Points was denied. Reason: ${denialReason}`,
           data: { approvalId: approval.id },
           read: false,
         });
@@ -2283,12 +2289,15 @@ export async function registerRoutes(
 
   // Update reward request status (approve/deny)
   app.patch("/api/reward-requests/:id", async (req, res) => {
-    const { status, approvedBy } = req.body;
+    const { status, approvedBy, denialReason } = req.body;
     if (!status || (status !== "approved" && status !== "denied")) {
       return res.status(400).json({ error: "status must be 'approved' or 'denied'" });
     }
     if (!approvedBy) {
       return res.status(400).json({ error: "approvedBy is required" });
+    }
+    if (status === "denied" && (!denialReason || !denialReason.trim())) {
+      return res.status(400).json({ error: "A reason is required when denying a request" });
     }
     const request = await storage.updateRewardRequest(req.params.id, { status, approvedBy });
     if (!request) {
@@ -4888,6 +4897,10 @@ export async function registerRoutes(
       
       if (!action || !["approve", "reject"].includes(action)) {
         return res.status(400).json({ error: "action must be 'approve' or 'reject'" });
+      }
+      
+      if (action === "reject" && (!feedback || !feedback.trim())) {
+        return res.status(400).json({ error: "Feedback is required when rejecting a submission" });
       }
       
       if (!reviewerId) {
@@ -8409,6 +8422,10 @@ export async function registerRoutes(
 
       if (!status || !["approved", "denied"].includes(status)) {
         return res.status(400).json({ error: "status must be 'approved' or 'denied'" });
+      }
+
+      if (status === "denied" && (!managerNotes || !managerNotes.trim())) {
+        return res.status(400).json({ error: "A reason is required when denying a request" });
       }
 
       // Get the request before updating

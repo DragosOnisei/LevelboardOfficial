@@ -427,6 +427,9 @@ export default function ManagerDashboard() {
   const [rejectSubmissionDialogOpen, setRejectSubmissionDialogOpen] = useState(false);
   const [submissionToReject, setSubmissionToReject] = useState<ProjectSubmission | null>(null);
   const [rejectionFeedback, setRejectionFeedback] = useState("");
+  const [rejectPromoDialogOpen, setRejectPromoDialogOpen] = useState(false);
+  const [promotionToReject, setPromotionToReject] = useState<any>(null);
+  const [rejectPromoReason, setRejectPromoReason] = useState("");
   
   // Scroll to pending approvals section if URL has hash
   useEffect(() => {
@@ -573,7 +576,7 @@ export default function ManagerDashboard() {
     if (!requestToDeny) return;
     denyTimeOffMutation.mutate({
       requestId: requestToDeny.id,
-      managerNotes: denyNotes || undefined,
+      managerNotes: denyNotes.trim(),
     });
   };
 
@@ -624,7 +627,7 @@ export default function ManagerDashboard() {
     reviewSubmissionMutation.mutate({
       submissionId: submissionToReject.id,
       action: "reject",
-      feedback: rejectionFeedback || undefined,
+      feedback: rejectionFeedback.trim(),
     });
   };
 
@@ -662,13 +665,17 @@ export default function ManagerDashboard() {
   });
 
   const rejectRankPromotionMutation = useMutation({
-    mutationFn: async ({ id, reason }: { id: string; reason?: string }) => {
+    mutationFn: async ({ id, reason }: { id: string; reason: string }) => {
       const res = await apiRequest("POST", `/api/rank-promotions/${id}/reject`, { reason });
       return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/rank-promotions"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/users"] });
       toast({ title: "Promotion Declined", description: "The rank promotion has been declined." });
+      setRejectPromoDialogOpen(false);
+      setPromotionToReject(null);
+      setRejectPromoReason("");
     },
     onError: () => {
       toast({ title: "Error", description: "Failed to decline promotion.", variant: "destructive" });
@@ -1110,7 +1117,7 @@ export default function ManagerDashboard() {
                       <Button
                         size="sm"
                         variant="destructive"
-                        onClick={() => rejectRankPromotionMutation.mutate({ id: promotion.id })}
+                        onClick={() => { setPromotionToReject(promotion); setRejectPromoReason(""); setRejectPromoDialogOpen(true); }}
                         disabled={rejectRankPromotionMutation.isPending}
                         data-testid={`button-deny-rank-promotion-${promotion.id}`}
                       >
@@ -1210,7 +1217,7 @@ export default function ManagerDashboard() {
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label htmlFor="deny-notes">Reason for Denial (Optional)</Label>
+              <Label htmlFor="deny-notes">Reason for Denial *</Label>
               <Textarea
                 id="deny-notes"
                 placeholder="Provide a reason for denying this request..."
@@ -1228,7 +1235,7 @@ export default function ManagerDashboard() {
             <Button 
               variant="destructive"
               onClick={handleDenyTimeOff}
-              disabled={denyTimeOffMutation.isPending}
+              disabled={denyTimeOffMutation.isPending || !denyNotes.trim()}
               data-testid="button-confirm-deny"
             >
               {denyTimeOffMutation.isPending ? "Denying..." : "Deny Request"}
@@ -1257,7 +1264,7 @@ export default function ManagerDashboard() {
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label htmlFor="rejection-feedback">Feedback (Optional)</Label>
+              <Label htmlFor="rejection-feedback">Feedback *</Label>
               <Textarea
                 id="rejection-feedback"
                 placeholder="Provide feedback on why the submission was rejected..."
@@ -1275,10 +1282,66 @@ export default function ManagerDashboard() {
             <Button 
               variant="destructive"
               onClick={handleRejectSubmission}
-              disabled={reviewSubmissionMutation.isPending}
+              disabled={reviewSubmissionMutation.isPending || !rejectionFeedback.trim()}
               data-testid="button-confirm-reject-submission"
             >
               {reviewSubmissionMutation.isPending ? "Rejecting..." : "Reject Submission"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Reject Rank Promotion Dialog */}
+      <Dialog open={rejectPromoDialogOpen} onOpenChange={(open) => { setRejectPromoDialogOpen(open); if (!open) { setPromotionToReject(null); setRejectPromoReason(""); } }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <X className="h-5 w-5 text-red-500" />
+              Deny Rank Promotion
+            </DialogTitle>
+            <DialogDescription>
+              {promotionToReject && (
+                <>
+                  Denying promotion for{" "}
+                  <span className="font-medium">
+                    {teamMembers.find((m: any) => m.id === promotionToReject.userId)?.displayName || promotionToReject.userId}
+                  </span>{" "}
+                  from {promotionToReject.currentRank} to {promotionToReject.requestedRank}
+                </>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="reject-promo-reason">Reason for Denial *</Label>
+              <Textarea
+                id="reject-promo-reason"
+                placeholder="Provide a reason for denying this promotion..."
+                value={rejectPromoReason}
+                onChange={(e) => setRejectPromoReason(e.target.value)}
+                className="min-h-[100px]"
+                data-testid="input-reject-promo-reason"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRejectPromoDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                if (promotionToReject && rejectPromoReason.trim()) {
+                  rejectRankPromotionMutation.mutate({
+                    id: promotionToReject.id,
+                    reason: rejectPromoReason.trim(),
+                  });
+                }
+              }}
+              disabled={rejectRankPromotionMutation.isPending || !rejectPromoReason.trim()}
+              data-testid="button-confirm-reject-promo"
+            >
+              {rejectRankPromotionMutation.isPending ? "Denying..." : "Deny Promotion"}
             </Button>
           </DialogFooter>
         </DialogContent>

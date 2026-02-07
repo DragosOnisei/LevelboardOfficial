@@ -967,12 +967,11 @@ export default function OwnerDashboard() {
             <DialogTitle>Deny Time-Off Request</DialogTitle>
             <DialogDescription>
               You are about to deny {selectedRequestToDeny?.userName}'s {selectedRequestToDeny?.type.toUpperCase()} request.
-              You can optionally provide a reason.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label htmlFor="deny-notes">Reason for Denial (Optional)</Label>
+              <Label htmlFor="deny-notes">Reason for Denial *</Label>
               <Textarea
                 id="deny-notes"
                 placeholder="Enter a reason for denying this request..."
@@ -1000,11 +999,11 @@ export default function OwnerDashboard() {
                 if (selectedRequestToDeny) {
                   denyTimeOffMutation.mutate({
                     requestId: selectedRequestToDeny.id,
-                    notes: denyNotes || undefined,
+                    notes: denyNotes.trim(),
                   });
                 }
               }}
-              disabled={denyTimeOffMutation.isPending}
+              disabled={denyTimeOffMutation.isPending || !denyNotes.trim()}
               data-testid="button-confirm-deny"
             >
               {denyTimeOffMutation.isPending ? "Denying..." : "Deny Request"}

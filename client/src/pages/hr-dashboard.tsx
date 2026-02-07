@@ -12,6 +12,9 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { StatCard } from "@/components/game/stat-card";
 import { useAuth } from "@/lib/auth-context";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -77,6 +80,12 @@ export default function HRDashboard() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
+  const [denyTimeOffDialogOpen, setDenyTimeOffDialogOpen] = useState(false);
+  const [selectedTimeOffRequest, setSelectedTimeOffRequest] = useState<TimeOffRequestWithDays | null>(null);
+  const [denyTimeOffReason, setDenyTimeOffReason] = useState("");
+  const [rejectPromoDialogOpen, setRejectPromoDialogOpen] = useState(false);
+  const [selectedPromotion, setSelectedPromotion] = useState<any>(null);
+  const [rejectPromoReason, setRejectPromoReason] = useState("");
 
   const { data: ownerStats, isLoading: statsLoading } = useQuery<OwnerDashboardStats>({
     queryKey: ["/api/dashboard/stats?role=owner"],
@@ -150,10 +159,11 @@ export default function HRDashboard() {
   });
 
   const denyTimeOffMutation = useMutation({
-    mutationFn: async (requestId: string) => {
+    mutationFn: async ({ requestId, managerNotes }: { requestId: string; managerNotes: string }) => {
       const response = await apiRequest("PATCH", `/api/time-off/requests/${requestId}`, {
         status: "denied",
         reviewedBy: user?.id,
+        managerNotes,
       });
       return response.json();
     },
@@ -162,6 +172,9 @@ export default function HRDashboard() {
       queryClient.invalidateQueries({ queryKey: ["/api/time-off/requests"] });
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
       toast({ title: "Request Denied", description: "The time-off request has been denied." });
+      setDenyTimeOffDialogOpen(false);
+      setSelectedTimeOffRequest(null);
+      setDenyTimeOffReason("");
     },
     onError: () => {
       toast({ title: "Error", description: "Failed to deny request.", variant: "destructive" });
@@ -184,13 +197,16 @@ export default function HRDashboard() {
   });
 
   const rejectRankPromotionMutation = useMutation({
-    mutationFn: async (promotionId: string) => {
-      const res = await apiRequest("POST", `/api/rank-promotions/${promotionId}/reject`);
+    mutationFn: async ({ promotionId, reason }: { promotionId: string; reason: string }) => {
+      const res = await apiRequest("POST", `/api/rank-promotions/${promotionId}/reject`, { reason });
       return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/rank-promotions"] });
       toast({ title: "Promotion Declined", description: "The rank promotion has been declined." });
+      setRejectPromoDialogOpen(false);
+      setSelectedPromotion(null);
+      setRejectPromoReason("");
     },
     onError: () => {
       toast({ title: "Error", description: "Failed to decline promotion.", variant: "destructive" });
@@ -475,7 +491,7 @@ export default function HRDashboard() {
                           <Button
                             size="sm"
                             variant="destructive"
-                            onClick={() => denyTimeOffMutation.mutate(request.id)}
+                            onClick={() => { setSelectedTimeOffRequest(request); setDenyTimeOffReason(""); setDenyTimeOffDialogOpen(true); }}
                             disabled={denyTimeOffMutation.isPending}
                             data-testid={`button-deny-timeoff-${request.id}`}
                           >
@@ -552,7 +568,7 @@ export default function HRDashboard() {
                         <Button
                           size="sm"
                           variant="destructive"
-                          onClick={() => rejectRankPromotionMutation.mutate(promo.id)}
+                          onClick={() => { setSelectedPromotion(promo); setRejectPromoReason(""); setRejectPromoDialogOpen(true); }}
                           disabled={rejectRankPromotionMutation.isPending}
                           data-testid={`button-reject-promo-${promo.id}`}
                         >
@@ -682,6 +698,106 @@ export default function HRDashboard() {
           </Card>
         </motion.div>
       </div>
+
+      <Dialog open={denyTimeOffDialogOpen} onOpenChange={(open) => { setDenyTimeOffDialogOpen(open); if (!open) { setSelectedTimeOffRequest(null); setDenyTimeOffReason(""); } }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Deny Time-Off Request</DialogTitle>
+            <DialogDescription>
+              {selectedTimeOffRequest && (
+                <>
+                  Denying {selectedTimeOffRequest.type.toUpperCase()} request from{" "}
+                  <span className="font-medium">{selectedTimeOffRequest.userName}</span> for{" "}
+                  {formatDateRange(selectedTimeOffRequest.days || [])}
+                </>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label htmlFor="hr-deny-timeoff-reason">Reason for Denial *</Label>
+              <Textarea
+                id="hr-deny-timeoff-reason"
+                placeholder="Provide a reason for denying this request..."
+                value={denyTimeOffReason}
+                onChange={(e) => setDenyTimeOffReason(e.target.value)}
+                rows={3}
+                data-testid="input-deny-timeoff-reason"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDenyTimeOffDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                if (selectedTimeOffRequest && denyTimeOffReason.trim()) {
+                  denyTimeOffMutation.mutate({
+                    requestId: selectedTimeOffRequest.id,
+                    managerNotes: denyTimeOffReason.trim(),
+                  });
+                }
+              }}
+              disabled={denyTimeOffMutation.isPending || !denyTimeOffReason.trim()}
+              data-testid="button-confirm-deny-timeoff"
+            >
+              {denyTimeOffMutation.isPending ? "Denying..." : "Deny Request"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={rejectPromoDialogOpen} onOpenChange={(open) => { setRejectPromoDialogOpen(open); if (!open) { setSelectedPromotion(null); setRejectPromoReason(""); } }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Deny Rank Promotion</DialogTitle>
+            <DialogDescription>
+              {selectedPromotion && (
+                <>
+                  Denying promotion for{" "}
+                  <span className="font-medium">{selectedPromotion.userName || `User ${selectedPromotion.userId}`}</span>{" "}
+                  from {selectedPromotion.currentRank} L{selectedPromotion.currentLevel} to {selectedPromotion.requestedRank} L{selectedPromotion.requestedLevel}
+                </>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label htmlFor="hr-reject-promo-reason">Reason for Denial *</Label>
+              <Textarea
+                id="hr-reject-promo-reason"
+                placeholder="Provide a reason for denying this promotion..."
+                value={rejectPromoReason}
+                onChange={(e) => setRejectPromoReason(e.target.value)}
+                rows={3}
+                data-testid="input-reject-promo-reason"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRejectPromoDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                if (selectedPromotion && rejectPromoReason.trim()) {
+                  rejectRankPromotionMutation.mutate({
+                    promotionId: selectedPromotion.id,
+                    reason: rejectPromoReason.trim(),
+                  });
+                }
+              }}
+              disabled={rejectRankPromotionMutation.isPending || !rejectPromoReason.trim()}
+              data-testid="button-confirm-reject-promo"
+            >
+              {rejectRankPromotionMutation.isPending ? "Denying..." : "Deny Promotion"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

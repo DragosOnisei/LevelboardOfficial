@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
   Gift, CheckCircle, XCircle, Clock, ChevronRight,
@@ -9,6 +10,9 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useAuth } from "@/lib/auth-context";
@@ -136,6 +140,9 @@ function RewardCard({ request, users, onApprove, onDeny, isPending }: RewardCard
 export default function RewardsPage() {
   const { user } = useAuth();
   const { toast } = useToast();
+  const [denyDialogOpen, setDenyDialogOpen] = useState(false);
+  const [requestToDeny, setRequestToDeny] = useState<RewardRequest | null>(null);
+  const [denyReason, setDenyReason] = useState("");
 
   const { data: requests = [], isLoading } = useQuery<RewardRequest[]>({
     queryKey: ["/api/reward-requests"],
@@ -148,10 +155,11 @@ export default function RewardsPage() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: async ({ id, status }: { id: string; status: "approved" | "denied" }) => {
+    mutationFn: async ({ id, status, denialReason }: { id: string; status: "approved" | "denied"; denialReason?: string }) => {
       const res = await apiRequest("PATCH", `/api/reward-requests/${id}`, {
         status,
         approvedBy: user?.id,
+        denialReason,
       });
       return res.json();
     },
@@ -173,6 +181,9 @@ export default function RewardsPage() {
           title: "Request Denied",
           description: "The request has been denied.",
         });
+        setDenyDialogOpen(false);
+        setRequestToDeny(null);
+        setDenyReason("");
       }
     },
     onError: () => {
@@ -256,7 +267,7 @@ export default function RewardsPage() {
                 request={request}
                 users={users}
                 onApprove={() => updateMutation.mutate({ id: request.id, status: "approved" })}
-                onDeny={() => updateMutation.mutate({ id: request.id, status: "denied" })}
+                onDeny={() => { setRequestToDeny(request); setDenyReason(""); setDenyDialogOpen(true); }}
                 isPending={updateMutation.isPending}
               />
             )) : (
@@ -308,6 +319,59 @@ export default function RewardsPage() {
           </AnimatePresence>
         </TabsContent>
       </Tabs>
+
+      <Dialog open={denyDialogOpen} onOpenChange={(open) => { setDenyDialogOpen(open); if (!open) { setRequestToDeny(null); setDenyReason(""); } }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Deny Reward Request</DialogTitle>
+            <DialogDescription>
+              {requestToDeny && (
+                <>
+                  Denying point request for{" "}
+                  <span className="font-medium">
+                    {users.find(u => u.id === requestToDeny.userId)?.displayName || "Unknown"}
+                  </span>
+                  {" "}&mdash; {requestToDeny.type.replace(/_/g, " ")}
+                </>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label htmlFor="deny-reward-reason">Reason for Denial *</Label>
+              <Textarea
+                id="deny-reward-reason"
+                placeholder="Provide a reason for denying this request..."
+                value={denyReason}
+                onChange={(e) => setDenyReason(e.target.value)}
+                rows={3}
+                data-testid="input-deny-reward-reason"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDenyDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                if (requestToDeny && denyReason.trim()) {
+                  updateMutation.mutate({
+                    id: requestToDeny.id,
+                    status: "denied",
+                    denialReason: denyReason.trim(),
+                  });
+                }
+              }}
+              disabled={updateMutation.isPending || !denyReason.trim()}
+              data-testid="button-confirm-deny-reward"
+            >
+              {updateMutation.isPending ? "Denying..." : "Deny Request"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
