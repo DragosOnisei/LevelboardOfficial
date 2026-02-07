@@ -359,7 +359,72 @@ export async function setupGoogleAuth(app: Express) {
       }
     });
 
-    console.log("Development mode: Test logins available at /api/auth/dev-login, /api/auth/dev-login-manager, /api/auth/dev-login-hr, /api/auth/dev-login-staff");
+    app.get("/api/auth/dev-login-accountant", async (req, res) => {
+      try {
+        const testUserId = "test-user-johnaccountant-999";
+        const testEmail = "johnaccountant999test@gmail.com";
+        
+        const user = await authStorage.upsertUser({
+          id: testUserId,
+          email: testEmail,
+          firstName: "John",
+          lastName: "Accountant",
+          profileImageUrl: null,
+        });
+
+        const { authUsers } = await import("@shared/models/auth");
+        const { db } = await import("../db");
+        const { eq } = await import("drizzle-orm");
+
+        await db!.update(authUsers).set({
+          onboardingComplete: true,
+          ownerLevel: 0,
+          companyId: "7ad40837-5981-4374-8721-ed982f9e2d5d",
+        }).where(eq(authUsers.id, testUserId));
+
+        const existingUser = await storage.getUser(testUserId);
+        if (!existingUser) {
+          await storage.createUser({
+            username: "johnaccountant999",
+            password: "oauth",
+            email: testEmail,
+            displayName: "John Accountant",
+            avatar: null,
+            role: "accountant",
+            departmentId: null,
+            careerPathId: null,
+            currentRank: "Senior Accountant",
+            currentLevel: 1,
+            currentPoints: 0,
+            totalXpLifetime: 0,
+            lifetimePoints: 0,
+            titleLabel: "Accountant",
+            employmentStartDate: new Date("2024-03-01"),
+          }, testUserId);
+        }
+
+        const sessionUser = {
+          id: user.id,
+          email: user.email,
+          firstName: user.firstName,
+          lastName: user.lastName,
+          profileImageUrl: user.profileImageUrl,
+        };
+
+        req.login(sessionUser, (err) => {
+          if (err) {
+            console.error("Dev login Accountant error:", err);
+            return res.status(500).json({ error: "Failed to log in test accountant user" });
+          }
+          res.redirect("/dashboard");
+        });
+      } catch (error) {
+        console.error("Dev login Accountant error:", error);
+        res.status(500).json({ error: "Failed to create test accountant user" });
+      }
+    });
+
+    console.log("Development mode: Test logins available at /api/auth/dev-login, /api/auth/dev-login-manager, /api/auth/dev-login-hr, /api/auth/dev-login-accountant, /api/auth/dev-login-staff");
   }
 
   // Only register Google OAuth routes if credentials are configured

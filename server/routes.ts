@@ -95,7 +95,7 @@ async function handleXpUpdateWithRankGating(
 
       if (companyId) {
         const allUsers = await storage.getUsersByCompany(companyId);
-        const managers = allUsers.filter(u => u.role === "manager" || u.role === "hr" || u.role === "owner");
+        const managers = allUsers.filter(u => u.role === "manager" || u.role === "hr" || u.role === "accountant" || u.role === "owner");
         const employeeName = user?.displayName || "An employee";
 
         for (const manager of managers) {
@@ -285,7 +285,7 @@ async function generateAssignmentsForCycle(cycleId: string): Promise<{ createdCo
     });
     
     // Get managers for assigning manager assessments
-    const managers = allUsers.filter(u => u.role === "manager" || u.role === "hr" || u.role === "owner");
+    const managers = allUsers.filter(u => u.role === "manager" || u.role === "hr" || u.role === "accountant" || u.role === "owner");
     
     for (const employee of matchingEmployees) {
       // Check if assignment already exists to avoid duplicates
@@ -567,7 +567,7 @@ export async function registerRoutes(
   // Get current user (demo - returns based on role param or default)
   app.get("/api/users/me", async (req, res) => {
     const role = req.query.role as string || "employee";
-    const userId = role === "owner" ? "own-1" : (role === "manager" || role === "hr") ? "mgr-1" : "emp-1";
+    const userId = role === "owner" ? "own-1" : (role === "manager" || role === "hr" || role === "accountant") ? "mgr-1" : "emp-1";
     const user = await storage.getUser(userId);
     if (!user) {
       return res.status(404).json({ error: "User not found" });
@@ -698,7 +698,7 @@ export async function registerRoutes(
               data: { currentRank: user.currentRank, requestedRank: syncResult.currentRank },
             });
             const allUsers = await storage.getUsersByCompany(user.companyId);
-            const managers = allUsers.filter(u => u.role === "manager" || u.role === "hr" || u.role === "owner");
+            const managers = allUsers.filter(u => u.role === "manager" || u.role === "hr" || u.role === "accountant" || u.role === "owner");
             for (const manager of managers) {
               await storage.createNotification({
                 userId: manager.id,
@@ -2659,7 +2659,7 @@ export async function registerRoutes(
     
     if (!user) {
       // Final fallback for demo/testing
-      const userId = role === "owner" ? "own-1" : (role === "manager" || role === "hr") ? "mgr-1" : "emp-1";
+      const userId = role === "owner" ? "own-1" : (role === "manager" || role === "hr" || role === "accountant") ? "mgr-1" : "emp-1";
       user = await storage.getUser(userId);
     }
     
@@ -8256,7 +8256,7 @@ export async function registerRoutes(
         } else if (user.departmentId) {
           // No direct manager - notify all managers in the same department
           const departmentManagers = allUsers.filter(u => 
-            (u.role === "manager" || u.role === "hr" || u.role === "owner") && 
+            (u.role === "manager" || u.role === "hr" || u.role === "accountant" || u.role === "owner") && 
             u.departmentId === user.departmentId &&
             u.id !== user.id
           );
@@ -8272,7 +8272,7 @@ export async function registerRoutes(
         } else {
           // No department - notify all managers and owners in the company
           const managersAndOwners = allUsers.filter(u => 
-            (u.role === "manager" || u.role === "hr" || u.role === "owner") && 
+            (u.role === "manager" || u.role === "hr" || u.role === "accountant" || u.role === "owner") && 
             u.id !== user.id
           );
           for (const approver of managersAndOwners) {
@@ -8944,7 +8944,7 @@ export async function registerRoutes(
             console.log(`[Assessment] Group ${group.id} (dept: ${group.departmentId || 'all'}, path: ${group.careerPathId || 'all'}, role: ${group.targetRole}) matches ${matchingEmployees.length} employees`);
             
             // Get managers for assigning manager assessments
-            const managers = allUsers.filter(u => u.role === "manager" || u.role === "hr" || u.role === "owner");
+            const managers = allUsers.filter(u => u.role === "manager" || u.role === "hr" || u.role === "accountant" || u.role === "owner");
             
             for (const employee of matchingEmployees) {
               // Check if assignment already exists to avoid duplicates
@@ -9577,7 +9577,7 @@ export async function registerRoutes(
       // Get all employees and managers
       const allUsers = await getUsersForTenant(req);
       const employees = allUsers.filter(u => u.role === "employee" || u.role === "manager");
-      const managers = allUsers.filter(u => u.role === "manager" || u.role === "hr" || u.role === "owner");
+      const managers = allUsers.filter(u => u.role === "manager" || u.role === "hr" || u.role === "accountant" || u.role === "owner");
       
       const createdAssignments = [];
       const notificationsToSend: Array<{ userId: string; notification: any }> = [];
@@ -10302,7 +10302,7 @@ export async function registerRoutes(
       // Notify managers and owners about the new order
       const orderingUser = await storage.getUser(userId);
       const companyUsers = await storage.getUsersByCompany(companyId);
-      const managersAndOwners = companyUsers.filter(u => u.role === "manager" || u.role === "hr" || u.role === "owner");
+      const managersAndOwners = companyUsers.filter(u => u.role === "manager" || u.role === "hr" || u.role === "accountant" || u.role === "owner");
       
       for (const recipient of managersAndOwners) {
         await storage.createNotification({

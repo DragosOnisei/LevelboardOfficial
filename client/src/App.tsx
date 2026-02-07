@@ -20,6 +20,7 @@ import EmployeeDashboard from "@/pages/employee-dashboard";
 import ManagerDashboard from "@/pages/manager-dashboard";
 import OwnerDashboard from "@/pages/owner-dashboard";
 import HRDashboard from "@/pages/hr-dashboard";
+import AccountantDashboard from "@/pages/accountant-dashboard";
 import TutorialsPage from "@/pages/tutorials";
 import XpRulesPage from "@/pages/xp-rules";
 import RewardsPage from "@/pages/rewards";
@@ -69,6 +70,8 @@ function DashboardRouter() {
       return <OwnerDashboard />;
     case "hr":
       return <HRDashboard />;
+    case "accountant":
+      return <AccountantDashboard />;
     case "manager":
       return <ManagerDashboard />;
     default:

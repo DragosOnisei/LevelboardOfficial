@@ -16,7 +16,7 @@ Levelboard is built with a modern web stack including **React + TypeScript** for
 **Core Architectural Principles:**
 
 1.  **Multi-Tenant Data Isolation:** Each company sees only their own employees and data. Implemented via `companyId` on users/authUsers/assessmentCycles with tenant context helpers (`getTenantContext`, `getUsersForTenant`) filtering all data access.
-2.  **Role-Based Access Control (RBAC):** The application provides distinct experiences for Employees, Managers, HR, and Owners through four separate dashboards, each with tailored features and permissions. HR role sits between manager and owner access-wise: company-wide employee visibility, time-off/promotion approvals, assessment management, but no access to branding/integrations/audit logs.
+2.  **Role-Based Access Control (RBAC):** The application provides distinct experiences for Employees, Managers, HR, Accountants, and Owners through five separate dashboards, each with tailored features and permissions. HR role sits between manager and owner access-wise: company-wide employee visibility, time-off/promotion approvals, assessment management, but no access to branding/integrations/audit logs. Accountant role has similar access to HR, focused on financial operations: marketplace order approvals, time-off approvals, employee coin balance visibility, and department overview.
 3.  **Gamification Engine:**
     *   **XP (Experience Points):** Drives career progression. 100 XP per level, 5 levels per rank (500 XP per rank). XP is cumulative and never resets.
     *   **House Points:** Manager-awarded for achievements, used for team competitions, not career progression.

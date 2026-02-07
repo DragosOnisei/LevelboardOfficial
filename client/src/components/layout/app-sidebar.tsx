@@ -2,7 +2,7 @@ import { useLocation, Link } from "wouter";
 import { 
   LayoutDashboard, Users, Trophy, BookOpen, 
   Target, User, Award, BarChart3, Gift, ClipboardCheck,
-  Building2, Link2, FileText, Shield, Bell, Palette, TrendingUp, Home, ClipboardList, ShoppingBag
+  Building2, Link2, FileText, Shield, Bell, Palette, TrendingUp, Home, ClipboardList, ShoppingBag, Calculator
 } from "lucide-react";
 import {
   Sidebar,
@@ -91,10 +91,20 @@ const hrNavItems: NavItem[] = [
   { title: "Profile", url: "/profile", icon: User },
 ];
 
+const accountantNavItems: NavItem[] = [
+  { title: "Dashboard", url: "/", icon: LayoutDashboard },
+  { title: "Employee Management", url: "/users", icon: Users },
+  { title: "Marketplace", url: "/marketplace", icon: ShoppingBag },
+  { title: "Departments", url: "/departments", icon: Building2 },
+  { title: "All Analytics", url: "/analytics", icon: BarChart3 },
+  { title: "Profile", url: "/profile", icon: User },
+];
+
 const navItemsByRole: Record<UserRole, NavItem[]> = {
   employee: employeeNavItems,
   manager: managerNavItems,
   hr: hrNavItems,
+  accountant: accountantNavItems,
   owner: ownerNavItems,
 };
 
@@ -177,7 +187,7 @@ export function AppSidebar() {
           )}
           <div className="flex flex-col">
             <span className="font-semibold text-sm">{companyName}</span>
-            <span className="text-xs text-muted-foreground capitalize">{user.role === "hr" ? "HR" : user.role} Portal</span>
+            <span className="text-xs text-muted-foreground capitalize">{user.role === "hr" ? "HR" : user.role === "accountant" ? "Accountant" : user.role} Portal</span>
           </div>
         </div>
       </SidebarHeader>
