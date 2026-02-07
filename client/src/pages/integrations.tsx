@@ -143,7 +143,7 @@ export default function IntegrationsPage() {
   const [configOpen, setConfigOpen] = useState(false);
   const [selectedIntegration, setSelectedIntegration] = useState<Integration | null>(null);
 
-  useEffect(() => {
+  const refreshNotionConfig = () => {
     fetch("/api/notion/config", { credentials: "include" })
       .then(res => res.json())
       .then(data => {
@@ -156,6 +156,12 @@ export default function IntegrationsPage() {
         }
       })
       .catch(() => {});
+  };
+
+  useEffect(() => {
+    refreshNotionConfig();
+    const interval = setInterval(refreshNotionConfig, 30000);
+    return () => clearInterval(interval);
   }, []);
 
   const handleConnectClick = (integration: Integration) => {
