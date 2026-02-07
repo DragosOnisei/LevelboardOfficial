@@ -2569,15 +2569,31 @@ export async function registerRoutes(
           const queryParams: any = { data_source_id: dbId, page_size: 100 };
           if (startCursor) queryParams.start_cursor = startCursor;
           if (incremental && config.lastSyncAt) {
+            const bufferMs = 2 * 60 * 1000;
+            const filterDate = new Date(new Date(config.lastSyncAt).getTime() - bufferMs);
             queryParams.filter = {
               timestamp: "last_edited_time",
               last_edited_time: {
-                after: config.lastSyncAt.toISOString()
+                after: filterDate.toISOString()
               }
             };
           }
           
-          const response = await (notion as any).dataSources.query(queryParams);
+          let response: any;
+          try {
+            response = await (notion as any).dataSources.query(queryParams);
+          } catch (filterErr: any) {
+            if (incremental && queryParams.filter) {
+              console.log(`[NotionSync] Filter not supported, falling back to full query for db ${dbId}`);
+              delete queryParams.filter;
+              response = await (notion as any).dataSources.query(queryParams);
+            } else {
+              throw filterErr;
+            }
+          }
+          if (incremental) {
+            console.log(`[NotionSync] Incremental query returned ${response.results?.length || 0} results`);
+          }
 
           for (const page of response.results) {
             const props = page.properties || {};

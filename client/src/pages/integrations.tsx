@@ -1206,6 +1206,8 @@ function NotionProjectsTracker({ syncing }: { syncing: boolean }) {
 
   useEffect(() => {
     fetchProjects();
+    const interval = setInterval(fetchProjects, 60000);
+    return () => clearInterval(interval);
   }, [syncing]);
 
   const fetchHistory = async (pageId: string) => {
