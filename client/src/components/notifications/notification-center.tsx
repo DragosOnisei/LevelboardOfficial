@@ -99,14 +99,11 @@ function getNotificationRoute(notification: Notification): string | null {
     case "approval_request":
       return "/#pending-approvals";
     
-    // Marketplace order notifications -> Marketplace pending orders tab (for managers)
+    // MARKETPLACE_HIDDEN: Marketplace routes hidden - redirect to home until marketplace is re-enabled
     case "marketplace_order":
-      return "/marketplace?tab=pending";
-    
-    // Marketplace approval/rejection notifications -> My Orders tab (for employees)
     case "marketplace_order_approved":
     case "marketplace_order_rejected":
-      return "/marketplace?tab=my-orders";
+      return "/";
     
     // Time-off response notifications -> Profile time-off tab
     case "success":

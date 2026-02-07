@@ -80,10 +80,13 @@ export default function AccountantDashboard() {
     enabled: !!user,
   });
 
-  const { data: pendingOrders = [], isLoading: ordersLoading } = useQuery<MarketplaceOrder[]>({
-    queryKey: ["/api/marketplace/orders?status=pending"],
-    enabled: !!user,
-  });
+  // MARKETPLACE_HIDDEN: Marketplace queries disabled until marketplace is re-enabled
+  // const { data: pendingOrders = [], isLoading: ordersLoading } = useQuery<MarketplaceOrder[]>({
+  //   queryKey: ["/api/marketplace/orders?status=pending"],
+  //   enabled: !!user,
+  // });
+  const pendingOrders: MarketplaceOrder[] = [];
+  const ordersLoading = false;
 
   const { data: pendingTimeOffRequests = [], isLoading: timeOffLoading } = useQuery<TimeOffRequestWithDays[]>({
     queryKey: ["/api/time-off/requests/pending-all"],
@@ -100,33 +103,9 @@ export default function AccountantDashboard() {
     enabled: !!user,
   });
 
-  const approveOrderMutation = useMutation({
-    mutationFn: async (orderId: string) => {
-      const response = await apiRequest("POST", `/api/marketplace/orders/${orderId}/approve`);
-      return response.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/marketplace/orders?status=pending"] });
-      toast({ title: "Order Approved", description: "The marketplace order has been approved." });
-    },
-    onError: () => {
-      toast({ title: "Error", description: "Failed to approve order.", variant: "destructive" });
-    },
-  });
-
-  const denyOrderMutation = useMutation({
-    mutationFn: async (orderId: string) => {
-      const response = await apiRequest("POST", `/api/marketplace/orders/${orderId}/deny`);
-      return response.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/marketplace/orders?status=pending"] });
-      toast({ title: "Order Denied", description: "The marketplace order has been denied." });
-    },
-    onError: () => {
-      toast({ title: "Error", description: "Failed to deny order.", variant: "destructive" });
-    },
-  });
+  // MARKETPLACE_HIDDEN: Order mutations disabled until marketplace is re-enabled
+  // const approveOrderMutation = useMutation({ ... });
+  // const denyOrderMutation = useMutation({ ... });
 
   const approveTimeOffMutation = useMutation({
     mutationFn: async (requestId: string) => {
@@ -209,7 +188,7 @@ export default function AccountantDashboard() {
       </motion.div>
 
       <motion.div
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+        className="grid grid-cols-1 sm:grid-cols-3 gap-4"
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.1 }}
@@ -220,12 +199,7 @@ export default function AccountantDashboard() {
           icon={Users}
           color="primary"
         />
-        <StatCard
-          title="Pending Orders"
-          value={pendingOrders.length}
-          icon={ShoppingCart}
-          color="warning"
-        />
+        {/* MARKETPLACE_HIDDEN: Pending Orders stat card hidden until marketplace is re-enabled */}
         <StatCard
           title="Total Coins Earned"
           value={totalCoins}
@@ -241,87 +215,7 @@ export default function AccountantDashboard() {
       </motion.div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2 }}
-          data-testid="accountant-orders-section"
-        >
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <ShoppingCart className="h-5 w-5" />
-                Marketplace Orders
-                {pendingOrders.length > 0 && (
-                  <Badge>{pendingOrders.length}</Badge>
-                )}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              {ordersLoading ? (
-                <div className="space-y-3">
-                  {[...Array(3)].map((_, i) => (
-                    <Skeleton key={i} className="h-20 rounded-lg" />
-                  ))}
-                </div>
-              ) : pendingOrders.length === 0 ? (
-                <p className="text-sm text-muted-foreground text-center py-8" data-testid="text-no-orders">
-                  No pending marketplace orders
-                </p>
-              ) : (
-                <div className="space-y-3">
-                  {pendingOrders.map((order) => (
-                    <div
-                      key={order.id}
-                      className="flex items-center justify-between gap-3 p-3 rounded-lg border"
-                      data-testid={`order-${order.id}`}
-                    >
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium truncate" data-testid={`text-order-user-${order.id}`}>
-                          {order.userName || `User ${order.userId}`}
-                        </p>
-                        <p className="text-xs text-muted-foreground truncate">
-                          {order.itemName}
-                        </p>
-                        <div className="flex items-center gap-2 flex-wrap mt-1">
-                          <Badge variant="secondary">
-                            <Coins className="h-3 w-3 mr-1" />
-                            {order.coinCost}
-                          </Badge>
-                          <span className="text-xs text-muted-foreground flex items-center gap-1">
-                            <Clock className="h-3 w-3" />
-                            {format(new Date(order.createdAt), "MMM d, yyyy")}
-                          </span>
-                        </div>
-                      </div>
-                      <div className="flex gap-2 shrink-0">
-                        <Button
-                          size="sm"
-                          variant="destructive"
-                          onClick={() => denyOrderMutation.mutate(order.id)}
-                          disabled={denyOrderMutation.isPending}
-                          data-testid={`button-deny-order-${order.id}`}
-                        >
-                          <X className="h-4 w-4 mr-1" />
-                          Deny
-                        </Button>
-                        <Button
-                          size="sm"
-                          onClick={() => approveOrderMutation.mutate(order.id)}
-                          disabled={approveOrderMutation.isPending}
-                          data-testid={`button-approve-order-${order.id}`}
-                        >
-                          <CheckCircle className="h-4 w-4 mr-1" />
-                          Approve
-                        </Button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </motion.div>
+        {/* MARKETPLACE_HIDDEN: Marketplace Orders section hidden until marketplace is re-enabled */}
 
         <motion.div
           initial={{ opacity: 0, y: 10 }}

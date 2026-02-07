@@ -319,7 +319,7 @@ function OwnerSettings({ settings, onUpdate }: { settings: UserSettings | null; 
             <div className="space-y-0.5">
               <Label htmlFor="coin-rewards">Enable Coin Rewards</Label>
               <p className="text-sm text-muted-foreground">
-                Allow employees to earn coins for overtime work and redeem them in the marketplace
+                Allow employees to earn coins for overtime work
               </p>
             </div>
             <Switch

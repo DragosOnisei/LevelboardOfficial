@@ -76,3 +76,15 @@ Levelboard is built with a modern web stack including **React + TypeScript** for
 *   **TanStack Query:** Data fetching and state management.
 *   **react-joyride:** Interactive tour library for onboarding.
 *   **Google OAuth:** For employee invitation authentication.
+
+## Important Notes
+
+### MARKETPLACE_HIDDEN (February 2026)
+The marketplace feature has been temporarily hidden from the UI for legal review. **No code has been deleted** — all marketplace functionality is preserved and commented out with the tag `MARKETPLACE_HIDDEN`. When ready to re-enable, search the codebase for `MARKETPLACE_HIDDEN` and uncomment/restore all marked sections. Key locations:
+- `client/src/components/layout/app-sidebar.tsx` — Nav items for all 5 roles
+- `client/src/App.tsx` — Route for /marketplace
+- `client/src/pages/accountant-dashboard.tsx` — Orders section, stat card, queries, mutations
+- `client/src/components/notifications/notification-center.tsx` — Notification link routing
+- `client/src/pages/settings.tsx` — Settings description text (minor wording change)
+- Server-side API routes and marketplace page (`client/src/pages/marketplace.tsx`) remain fully intact and unchanged.
+- `client/src/pages/coin-activity.tsx` — Transaction type labels kept (needed for historical data display).

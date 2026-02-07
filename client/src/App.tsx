@@ -102,7 +102,7 @@ function Router() {
       <Route path="/team" component={TeamMembersPage} />
       <Route path="/profile/:userId" component={ProfilePage} />
       <Route path="/profile" component={ProfilePage} />
-      <Route path="/marketplace" component={MarketplacePage} />
+      {/* MARKETPLACE_HIDDEN: <Route path="/marketplace" component={MarketplacePage} /> */}
       <Route path="/coins" component={CoinActivityPage} />
       
       {/* Manager Routes */}

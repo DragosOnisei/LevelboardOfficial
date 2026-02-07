@@ -39,7 +39,7 @@ const employeeNavItems: NavItem[] = [
   { title: "Assignments", url: "/assignments", icon: ClipboardCheck },
   { title: "Career Path", url: "/career", icon: TrendingUp },
   { title: "Assessments", url: "/assessments", icon: ClipboardList },
-  { title: "Marketplace", url: "/marketplace", icon: ShoppingBag },
+  // MARKETPLACE_HIDDEN: { title: "Marketplace", url: "/marketplace", icon: ShoppingBag },
   { title: "Profile", url: "/profile", icon: User },
 ];
 
@@ -51,7 +51,7 @@ const managerBaseItems: NavItem[] = [
   { title: "Assignments", url: "/assignments", icon: ClipboardCheck },
   { title: "Career Path", url: "/career", icon: TrendingUp },
   { title: "Assessments", url: "/assessments", icon: ClipboardList },
-  { title: "Marketplace", url: "/marketplace", icon: ShoppingBag },
+  // MARKETPLACE_HIDDEN: { title: "Marketplace", url: "/marketplace", icon: ShoppingBag },
 ];
 
 const managerToolsItems: NavItem[] = [
@@ -71,7 +71,7 @@ const ownerNavItems: NavItem[] = [
   { title: "Career Paths", url: "/templates", icon: Award },
   { title: "Departments & Houses", url: "/departments", icon: Building2 },
   { title: "Assessments", url: "/assessments", icon: ClipboardList },
-  { title: "Marketplace", url: "/marketplace", icon: ShoppingBag },
+  // MARKETPLACE_HIDDEN: { title: "Marketplace", url: "/marketplace", icon: ShoppingBag },
   { title: "Global Rewards", url: "/rewards", icon: Gift },
   { title: "All Analytics", url: "/analytics", icon: BarChart3 },
   { title: "Audit Logs", url: "/audit-logs", icon: FileText },
@@ -86,7 +86,7 @@ const hrNavItems: NavItem[] = [
   { title: "Departments", url: "/departments", icon: Building2 },
   { title: "Assessments", url: "/assessments", icon: ClipboardCheck },
   { title: "Career Paths", url: "/templates", icon: Award },
-  { title: "Marketplace", url: "/marketplace", icon: ShoppingBag },
+  // MARKETPLACE_HIDDEN: { title: "Marketplace", url: "/marketplace", icon: ShoppingBag },
   { title: "All Analytics", url: "/analytics", icon: BarChart3 },
   { title: "Profile", url: "/profile", icon: User },
 ];
@@ -94,7 +94,7 @@ const hrNavItems: NavItem[] = [
 const accountantNavItems: NavItem[] = [
   { title: "Dashboard", url: "/", icon: LayoutDashboard },
   { title: "Employee Management", url: "/users", icon: Users },
-  { title: "Marketplace", url: "/marketplace", icon: ShoppingBag },
+  // MARKETPLACE_HIDDEN: { title: "Marketplace", url: "/marketplace", icon: ShoppingBag },
   { title: "Departments", url: "/departments", icon: Building2 },
   { title: "All Analytics", url: "/analytics", icon: BarChart3 },
   { title: "Profile", url: "/profile", icon: User },
