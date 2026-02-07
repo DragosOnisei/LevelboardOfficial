@@ -139,7 +139,7 @@ export async function setupGoogleAuth(app: Express) {
           }
           
           // Check onboarding status
-          const redirectUrl = user.onboardingComplete ? "/dashboard" : "/onboarding";
+          const redirectUrl = user.onboardingComplete ? "/" : "/onboarding";
           res.redirect(redirectUrl);
         });
       } catch (error) {
@@ -213,7 +213,7 @@ export async function setupGoogleAuth(app: Express) {
             console.error("Dev login manager error:", err);
             return res.status(500).json({ error: "Failed to log in test manager" });
           }
-          res.redirect("/dashboard");
+          res.redirect("/");
         });
       } catch (error) {
         console.error("Dev login manager error:", error);
@@ -286,7 +286,7 @@ export async function setupGoogleAuth(app: Express) {
             console.error("Dev login staff error:", err);
             return res.status(500).json({ error: "Failed to log in test staff" });
           }
-          res.redirect("/dashboard");
+          res.redirect("/");
         });
       } catch (error) {
         console.error("Dev login staff error:", error);
@@ -351,7 +351,7 @@ export async function setupGoogleAuth(app: Express) {
             console.error("Dev login HR error:", err);
             return res.status(500).json({ error: "Failed to log in test HR user" });
           }
-          res.redirect("/dashboard");
+          res.redirect("/");
         });
       } catch (error) {
         console.error("Dev login HR error:", error);
@@ -416,7 +416,7 @@ export async function setupGoogleAuth(app: Express) {
             console.error("Dev login Accountant error:", err);
             return res.status(500).json({ error: "Failed to log in test accountant user" });
           }
-          res.redirect("/dashboard");
+          res.redirect("/");
         });
       } catch (error) {
         console.error("Dev login Accountant error:", error);

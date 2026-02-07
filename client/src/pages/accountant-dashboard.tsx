@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import { format } from "date-fns";
 import {
   Calculator, DollarSign, ShoppingCart, Calendar,
-  Users, Search, CheckCircle, X, Building2, Clock, Coins
+  Users, Search, CheckCircle, X, Building2, Clock, Coins, TrendingUp, Wallet
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -168,6 +168,13 @@ export default function AccountantDashboard() {
   }
 
   const totalCoins = allUsers.reduce((sum, u) => sum + (u.currentPoints || 0), 0);
+  const totalCoinBalance = allUsers.reduce((sum, u) => sum + (u.coins || 0), 0);
+  const employeesWithCoins = allUsers.filter((u) => (u.coins || 0) > 0);
+  const topCoinHolders = [...allUsers]
+    .sort((a, b) => (b.coins || 0) - (a.coins || 0))
+    .filter((u) => (u.coins || 0) > 0)
+    .slice(0, 5);
+  const avgCoins = allUsers.length > 0 ? Math.round(totalCoinBalance / allUsers.length) : 0;
 
   const filteredUsers = allUsers
     .filter((u) =>
@@ -188,7 +195,7 @@ export default function AccountantDashboard() {
       </motion.div>
 
       <motion.div
-        className="grid grid-cols-1 sm:grid-cols-3 gap-4"
+        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.1 }}
@@ -199,9 +206,14 @@ export default function AccountantDashboard() {
           icon={Users}
           color="primary"
         />
-        {/* MARKETPLACE_HIDDEN: Pending Orders stat card hidden until marketplace is re-enabled */}
         <StatCard
-          title="Total Coins Earned"
+          title="Coin Balance"
+          value={totalCoinBalance}
+          icon={Wallet}
+          color="warning"
+        />
+        <StatCard
+          title="Total House Points"
           value={totalCoins}
           icon={Coins}
           color="info"
@@ -216,6 +228,84 @@ export default function AccountantDashboard() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* MARKETPLACE_HIDDEN: Marketplace Orders section hidden until marketplace is re-enabled */}
+
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.2 }}
+          data-testid="accountant-coin-distribution-section"
+        >
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Wallet className="h-5 w-5" />
+                Coin Distribution
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="p-3 rounded-lg border">
+                    <p className="text-xs text-muted-foreground">Total Balance</p>
+                    <p className="text-lg font-semibold flex items-center gap-1" data-testid="text-total-coin-balance">
+                      <Coins className="h-4 w-4 text-amber-500" />
+                      {totalCoinBalance}
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-lg border">
+                    <p className="text-xs text-muted-foreground">Avg per Employee</p>
+                    <p className="text-lg font-semibold flex items-center gap-1" data-testid="text-avg-coins">
+                      <TrendingUp className="h-4 w-4 text-emerald-500" />
+                      {avgCoins}
+                    </p>
+                  </div>
+                </div>
+
+                <div>
+                  <p className="text-xs font-medium text-muted-foreground mb-2">
+                    Top Coin Holders
+                  </p>
+                  {topCoinHolders.length === 0 ? (
+                    <p className="text-sm text-muted-foreground text-center py-4" data-testid="text-no-coin-holders">
+                      No employees have earned coins yet
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {topCoinHolders.map((holder, index) => (
+                        <div
+                          key={holder.id}
+                          className="flex items-center justify-between gap-3 p-2 rounded-lg border"
+                          data-testid={`coin-holder-${holder.id}`}
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="text-xs font-medium text-muted-foreground w-4 shrink-0">{index + 1}.</span>
+                            <Avatar className="h-7 w-7">
+                              {holder.avatarUrl && <AvatarImage src={holder.avatarUrl} alt={holder.displayName || holder.username} />}
+                              <AvatarFallback className="text-xs">
+                                {(holder.displayName || holder.username || "?").split(" ").map((n) => n[0]).join("").slice(0, 2)}
+                              </AvatarFallback>
+                            </Avatar>
+                            <span className="text-sm truncate">{holder.displayName || holder.username}</span>
+                          </div>
+                          <Badge variant="secondary">
+                            <Coins className="h-3 w-3 mr-1" />
+                            {holder.coins || 0}
+                          </Badge>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="pt-2 border-t">
+                  <p className="text-xs text-muted-foreground">
+                    {employeesWithCoins.length} of {allUsers.length} employees hold coins
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </motion.div>
 
         <motion.div
           initial={{ opacity: 0, y: 10 }}
