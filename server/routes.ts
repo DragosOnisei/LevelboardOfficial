@@ -2332,12 +2332,12 @@ export async function registerRoutes(
       const notion = new Client({ auth: apiToken });
 
       const response = await notion.search({
-        filter: { property: "object", value: "database" },
+        filter: { property: "object", value: "data_source" as any },
         page_size: 50,
       });
 
       const databases = response.results
-        .filter((r: any) => r.object === "database")
+        .filter((r: any) => r.object === "database" || r.object === "data_source")
         .map((db: any) => ({
           id: db.id,
           name: db.title?.[0]?.plain_text || db.description?.[0]?.plain_text || "Untitled Database",
