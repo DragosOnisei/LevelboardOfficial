@@ -546,6 +546,7 @@ export interface IStorage {
 
   // Notion Integration
   getNotionIntegration(companyId: number): Promise<NotionIntegration | undefined>;
+  getAllEnabledNotionIntegrations(): Promise<NotionIntegration[]>;
   upsertNotionIntegration(config: InsertNotionIntegration): Promise<NotionIntegration>;
   deleteNotionIntegration(companyId: number): Promise<boolean>;
   
@@ -4198,17 +4199,21 @@ export class DatabaseStorage implements IStorage {
     return result;
   }
 
+  async getAllEnabledNotionIntegrations(): Promise<NotionIntegration[]> {
+    return db!.select().from(notionIntegrations).where(eq(notionIntegrations.enabled, true));
+  }
+
   async upsertNotionIntegration(config: InsertNotionIntegration): Promise<NotionIntegration> {
     const existing = await this.getNotionIntegration(config.companyId);
     if (existing) {
-      const { companyId, id, createdAt, updatedAt, lastSyncAt, ...updateFields } = config as any;
+      const { companyId, id, createdAt, ...updateFields } = config as any;
       const [updated] = await db!.update(notionIntegrations)
         .set({ ...updateFields, updatedAt: new Date() })
         .where(eq(notionIntegrations.companyId, config.companyId))
         .returning();
       return updated;
     }
-    const { id, createdAt, updatedAt, lastSyncAt, ...insertFields } = config as any;
+    const { id, createdAt, updatedAt, ...insertFields } = config as any;
     const [created] = await db!.insert(notionIntegrations).values(insertFields).returning();
     return created;
   }
@@ -7797,6 +7802,9 @@ export class MemStorage implements IStorage {
   // Notion Integration
   async getNotionIntegration(_companyId: number): Promise<NotionIntegration | undefined> {
     throw new Error("Notion integration requires database storage");
+  }
+  async getAllEnabledNotionIntegrations(): Promise<NotionIntegration[]> {
+    return [];
   }
   async upsertNotionIntegration(_config: InsertNotionIntegration): Promise<NotionIntegration> {
     throw new Error("Notion integration requires database storage");

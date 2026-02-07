@@ -2503,22 +2503,23 @@ export async function registerRoutes(
     }
   });
 
-  // Notion integration - sync projects from Notion
-  app.post("/api/notion/sync", async (req, res) => {
+  // Notion sync - concurrency lock per company
+  const syncLocks = new Map<number, boolean>();
+
+  // Standalone sync function callable from both endpoint and auto-sync timer
+  async function performNotionSync({ companyId, incremental = false }: { companyId: number; incremental?: boolean }): Promise<{ success: boolean; totalSynced: number; xpAwarded: number; message: string; durationMs: number }> {
+    if (syncLocks.get(companyId)) {
+      return { success: true, totalSynced: 0, xpAwarded: 0, message: "Sync already in progress for this company", durationMs: 0 };
+    }
+
+    syncLocks.set(companyId, true);
+    const startTime = Date.now();
+
     try {
-      const { companyId } = await getTenantContext(req);
-      if (!companyId) return res.status(401).json({ error: "Authentication required" });
+      const config = await storage.getNotionIntegration(companyId);
+      if (!config) throw new Error("Notion integration not configured");
 
-      const allUsers = await getUsersForTenant(req);
-      const authUser = (req as any).user;
-      const currentUser = allUsers.find((u: any) => u.email?.toLowerCase() === authUser?.email?.toLowerCase());
-      if (!currentUser || (currentUser.role !== "owner" && currentUser.role !== "manager")) {
-        return res.status(403).json({ error: "Only owners and managers can sync Notion" });
-      }
-
-      const numericCompanyId = parseInt(String(companyId));
-      const config = await storage.getNotionIntegration(numericCompanyId);
-      if (!config) return res.status(404).json({ error: "Notion integration not configured" });
+      const allUsers = await storage.getUsersByCompany(String(companyId));
 
       const { Client } = await import("@notionhq/client");
       const notion = new Client({ auth: config.apiToken });
@@ -2567,6 +2568,14 @@ export async function registerRoutes(
         while (hasMore) {
           const queryParams: any = { data_source_id: dbId, page_size: 100 };
           if (startCursor) queryParams.start_cursor = startCursor;
+          if (incremental && config.lastSyncAt) {
+            queryParams.filter = {
+              timestamp: "last_edited_time",
+              last_edited_time: {
+                after: config.lastSyncAt.toISOString()
+              }
+            };
+          }
           
           const response = await (notion as any).dataSources.query(queryParams);
 
@@ -2615,7 +2624,7 @@ export async function registerRoutes(
               category = categoryProp.select.name;
             }
 
-            const existingProject = await storage.getNotionProjectByPageId(numericCompanyId, page.id);
+            const existingProject = await storage.getNotionProjectByPageId(companyId, page.id);
             const previousStatus = existingProject?.currentStatus;
 
             let reEditCount = existingProject?.reEditCount || 0;
@@ -2630,7 +2639,7 @@ export async function registerRoutes(
             }
 
             const project = await storage.upsertNotionProject({
-              companyId: numericCompanyId,
+              companyId,
               notionPageId: page.id,
               databaseId: dbId,
               title,
@@ -2644,12 +2653,12 @@ export async function registerRoutes(
             });
 
             if (currentStatus && currentStatus !== previousStatus) {
-              const activeEntry = await storage.getActiveStatusEntry(numericCompanyId, page.id);
+              const activeEntry = await storage.getActiveStatusEntry(companyId, page.id);
               if (activeEntry) {
                 await storage.closeStatusEntry(activeEntry.id, new Date());
               }
               await storage.createNotionStatusEntry({
-                companyId: numericCompanyId,
+                companyId,
                 notionPageId: page.id,
                 status: currentStatus,
                 enteredAt: new Date(),
@@ -2667,7 +2676,7 @@ export async function registerRoutes(
                 amount: xpValue,
                 source: "notion_sync",
                 description: `Notion project completed: ${title}`,
-                companyId: String(numericCompanyId),
+                companyId: String(companyId),
               });
 
               const editor = allUsers.find((u: any) => u.id === editorUserId);
@@ -2699,15 +2708,94 @@ export async function registerRoutes(
         lastSyncAt: new Date(),
       } as any);
 
-      res.json({ 
-        success: true, 
-        totalSynced, 
-        xpAwarded,
-        message: `Synced ${totalSynced} projects${xpAwarded > 0 ? `, awarded ${xpAwarded} XP` : ""}`
-      });
+      const durationMs = Date.now() - startTime;
+      const message = `Synced ${totalSynced} projects${xpAwarded > 0 ? `, awarded ${xpAwarded} XP` : ""}`;
+      return { success: true, totalSynced, xpAwarded, message, durationMs };
+    } finally {
+      syncLocks.delete(companyId);
+    }
+  }
+
+  // Notion integration - sync projects from Notion
+  app.post("/api/notion/sync", async (req, res) => {
+    try {
+      const { companyId } = await getTenantContext(req);
+      if (!companyId) return res.status(401).json({ error: "Authentication required" });
+
+      const allUsers = await getUsersForTenant(req);
+      const authUser = (req as any).user;
+      const currentUser = allUsers.find((u: any) => u.email?.toLowerCase() === authUser?.email?.toLowerCase());
+      if (!currentUser || (currentUser.role !== "owner" && currentUser.role !== "manager")) {
+        return res.status(403).json({ error: "Only owners and managers can sync Notion" });
+      }
+
+      const numericCompanyId = parseInt(String(companyId));
+      const incremental = req.query.incremental === "true";
+      const result = await performNotionSync({ companyId: numericCompanyId, incremental });
+      res.json(result);
     } catch (error: any) {
       console.error("Notion sync error:", error?.message || error);
       res.status(500).json({ error: error?.message || "Failed to sync with Notion" });
+    }
+  });
+
+  // Notion auto-sync status endpoint
+  app.get("/api/notion/sync-status", async (req, res) => {
+    try {
+      const { companyId } = await getTenantContext(req);
+      if (!companyId) return res.status(401).json({ error: "Authentication required" });
+
+      const numericCompanyId = parseInt(String(companyId));
+      const config = await storage.getNotionIntegration(numericCompanyId);
+      if (!config) return res.status(404).json({ error: "Notion integration not configured" });
+
+      res.json({
+        autoSyncEnabled: config.autoSyncEnabled,
+        lastSyncAt: config.lastSyncAt,
+        lastAutoSyncResult: config.lastAutoSyncResult,
+        autoSyncIntervalSeconds: config.autoSyncIntervalSeconds,
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error?.message || "Failed to get sync status" });
+    }
+  });
+
+  // Notion auto-sync toggle endpoint (owner-only)
+  app.post("/api/notion/auto-sync", async (req, res) => {
+    try {
+      const { companyId } = await getTenantContext(req);
+      if (!companyId) return res.status(401).json({ error: "Authentication required" });
+
+      const allUsers = await getUsersForTenant(req);
+      const authUser = (req as any).user;
+      const currentUser = allUsers.find((u: any) => u.email?.toLowerCase() === authUser?.email?.toLowerCase());
+      if (!currentUser || currentUser.role !== "owner") {
+        return res.status(403).json({ error: "Only owners can toggle auto-sync" });
+      }
+
+      const { enabled } = req.body;
+      if (typeof enabled !== "boolean") {
+        return res.status(400).json({ error: "enabled must be a boolean" });
+      }
+
+      const numericCompanyId = parseInt(String(companyId));
+      const config = await storage.getNotionIntegration(numericCompanyId);
+      if (!config) return res.status(404).json({ error: "Notion integration not configured" });
+
+      await storage.upsertNotionIntegration({
+        ...config,
+        autoSyncEnabled: enabled,
+      } as any);
+
+      if (enabled) {
+        await startAutoSync(numericCompanyId);
+      } else {
+        stopAutoSync(numericCompanyId);
+      }
+
+      res.json({ success: true, autoSyncEnabled: enabled });
+    } catch (error: any) {
+      res.status(500).json({ error: error?.message || "Failed to toggle auto-sync" });
     }
   });
 
@@ -11161,6 +11249,59 @@ export async function registerRoutes(
 
   // Start the time-off status scheduler
   startTimeOffStatusScheduler();
+
+  // === Auto-sync timer system for Notion integration ===
+  const autoSyncTimers = new Map<number, NodeJS.Timeout>();
+
+  async function startAutoSync(companyId: number) {
+    stopAutoSync(companyId);
+    const config = await storage.getNotionIntegration(companyId);
+    if (!config || !config.autoSyncEnabled) return;
+
+    const intervalMs = (config.autoSyncIntervalSeconds || 60) * 1000;
+    const timer = setInterval(async () => {
+      try {
+        const result = await performNotionSync({ companyId, incremental: true });
+        const resultMsg = `${result.message} (${result.durationMs}ms)`;
+        console.log(`[AutoSync] Company ${companyId}: ${resultMsg}`);
+
+        const latestConfig = await storage.getNotionIntegration(companyId);
+        if (latestConfig) {
+          await storage.upsertNotionIntegration({
+            ...latestConfig,
+            lastAutoSyncResult: resultMsg,
+          } as any);
+        }
+      } catch (err: any) {
+        console.error(`[AutoSync] Company ${companyId} error:`, err?.message);
+      }
+    }, intervalMs);
+
+    autoSyncTimers.set(companyId, timer);
+    console.log(`[AutoSync] Started for company ${companyId} every ${intervalMs / 1000}s`);
+  }
+
+  function stopAutoSync(companyId: number) {
+    const existing = autoSyncTimers.get(companyId);
+    if (existing) {
+      clearInterval(existing);
+      autoSyncTimers.delete(companyId);
+      console.log(`[AutoSync] Stopped for company ${companyId}`);
+    }
+  }
+
+  (async () => {
+    try {
+      const integrations = await storage.getAllEnabledNotionIntegrations();
+      for (const config of integrations) {
+        if (config.autoSyncEnabled) {
+          await startAutoSync(config.companyId);
+        }
+      }
+    } catch (err) {
+      console.error("[AutoSync] Initialization error:", err);
+    }
+  })();
 
   return httpServer;
 }

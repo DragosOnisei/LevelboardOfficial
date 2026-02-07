@@ -1378,7 +1378,10 @@ export const notionIntegrations = pgTable("notion_integrations", {
   reEditStatus: text("re_edit_status").notNull().default("RE-EDIT"),
   categoryProperty: text("category_property").default(""),
   enabled: boolean("enabled").notNull().default(true),
+  autoSyncEnabled: boolean("auto_sync_enabled").notNull().default(false),
+  autoSyncIntervalSeconds: integer("auto_sync_interval_seconds").notNull().default(60),
   lastSyncAt: timestamp("last_sync_at"),
+  lastAutoSyncResult: text("last_auto_sync_result"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -1388,6 +1391,7 @@ export const insertNotionIntegrationSchema = createInsertSchema(notionIntegratio
   createdAt: true as never,
   updatedAt: true as never,
   lastSyncAt: true as never,
+  lastAutoSyncResult: true as never,
 });
 export type NotionIntegration = typeof notionIntegrations.$inferSelect;
 export type InsertNotionIntegration = z.infer<typeof insertNotionIntegrationSchema>;

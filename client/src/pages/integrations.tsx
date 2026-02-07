@@ -150,7 +150,7 @@ export default function IntegrationsPage() {
         if (data.connected && data.config) {
           setIntegrations(prev => prev.map(i => 
             i.id === "notion" 
-              ? { ...i, status: "connected", lastSync: data.config.lastSyncAt ? new Date(data.config.lastSyncAt).toLocaleString() : "Never", autoSync: data.config.enabled }
+              ? { ...i, status: "connected", lastSync: data.config.lastSyncAt ? new Date(data.config.lastSyncAt).toLocaleString() : "Never", autoSync: data.config.autoSyncEnabled ?? false }
               : i
           ));
         }
@@ -449,10 +449,34 @@ export default function IntegrationsPage() {
     setSyncing(null);
   };
 
-  const handleToggleAutoSync = (integrationId: string, enabled: boolean) => {
-    setIntegrations(integrations.map(i => 
-      i.id === integrationId ? { ...i, autoSync: enabled } : i
-    ));
+  const handleToggleAutoSync = async (integrationId: string, enabled: boolean) => {
+    if (integrationId === "notion") {
+      try {
+        const response = await fetch("/api/notion/auto-sync", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ enabled }),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error);
+        setIntegrations(integrations.map(i => 
+          i.id === integrationId ? { ...i, autoSync: enabled } : i
+        ));
+        toast({
+          title: enabled ? "Auto-Sync Enabled" : "Auto-Sync Disabled",
+          description: enabled 
+            ? "Notion will sync modified projects every minute automatically." 
+            : "Automatic syncing has been turned off.",
+        });
+      } catch (error: any) {
+        toast({ title: "Error", description: error.message || "Failed to toggle auto-sync", variant: "destructive" });
+      }
+    } else {
+      setIntegrations(integrations.map(i => 
+        i.id === integrationId ? { ...i, autoSync: enabled } : i
+      ));
+    }
   };
 
   const connectedCount = integrations.filter(i => i.status === "connected").length;
@@ -584,10 +608,11 @@ export default function IntegrationsPage() {
                               <Switch
                                 id={`auto-sync-${integration.id}`}
                                 checked={integration.autoSync}
-                                onCheckedChange={(checked) => handleToggleAutoSync(integration.id, checked)}
+                                onCheckedChange={(checked) => handleToggleAutoSync(integration.id, checked as boolean)}
+                                data-testid={`switch-auto-sync-${integration.id}`}
                               />
-                              <Label htmlFor={`auto-sync-${integration.id}`} className="text-sm">
-                                Auto-sync
+                              <Label htmlFor={`auto-sync-${integration.id}`} className="text-sm" data-testid={`label-auto-sync-${integration.id}`}>
+                                {integration.autoSync ? "Auto-sync (1 min)" : "Auto-sync"}
                               </Label>
                             </div>
                           )}
