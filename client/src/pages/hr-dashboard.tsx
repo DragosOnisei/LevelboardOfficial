@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import { format } from "date-fns";
 import {
   Users, Calendar, TrendingUp, Search,
-  CheckCircle, X, Shield, ClipboardList, Building2, Clock
+  CheckCircle, X, Shield, ClipboardList, Building2, Clock, FileText
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -110,6 +110,23 @@ export default function HRDashboard() {
 
   const { data: departments = [], isLoading: departmentsLoading } = useQuery<Department[]>({
     queryKey: ["/api/departments"],
+    enabled: !!user,
+  });
+
+  interface CompanyDocument {
+    id: string;
+    userId: string;
+    title: string;
+    description?: string;
+    status: string;
+    assignedToName: string;
+    assignedByName: string;
+    dueDate?: string;
+    createdAt?: string;
+  }
+
+  const { data: companyDocuments = [], isLoading: documentsLoading } = useQuery<CompanyDocument[]>({
+    queryKey: ["/api/documents/company"],
     enabled: !!user,
   });
 
@@ -254,70 +271,142 @@ export default function HRDashboard() {
         />
       </motion.div>
 
-      <motion.div
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.2 }}
-      >
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between gap-4 space-y-0 pb-4">
-            <CardTitle className="flex items-center gap-2">
-              <Users className="h-5 w-5" />
-              Employee Directory
-            </CardTitle>
-            <div className="relative w-64">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="Search employees..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-9"
-                data-testid="input-search-employees"
-              />
-            </div>
-          </CardHeader>
-          <CardContent>
-            {usersLoading ? (
-              <div className="space-y-3">
-                {[...Array(5)].map((_, i) => (
-                  <Skeleton key={i} className="h-14 rounded-lg" />
-                ))}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.2 }}
+        >
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between gap-4 space-y-0 pb-4">
+              <CardTitle className="flex items-center gap-2">
+                <Users className="h-5 w-5" />
+                Employee Directory
+              </CardTitle>
+              <div className="relative w-48">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="Search..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-9"
+                  data-testid="input-search-employees"
+                />
               </div>
-            ) : filteredUsers.length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-8" data-testid="text-no-employees">
-                {searchQuery ? "No employees match your search" : "No employees found"}
-              </p>
-            ) : (
-              <div className="space-y-1">
-                {filteredUsers.map((emp) => (
-                  <Link key={emp.id} href={`/profile/${emp.id}`}>
-                    <div
-                      className="flex items-center gap-3 p-3 rounded-lg hover-elevate cursor-pointer"
-                      data-testid={`row-employee-${emp.id}`}
-                    >
-                      <Avatar className="h-9 w-9">
-                        {emp.avatar && <AvatarImage src={emp.avatar} alt={emp.displayName || emp.username} />}
-                        <AvatarFallback>
-                          {(emp.displayName || emp.username || "?").split(" ").map((n) => n[0]).join("").slice(0, 2)}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium truncate" data-testid={`text-employee-name-${emp.id}`}>
-                          {emp.displayName || emp.username}
-                        </p>
-                        <p className="text-xs text-muted-foreground truncate">
-                          {emp.role ? emp.role.charAt(0).toUpperCase() + emp.role.slice(1) : "Employee"}
-                          {emp.currentRank ? ` \u00B7 ${emp.currentRank}` : ""}
-                        </p>
+            </CardHeader>
+            <CardContent>
+              {usersLoading ? (
+                <div className="space-y-3">
+                  {[...Array(5)].map((_, i) => (
+                    <Skeleton key={i} className="h-14 rounded-lg" />
+                  ))}
+                </div>
+              ) : filteredUsers.length === 0 ? (
+                <p className="text-sm text-muted-foreground text-center py-8" data-testid="text-no-employees">
+                  {searchQuery ? "No employees match your search" : "No employees found"}
+                </p>
+              ) : (
+                <div className="space-y-1">
+                  {filteredUsers.map((emp) => (
+                    <Link key={emp.id} href={`/profile/${emp.id}`}>
+                      <div
+                        className="flex items-center gap-3 p-3 rounded-lg hover-elevate cursor-pointer"
+                        data-testid={`row-employee-${emp.id}`}
+                      >
+                        <Avatar className="h-9 w-9">
+                          {emp.avatar && <AvatarImage src={emp.avatar} alt={emp.displayName || emp.username} />}
+                          <AvatarFallback>
+                            {(emp.displayName || emp.username || "?").split(" ").map((n) => n[0]).join("").slice(0, 2)}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium truncate" data-testid={`text-employee-name-${emp.id}`}>
+                            {emp.displayName || emp.username}
+                          </p>
+                          <p className="text-xs text-muted-foreground truncate">
+                            {emp.role ? emp.role.charAt(0).toUpperCase() + emp.role.slice(1) : "Employee"}
+                            {emp.currentRank ? ` \u00B7 ${emp.currentRank}` : ""}
+                          </p>
+                        </div>
                       </div>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </motion.div>
+
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.25 }}
+          data-testid="hr-documents-section"
+        >
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <FileText className="h-5 w-5" />
+                Employee Documents
+                {companyDocuments.filter(d => d.status === "pending" || d.status === "submitted").length > 0 && (
+                  <Badge>{companyDocuments.filter(d => d.status === "pending" || d.status === "submitted").length}</Badge>
+                )}
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {documentsLoading ? (
+                <div className="space-y-3">
+                  {[...Array(3)].map((_, i) => (
+                    <Skeleton key={i} className="h-16 rounded-lg" />
+                  ))}
+                </div>
+              ) : companyDocuments.length === 0 ? (
+                <p className="text-sm text-muted-foreground text-center py-8" data-testid="text-no-documents">
+                  No documents assigned yet
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {companyDocuments.slice(0, 10).map((doc) => (
+                    <div
+                      key={doc.id}
+                      className="flex items-start justify-between gap-3 p-3 rounded-lg border"
+                      data-testid={`doc-${doc.id}`}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium truncate">{doc.title}</p>
+                        <p className="text-xs text-muted-foreground truncate">
+                          Assigned to {doc.assignedToName}
+                        </p>
+                        {doc.dueDate && (
+                          <p className="text-xs text-muted-foreground flex items-center gap-1 mt-1">
+                            <Calendar className="h-3 w-3" />
+                            Due {format(new Date(doc.dueDate), "MMM d, yyyy")}
+                          </p>
+                        )}
+                      </div>
+                      <Badge
+                        variant={
+                          doc.status === "approved" ? "default" :
+                          doc.status === "submitted" ? "secondary" :
+                          doc.status === "rejected" ? "destructive" :
+                          "outline"
+                        }
+                      >
+                        {doc.status.charAt(0).toUpperCase() + doc.status.slice(1)}
+                      </Badge>
                     </div>
-                  </Link>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </motion.div>
+                  ))}
+                  {companyDocuments.length > 10 && (
+                    <p className="text-xs text-muted-foreground text-center pt-2">
+                      +{companyDocuments.length - 10} more documents
+                    </p>
+                  )}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </motion.div>
+      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <motion.div

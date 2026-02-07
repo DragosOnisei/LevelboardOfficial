@@ -6411,6 +6411,46 @@ export async function registerRoutes(
     }
   });
 
+  // GET /api/documents/company - Get all documents across the company (HR/Manager/Owner only)
+  app.get("/api/documents/company", async (req, res) => {
+    try {
+      const authUser = (req as any).user;
+      if (!authUser) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const { companyId } = await getTenantContext(req);
+      if (!companyId) {
+        return res.status(403).json({ error: "No company context" });
+      }
+
+      const allUsers = await getUsersForTenant(req);
+      const userRecord = allUsers.find(u => u.email?.toLowerCase() === authUser.email?.toLowerCase());
+
+      if (!userRecord || !["hr", "manager", "owner"].includes(userRecord.role || "")) {
+        return res.status(403).json({ error: "Insufficient permissions" });
+      }
+
+      const userIds = allUsers.map(u => u.id);
+      const allDocuments = await storage.getDocumentsByUserIds(userIds);
+
+      const documentsWithUsers = allDocuments.map(doc => {
+        const assignedToUser = allUsers.find(u => u.id === doc.userId);
+        const assignedByUser = allUsers.find(u => u.id === doc.assignedBy);
+        return {
+          ...doc,
+          assignedToName: assignedToUser?.displayName || assignedToUser?.username || "Unknown",
+          assignedByName: assignedByUser?.displayName || assignedByUser?.username || "Unknown",
+        };
+      });
+
+      res.json(documentsWithUsers);
+    } catch (error) {
+      console.error("Get company documents error:", error);
+      res.status(500).json({ error: "Failed to get company documents" });
+    }
+  });
+
   // GET /api/documents/inbox - Get documents assigned TO the authenticated user
   app.get("/api/documents/inbox", async (req, res) => {
     try {

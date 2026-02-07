@@ -397,6 +397,7 @@ export interface IStorage {
 
   // Document Management (new methods for document assignments)
   getDocumentsByUserId(userId: string): Promise<EmployeeDocument[]>;
+  getDocumentsByUserIds(userIds: string[]): Promise<EmployeeDocument[]>;
   getDocumentsBySenderId(senderId: string): Promise<EmployeeDocument[]>;
   createDocument(doc: InsertEmployeeDocument): Promise<EmployeeDocument>;
   getDocument(id: string): Promise<EmployeeDocument | undefined>;
@@ -2781,6 +2782,11 @@ export class DatabaseStorage implements IStorage {
   // Document Management Implementation
   async getDocumentsByUserId(userId: string): Promise<EmployeeDocument[]> {
     return await db!.select().from(employeeDocuments).where(eq(employeeDocuments.userId, userId)).orderBy(desc(employeeDocuments.createdAt));
+  }
+
+  async getDocumentsByUserIds(userIds: string[]): Promise<EmployeeDocument[]> {
+    if (userIds.length === 0) return [];
+    return await db!.select().from(employeeDocuments).where(inArray(employeeDocuments.userId, userIds)).orderBy(desc(employeeDocuments.createdAt));
   }
 
   async getDocumentsBySenderId(senderId: string): Promise<EmployeeDocument[]> {
@@ -6895,6 +6901,11 @@ export class MemStorage implements IStorage {
   // Document Management Implementation
   async getDocumentsByUserId(userId: string): Promise<EmployeeDocument[]> {
     return await db!.select().from(employeeDocuments).where(eq(employeeDocuments.userId, userId)).orderBy(desc(employeeDocuments.createdAt));
+  }
+
+  async getDocumentsByUserIds(userIds: string[]): Promise<EmployeeDocument[]> {
+    if (userIds.length === 0) return [];
+    return await db!.select().from(employeeDocuments).where(inArray(employeeDocuments.userId, userIds)).orderBy(desc(employeeDocuments.createdAt));
   }
 
   async getDocumentsBySenderId(senderId: string): Promise<EmployeeDocument[]> {
