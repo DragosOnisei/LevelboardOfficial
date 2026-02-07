@@ -1224,6 +1224,7 @@ function NotionProjectsTracker({ syncing }: { syncing: boolean }) {
           }
           setDatabases(data.databases || []);
         }
+        setProjectHistory({});
       }
     } catch (e) {}
     setLoading(false);
