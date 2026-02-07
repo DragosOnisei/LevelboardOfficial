@@ -310,9 +310,6 @@ export default function HRDashboard() {
                           {emp.currentRank ? ` \u00B7 ${emp.currentRank}` : ""}
                         </p>
                       </div>
-                      <Badge variant="secondary" data-testid={`badge-role-${emp.id}`}>
-                        {emp.role || "employee"}
-                      </Badge>
                     </div>
                   </Link>
                 ))}
