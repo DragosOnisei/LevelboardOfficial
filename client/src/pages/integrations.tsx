@@ -1254,7 +1254,7 @@ function NotionProjectsTracker({ syncing }: { syncing: boolean }) {
   const todoCount = filtered.filter(p => getStatusGroup(p.currentStatus) === "To-do").length;
   const inProgressCount = filtered.filter(p => getStatusGroup(p.currentStatus) === "In Progress").length;
 
-  const statusOrder = ["VIDEOS", "QUEUE", "EDITING", "CHECK", "IN REVIEW", "D-CHECK", "RE-EDIT", "APPROVED", "M-CHECK"];
+  const statusOrder = ["QUEUE", "EDITING", "CHECK", "IN REVIEW", "D-CHECK", "RE-EDIT", "APPROVED", "M-CHECK"];
   const statusCounts: Record<string, number> = {};
   const statusProjectsMap: Record<string, NotionProjectData[]> = {};
   for (const p of filtered) {
@@ -1263,7 +1263,7 @@ function NotionProjectsTracker({ syncing }: { syncing: boolean }) {
     if (!statusProjectsMap[s]) statusProjectsMap[s] = [];
     statusProjectsMap[s].push(p);
   }
-  const allStatuses = Array.from(new Set([...statusOrder, ...Object.keys(statusCounts)])).filter(s => statusCounts[s]);
+  const allStatuses = statusOrder;
   const activeProjects = activeStatusTab === "all" ? filtered : (statusProjectsMap[activeStatusTab] || []);
 
   const renderProjectRow = (project: NotionProjectData) => {
