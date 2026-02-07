@@ -72,7 +72,7 @@ export default function LandingPage() {
                 >
                   Dev Login (John Doe - Owner)
                 </Button>
-                <div className="flex gap-2 justify-center">
+                <div className="flex gap-2 justify-center flex-wrap">
                   <Button 
                     variant="outline" 
                     size="sm"
@@ -81,6 +81,24 @@ export default function LandingPage() {
                     data-testid="button-dev-login-manager"
                   >
                     Dev Login (John Manager)
+                  </Button>
+                  <Button 
+                    variant="outline" 
+                    size="sm"
+                    onClick={() => window.location.href = "/api/auth/dev-login-hr"}
+                    className="gap-2"
+                    data-testid="button-dev-login-hr"
+                  >
+                    Dev Login (John HR)
+                  </Button>
+                  <Button 
+                    variant="outline" 
+                    size="sm"
+                    onClick={() => window.location.href = "/api/auth/dev-login-accountant"}
+                    className="gap-2"
+                    data-testid="button-dev-login-accountant"
+                  >
+                    Dev Login (John Accountant)
                   </Button>
                   <Button 
                     variant="outline" 
