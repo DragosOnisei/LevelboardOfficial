@@ -40,7 +40,6 @@ const employeeNavItems: NavItem[] = [
   { title: "Career Path", url: "/career", icon: TrendingUp },
   { title: "Assessments", url: "/assessments", icon: ClipboardList },
   // MARKETPLACE_HIDDEN: { title: "Marketplace", url: "/marketplace", icon: ShoppingBag },
-  { title: "Projects", url: "/project-tracking", icon: FolderKanban },
   { title: "Profile", url: "/profile", icon: User },
 ];
 
@@ -53,7 +52,6 @@ const managerBaseItems: NavItem[] = [
   { title: "Career Path", url: "/career", icon: TrendingUp },
   { title: "Assessments", url: "/assessments", icon: ClipboardList },
   // MARKETPLACE_HIDDEN: { title: "Marketplace", url: "/marketplace", icon: ShoppingBag },
-  { title: "Projects", url: "/project-tracking", icon: FolderKanban },
 ];
 
 const managerToolsItems: NavItem[] = [
@@ -74,7 +72,6 @@ const ownerNavItems: NavItem[] = [
   { title: "Departments & Houses", url: "/departments", icon: Building2 },
   { title: "Assessments", url: "/assessments", icon: ClipboardList },
   // MARKETPLACE_HIDDEN: { title: "Marketplace", url: "/marketplace", icon: ShoppingBag },
-  { title: "Projects", url: "/project-tracking", icon: FolderKanban },
   { title: "Global Rewards", url: "/rewards", icon: Gift },
   { title: "All Analytics", url: "/analytics", icon: BarChart3 },
   { title: "Audit Logs", url: "/audit-logs", icon: FileText },
@@ -91,7 +88,6 @@ const hrNavItems: NavItem[] = [
   { title: "Career Paths", url: "/templates", icon: Award },
   // MARKETPLACE_HIDDEN: { title: "Marketplace", url: "/marketplace", icon: ShoppingBag },
   { title: "All Analytics", url: "/analytics", icon: BarChart3 },
-  { title: "Projects", url: "/project-tracking", icon: FolderKanban },
   { title: "Profile", url: "/profile", icon: User },
 ];
 
@@ -101,8 +97,11 @@ const accountantNavItems: NavItem[] = [
   // MARKETPLACE_HIDDEN: { title: "Marketplace", url: "/marketplace", icon: ShoppingBag },
   { title: "Departments", url: "/departments", icon: Building2 },
   { title: "All Analytics", url: "/analytics", icon: BarChart3 },
-  { title: "Projects", url: "/project-tracking", icon: FolderKanban },
   { title: "Profile", url: "/profile", icon: User },
+];
+
+const integrationsItems: NavItem[] = [
+  { title: "Projects", url: "/project-tracking", icon: FolderKanban },
 ];
 
 const navItemsByRole: Record<UserRole, NavItem[]> = {
@@ -242,29 +241,73 @@ export function AppSidebar() {
                 </SidebarMenu>
               </SidebarGroupContent>
             </SidebarGroup>
+            <SidebarGroup>
+              <SidebarGroupLabel>Integrations</SidebarGroupLabel>
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  {integrationsItems.map((item) => (
+                    <SidebarMenuItem key={item.title}>
+                      <SidebarMenuButton
+                        asChild
+                        isActive={location === item.url}
+                        data-testid={`nav-${item.title.toLowerCase().replace(/\s+/g, '-')}`}
+                      >
+                        <Link href={item.url} onClick={handleNavClick}>
+                          <item.icon className="h-4 w-4" />
+                          <span>{item.title}</span>
+                        </Link>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  ))}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
           </>
         ) : (
-          <SidebarGroup>
-            <SidebarGroupLabel>Navigation</SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu>
-                {navItems.map((item) => (
-                  <SidebarMenuItem key={item.title}>
-                    <SidebarMenuButton
-                      asChild
-                      isActive={location === item.url}
-                      data-testid={`nav-${item.title.toLowerCase().replace(/\s+/g, '-')}`}
-                    >
-                      <Link href={item.url} onClick={handleNavClick}>
-                        <item.icon className="h-4 w-4" />
-                        <span>{item.title}</span>
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
+          <>
+            <SidebarGroup>
+              <SidebarGroupLabel>Navigation</SidebarGroupLabel>
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  {navItems.map((item) => (
+                    <SidebarMenuItem key={item.title}>
+                      <SidebarMenuButton
+                        asChild
+                        isActive={location === item.url}
+                        data-testid={`nav-${item.title.toLowerCase().replace(/\s+/g, '-')}`}
+                      >
+                        <Link href={item.url} onClick={handleNavClick}>
+                          <item.icon className="h-4 w-4" />
+                          <span>{item.title}</span>
+                        </Link>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  ))}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+            <SidebarGroup>
+              <SidebarGroupLabel>Integrations</SidebarGroupLabel>
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  {integrationsItems.map((item) => (
+                    <SidebarMenuItem key={item.title}>
+                      <SidebarMenuButton
+                        asChild
+                        isActive={location === item.url}
+                        data-testid={`nav-${item.title.toLowerCase().replace(/\s+/g, '-')}`}
+                      >
+                        <Link href={item.url} onClick={handleNavClick}>
+                          <item.icon className="h-4 w-4" />
+                          <span>{item.title}</span>
+                        </Link>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  ))}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+          </>
         )}
       </SidebarContent>
 
