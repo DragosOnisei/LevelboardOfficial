@@ -2651,6 +2651,9 @@ export async function registerRoutes(
               category = categoryProp.select.name;
             }
 
+            const coverImageUrl = page.cover?.external?.url || page.cover?.file?.url || null;
+            const notionUrl = page.url || null;
+
             const existingProject = await storage.getNotionProjectByPageId(companyId, page.id);
             const previousStatus = existingProject?.currentStatus;
 
@@ -2675,6 +2678,8 @@ export async function registerRoutes(
               editorUserId,
               xpValue,
               category,
+              coverImageUrl,
+              notionUrl,
               reEditCount,
               xpAwarded: existingProject?.xpAwarded || false,
             });

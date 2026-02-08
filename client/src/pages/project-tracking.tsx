@@ -1,12 +1,11 @@
 import { useState, useEffect } from "react";
-import { motion } from "framer-motion";
-import { RefreshCw, Search, Zap, Database, Loader2 } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { RefreshCw, Search, Zap, Database, Loader2, ExternalLink, User, ChevronRight, Eye, EyeOff, X, RotateCcw } from "lucide-react";
 import { SiNotion } from "react-icons/si";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 
 interface NotionProjectData {
@@ -19,6 +18,8 @@ interface NotionProjectData {
   editorUserId: number | null;
   xpValue: number | null;
   category: string | null;
+  coverImageUrl: string | null;
+  notionUrl: string | null;
   reEditCount: number;
   xpAwarded: boolean;
   xpAwardedAt: string | null;
@@ -123,6 +124,21 @@ function getStatusColor(status: string): string {
   return "bg-muted text-muted-foreground";
 }
 
+function getStatusDotColor(status: string): string {
+  const s = status.toUpperCase();
+  if (s === "EDITING") return "bg-purple-400";
+  if (s === "CHECK") return "bg-orange-400";
+  if (s === "IN REVIEW") return "bg-blue-400";
+  if (s === "D-CHECK") return "bg-yellow-400";
+  if (s === "RE-EDIT") return "bg-red-400";
+  if (s === "APPROVED") return "bg-green-400";
+  if (s === "M-CHECK") return "bg-cyan-400";
+  if (s === "QUEUE") return "bg-gray-400";
+  if (s === "VIDEOS") return "bg-pink-400";
+  if (s === "COMPLETED") return "bg-emerald-400";
+  return "bg-muted-foreground";
+}
+
 export default function ProjectTrackingPage() {
   const { toast } = useToast();
   const [syncing, setSyncing] = useState(false);
@@ -134,8 +150,7 @@ export default function ProjectTrackingPage() {
   const [projectHistory, setProjectHistory] = useState<Record<string, NotionStatusEntry[]>>({});
   const [historyLoading, setHistoryLoading] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const [activeStatusTab, setActiveStatusTab] = useState<string>("VIDEOS");
-  const [activeDbTab, setActiveDbTab] = useState<string>("all");
+  const [showCompleted, setShowCompleted] = useState(false);
 
   const todoStatuses = ["VIDEOS", "QUEUE"];
 
@@ -211,97 +226,113 @@ export default function ProjectTrackingPage() {
     setHistoryLoading(null);
   };
 
-  const renderContent = () => {
-    if (loading) {
-      return (
-        <Card data-testid="card-loading-projects">
-          <CardContent className="py-8 flex items-center justify-center gap-2">
-            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-            <span className="text-muted-foreground" data-testid="text-loading-projects">Loading Notion projects...</span>
-          </CardContent>
-        </Card>
-      );
-    }
+  const filtered = projects.filter(p =>
+    searchQuery === "" || p.title.toLowerCase().includes(searchQuery.toLowerCase())
+  );
 
-    if (projects.length === 0) {
-      return (
-        <Card data-testid="card-empty-projects">
-          <CardContent className="py-8 text-center">
-            <Database className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
-            <p className="text-muted-foreground" data-testid="text-empty-projects">No projects synced yet. Click "Sync Now" to fetch projects from Notion.</p>
-          </CardContent>
-        </Card>
-      );
-    }
+  const totalProjects = filtered.length;
+  const completedCount = filtered.filter(p => completedStatuses.includes(p.currentStatus || "")).length;
+  const todoCount = filtered.filter(p => getStatusGroup(p.currentStatus) === "To-do").length;
+  const inProgressCount = filtered.filter(p => getStatusGroup(p.currentStatus) === "In Progress").length;
 
-    const dbFilteredProjects = activeDbTab === "all"
-      ? projects
-      : projects.filter(p => p.databaseId === activeDbTab);
+  const statusOrder = ["VIDEOS", "QUEUE", "EDITING", "CHECK", "IN REVIEW", "D-CHECK", "RE-EDIT", "APPROVED", "M-CHECK"];
 
-    const filtered = dbFilteredProjects.filter(p =>
-      searchQuery === "" || p.title.toLowerCase().includes(searchQuery.toLowerCase())
-    );
-
-    const totalProjects = filtered.length;
-    const completedCount = filtered.filter(p => completedStatuses.includes(p.currentStatus || "")).length;
-    const todoCount = filtered.filter(p => getStatusGroup(p.currentStatus) === "To-do").length;
-    const inProgressCount = filtered.filter(p => getStatusGroup(p.currentStatus) === "In Progress").length;
-
-    const statusOrder = ["VIDEOS", "QUEUE", "EDITING", "CHECK", "IN REVIEW", "D-CHECK", "RE-EDIT", "APPROVED", "M-CHECK", "COMPLETED"];
-    const statusCounts: Record<string, number> = {};
-    const statusProjectsMap: Record<string, NotionProjectData[]> = {};
-    for (const p of filtered) {
-      const s = p.currentStatus || "Unknown";
-      statusCounts[s] = (statusCounts[s] || 0) + 1;
+  const statusProjectsMap: Record<string, NotionProjectData[]> = {};
+  const completedProjects: NotionProjectData[] = [];
+  for (const p of filtered) {
+    const s = p.currentStatus || "Unknown";
+    if (completedStatuses.includes(s)) {
+      completedProjects.push(p);
+    } else {
       if (!statusProjectsMap[s]) statusProjectsMap[s] = [];
       statusProjectsMap[s].push(p);
-      if (completedStatuses.includes(s)) {
-        statusCounts["COMPLETED"] = (statusCounts["COMPLETED"] || 0) + 1;
-        if (!statusProjectsMap["COMPLETED"]) statusProjectsMap["COMPLETED"] = [];
-        statusProjectsMap["COMPLETED"].push(p);
-      }
     }
-    const allStatuses = statusOrder;
-    const activeProjects = activeStatusTab === "all" ? filtered : (statusProjectsMap[activeStatusTab] || []);
+  }
 
-    const renderProjectRow = (project: NotionProjectData) => {
-      const isExpanded = expandedProject === project.notionPageId;
-      return (
-        <div key={project.notionPageId}>
-          <div
-            className="flex items-center gap-3 px-3 py-2 border-b cursor-pointer hover-elevate"
-            onClick={() => fetchHistory(project.notionPageId)}
-            data-testid={`project-row-${project.notionPageId}`}
-          >
-            <div className="flex-1 min-w-0 flex items-center gap-2 flex-wrap">
-              <span className="text-sm font-medium truncate" data-testid={`text-project-title-${project.notionPageId}`}>{project.title}</span>
-              {project.category && (
-                <Badge variant="secondary" className="text-xs" data-testid={`badge-category-${project.notionPageId}`}>{project.category}</Badge>
-              )}
-              {project.reEditCount > 0 && (
-                <Badge variant="outline" className="text-xs text-red-400 border-red-500/30" data-testid={`badge-reedit-${project.notionPageId}`}>
-                  {project.reEditCount}x
-                </Badge>
-              )}
+  const renderProjectCard = (project: NotionProjectData) => {
+    const isExpanded = expandedProject === project.notionPageId;
+    return (
+      <div key={project.notionPageId} className="mb-3">
+        <Card
+          className="hover-elevate cursor-pointer overflow-visible"
+          onClick={() => fetchHistory(project.notionPageId)}
+          data-testid={`card-project-${project.notionPageId}`}
+        >
+          {project.coverImageUrl ? (
+            <div className="aspect-video w-full overflow-hidden rounded-t-md">
+              <img
+                src={project.coverImageUrl}
+                alt=""
+                className="w-full h-full object-cover"
+                loading="lazy"
+              />
             </div>
-            <div className="flex items-center gap-2 flex-shrink-0">
-              {project.editorName && (
-                <span className="text-xs text-muted-foreground hidden sm:inline" data-testid={`text-editor-${project.notionPageId}`}>{project.editorName}</span>
-              )}
-              {project.xpAwarded && (
-                <Badge variant="secondary" className="text-xs gap-1" data-testid={`badge-xp-${project.notionPageId}`}>
-                  <Zap className="h-3 w-3" />
-                  {project.xpValue}
-                </Badge>
-              )}
+          ) : (
+            <div className="aspect-video w-full rounded-t-md bg-gradient-to-br from-muted/80 to-muted/40 flex items-center justify-center">
+              <Database className="h-6 w-6 text-muted-foreground/30" />
             </div>
+          )}
+          <div className="p-3 space-y-1.5">
+            <p className="text-sm font-medium truncate" data-testid={`text-project-title-${project.notionPageId}`}>
+              {project.title}
+            </p>
+            {project.editorName && (
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <User className="h-3 w-3 flex-shrink-0" />
+                <span className="truncate" data-testid={`text-editor-${project.notionPageId}`}>{project.editorName}</span>
+              </div>
+            )}
+            {project.category && (
+              <Badge variant="secondary" className="text-xs" data-testid={`badge-category-${project.notionPageId}`}>
+                {project.category}
+              </Badge>
+            )}
+            {(project.xpValue != null && project.xpValue > 0) && (
+              <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                <Zap className="h-3 w-3 flex-shrink-0" />
+                <span data-testid={`text-xp-${project.notionPageId}`}>{project.xpValue} XP</span>
+              </div>
+            )}
+            {project.notionUrl && (
+              <a
+                href={project.notionUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-1 text-xs text-muted-foreground"
+                onClick={(e) => e.stopPropagation()}
+                data-testid={`link-review-${project.notionPageId}`}
+              >
+                <ExternalLink className="h-3 w-3 flex-shrink-0" />
+                <span>Review</span>
+              </a>
+            )}
+            {project.reEditCount > 0 && (
+              <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                <RotateCcw className="h-3 w-3 flex-shrink-0" />
+                <span data-testid={`text-reedit-${project.notionPageId}`}>Re-edit: {project.reEditCount}x</span>
+              </div>
+            )}
           </div>
+        </Card>
+        <AnimatePresence>
           {isExpanded && (
             <motion.div
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: "auto" }}
-              className="px-4 py-3 border-b bg-muted/30"
+              exit={{ opacity: 0, height: 0 }}
+              className="mt-1 rounded-xl border bg-card p-3 overflow-hidden"
             >
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <p className="text-xs font-medium text-muted-foreground">Status Timeline</p>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  onClick={(e) => { e.stopPropagation(); setExpandedProject(null); }}
+                  data-testid={`button-close-history-${project.notionPageId}`}
+                >
+                  <X className="h-3 w-3" />
+                </Button>
+              </div>
               {historyLoading === project.notionPageId ? (
                 <div className="flex items-center gap-2 py-1">
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -311,18 +342,17 @@ export default function ProjectTrackingPage() {
                 <p className="text-sm text-muted-foreground py-1">No status history recorded yet.</p>
               ) : (
                 <div className="space-y-1.5">
-                  <p className="text-xs font-medium text-muted-foreground mb-2">Status Timeline</p>
                   {projectHistory[project.notionPageId]?.map((entry) => (
-                    <div key={entry.id} className="flex items-center gap-3 text-sm">
-                      <div className="w-2 h-2 rounded-full bg-primary flex-shrink-0" />
-                      <Badge variant="outline" className={`text-xs min-w-[80px] justify-center ${getStatusColor(entry.status)}`} data-testid={`badge-status-${entry.status}-${entry.id}`}>
+                    <div key={entry.id} className="flex items-center gap-2 text-xs">
+                      <div className="w-1.5 h-1.5 rounded-full bg-primary flex-shrink-0" />
+                      <Badge variant="outline" className={`text-xs px-1.5 py-0 ${getStatusColor(entry.status)}`} data-testid={`badge-status-${entry.status}-${entry.id}`}>
                         {entry.status}
                       </Badge>
-                      <span className="text-muted-foreground text-xs">
+                      <span className="text-muted-foreground text-xs truncate">
                         {new Date(entry.enteredAt).toLocaleString()}
                       </span>
                       {!completedStatuses.includes(entry.status) && (
-                        <span className="font-medium text-xs">
+                        <span className="font-medium text-xs flex-shrink-0">
                           {entry.leftAt ? formatDuration(entry.durationSeconds) : <LiveTimer enteredAt={entry.enteredAt} />}
                         </span>
                       )}
@@ -333,40 +363,116 @@ export default function ProjectTrackingPage() {
               )}
             </motion.div>
           )}
-        </div>
-      );
-    };
+        </AnimatePresence>
+      </div>
+    );
+  };
 
+  const renderKanbanColumn = (status: string, columnProjects: NotionProjectData[]) => (
+    <div
+      key={status}
+      className="flex-shrink-0 w-72 flex flex-col rounded-xl bg-muted/30 border border-border/50"
+      data-testid={`column-${status}`}
+    >
+      <div className="flex items-center gap-2 px-3 py-2.5 border-b border-border/50 sticky top-0 z-10 bg-muted/30 rounded-t-xl">
+        <div className={`w-2.5 h-2.5 rounded-full flex-shrink-0 ${getStatusDotColor(status)}`} />
+        <span className="text-sm font-medium truncate">{status}</span>
+        <span className="text-xs text-muted-foreground ml-auto flex-shrink-0">{columnProjects.length}</span>
+      </div>
+      <div className="flex-1 overflow-y-auto p-2 space-y-0" style={{ maxHeight: "calc(100vh - 320px)" }}>
+        {columnProjects.length === 0 ? (
+          <p className="text-xs text-muted-foreground text-center py-4">No projects</p>
+        ) : (
+          columnProjects.map(renderProjectCard)
+        )}
+      </div>
+    </div>
+  );
+
+  if (loading) {
     return (
-      <>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <Card data-testid="card-stat-todo">
-            <CardContent className="pt-4 pb-3 px-4">
-              <p className="text-2xl font-bold text-yellow-500" data-testid="text-todo-count">{todoCount}</p>
-              <p className="text-xs text-muted-foreground">To-Do</p>
-            </CardContent>
-          </Card>
-          <Card data-testid="card-stat-in-progress">
-            <CardContent className="pt-4 pb-3 px-4">
-              <p className="text-2xl font-bold text-blue-500" data-testid="text-in-progress-count">{inProgressCount}</p>
-              <p className="text-xs text-muted-foreground">In Progress</p>
-            </CardContent>
-          </Card>
-          <Card data-testid="card-stat-completed">
-            <CardContent className="pt-4 pb-3 px-4">
-              <p className="text-2xl font-bold text-green-500" data-testid="text-completed-count">{completedCount}</p>
-              <p className="text-xs text-muted-foreground">Completed</p>
-            </CardContent>
-          </Card>
-          <Card data-testid="card-stat-total-projects">
-            <CardContent className="pt-4 pb-3 px-4">
-              <p className="text-2xl font-bold" data-testid="text-total-projects">{totalProjects}</p>
-              <p className="text-xs text-muted-foreground">Total Projects</p>
-            </CardContent>
-          </Card>
+      <div className="p-6 space-y-6 overflow-y-auto h-full">
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <h2 className="text-lg font-semibold flex items-center gap-2" data-testid="text-page-title">
+            <SiNotion className="h-5 w-5" />
+            Project Tracking
+          </h2>
         </div>
+        <Card data-testid="card-loading-projects">
+          <CardContent className="py-8 flex items-center justify-center gap-2">
+            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+            <span className="text-muted-foreground" data-testid="text-loading-projects">Loading Notion projects...</span>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
-        <div className="relative">
+  if (projects.length === 0) {
+    return (
+      <div className="p-6 space-y-6 overflow-y-auto h-full">
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <h2 className="text-lg font-semibold flex items-center gap-2" data-testid="text-page-title">
+            <SiNotion className="h-5 w-5" />
+            Project Tracking
+          </h2>
+          <Button onClick={handleSync} disabled={syncing} data-testid="button-sync-now">
+            <RefreshCw className={`h-4 w-4 mr-2 ${syncing ? "animate-spin" : ""}`} />
+            Sync Now
+          </Button>
+        </div>
+        <Card data-testid="card-empty-projects">
+          <CardContent className="py-8 text-center">
+            <Database className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
+            <p className="text-muted-foreground" data-testid="text-empty-projects">No projects synced yet. Click "Sync Now" to fetch projects from Notion.</p>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-6 space-y-4 h-full flex flex-col">
+      <div className="flex items-center justify-between flex-wrap gap-2">
+        <h2 className="text-lg font-semibold flex items-center gap-2" data-testid="text-page-title">
+          <SiNotion className="h-5 w-5" />
+          Project Tracking
+        </h2>
+        <Button onClick={handleSync} disabled={syncing} data-testid="button-sync-now">
+          <RefreshCw className={`h-4 w-4 mr-2 ${syncing ? "animate-spin" : ""}`} />
+          Sync Now
+        </Button>
+      </div>
+
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <Card data-testid="card-stat-todo">
+          <CardContent className="pt-4 pb-3 px-4">
+            <p className="text-2xl font-bold text-yellow-500" data-testid="text-todo-count">{todoCount}</p>
+            <p className="text-xs text-muted-foreground">To-Do</p>
+          </CardContent>
+        </Card>
+        <Card data-testid="card-stat-in-progress">
+          <CardContent className="pt-4 pb-3 px-4">
+            <p className="text-2xl font-bold text-blue-500" data-testid="text-in-progress-count">{inProgressCount}</p>
+            <p className="text-xs text-muted-foreground">In Progress</p>
+          </CardContent>
+        </Card>
+        <Card data-testid="card-stat-completed">
+          <CardContent className="pt-4 pb-3 px-4">
+            <p className="text-2xl font-bold text-green-500" data-testid="text-completed-count">{completedCount}</p>
+            <p className="text-xs text-muted-foreground">Completed</p>
+          </CardContent>
+        </Card>
+        <Card data-testid="card-stat-total-projects">
+          <CardContent className="pt-4 pb-3 px-4">
+            <p className="text-2xl font-bold" data-testid="text-total-projects">{totalProjects}</p>
+            <p className="text-xs text-muted-foreground">Total Projects</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="flex items-center gap-3">
+        <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder="Search projects by title..."
@@ -376,63 +482,24 @@ export default function ProjectTrackingPage() {
             data-testid="input-search-projects"
           />
         </div>
-
-        {databases.length > 1 && (
-          <Tabs value={activeDbTab} onValueChange={setActiveDbTab}>
-            <TabsList className="flex-wrap">
-              <TabsTrigger value="all" data-testid="tab-all-databases">All</TabsTrigger>
-              {databases.map(db => (
-                <TabsTrigger key={db.id} value={db.id} data-testid={`tab-database-${db.id}`}>
-                  {db.name}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
-        )}
-
-        <Tabs value={activeStatusTab} onValueChange={setActiveStatusTab} defaultValue={statusOrder[0]}>
-          <TabsList className="grid w-full h-auto gap-1" style={{ gridTemplateColumns: `repeat(${allStatuses.length}, 1fr)` }}>
-            {allStatuses.map(status => (
-              <TabsTrigger key={status} value={status} data-testid={`tab-status-${status}`} className="px-2 py-2 text-xs sm:text-sm">
-                {status} <span className="ml-1 text-muted-foreground">{statusCounts[status] || 0}</span>
-              </TabsTrigger>
-            ))}
-          </TabsList>
-          <TabsContent value={activeStatusTab} className="mt-3">
-            <Card>
-              <div className="divide-y">
-                {activeProjects.length === 0 ? (
-                  <div className="py-6 text-center text-sm text-muted-foreground" data-testid="text-no-projects-status">
-                    No projects in this status
-                  </div>
-                ) : (
-                  activeProjects.map(renderProjectRow)
-                )}
-              </div>
-            </Card>
-          </TabsContent>
-        </Tabs>
-      </>
-    );
-  };
-
-  return (
-    <div className="p-6 space-y-6 overflow-y-auto h-full">
-      <div className="flex items-center justify-between flex-wrap gap-2">
-        <h2 className="text-lg font-semibold flex items-center gap-2" data-testid="text-page-title">
-          <SiNotion className="h-5 w-5" />
-          Project Tracking
-        </h2>
         <Button
-          onClick={handleSync}
-          disabled={syncing}
-          data-testid="button-sync-now"
+          variant={showCompleted ? "default" : "outline"}
+          onClick={() => setShowCompleted(!showCompleted)}
+          data-testid="button-toggle-completed"
         >
-          <RefreshCw className={`h-4 w-4 mr-2 ${syncing ? "animate-spin" : ""}`} />
-          Sync Now
+          {showCompleted ? <EyeOff className="h-4 w-4 mr-2" /> : <Eye className="h-4 w-4 mr-2" />}
+          Completed ({completedCount})
         </Button>
       </div>
-      {renderContent()}
+
+      <div className="flex-1 overflow-x-auto overflow-y-hidden pb-2">
+        <div className="flex gap-3 h-full" style={{ minWidth: "max-content" }}>
+          {statusOrder.map(status =>
+            renderKanbanColumn(status, statusProjectsMap[status] || [])
+          )}
+          {showCompleted && renderKanbanColumn("COMPLETED", completedProjects)}
+        </div>
+      </div>
     </div>
   );
 }

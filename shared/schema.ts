@@ -1408,6 +1408,8 @@ export const notionProjects = pgTable("notion_projects", {
   editorUserId: text("editor_user_id"),
   xpValue: integer("xp_value").default(0),
   category: text("category"),
+  coverImageUrl: text("cover_image_url"),
+  notionUrl: text("notion_url"),
   reEditCount: integer("re_edit_count").notNull().default(0),
   xpAwarded: boolean("xp_awarded").notNull().default(false),
   xpAwardedAt: timestamp("xp_awarded_at"),
