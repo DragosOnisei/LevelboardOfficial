@@ -2651,7 +2651,14 @@ export async function registerRoutes(
               category = categoryProp.select.name;
             }
 
-            const coverImageUrl = page.cover?.external?.url || page.cover?.file?.url || null;
+            let coverImageUrl = page.cover?.external?.url || page.cover?.file?.url || null;
+            if (!coverImageUrl) {
+              const filesMediaProp = Object.values(props).find((p: any) => p.type === "files") as any;
+              if (filesMediaProp?.files?.length > 0) {
+                const firstFile = filesMediaProp.files[0];
+                coverImageUrl = firstFile?.file?.url || firstFile?.external?.url || null;
+              }
+            }
             const notionUrl = page.url || null;
 
             const existingProject = await storage.getNotionProjectByPageId(companyId, page.id);
