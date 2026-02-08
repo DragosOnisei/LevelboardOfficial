@@ -115,6 +115,8 @@ function getStatusColor(status: string): string {
   if (s === "APPROVED") return "bg-green-500/20 text-green-400 border-green-500/30";
   if (s === "M-CHECK") return "bg-cyan-500/20 text-cyan-400 border-cyan-500/30";
   if (s === "QUEUE") return "bg-gray-500/20 text-gray-400 border-gray-500/30";
+  if (s === "VIDEOS") return "bg-pink-500/20 text-pink-400 border-pink-500/30";
+  if (s === "COMPLETED") return "bg-emerald-500/20 text-emerald-400 border-emerald-500/30";
   return "bg-muted text-muted-foreground";
 }
 
@@ -129,7 +131,7 @@ export default function ProjectTrackingPage() {
   const [projectHistory, setProjectHistory] = useState<Record<string, NotionStatusEntry[]>>({});
   const [historyLoading, setHistoryLoading] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const [activeStatusTab, setActiveStatusTab] = useState<string>("QUEUE");
+  const [activeStatusTab, setActiveStatusTab] = useState<string>("VIDEOS");
   const [activeDbTab, setActiveDbTab] = useState<string>("all");
 
   const todoStatuses = ["VIDEOS", "QUEUE"];
@@ -242,7 +244,7 @@ export default function ProjectTrackingPage() {
     const todoCount = filtered.filter(p => getStatusGroup(p.currentStatus) === "To-do").length;
     const inProgressCount = filtered.filter(p => getStatusGroup(p.currentStatus) === "In Progress").length;
 
-    const statusOrder = ["QUEUE", "EDITING", "CHECK", "IN REVIEW", "D-CHECK", "RE-EDIT", "APPROVED", "M-CHECK"];
+    const statusOrder = ["VIDEOS", "QUEUE", "EDITING", "CHECK", "IN REVIEW", "D-CHECK", "RE-EDIT", "APPROVED", "M-CHECK", "COMPLETED"];
     const statusCounts: Record<string, number> = {};
     const statusProjectsMap: Record<string, NotionProjectData[]> = {};
     for (const p of filtered) {
@@ -250,6 +252,11 @@ export default function ProjectTrackingPage() {
       statusCounts[s] = (statusCounts[s] || 0) + 1;
       if (!statusProjectsMap[s]) statusProjectsMap[s] = [];
       statusProjectsMap[s].push(p);
+      if (completedStatuses.includes(s)) {
+        statusCounts["COMPLETED"] = (statusCounts["COMPLETED"] || 0) + 1;
+        if (!statusProjectsMap["COMPLETED"]) statusProjectsMap["COMPLETED"] = [];
+        statusProjectsMap["COMPLETED"].push(p);
+      }
     }
     const allStatuses = statusOrder;
     const activeProjects = activeStatusTab === "all" ? filtered : (statusProjectsMap[activeStatusTab] || []);
