@@ -2396,6 +2396,17 @@ export async function registerRoutes(
   });
 
   // Notion integration - get saved configuration
+  app.get("/api/notion/status", async (req, res) => {
+    try {
+      const { companyId } = await getTenantContext(req);
+      if (!companyId) return res.status(401).json({ error: "Authentication required" });
+      const config = await storage.getNotionIntegration(parseInt(String(companyId)));
+      res.json({ connected: !!(config && config.enabled) });
+    } catch (error: any) {
+      res.json({ connected: false });
+    }
+  });
+
   app.get("/api/notion/config", async (req, res) => {
     try {
       const { companyId } = await getTenantContext(req);
