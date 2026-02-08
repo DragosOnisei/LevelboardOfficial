@@ -69,7 +69,7 @@ function LiveTimer({ enteredAt }: { enteredAt: string }) {
   );
 }
 
-function StatusSummary({ entries }: { entries: NotionStatusEntry[] }) {
+function StatusSummary({ entries, completedStatuses }: { entries: NotionStatusEntry[]; completedStatuses: string[] }) {
   const summary: Record<string, { count: number; totalSeconds: number; hasActive: boolean; activeEnteredAt: string | null }> = {};
   for (const e of entries) {
     if (!summary[e.status]) summary[e.status] = { count: 0, totalSeconds: 0, hasActive: false, activeEnteredAt: null };
@@ -82,6 +82,7 @@ function StatusSummary({ entries }: { entries: NotionStatusEntry[] }) {
   }
   const statuses = Object.keys(summary);
   if (statuses.length === 0) return null;
+  const isCompleted = (s: string) => completedStatuses.includes(s);
   return (
     <div className="mt-3 pt-3 border-t border-border/50">
       <p className="text-xs font-medium text-muted-foreground mb-2">Summary</p>
@@ -92,11 +93,13 @@ function StatusSummary({ entries }: { entries: NotionStatusEntry[] }) {
             <div key={status} className="flex items-center gap-1.5 text-xs">
               <Badge variant="outline" className={`text-xs px-1.5 py-0 ${getStatusColor(status)}`}>{status}</Badge>
               <span className="text-muted-foreground">{s.count}x</span>
-              <span className="font-medium">
-                {s.hasActive && s.activeEnteredAt
-                  ? <><span>{s.totalSeconds > 0 ? formatDuration(s.totalSeconds) + " + " : ""}</span><LiveTimer enteredAt={s.activeEnteredAt} /></>
-                  : formatDuration(s.totalSeconds)}
-              </span>
+              {!isCompleted(status) && (
+                <span className="font-medium">
+                  {s.hasActive && s.activeEnteredAt
+                    ? <><span>{s.totalSeconds > 0 ? formatDuration(s.totalSeconds) + " + " : ""}</span><LiveTimer enteredAt={s.activeEnteredAt} /></>
+                    : formatDuration(s.totalSeconds)}
+                </span>
+              )}
             </div>
           );
         })}
@@ -318,12 +321,14 @@ export default function ProjectTrackingPage() {
                       <span className="text-muted-foreground text-xs">
                         {new Date(entry.enteredAt).toLocaleString()}
                       </span>
-                      <span className="font-medium text-xs">
-                        {entry.leftAt ? formatDuration(entry.durationSeconds) : <LiveTimer enteredAt={entry.enteredAt} />}
-                      </span>
+                      {!completedStatuses.includes(entry.status) && (
+                        <span className="font-medium text-xs">
+                          {entry.leftAt ? formatDuration(entry.durationSeconds) : <LiveTimer enteredAt={entry.enteredAt} />}
+                        </span>
+                      )}
                     </div>
                   ))}
-                  <StatusSummary entries={projectHistory[project.notionPageId] || []} />
+                  <StatusSummary entries={projectHistory[project.notionPageId] || []} completedStatuses={completedStatuses} />
                 </div>
               )}
             </motion.div>
