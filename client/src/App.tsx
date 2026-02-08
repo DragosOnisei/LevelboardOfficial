@@ -55,6 +55,7 @@ import MarketplacePage from "@/pages/marketplace";
 import CoinActivityPage from "@/pages/coin-activity";
 import HousePointsLeaderboardPage from "@/pages/house-points-leaderboard";
 import XPLeaderboardPage from "@/pages/xp-leaderboard";
+import ProjectTrackingPage from "@/pages/project-tracking";
 import type { UserRole } from "@shared/schema";
 
 function DashboardRouter() {
@@ -119,6 +120,7 @@ function Router() {
       <Route path="/templates" component={CareerTemplatesPage} />
       <Route path="/career-templates" component={CareerTemplatesPage} />
       <Route path="/integrations" component={IntegrationsPage} />
+      <Route path="/project-tracking" component={ProjectTrackingPage} />
       <Route path="/branding" component={BrandingPage} />
       <Route path="/audit-logs" component={AuditLogsPage} />
       <Route path="/users" component={UserManagementPage} />
