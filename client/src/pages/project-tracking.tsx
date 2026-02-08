@@ -259,7 +259,7 @@ export default function ProjectTrackingPage() {
           data-testid={`card-project-${project.notionPageId}`}
         >
           {project.coverImageUrl ? (
-            <div className="aspect-video w-full overflow-hidden rounded-t-md">
+            <div className="w-full overflow-hidden rounded-t-md" style={{ aspectRatio: "16/10" }}>
               <img
                 src={project.coverImageUrl}
                 alt=""
@@ -268,12 +268,12 @@ export default function ProjectTrackingPage() {
               />
             </div>
           ) : (
-            <div className="aspect-video w-full rounded-t-md bg-gradient-to-br from-muted/80 to-muted/40 flex items-center justify-center">
-              <Database className="h-6 w-6 text-muted-foreground/30" />
+            <div className="w-full rounded-t-md bg-gradient-to-br from-muted/80 to-muted/40 flex items-center justify-center" style={{ aspectRatio: "16/10" }}>
+              <Database className="h-5 w-5 text-muted-foreground/30" />
             </div>
           )}
-          <div className="p-3 space-y-1.5">
-            <p className="text-sm font-medium truncate" data-testid={`text-project-title-${project.notionPageId}`}>
+          <div className="p-2 space-y-1">
+            <p className="text-xs font-medium truncate" data-testid={`text-project-title-${project.notionPageId}`}>
               {project.title}
             </p>
             {project.editorName && (
@@ -371,7 +371,7 @@ export default function ProjectTrackingPage() {
   const renderKanbanColumn = (status: string, columnProjects: NotionProjectData[]) => (
     <div
       key={status}
-      className="flex-shrink-0 w-72 flex flex-col rounded-xl bg-muted/30 border border-border/50"
+      className="min-w-0 flex flex-col rounded-xl bg-muted/30 border border-border/50"
       data-testid={`column-${status}`}
     >
       <div className="flex items-center gap-2 px-3 py-2.5 border-b border-border/50 sticky top-0 z-10 bg-muted/30 rounded-t-xl">
@@ -379,7 +379,7 @@ export default function ProjectTrackingPage() {
         <span className="text-sm font-medium truncate">{status}</span>
         <span className="text-xs text-muted-foreground ml-auto flex-shrink-0">{columnProjects.length}</span>
       </div>
-      <div className="flex-1 overflow-y-auto p-2 space-y-0" style={{ maxHeight: "calc(100vh - 320px)" }}>
+      <div className="flex-1 overflow-y-auto p-1.5 space-y-0" style={{ maxHeight: "calc(100vh - 320px)" }}>
         {columnProjects.length === 0 ? (
           <p className="text-xs text-muted-foreground text-center py-4">No projects</p>
         ) : (
@@ -492,8 +492,8 @@ export default function ProjectTrackingPage() {
         </Button>
       </div>
 
-      <div className="flex-1 overflow-x-auto overflow-y-hidden pb-2">
-        <div className="flex gap-3 h-full" style={{ minWidth: "max-content" }}>
+      <div className="flex-1 overflow-y-hidden pb-2">
+        <div className="grid gap-2 h-full" style={{ gridTemplateColumns: `repeat(${statusOrder.length + (showCompleted ? 1 : 0)}, minmax(0, 1fr))` }}>
           {statusOrder.map(status =>
             renderKanbanColumn(status, statusProjectsMap[status] || [])
           )}
