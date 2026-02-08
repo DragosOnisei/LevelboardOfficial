@@ -374,12 +374,12 @@ export default function ProjectTrackingPage() {
       className="min-w-0 flex flex-col rounded-xl bg-muted/30 border border-border/50"
       data-testid={`column-${status}`}
     >
-      <div className="flex items-center gap-2 px-3 py-2.5 border-b border-border/50 sticky top-0 z-10 bg-muted/30 rounded-t-xl">
+      <div className="flex items-center gap-2 px-3 py-2.5 border-b border-border/50">
         <div className={`w-2.5 h-2.5 rounded-full flex-shrink-0 ${getStatusDotColor(status)}`} />
         <span className="text-sm font-medium truncate">{status}</span>
         <span className="text-xs text-muted-foreground ml-auto flex-shrink-0">{columnProjects.length}</span>
       </div>
-      <div className="flex-1 overflow-y-auto p-1.5 space-y-0" style={{ maxHeight: "calc(100vh - 320px)" }}>
+      <div className="p-1.5 space-y-0">
         {columnProjects.length === 0 ? (
           <p className="text-xs text-muted-foreground text-center py-4">No projects</p>
         ) : (
@@ -492,7 +492,7 @@ export default function ProjectTrackingPage() {
         </Button>
       </div>
 
-      <div className="flex-1 overflow-y-hidden pb-2">
+      <div className="pb-2">
         <div className="grid gap-2 h-full" style={{ gridTemplateColumns: `repeat(${statusOrder.length + (showCompleted ? 1 : 0)}, minmax(0, 1fr))` }}>
           {statusOrder.map(status =>
             renderKanbanColumn(status, statusProjectsMap[status] || [])
