@@ -5,7 +5,8 @@ import { insertNotificationSchema, insertXpEventSchema, insertUserSettingsSchema
 import { z } from "zod";
 import { setupGoogleAuth } from "./auth/googleAuth";
 import { randomUUID } from "crypto";
-import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
+import { registerObjectStorageRoutes, ObjectStorageService } from "./replit_integrations/object_storage";
+import { objectStorageClient } from "./replit_integrations/object_storage/objectStorage";
 import { authStorage } from "./replit_integrations/auth/storage";
 import { format } from "date-fns";
 import { sendPushNotification, getVapidPublicKey } from './pushService';
@@ -2517,6 +2518,65 @@ export async function registerRoutes(
   // Notion sync - concurrency lock per company
   const syncLocks = new Map<number, boolean>();
 
+  async function cacheNotionImage(notionImageUrl: string, notionPageId: string): Promise<string | null> {
+    try {
+      const bucketId = process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID;
+      if (!bucketId) return notionImageUrl;
+
+      const objectPath = `public/notion-images/${notionPageId}.jpg`;
+      const bucket = objectStorageClient.bucket(bucketId);
+      const file = bucket.file(objectPath);
+
+      const [exists] = await file.exists();
+      if (exists) {
+        return `/api/notion-images/${notionPageId}.jpg`;
+      }
+
+      const response = await fetch(notionImageUrl);
+      if (!response.ok) return null;
+
+      const arrayBuffer = await response.arrayBuffer();
+      const buffer = Buffer.from(arrayBuffer);
+      const contentType = response.headers.get("content-type") || "image/jpeg";
+
+      await file.save(buffer, {
+        metadata: { contentType },
+        resumable: false,
+      });
+
+      return `/api/notion-images/${notionPageId}.jpg`;
+    } catch (err) {
+      console.error(`[NotionSync] Failed to cache image for ${notionPageId}:`, (err as any)?.message);
+      return notionImageUrl;
+    }
+  }
+
+  app.get("/api/notion-images/:filename", async (req, res) => {
+    try {
+      const filename = req.params.filename;
+      if (!/^[a-f0-9\-]+\.(jpg|png|webp|gif)$/i.test(filename)) {
+        return res.status(400).json({ error: "Invalid filename" });
+      }
+
+      const bucketId = process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID;
+      if (!bucketId) return res.status(404).json({ error: "Storage not configured" });
+
+      const bucket = objectStorageClient.bucket(bucketId);
+      const file = bucket.file(`public/notion-images/${filename}`);
+      const [exists] = await file.exists();
+      if (!exists) return res.status(404).json({ error: "Image not found" });
+
+      const [metadata] = await file.getMetadata();
+      res.set({
+        "Content-Type": metadata.contentType || "image/jpeg",
+        "Cache-Control": "public, max-age=86400",
+      });
+      file.createReadStream().pipe(res);
+    } catch (err) {
+      res.status(500).json({ error: "Failed to serve image" });
+    }
+  });
+
   // Standalone sync function callable from both endpoint and auto-sync timer
   async function performNotionSync({ companyId, incremental = false }: { companyId: number; incremental?: boolean }): Promise<{ success: boolean; totalSynced: number; xpAwarded: number; message: string; durationMs: number }> {
     if (syncLocks.get(companyId)) {
@@ -2651,18 +2711,23 @@ export async function registerRoutes(
               category = categoryProp.select.name;
             }
 
-            let coverImageUrl = page.cover?.external?.url || page.cover?.file?.url || null;
-            if (!coverImageUrl) {
+            let notionImageUrl = page.cover?.external?.url || page.cover?.file?.url || null;
+            if (!notionImageUrl) {
               const filesMediaProp = Object.values(props).find((p: any) => p.type === "files") as any;
               if (filesMediaProp?.files?.length > 0) {
                 const firstFile = filesMediaProp.files[0];
-                coverImageUrl = firstFile?.file?.url || firstFile?.external?.url || null;
+                notionImageUrl = firstFile?.file?.url || firstFile?.external?.url || null;
               }
             }
-            const notionUrl = page.url || null;
 
             const existingProject = await storage.getNotionProjectByPageId(companyId, page.id);
             const previousStatus = existingProject?.currentStatus;
+
+            let coverImageUrl = existingProject?.coverImageUrl || null;
+            if (notionImageUrl && (!coverImageUrl || !coverImageUrl.startsWith("/api/notion-images/"))) {
+              coverImageUrl = await cacheNotionImage(notionImageUrl, page.id);
+            }
+            const notionUrl = page.url || null;
 
             let reEditCount = existingProject?.reEditCount || 0;
             const reEditCheckboxes = ["Re-Edit (1)", "Re-Edit (2)", "Re-Edit (3)", "Re-Edit (4)", "Re-Edit (5)", "Re-Edit (6)"];
