@@ -1436,7 +1436,8 @@ export class DatabaseStorage implements IStorage {
       description: house.description || null,
       color: house.color || "blue",
       icon: house.icon || "users",
-      createdBy: house.createdBy,
+      headOfHouseId: house.headOfHouseId || null,
+      createdBy: house.createdBy!,
       createdAt: new Date(),
     };
     await db!.insert(houses).values(newHouse);
@@ -5719,7 +5720,8 @@ export class MemStorage implements IStorage {
       description: house.description || null,
       color: house.color || "blue",
       icon: house.icon || "users",
-      createdBy: house.createdBy,
+      headOfHouseId: house.headOfHouseId || null,
+      createdBy: house.createdBy!,
       createdAt: new Date(),
     };
     await db.insert(houses).values(newHouse);

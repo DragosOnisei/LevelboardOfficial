@@ -3038,7 +3038,7 @@ export async function registerRoutes(
     description: z.string().max(200).optional(),
     color: houseColorSchema.optional().default("blue"),
     icon: z.string().max(30).optional().default("users"),
-    createdBy: z.string().min(1),
+    createdBy: z.string().min(1).optional(),
   });
 
   const updateHouseSchema = z.object({
@@ -3155,14 +3155,18 @@ export async function registerRoutes(
   // Create house
   app.post("/api/houses", async (req, res) => {
     try {
-      const { companyId } = await getTenantContext(req);
+      const { companyId, userId } = await getTenantContext(req);
+      if (!companyId || !userId) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
       const data = createHouseSchema.parse(req.body);
-      const house = await storage.createHouse({ ...data, companyId: companyId || undefined });
+      const house = await storage.createHouse({ ...data, createdBy: data.createdBy || userId, companyId });
       res.status(201).json(house);
     } catch (error) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ error: error.errors });
       }
+      console.error("Failed to create house:", error);
       res.status(500).json({ error: "Failed to create house" });
     }
   });
