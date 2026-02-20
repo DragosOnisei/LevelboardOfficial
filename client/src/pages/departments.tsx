@@ -176,16 +176,17 @@ export default function DepartmentsPage() {
 
   const createHouseMutation = useMutation({
     mutationFn: async (data: { name: string; roleScope: string; color?: string }) => {
-      return apiRequest("POST", "/api/houses", data);
+      const res = await apiRequest("POST", "/api/houses", data);
+      return res.json();
     },
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ["/api/houses"] });
-      toast({ title: "House Created", description: `${newHouseName} has been added.` });
+      toast({ title: "House Created", description: `${variables.name} has been added.` });
       setNewHouseName("");
       setNewHouseColor("blue");
       setIsAddHouseOpen(false);
     },
-    onError: async (error: any) => {
+    onError: (error: any) => {
       let message = "Failed to create house.";
       try {
         if (error?.message) message = error.message;
@@ -264,7 +265,7 @@ export default function DepartmentsPage() {
           <p className="text-muted-foreground">Manage your organization structure</p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          <Button className="gap-2" onClick={() => setIsAddHouseOpen(true)} data-testid="button-add-house">
+          <Button className="gap-2" onClick={() => { createHouseMutation.reset(); setNewHouseName(""); setNewHouseColor("blue"); setIsAddHouseOpen(true); }} data-testid="button-add-house">
             <Plus className="h-4 w-4" />
             Add House
           </Button>
@@ -500,7 +501,7 @@ export default function DepartmentsPage() {
             <p className="text-sm text-muted-foreground mb-3">
               Create houses for friendly competition. House Points earned by members aggregate to their house.
             </p>
-            <Button onClick={() => setIsAddHouseOpen(true)} data-testid="button-add-first-house">
+            <Button onClick={() => { createHouseMutation.reset(); setNewHouseName(""); setNewHouseColor("blue"); setIsAddHouseOpen(true); }} data-testid="button-add-first-house">
               <Plus className="h-4 w-4 mr-2" />
               Add House
             </Button>
