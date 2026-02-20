@@ -185,8 +185,12 @@ export default function DepartmentsPage() {
       setNewHouseColor("blue");
       setIsAddHouseOpen(false);
     },
-    onError: () => {
-      toast({ title: "Error", description: "Failed to create house.", variant: "destructive" });
+    onError: async (error: any) => {
+      let message = "Failed to create house.";
+      try {
+        if (error?.message) message = error.message;
+      } catch {}
+      toast({ title: "Error", description: message, variant: "destructive" });
     },
   });
 

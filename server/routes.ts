@@ -3160,6 +3160,13 @@ export async function registerRoutes(
         return res.status(401).json({ error: "Authentication required" });
       }
       const data = createHouseSchema.parse(req.body);
+      const existingHouses = await storage.getHouses(undefined, companyId);
+      const duplicate = existingHouses.find(
+        (h) => h.name.trim().toLowerCase() === data.name.trim().toLowerCase() && h.roleScope === data.roleScope
+      );
+      if (duplicate) {
+        return res.status(409).json({ error: `A house named "${data.name}" already exists.` });
+      }
       const house = await storage.createHouse({ ...data, createdBy: data.createdBy || userId, companyId });
       res.status(201).json(house);
     } catch (error) {
