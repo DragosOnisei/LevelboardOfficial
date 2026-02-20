@@ -243,10 +243,59 @@ export default function DepartmentsPage() {
           <p className="text-muted-foreground">Manage your organization structure</p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          <Button className="gap-2" onClick={() => { createHouseMutation.reset(); setNewHouseName(""); setNewHouseColor("blue"); setIsAddHouseOpen(true); }} data-testid="button-add-house">
-            <Plus className="h-4 w-4" />
-            Add House
-          </Button>
+          <Dialog open={isAddHouseOpen} onOpenChange={(open) => {
+            if (open) { createHouseMutation.reset(); setNewHouseName(""); setNewHouseColor("blue"); }
+            setIsAddHouseOpen(open);
+          }}>
+            <DialogTrigger asChild>
+              <Button className="gap-2" data-testid="button-add-house">
+                <Plus className="h-4 w-4" />
+                Add House
+              </Button>
+            </DialogTrigger>
+            <DialogContent aria-describedby="add-house-description">
+              <DialogHeader>
+                <DialogTitle>Add House</DialogTitle>
+                <DialogDescription id="add-house-description">
+                  Create a new house for friendly competition. Members earn House Points that aggregate to their house.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4 py-4">
+                <div className="space-y-2">
+                  <Label htmlFor="house-name">House Name</Label>
+                  <Input
+                    id="house-name"
+                    value={newHouseName}
+                    onChange={(e) => setNewHouseName(e.target.value)}
+                    placeholder="e.g., Phoenix House"
+                    data-testid="input-house-name"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Color</Label>
+                  <div className="flex gap-2 flex-wrap">
+                    {HOUSE_COLORS.map((c) => (
+                      <button
+                        key={c.value}
+                        type="button"
+                        className={`w-8 h-8 rounded-full ${c.class} ${newHouseColor === c.value ? "ring-2 ring-offset-2 ring-primary" : ""}`}
+                        onClick={() => setNewHouseColor(c.value)}
+                        data-testid={`color-new-house-${c.value}`}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </div>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setIsAddHouseOpen(false)}>
+                  Cancel
+                </Button>
+                <Button onClick={handleAddHouse} disabled={createHouseMutation.isPending} data-testid="button-confirm-add-house">
+                  {createHouseMutation.isPending ? "Creating..." : "Create House"}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
           <Dialog open={isAddDeptOpen} onOpenChange={setIsAddDeptOpen}>
             <DialogTrigger asChild>
               <Button className="gap-2" data-testid="button-add-department">
@@ -254,34 +303,34 @@ export default function DepartmentsPage() {
                 Add Department
               </Button>
             </DialogTrigger>
-          <DialogContent aria-describedby="add-dept-description">
-            <DialogHeader>
-              <DialogTitle>Add Department</DialogTitle>
-              <DialogDescription id="add-dept-description">
-                Create a new department in your organization.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="space-y-4 py-4">
-              <div className="space-y-2">
-                <Label htmlFor="dept-name">Department Name</Label>
-                <Input
-                  id="dept-name"
-                  value={newDeptName}
-                  onChange={(e) => setNewDeptName(e.target.value)}
-                  placeholder="e.g., Engineering"
-                  data-testid="input-department-name"
-                />
+            <DialogContent aria-describedby="add-dept-description">
+              <DialogHeader>
+                <DialogTitle>Add Department</DialogTitle>
+                <DialogDescription id="add-dept-description">
+                  Create a new department in your organization.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4 py-4">
+                <div className="space-y-2">
+                  <Label htmlFor="dept-name">Department Name</Label>
+                  <Input
+                    id="dept-name"
+                    value={newDeptName}
+                    onChange={(e) => setNewDeptName(e.target.value)}
+                    placeholder="e.g., Engineering"
+                    data-testid="input-department-name"
+                  />
+                </div>
               </div>
-            </div>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setIsAddDeptOpen(false)}>
-                Cancel
-              </Button>
-              <Button onClick={handleAddDepartment} data-testid="button-confirm-add-department">
-                Create Department
-              </Button>
-            </DialogFooter>
-          </DialogContent>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setIsAddDeptOpen(false)}>
+                  Cancel
+                </Button>
+                <Button onClick={handleAddDepartment} data-testid="button-confirm-add-department">
+                  Create Department
+                </Button>
+              </DialogFooter>
+            </DialogContent>
           </Dialog>
         </div>
       </motion.div>
@@ -486,51 +535,6 @@ export default function DepartmentsPage() {
           </Card>
         )}
       </div>
-
-      <Dialog open={isAddHouseOpen} onOpenChange={setIsAddHouseOpen}>
-        <DialogContent aria-describedby="add-house-description">
-          <DialogHeader>
-            <DialogTitle>Add House</DialogTitle>
-            <DialogDescription id="add-house-description">
-              Create a new house for friendly competition. Members earn House Points that aggregate to their house.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label htmlFor="house-name">House Name</Label>
-              <Input
-                id="house-name"
-                value={newHouseName}
-                onChange={(e) => setNewHouseName(e.target.value)}
-                placeholder="e.g., Phoenix House"
-                data-testid="input-house-name"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Color</Label>
-              <div className="flex gap-2 flex-wrap">
-                {HOUSE_COLORS.map((c) => (
-                  <button
-                    key={c.value}
-                    type="button"
-                    className={`w-8 h-8 rounded-full ${c.class} ${newHouseColor === c.value ? "ring-2 ring-offset-2 ring-primary" : ""}`}
-                    onClick={() => setNewHouseColor(c.value)}
-                    data-testid={`color-new-house-${c.value}`}
-                  />
-                ))}
-              </div>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsAddHouseOpen(false)}>
-              Cancel
-            </Button>
-            <Button onClick={handleAddHouse} disabled={createHouseMutation.isPending} data-testid="button-confirm-add-house">
-              {createHouseMutation.isPending ? "Creating..." : "Create House"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       {/* Edit House Dialog */}
       <Dialog open={isEditHouseOpen} onOpenChange={setIsEditHouseOpen}>
