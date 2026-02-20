@@ -61,6 +61,7 @@ export default function DepartmentsPage() {
   const [selectedDept, setSelectedDept] = useState<Department | null>(null);
   const [newDeptName, setNewDeptName] = useState("");
   const [newHouseName, setNewHouseName] = useState("");
+  const [newHouseColor, setNewHouseColor] = useState("blue");
   const [editHouseName, setEditHouseName] = useState("");
   const [editHouseDescription, setEditHouseDescription] = useState("");
   const [editHouseColor, setEditHouseColor] = useState("blue");
@@ -173,14 +174,25 @@ export default function DepartmentsPage() {
     setIsAddDeptOpen(false);
   };
 
+  const createHouseMutation = useMutation({
+    mutationFn: async (data: { name: string; roleScope: string; color?: string }) => {
+      return apiRequest("POST", "/api/houses", data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/houses"] });
+      toast({ title: "House Created", description: `${newHouseName} has been added.` });
+      setNewHouseName("");
+      setNewHouseColor("blue");
+      setIsAddHouseOpen(false);
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to create house.", variant: "destructive" });
+    },
+  });
+
   const handleAddHouse = () => {
     if (!newHouseName.trim()) return;
-    toast({
-      title: "House Created",
-      description: `${newHouseName} has been added.`,
-    });
-    setNewHouseName("");
-    setIsAddHouseOpen(false);
+    createHouseMutation.mutate({ name: newHouseName.trim(), roleScope: "employee", color: newHouseColor });
   };
 
   const openEditHouse = (house: House) => {
@@ -511,13 +523,27 @@ export default function DepartmentsPage() {
                 data-testid="input-house-name"
               />
             </div>
+            <div className="space-y-2">
+              <Label>Color</Label>
+              <div className="flex gap-2 flex-wrap">
+                {HOUSE_COLORS.map((c) => (
+                  <button
+                    key={c.value}
+                    type="button"
+                    className={`w-8 h-8 rounded-full ${c.class} ${newHouseColor === c.value ? "ring-2 ring-offset-2 ring-primary" : ""}`}
+                    onClick={() => setNewHouseColor(c.value)}
+                    data-testid={`color-new-house-${c.value}`}
+                  />
+                ))}
+              </div>
+            </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsAddHouseOpen(false)}>
               Cancel
             </Button>
-            <Button onClick={handleAddHouse} data-testid="button-confirm-add-house">
-              Create House
+            <Button onClick={handleAddHouse} disabled={createHouseMutation.isPending} data-testid="button-confirm-add-house">
+              {createHouseMutation.isPending ? "Creating..." : "Create House"}
             </Button>
           </DialogFooter>
         </DialogContent>
