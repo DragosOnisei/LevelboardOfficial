@@ -152,10 +152,23 @@ export default function DepartmentsPage() {
     },
   });
 
+  const createDeptMutation = useMutation({
+    mutationFn: async (data: { name: string }) => {
+      const res = await apiRequest("POST", "/api/departments", data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/departments"] });
+      setNewDeptName("");
+      setIsAddDeptOpen(false);
+    },
+    onError: () => {
+    },
+  });
+
   const handleAddDepartment = () => {
     if (!newDeptName.trim()) return;
-    setNewDeptName("");
-    setIsAddDeptOpen(false);
+    createDeptMutation.mutate({ name: newDeptName.trim() });
   };
 
   const createHouseMutation = useMutation({
@@ -326,8 +339,8 @@ export default function DepartmentsPage() {
                 <Button variant="outline" onClick={() => setIsAddDeptOpen(false)}>
                   Cancel
                 </Button>
-                <Button onClick={handleAddDepartment} data-testid="button-confirm-add-department">
-                  Create Department
+                <Button onClick={handleAddDepartment} disabled={createDeptMutation.isPending} data-testid="button-confirm-add-department">
+                  {createDeptMutation.isPending ? "Creating..." : "Create Department"}
                 </Button>
               </DialogFooter>
             </DialogContent>

@@ -2234,7 +2234,9 @@ export async function registerRoutes(
   // Create department
   app.post("/api/departments", async (req, res) => {
     try {
-      const data = insertDepartmentSchema.parse(req.body);
+      const { companyId } = await getTenantContext(req);
+      if (!companyId) return res.status(401).json({ error: "Not authenticated" });
+      const data = insertDepartmentSchema.parse({ ...req.body, tenantId: companyId });
       const department = await storage.createDepartment(data);
       res.status(201).json(department);
     } catch (error) {
