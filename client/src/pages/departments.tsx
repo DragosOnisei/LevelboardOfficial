@@ -33,7 +33,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import type { Department, House, User } from "@shared/schema";
@@ -50,7 +49,6 @@ const HOUSE_COLORS = [
 ];
 
 export default function DepartmentsPage() {
-  const { toast } = useToast();
   const [isAddDeptOpen, setIsAddDeptOpen] = useState(false);
   const [isAddHouseOpen, setIsAddHouseOpen] = useState(false);
   const [isEditHouseOpen, setIsEditHouseOpen] = useState(false);
@@ -97,12 +95,10 @@ export default function DepartmentsPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/houses"] });
-      toast({ title: "House Updated", description: "House details have been saved." });
       setIsEditHouseOpen(false);
       setSelectedHouse(null);
     },
     onError: () => {
-      toast({ title: "Error", description: "Failed to update house.", variant: "destructive" });
     },
   });
 
@@ -112,12 +108,10 @@ export default function DepartmentsPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/houses"] });
-      toast({ title: "House Deleted", description: "The house has been removed." });
       setIsDeleteHouseOpen(false);
       setSelectedHouse(null);
     },
     onError: () => {
-      toast({ title: "Error", description: "Failed to delete house.", variant: "destructive" });
     },
   });
 
@@ -127,12 +121,10 @@ export default function DepartmentsPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/departments"] });
-      toast({ title: "Department Deleted", description: "The department has been removed." });
       setIsDeleteDeptOpen(false);
       setSelectedDept(null);
     },
     onError: () => {
-      toast({ title: "Error", description: "Failed to delete department.", variant: "destructive" });
     },
   });
 
@@ -143,10 +135,8 @@ export default function DepartmentsPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/houses", selectedHouse?.id, "members"] });
       queryClient.invalidateQueries({ queryKey: ["/api/users"] });
-      toast({ title: "Member Added", description: "Employee has been assigned to this house." });
     },
     onError: () => {
-      toast({ title: "Error", description: "Failed to assign member.", variant: "destructive" });
     },
   });
 
@@ -157,19 +147,13 @@ export default function DepartmentsPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/houses", selectedHouse?.id, "members"] });
       queryClient.invalidateQueries({ queryKey: ["/api/users"] });
-      toast({ title: "Member Removed", description: "Employee has been removed from this house." });
     },
     onError: () => {
-      toast({ title: "Error", description: "Failed to remove member.", variant: "destructive" });
     },
   });
 
   const handleAddDepartment = () => {
     if (!newDeptName.trim()) return;
-    toast({
-      title: "Department Created",
-      description: `${newDeptName} has been added to your organization.`,
-    });
     setNewDeptName("");
     setIsAddDeptOpen(false);
   };
@@ -181,17 +165,11 @@ export default function DepartmentsPage() {
     },
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ["/api/houses"] });
-      toast({ title: "House Created", description: `${variables.name} has been added.` });
       setNewHouseName("");
       setNewHouseColor("blue");
       setIsAddHouseOpen(false);
     },
     onError: (error: any) => {
-      let message = "Failed to create house.";
-      try {
-        if (error?.message) message = error.message;
-      } catch {}
-      toast({ title: "Error", description: message, variant: "destructive" });
     },
   });
 
