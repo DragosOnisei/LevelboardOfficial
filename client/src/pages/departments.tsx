@@ -55,8 +55,10 @@ export default function DepartmentsPage() {
   const [isAddHouseOpen, setIsAddHouseOpen] = useState(false);
   const [isEditHouseOpen, setIsEditHouseOpen] = useState(false);
   const [isDeleteHouseOpen, setIsDeleteHouseOpen] = useState(false);
+  const [isDeleteDeptOpen, setIsDeleteDeptOpen] = useState(false);
   const [isManageMembersOpen, setIsManageMembersOpen] = useState(false);
   const [selectedHouse, setSelectedHouse] = useState<House | null>(null);
+  const [selectedDept, setSelectedDept] = useState<Department | null>(null);
   const [newDeptName, setNewDeptName] = useState("");
   const [newHouseName, setNewHouseName] = useState("");
   const [editHouseName, setEditHouseName] = useState("");
@@ -115,6 +117,21 @@ export default function DepartmentsPage() {
     },
     onError: () => {
       toast({ title: "Error", description: "Failed to delete house.", variant: "destructive" });
+    },
+  });
+
+  const deleteDeptMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return apiRequest("DELETE", `/api/departments/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/departments"] });
+      toast({ title: "Department Deleted", description: "The department has been removed." });
+      setIsDeleteDeptOpen(false);
+      setSelectedDept(null);
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to delete department.", variant: "destructive" });
     },
   });
 
@@ -356,7 +373,7 @@ export default function DepartmentsPage() {
                             <Pencil className="h-4 w-4 mr-2" />
                             Edit Department
                           </DropdownMenuItem>
-                          <DropdownMenuItem className="text-destructive">
+                          <DropdownMenuItem className="text-destructive" onClick={() => { setSelectedDept(dept); setIsDeleteDeptOpen(true); }}>
                             <Trash2 className="h-4 w-4 mr-2" />
                             Delete
                           </DropdownMenuItem>
@@ -565,6 +582,31 @@ export default function DepartmentsPage() {
               data-testid="button-save-house"
             >
               {updateHouseMutation.isPending ? "Saving..." : "Save Changes"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Department Dialog */}
+      <Dialog open={isDeleteDeptOpen} onOpenChange={setIsDeleteDeptOpen}>
+        <DialogContent aria-describedby="delete-dept-description">
+          <DialogHeader>
+            <DialogTitle>Delete Department</DialogTitle>
+            <DialogDescription id="delete-dept-description">
+              Are you sure you want to delete "{selectedDept?.name}"? This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsDeleteDeptOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => selectedDept && deleteDeptMutation.mutate(String(selectedDept.id))}
+              disabled={deleteDeptMutation.isPending}
+              data-testid="button-confirm-delete-dept"
+            >
+              {deleteDeptMutation.isPending ? "Deleting..." : "Delete Department"}
             </Button>
           </DialogFooter>
         </DialogContent>
